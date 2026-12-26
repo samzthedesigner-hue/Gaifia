@@ -50,3 +50,12 @@ This is a hypothesis to test, not an established result. Intelligence still has 
 - Research review started using published work and official project documentation.
 - No AI implementation exists in this repository yet.
 - No empirical AI capability tests have been run. The test plan distinguishes proposed tests from measured results; no result will be invented.
+
+
+## Deep research update (2026-12-26)
+
+The first deep research phase is documented in [DEEP_RESEARCH_PHASE_1.md](research/DEEP_RESEARCH_PHASE_1.md). It adds evidence and design implications from Soar chunking, NARS/OpenNARS resource-bounded reasoning, inductive logic programming, counterexample-guided program synthesis, compositional semantics, grammar induction, and case-based reasoning.
+
+**Current direction:** a protected, compact primitive kernel plus a developmental layer that can learn concepts, language constructions, procedures, and meta-procedures. A literally empty program cannot understand arbitrary teaching language; “empty” means no pretrained model or preloaded domain knowledge, not zero built-in computational operations.
+
+No implementation or empirical capability tests have been run. The current work is research and design only.
