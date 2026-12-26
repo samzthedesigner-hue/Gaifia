@@ -285,3 +285,40 @@ These decisions define the integration baseline; they remain proposals until pro
 **Reason:** A sparse planner can fail by not selecting relevant knowledge, so routing recall must be measured independently of reasoning accuracy.
 
 These are proposed design decisions, not implementation results. See [DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md](DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md).
+
+
+## 2026-12-26 — Resource-bounded training and portable execution
+
+### D58. Separate developmental learning from neural weight training
+**Decision:** Gaifia's core training means experience-driven acquisition and validated development of typed knowledge, procedures, representations, and learner policies—not gradient-based neural weight optimization.  
+**Reason:** This matches the non-neural core constraint and avoids importing neural training assumptions into the design.
+
+### D59. Use GitHub Actions as the initial finite batch-compute laboratory
+**Decision:** Use standard hosted CPU runners for CI, reproducible benchmarks, bounded learning batches, consolidation, held-out evaluation, and packaging. Treat each runner as disposable and checkpoint between shards.  
+**Reason:** The current private-repository standard Linux runner allocation is materially larger than Render Free, but jobs are time-limited, ephemeral, and subject to included usage/billing.
+
+### D60. Keep Render Free out of the primary batch-training path initially
+**Decision:** Render Free may host a lightweight API/control plane and small bounded operations; it is not assumed to be the main trainer.  
+**Reason:** 512 MB RAM, 0.1 CPU, ephemeral filesystem, restarts, and lack of free background workers make it a poor fit for substantial batch learning.
+
+### D61. Use Cloudflare Workers/Workflows primarily for orchestration and I/O
+**Decision:** Use Workers for ingress, scheduling, validation, and storage coordination; use Workflows for durable orchestration/retries where appropriate. Do not treat Free Workers' CPU allowance as a general training server.  
+**Reason:** Documented per-invocation CPU limits are very small relative to potentially expensive symbolic search and synthesis.
+
+### D62. Canonical cognitive state must be provider-independent and external to compute runners
+**Decision:** Store authoritative structured state in one primary transactional database and large immutable artifacts in object storage. No provider's ephemeral filesystem or runner workspace is authoritative.  
+**Reason:** Enables portable inference, resumable training, and provider replacement.
+
+### D63. Learning jobs must be resumable and idempotent
+**Decision:** Use leases, durable job cursors, staging candidates, idempotency keys, verified object uploads, atomic database commits, and checkpoint-after-commit ordering.  
+**Reason:** Jobs may be interrupted or retried; exactly-once execution cannot be assumed, but duplicate effects must be prevented.
+
+### D64. Reduce repeated computation, not validation standards
+**Decision:** Prefer delta evaluation, DACS selective loading, dependency indexes, reuse-first synthesis, deterministic caches, bounded shards, and staged test ordering. Do not remove counterexamples, held-out transfer, or regression checks just to fit a free tier.  
+**Reason:** Resource efficiency must not be purchased by weakening evidence of learning.
+
+### D65. Programming is a competence track within the unified brain
+**Decision:** Include programming comprehension, procedure construction, code generation, debugging, and test-driven revision in the long-term capability roadmap, using the same cognitive state, learning lifecycle, and reasoning engine.  
+**Reason:** Programming is a demanding transferable problem-solving domain; a separate coding agent/brain would duplicate the architecture and undermine unity.
+
+These decisions are architecture proposals informed by provider documentation. No training job, AI implementation, or capability benchmark has yet run.
