@@ -333,3 +333,44 @@ Compare reuse-first, abstraction-first, counterexample-directed search with naiv
 Require a synthesized operator to solve structurally novel tasks. Memorized traces or lookup tables do not pass.
 
 **Status:** T25–T33 are planned. No implementation or empirical results exist yet.
+
+
+## 11. Representation discovery and controlled-change tests
+
+### T34 — Representational strain detection
+Inject repeated exceptions, role confusion, missing temporal structure, graded distinctions, and context conflicts. Require a diagnosis that distinguishes representation gaps from missing knowledge, parsing, procedure, evidence, and resource problems.
+
+### T35 — Candidate representation discrimination
+Generate competing relations/dimensions and test their ability to distinguish relevant examples from near misses on held-out cases.
+
+### T36 — Concept split and refinement
+Require an overloaded concept to split under counterexamples while preserving its former scope, provenance, and version.
+
+### T37 — New dimension induction
+Infer candidate dimensions from structured comparisons. Test usefulness, independence, missing values, and context dependence; reject arbitrary dimensions.
+
+### T38 — Event/process representation
+Represent participant roles, temporal order, preconditions, state changes, and effects; keep temporal precedence distinct from causation.
+
+### T39 — Cross-representation mapping
+Map between relational, event, procedural, and conceptual views. Verify declared preserved information and explicitly recorded losses.
+
+### T40 — Meaning-preserving refinement
+Refine a representation and preserve prior conclusions that remain valid; re-evaluate affected conclusions and dependencies.
+
+### T41 — Representation transfer
+Test a newly created representation on a different task family with different surface vocabulary but analogous structure.
+
+### T42 — Representation cost-benefit
+Compare richer and simpler representations for accuracy, transfer, complexity, storage, and inference cost.
+
+### T43 — Anti-ontology-explosion
+Present redundant candidate predicates and dimensions; reject or defer those adding no discriminative, explanatory, or predictive value.
+
+### T44 — Contextual representation shift
+Adapt a representation to a changed context and restore the original without destructive overwrite.
+
+### T45 — Text-only grounding boundary
+Ensure the system distinguishes supplied observations from inferred properties and never claims access to visual, auditory, or physical evidence it did not receive.
+
+**Status:** T34–T45 are planned. No implementation or empirical results exist yet.
