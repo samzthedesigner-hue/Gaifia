@@ -78,3 +78,23 @@
 - Generalization from sparse examples is difficult; ILP and synthesis need strict bias, counterexamples, and held-out tests.
 - The right uncertainty calculus and belief-revision semantics remain undecided.
 - Exact primitive DSL, semantic representation, and scheduler policy need formal specification before P0.
+
+
+## 2026-12-26 — P0 technical design proposals
+
+### D15. Typed relational terms plus rich event/proposition records
+**Proposal:** Use typed terms for unification and rule inference, with richer event/proposition records preserving participants, quantification, polarity, modality, time, context, and provenance. Do not reduce all sentence meaning to plain triples.
+
+### D16. Restricted Horn/Datalog-like inference first
+**Proposal:** Begin with finite typed terms and a restricted positive rule language. Exclude unrestricted negation and arbitrary host-language execution from P0.
+
+### D17. Dependency-directed justifications before a full TMS
+**Proposal:** Track premise/rule dependencies for each conclusion, support explicit retraction and recomputation, and represent conflicts without silent overwrites. Compare a simple justification graph before adopting a full assumption-based TMS.
+
+### D18. Defer Rete optimization until measured
+**Proposal:** Start with simple indexed matching and incremental delta evaluation. Implement a Rete-like network only if benchmarks show repeated pattern matching is a bottleneck and memory costs are acceptable.
+
+### D19. Deterministic P0 scheduler
+**Proposal:** Use explicit step, depth, rule-firing, candidate, memory, and time budgets with structured termination statuses. Do not learn scheduler policies before baseline cost data exists.
+
+These are research proposals pending formal review and prototype benchmarks, not implementation results.
