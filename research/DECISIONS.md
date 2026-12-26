@@ -235,3 +235,28 @@ These are research-derived architecture decisions, not implementation or capabil
 **Reason:** Novelty, surprise, or training-set improvement alone does not establish useful learning.
 
 These are proposed architecture decisions derived from research review. The inquiry controller has not been implemented or tested.
+
+
+## 2026-12-26 — Integrated cognitive architecture
+
+### D48. Use one shared cognitive state and control loop
+**Decision:** Implement the architecture initially as a modular monolith with a shared provenance-aware state, a single deterministic scheduler, and typed module contracts.  
+**Reason:** Separate agents or services would add synchronization and consistency costs before there is evidence they are needed.
+
+### D49. Treat durable cognitive changes as versioned transactions
+**Decision:** Every accepted belief, concept, procedure, or representation update records its evidence, scope, validator result, dependencies, new version, and rollback pointer. Rejected/deferred candidates remain auditable without overwriting supported state.  
+**Reason:** Learning and self-improvement must be reversible and dependency-aware.
+
+### D50. Enforce explicit execution and permission boundaries
+**Decision:** All generated procedures execute only through a restricted typed DSL and protected operation registry with hard resource guards. External access remains disabled by default and requires scoped authorization.  
+**Reason:** New capabilities must not imply arbitrary code execution or self-granted permissions.
+
+### D51. Build in dependency order and gate capability claims
+**Decision:** Implement trusted substrate and P0 reasoning before persistent learning, broader language, procedure synthesis, representation discovery, and adaptive inquiry. Each gate requires executable tests and recorded results.  
+**Reason:** Component research must become measurable working software incrementally; documentation is not implementation evidence.
+
+### D52. Start as a modular monolith
+**Decision:** Keep module boundaries explicit but implement one compact process and shared state initially. Reconsider concurrency or service separation only after measured bottlenecks.  
+**Reason:** The project targets constrained hardware and has no demonstrated need for distributed execution.
+
+These decisions define the integration baseline; they remain proposals until prototype evidence supports or revises them.
