@@ -45,3 +45,36 @@
 - Numeric CPU/memory budgets after first benchmark.
 - Minimum evidence threshold for promoting knowledge/procedures.
 - Whether any bounded external lexical resources are acceptable; no external AI model is acceptable as the core.
+
+
+## 2026-12-26 — Deep research phase 1 decisions
+
+### D9. Protected kernel plus developmental competence layer
+**Decision:** Keep a small trusted computational substrate protected; allow acquired concepts, constructions, procedures, and meta-procedures to grow and reorganize.  
+**Reason:** This permits capability development without allowing unvalidated self-modification of the runtime.
+
+### D10. Four learnable knowledge classes
+**Decision:** Track declarative, lexical/constructional, procedural, and meta-procedural learning separately.  
+**Reason:** Learning facts alone does not create new reasoning methods; meta-procedural learning must be evaluated explicitly.
+
+### D11. Procedure learning uses counterexamples and held-out transfer
+**Decision:** Use a restricted DSL and a propose/test/counterexample/revise/promotion lifecycle.  
+**Reason:** Matching training examples is not evidence of generalization.
+
+### D12. Language starts with a minimal interaction grammar
+**Decision:** “Empty” means no pretrained model or preloaded domain knowledge, not zero built-in computational capability.  
+**Reason:** A literally empty system cannot parse the teaching command or interpret arbitrary natural language.
+
+### D13. Language coverage is staged and measured
+**Decision:** Start with a small compositional English slice, learn lexical/constructional meanings interactively, preserve ambiguity, and expand only through tests.  
+**Reason:** Broad non-neural English understanding remains a major unsolved risk.
+
+### D14. Resource budgets are part of the reasoning architecture
+**Decision:** Bound steps, depth, candidates, memory, and time for every reasoning task; support graceful stopping and explicit uncertainty.  
+**Reason:** Non-neural symbolic search and synthesis can still grow combinatorially.
+
+## Open research risks (updated)
+- Broad English language coverage without pretrained models remains the highest-risk subsystem.
+- Generalization from sparse examples is difficult; ILP and synthesis need strict bias, counterexamples, and held-out tests.
+- The right uncertainty calculus and belief-revision semantics remain undecided.
+- Exact primitive DSL, semantic representation, and scheduler policy need formal specification before P0.
