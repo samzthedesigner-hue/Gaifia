@@ -152,3 +152,32 @@ These are architecture proposals derived from literature review, not validated i
 **Reason:** Apparent contradiction may arise from a changed context rather than a false prior belief.
 
 These are research-derived design proposals, not empirical validation.
+
+
+## 2026-12-26 — Operator discovery and safe self-improvement
+
+### D31. Keep the trusted kernel stable while the operator repertoire develops
+**Decision:** The primitive kernel remains protected; the developmental layer may compose, abstract, and synthesize higher-level operators in a restricted DSL.  
+**Reason:** Gaifia must be able to develop new reusable computational operations without unrestricted runtime self-modification.
+
+### D32. Distinguish composition, abstraction, predicate invention, algorithmic invention, and primitive extension
+**Decision:** Classify operator changes by their actual semantic scope. Prefer composition and abstraction before predicate or control-flow invention; kernel primitive changes require human review.  
+**Reason:** A macro or cache is not automatically a new reasoning primitive, and this distinction prevents inflated capability claims.
+
+### D33. Self-critique is triggered by observable failure signals
+**Decision:** Diagnose repeated prediction errors, proof gaps, counterexamples, ambiguity, contradictions, repeated subgoals, and budget exhaustion as distinct failure classes.  
+**Reason:** Knowledge, representation, procedure, language, evidence, and resource gaps require different repair strategies.
+
+### D34. Meta-learning may alter learner policies, not trusted safety invariants
+**Decision:** Candidate learner policies may change abstraction selection, candidate ranking, test ordering, clarification decisions, and budget allocation. They may not disable validators, rewrite the interpreter, change primitive semantics, erase provenance, or self-promote.  
+**Reason:** The learning mechanism itself can improve through versioned evaluation without granting arbitrary self-modification.
+
+### D35. Promote new operators only through scoped validation and rollback
+**Decision:** Require type/effect/resource checks, replay, positive and negative tests, counterexample search, held-out transfer, regression, provenance, and reversible versioning.  
+**Reason:** Passing finite examples is not universal proof; later counterexamples must trigger suspension and dependency-aware revision.
+
+### D36. Use reuse-first, abstraction-first, counterexample-directed bounded search
+**Decision:** Prefer existing operators and compact abstractions before expanding synthesis; cap candidates, DSL size, depth, steps, memory, tests, and wall time.  
+**Reason:** Symbolic synthesis remains vulnerable to combinatorial growth.
+
+These are architecture decisions derived from literature review. No operator invention or self-improvement capability has yet been implemented or tested.
