@@ -181,3 +181,32 @@ These are research-derived design proposals, not empirical validation.
 **Reason:** Symbolic synthesis remains vulnerable to combinatorial growth.
 
 These are architecture decisions derived from literature review. No operator invention or self-improvement capability has yet been implemented or tested.
+
+
+## 2026-12-26 — Representation discovery and controlled change
+
+### D37. Do not force all knowledge into one universal representation
+**Decision:** Maintain linked, task-appropriate representational views over shared provenance-aware knowledge: lexical/constructional, propositional/relational, event/process, causal/explanatory, procedural, conceptual-dimension, taxonomic, analogical, and mathematical/constraint views. Introduce each incrementally as evidence and tests justify it.  
+**Reason:** Different problems expose different structures; a single flat graph or universal vector space can erase distinctions.
+
+### D38. Representation inadequacy must be diagnosed from observable strain
+**Decision:** Track repeated exceptions, collapsed distinctions, role confusion, missing temporal/process structure, graded comparisons, unsupported inference patterns, and context conflicts. Distinguish representation gaps from missing knowledge, parsing errors, procedure failures, and resource limits.  
+**Reason:** A failed answer alone does not establish that the representation is inadequate.
+
+### D39. New representations are versioned hypotheses
+**Decision:** Candidate relations, dimensions, event structures, concept splits, and cross-view mappings must state what new distinctions they enable and be tested on near misses and held-out tasks.  
+**Reason:** Additional ontology complexity is not inherently useful.
+
+### D40. Representation transformations must disclose information loss
+**Decision:** Every mapping records source/target versions, preserved information, discarded detail, assumptions, ambiguity, inverse mapping where possible, and regression evidence. Preserve source episodes and prior representations.  
+**Reason:** Abstraction and reinterpretation can silently change meaning.
+
+### D41. Conceptual dimensions must be explicit and task-scoped
+**Decision:** Permit typed scalar, ordinal, categorical, interval, or declared metric dimensions where supported; do not require neural embeddings or a universal distance metric.  
+**Reason:** Graded similarity can matter, but different domains and tasks require different comparison structures.
+
+### D42. Text-only evidence limits initial representation discovery
+**Decision:** Initial Gaifia may learn dimensions and structures from described observations and explicit comparisons, but must not claim sensory grounding or direct access to unprovided modalities.  
+**Reason:** The first system is text-only.
+
+These are research-derived architecture decisions, not implementation or capability results.
