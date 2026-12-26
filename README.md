@@ -67,7 +67,7 @@ A literally empty program cannot parse teaching commands or arbitrary English. "
 - Research and design documents have been committed and fetched back for verification.
 - No AI implementation exists yet.
 - No empirical AI capability tests have been run.
-- A small GitHub Actions infrastructure probe is committed to measure the actual hosted runner; it is not an AI training test.
+- The GitHub Actions infrastructure probe completed successfully once: 2 visible CPUs, about 7.74 GiB MemTotal reported by `/proc/meminfo`, and about 13.12 GiB free root filesystem at sample time. This is a one-time infrastructure observation, not a guaranteed quota or AI training test; details and caveats are documented in the resource plan.
 - Hugging Face dataset discovery, licence/provenance gates, bounded streaming, and optional AI-assisted teaching are specified but not implemented.
 - No Hugging Face dataset has been imported; no external AI teacher has been connected.
 - Gaifia correctness and learning CI remain deferred until executable P0 code and a real test harness exist.
