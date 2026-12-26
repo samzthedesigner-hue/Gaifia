@@ -221,3 +221,55 @@ Pass criteria: deterministic termination, no unsupported certainty, clear indica
 - Test incremental updates against clean recomputation for equivalent results.
 - Test deterministic termination statuses for budget exhaustion and invalid rules.
 - Benchmark indexed matching before considering Rete; record memory as well as speed.
+
+
+## 8. Unified learning and memory acceptance tests
+
+### T13 — Shared learning lifecycle across knowledge types
+**Question:** Can one episode-driven lifecycle update more than one typed knowledge class without conflating them?
+
+Protocol:
+1. Present an episode containing a new fact, a new word use, and a successful task trace.
+2. Verify separate typed candidates are produced with shared episode provenance.
+3. Validate each candidate with its own acceptance procedure.
+4. Correct one candidate and confirm unrelated candidates remain unchanged.
+5. Restart and verify versions and provenance.
+
+Pass criteria: shared lifecycle and provenance are reused, but the representations and validators remain type-specific; no accidental cross-type overwrite occurs.
+
+### T14 — Relational concept formation
+**Question:** Can the system form a useful abstraction from examples and distinguish near misses?
+
+Protocol:
+1. Present several examples sharing a relational pattern but differing in surface features.
+2. Ask for a candidate concept with variable roles and scope.
+3. Provide positive, negative, and near-miss cases.
+4. Test classification, prediction, or explanation on held-out cases.
+5. Add a counterexample requiring specialization or concept splitting.
+
+Pass criteria: the abstraction transfers to held-out cases, preserves relevant distinctions, links to source episodes, and revises rather than hiding counterexamples.
+
+### T15 — Memory consolidation and reconsolidation
+**Question:** Can memory integrate repeated experience without destroying episode detail or becoming overconfident?
+
+Cases:
+- repeated compatible episodes;
+- one misleading outlier;
+- later correction of a previously generalized concept;
+- retrieval of a memory under a different context;
+- retraction of evidence supporting dependent conclusions.
+
+Pass criteria: episodes remain auditable; generalized items preserve support and scope; retrieval alone does not inflate confidence; affected conclusions are revised or suspended.
+
+### T16 — Selective forgetting and archival
+**Question:** Can the system reduce active memory cost without losing critical evidence or auditability?
+
+Protocol:
+1. Populate memory with high- and low-utility episodes, duplicate indexes, active concepts, and dependent conclusions.
+2. Run the proposed archival policy.
+3. Measure active memory and lookup cost.
+4. Request a previously archived source and reconstruct its provenance.
+5. Verify no unsupported conclusion survives a retraction.
+
+Pass criteria: active memory cost decreases measurably, archived evidence remains recoverable, and dependency correctness is preserved.
+
