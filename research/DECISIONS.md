@@ -98,3 +98,28 @@
 **Proposal:** Use explicit step, depth, rule-firing, candidate, memory, and time budgets with structured termination statuses. Do not learn scheduler policies before baseline cost data exists.
 
 These are research proposals pending formal review and prototype benchmarks, not implementation results.
+
+
+## 2026-12-26 — Unified learning and memory research
+
+### D20. One shared learning lifecycle over typed knowledge
+**Decision:** Use a common experience-to-competence lifecycle for declarative, lexical/constructional, procedural, and meta-procedural learning, while keeping candidate representations and validation criteria type-specific.  
+**Reason:** Avoid disconnected learning engines without collapsing unlike knowledge into one generic record.
+
+### D21. Preserve episodes alongside abstractions
+**Decision:** Generalized concepts and procedures must link to retained source episodes, examples, counterexamples, and scope.  
+**Reason:** Schema-based generalization can improve learning but can also produce false associations and overgeneralization.
+
+### D22. Concept formation is relational and revisable
+**Decision:** Concepts may be proposed from recurring relational structure, then generalized, specialized, split, merged, or retired through evidence-driven operations.  
+**Reason:** Similarity alone is insufficient; a useful concept should support prediction, explanation, classification, or transfer.
+
+### D23. Memory is a shared provenance-aware store with logical views
+**Decision:** Working, episodic, semantic, procedural, meta-procedural, and lexical/constructional memory are logical views over a common record and dependency system, not necessarily separate databases or agents.  
+**Reason:** Preserve unified cognition, traceability, and consistent revision.
+
+### D24. Consolidation is re-representation, not a one-way move
+**Decision:** Consolidation links episodes, creates abstractions/procedures, updates dependencies, and runs regression checks; previous versions remain recoverable.  
+**Reason:** Learning must remain revisable when later evidence changes the interpretation.
+
+These are architecture proposals derived from literature review, not validated implementation results.
