@@ -251,3 +251,20 @@ No gate is passed by writing this plan. A gate passes only when code, logs, reso
 - Cloudflare, *Workflows limits*: https://developers.cloudflare.com/workflows/reference/limits/
 - Render, *Free*: https://render.com/docs/free
 - Render, *Free web services*: https://render.com/docs/free#free-web-services
+
+
+## 15. First GitHub-hosted runner probe — observed 2026-12-26
+
+The committed workflow `.github/workflows/gaifia-infra-probe.yml` ran successfully on GitHub Actions.
+
+- Workflow run: [52006253808](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52006253808)
+- Trigger commit: `3f77dc580d9efa2e0edc8a985bdbe98c0cb2d909`
+- Job: `probe`, completed successfully.
+- Runner OS/image: Ubuntu 26.04, x86_64.
+- Visible CPU count: 2.
+- `/proc/meminfo` reported MemTotal = 8,316,989,440 bytes (about 7.74 GiB) and MemAvailable = 7,105,949,696 bytes (about 6.62 GiB) at the instant sampled.
+- Root filesystem: 76,878,503,936 bytes total; 14,085,890,048 bytes free (about 13.12 GiB) at the instant sampled.
+- cgroup v2 CPU/memory limit files were not readable at the paths queried; the probe therefore did not establish a hard cgroup quota.
+- A 587-byte JSON artifact named `gaifia-runner-resource-probe` was uploaded with seven-day retention.
+
+**Interpretation:** This confirms that this particular standard hosted runner exposed two CPUs and approximately 8 GiB of reported system memory, with approximately 14 GB of free root filesystem space during the probe. It does not prove a dedicated 8 GB memory entitlement, sustained throughput, free-tier remaining allowance, or training capacity. This was a short infrastructure measurement only; no Gaifia code, dataset, learning algorithm, or intelligence benchmark ran. Repeat measurements during real workloads and inspect process peak RSS before setting job budgets.
