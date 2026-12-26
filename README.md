@@ -39,6 +39,7 @@ This is a hypothesis, not an established result. Intelligence still has computat
 - [Deep research phase 1](research/DEEP_RESEARCH_PHASE_1.md)
 - [Unified learning mechanism](research/UNIFIED_LEARNING_MECHANISM.md)
 - [Memory and concept development](research/MEMORY_AND_CONCEPT_DEVELOPMENT.md)
+- [Discovery and adaptive computation](research/DISCOVERY_AND_ADAPTIVE_COMPUTATION.md)
 - [Evaluation and test plan](research/EVALUATION_AND_TEST_PLAN.md)
 - [Decision log](research/DECISIONS.md)
 
