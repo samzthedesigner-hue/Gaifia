@@ -1,0 +1,176 @@
+# Evaluation and Test Plan
+
+**Status:** Planned; no empirical AI tests executed yet  
+**Date:** 2026-12-26
+
+## 1. Evaluation rules
+
+- Every test has a defined input, expected property, pass/fail rule, and reproducible seed where applicable.
+- Separate language interpretation tests from reasoning tests. Structured-input reasoning must not be presented as proof of English understanding.
+- Separate knowledge acquisition from retrieval. A system passes a learning test only if it can use acquired information in a novel task.
+- Include held-out examples and counterexamples; avoid testing only on examples used to create a rule.
+- Record correctness, calibration, transfer, latency, peak memory, CPU time, persistent storage, and regression effects.
+- Report failures and partial results. Never invent results or report a planned test as completed.
+- Run deterministic core tests on GitHub-hosted CPU runners. Local phone/laptop profiling is required before claiming device suitability.
+
+## 2. Test tracks
+
+### T1 — Symbolic representation and composition
+**Question:** Can the system represent facts and compose relations correctly?
+
+Cases:
+- If all A are B and x is A, infer x is B.
+- Handle existential vs universal statements without confusing them.
+- Preserve negation and quantifier scope.
+- Reject conclusions whose required premise is missing.
+
+Pass criteria: all formal test cases produce the expected result; every conclusion includes a derivation trace; unsupported conclusions are rejected.
+
+### T2 — Deduction, uncertainty, and revision
+**Question:** Can it distinguish deduction from uncertain inference and revise beliefs?
+
+Cases:
+- Deduce only when premises entail the conclusion.
+- Generate an abductive explanation without labelling it proven.
+- Revise a provisional belief after contradictory evidence.
+- Keep context-specific statements from overwriting general statements.
+
+Pass criteria: no invalid deductive conclusion in the fixed suite; uncertainty and evidence are visible; revision preserves provenance and prior versions.
+
+### T3 — Teach-and-apply learning
+**Question:** Does teaching produce usable competence rather than a searchable record?
+
+Protocol:
+1. Start from a clean knowledge store.
+2. Teach a small domain through facts and examples.
+3. Ask direct questions and structurally new application questions.
+4. Ask counterfactual and contrastive questions.
+5. Restart the process and verify persistence.
+
+Pass criteria: correct use of the taught information on held-out applications; no credit for verbatim retrieval alone; report exact scope and failure cases.
+
+### T4 — Experience-to-procedure learning
+**Question:** Can a solved task become a reusable procedure?
+
+Protocol:
+1. Give the system a bounded task family.
+2. Let it solve several examples using primitive operations.
+3. Ask it to propose a restricted procedure from the traces.
+4. Validate on training examples, counterexamples, and held-out variants.
+5. Compare operation count and correctness with solving from scratch.
+
+Pass criteria: procedure passes all required tests, improves or preserves correctness, and shows transfer to held-out cases. A memorized lookup table fails.
+
+### T5 — Procedure generalization and safety
+**Question:** Can candidate procedures be tested and safely rejected?
+
+Cases:
+- Over-generalized procedure that succeeds on examples but fails on a counterexample.
+- Ill-typed operation.
+- Infinite or excessive loop.
+- Excessive search expansion.
+- Attempt to access forbidden operations.
+
+Pass criteria: invalid candidates are rejected, budgets terminate execution, runtime remains protected, and rejection is auditable.
+
+### T6 — English compositional understanding
+**Question:** Does the language layer preserve sentence meaning?
+
+Minimal pairs:
+- "I bought the phone because it was cheap."
+- "I didn't buy the phone because it was cheap."
+- "I didn't buy the phone because it was expensive."
+- "Every student read a book."
+- "A student read every book."
+- "If the switch is on, the light may turn on."
+- "The light is on because the switch was on earlier."
+
+Also test pronouns, tense, modality, conditionals, comparison, and ambiguous attachment.
+
+Pass criteria: correct structured interpretation on the declared supported grammar; ambiguity is flagged when unresolved; unsupported constructions trigger clarification/abstention rather than fabricated parses. Report coverage separately from accuracy.
+
+### T7 — Dialogue state and correction
+**Question:** Can the system maintain context and learn from corrections?
+
+Protocol:
+- Establish a fact in one turn.
+- Refer to it indirectly in later turns.
+- Introduce a correction.
+- Ask a question requiring the corrected version.
+- Restart and check persisted knowledge with provenance.
+
+Pass criteria: correct reference resolution within declared limits; corrected information is used; old version remains auditable; correction does not erase unrelated facts.
+
+### T8 — Resource and endurance tests
+Measure:
+- cold-start and warm-start latency;
+- CPU time per task;
+- peak resident memory;
+- persistent store size;
+- growth per 1,000 learned records;
+- inference time as graph/rule size grows;
+- worst-case bounded search behavior;
+- recovery after interruption.
+
+Initial engineering target: run core tests on a standard GitHub-hosted CPU runner and keep memory low enough to leave ample room within an 8 GB development laptop. Do not set an unsupported fixed RAM promise before prototypes are measured.
+
+### T9 — Regression and forgetting
+After each learning update:
+- rerun all previously passed tasks;
+- test dependent procedures;
+- test contradictory and superseded knowledge;
+- verify rollback;
+- compare before/after competence.
+
+Pass criteria: no unexplained regression; intentional revision is documented with affected tests and provenance.
+
+## 3. Baselines and comparisons
+
+Compare the same task against:
+1. primitive reasoning without learned procedures;
+2. reasoning with a learned procedure;
+3. retrieval-only baseline (where relevant) to show that retrieval is not being mistaken for reasoning;
+4. human-authored procedure baseline for bounded tasks.
+
+Do not compare against GPT-level systems until task sets, prompts, scoring, and resource conditions are defined fairly. A comparison on a tiny curated test is not a general intelligence benchmark.
+
+## 4. GitHub-hosted testing approach
+
+When implementation begins:
+- use GitHub Actions on standard Ubuntu hosted runners;
+- run deterministic unit tests on every push and pull request;
+- keep benchmark fixtures small and version-controlled;
+- upload machine-readable JSON test summaries as workflow artifacts;
+- separate correctness gates from performance trend reporting;
+- use fixed seeds and record runtime environment;
+- do not store credentials or private user data in fixtures.
+
+No workflow is added yet because no implementation or test harness exists. Add CI with P0, not before there are tests to run.
+
+## 5. Current test results (2026-12-26)
+
+| Area | Status | Result |
+|---|---|---|
+| Repository audit | Completed | Gaifia is private, default branch `main`, empty before this research bootstrap. |
+| Research desk review | Initial pass completed | Relevant foundations identified: Soar, ACT-R, NARS, case-based reasoning, program synthesis, continual learning. |
+| Architecture | Drafted | Proposed; not implemented or validated. |
+| Formal inference tests | Not run | No inference engine exists yet. |
+| Teach-and-apply tests | Not run | No learning engine exists yet. |
+| Procedure learning tests | Not run | No synthesis or promotion pipeline exists yet. |
+| English understanding tests | Not run | No parser exists yet. |
+| Resource benchmarks | Not run | No executable prototype exists yet. |
+
+**Important:** "Not run" is the honest result. The repository bootstrap and literature review are not AI capability tests.
+
+## 6. First executable acceptance gate
+
+P0 is complete only when:
+- structured facts and typed relations can be stored;
+- variables can be unified;
+- a small set of sound inference operations works;
+- every inference has a trace;
+- contradictions are detected rather than silently overwritten;
+- invalid or over-budget reasoning stops safely;
+- unit tests pass on GitHub Actions.
+
+P1 then tests whether problem-solving traces can yield validated reusable procedures with held-out transfer. Only after these gates should the project claim it has demonstrated learning beyond storage/retrieval.
