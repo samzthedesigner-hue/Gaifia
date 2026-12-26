@@ -227,3 +227,41 @@ Each phase must have passing tests before integration into the next.
 ## 10. Explicit non-claims
 
 This proposal does not establish that the system will match frontier LLMs, understand unrestricted English, or become generally intelligent. It defines a falsifiable engineering programme for testing whether non-neural developmental learning can produce useful, increasingly general text intelligence under consumer-hardware constraints.
+
+
+## 11. Research-driven refinements (2026-12-26)
+
+### 11.1 Protected primitive kernel and developmental competence layer
+
+Separate the system into:
+- **Protected kernel:** token/structure constructors, unification, graph operations, inference primitives, task control, validation, budget enforcement, and safe procedure execution.
+- **Developmental competence layer:** learned vocabulary, constructions, concepts, beliefs, domain theories, reusable procedures, and meta-procedures.
+
+The kernel is not a large pretrained knowledge base. It is the minimum machinery required to interpret the teaching protocol, manipulate representations, learn, and validate. Learned procedures cannot rewrite or bypass the kernel.
+
+### 11.2 Four learnable knowledge classes
+
+1. **Declarative:** facts, concepts, relations, events, and beliefs.
+2. **Lexical/constructional:** word senses and compositional sentence patterns.
+3. **Procedural:** methods for solving a task or performing an inference.
+4. **Meta-procedural:** strategies for choosing, combining, decomposing, revising, or stopping procedures.
+
+Meta-procedural learning is the path toward developing new ways of reasoning. It begins with constrained strategy selection and cannot modify the trusted runtime.
+
+### 11.3 Procedure-learning lifecycle
+
+`observed trace -> candidate abstraction -> restricted DSL procedure -> static checks -> replay -> counterexample search -> held-out transfer -> regression -> promotion/rejection`.
+
+The candidate records its preconditions, scope, evidence, expected effects, resource budget, tests, and known failure conditions. It must not be promoted merely because it reproduces the examples from which it was induced.
+
+### 11.4 Language-learning lifecycle
+
+Begin with a small explicit interaction grammar and controlled teaching protocol. Expand lexical meanings and constructions through contrastive examples, paraphrases, corrections, and composition of previously learned constructions. Maintain multiple candidate interpretations when necessary. Unsupported or ambiguous inputs must trigger clarification or a scoped limitation, not a fabricated parse.
+
+### 11.5 Resource-bounded scheduler
+
+Every task has explicit limits for inference steps, search depth, candidate count, memory, and elapsed time. The scheduler may answer from supported evidence, ask for missing information, perform bounded investigation, or stop. The system must record why it stopped and what resource or knowledge limit applied.
+
+### 11.6 Important boundary
+
+A literal zero-capability program cannot interpret the word “Teach” or understand a question. The initial substrate must contain a small tokenizer, interaction grammar, typed constructors, core operations, validators, and resource guards. This is compatible with no pretrained model and no preloaded domain knowledge.
