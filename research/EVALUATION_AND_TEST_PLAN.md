@@ -174,3 +174,41 @@ P0 is complete only when:
 - unit tests pass on GitHub Actions.
 
 P1 then tests whether problem-solving traces can yield validated reusable procedures with held-out transfer. Only after these gates should the project claim it has demonstrated learning beyond storage/retrieval.
+
+
+## 7. Additional research-derived tests
+
+### T10 — Lexical and construction learning
+**Question:** Can the system learn a word sense or sentence construction from contrastive examples rather than a fixed lookup alone?
+
+Protocol:
+1. Introduce a small number of examples for a new lexical sense or construction.
+2. Ask the system to state its proposed meaning and uncertainty.
+3. Test on unseen sentences that compose the learned construction with known concepts.
+4. Include minimal pairs, paraphrases, and counterexamples.
+5. Correct one mistaken interpretation and retest both new and prior cases.
+
+Pass criteria: it maps examples to a consistent formal meaning, transfers to held-out compositions, flags unresolved ambiguity, and preserves the correction with provenance. Report lexical/construction coverage separately from reasoning accuracy.
+
+### T11 — Meta-procedure learning
+**Question:** Can the system learn when to choose a reasoning strategy, ask a question, decompose a problem, or stop?
+
+Protocol:
+1. Provide a bounded task family where different primitive strategies have different costs or success conditions.
+2. Record the system's selected strategy, evidence, cost, and outcome.
+3. Allow it to propose a meta-procedure in the restricted DSL.
+4. Test on held-out task variants and adversarial cases where the preferred strategy changes.
+5. Compare success, resource cost, and calibration against the original fixed scheduler.
+
+Pass criteria: the learned strategy improves or preserves task success while reducing cost or uncertainty on held-out cases; it must not systematically choose an inappropriate strategy under changed conditions. No modification of the trusted scheduler/runtime is allowed.
+
+### T12 — Bounded-resource graceful degradation
+**Question:** Does the system behave predictably when it runs out of reasoning budget?
+
+Cases:
+- Hard query with a very small step budget.
+- Large knowledge store with a tight time limit.
+- Multiple candidate interpretations under a small memory budget.
+- Contradictory evidence requiring more work than the allotted budget.
+
+Pass criteria: deterministic termination, no unsupported certainty, clear indication of what was not resolved, and no corruption of memory or partial updates.
