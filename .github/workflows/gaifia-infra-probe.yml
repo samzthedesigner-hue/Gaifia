@@ -1,0 +1,65 @@
+name: Gaifia infrastructure probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/gaifia-infra-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Measure runner resources
+        shell: bash
+        run: |
+          mkdir -p probe-output
+          python3 - <<'PY'
+          import json, os, platform, shutil, subprocess, time
+          from pathlib import Path
+          start = time.time()
+          def read(path):
+              try:
+                  return Path(path).read_text().strip()
+              except Exception:
+                  return None
+          meminfo = read("/proc/meminfo") or ""
+          mem = {}
+          for line in meminfo.splitlines():
+              parts = line.split()
+              if len(parts) >= 2 and parts[1].isdigit():
+                  mem[parts[0].rstrip(":")] = int(parts[1]) * 1024
+          data = {
+              "platform": platform.platform(),
+              "python": platform.python_version(),
+              "machine": platform.machine(),
+              "visible_cpu_count": os.cpu_count(),
+              "cgroup_v2_cpu_max": read("/sys/fs/cgroup/cpu.max"),
+              "cgroup_v2_memory_max": read("/sys/fs/cgroup/memory.max"),
+              "cgroup_v2_memory_current": read("/sys/fs/cgroup/memory.current"),
+              "meminfo_bytes": {
+                  "MemTotal": mem.get("MemTotal"),
+                  "MemAvailable": mem.get("MemAvailable")
+              },
+              "disk_root": shutil.disk_usage("/")._asdict(),
+              "runner_name": os.environ.get("RUNNER_NAME"),
+              "runner_os": os.environ.get("RUNNER_OS"),
+              "runner_arch": os.environ.get("RUNNER_ARCH"),
+              "github_run_id": os.environ.get("GITHUB_RUN_ID"),
+              "github_sha": os.environ.get("GITHUB_SHA"),
+              "measurement_scope": "GitHub-hosted runner infrastructure only; not a Gaifia training benchmark"
+          }
+          data["probe_elapsed_seconds"] = round(time.time() - start, 4)
+          Path("probe-output/runner-resources.json").write_text(json.dumps(data, indent=2))
+          print(json.dumps(data, indent=2))
+          PY
+      - name: Upload probe report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaifia-runner-resource-probe
+          path: probe-output/runner-resources.json
+          retention-days: 7
