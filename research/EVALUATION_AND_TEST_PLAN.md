@@ -411,3 +411,43 @@ A gate passes only with executable, recorded results. The implementation order i
 A complete task trace must preserve a single episode/provenance chain from input interpretation through goal, workspace, reasoning or inquiry, validation, response, and any durable update. Test that modules cannot silently diverge in state, that budget and permission checks apply to every operation, and that rollback invalidates dependent conclusions and caches.
 
 **Current status:** The integrated specification is documented. No G0–G6 gate has been implemented or passed. No empirical capability results exist.
+
+
+## 14. Resource-bounded training, recovery, and portability tests
+
+### T56 — Compute-provider capability probe
+**Question:** What resources does each actual execution environment provide to Gaifia jobs?  
+**Protocol:** On GitHub Actions, Render, and local target hardware, record CPU allocation/visible cores, memory limit and peak RSS, available temporary disk, wall time, CPU time where available, process termination behavior, and persistent artifact behavior. Record repository visibility, runner label, plan/usage context, and date.  
+**Pass criteria:** Results are machine-readable and reproducible; no resource figure is inferred from a provider marketing page when it can be measured at runtime. This test measures infrastructure, not intelligence.
+
+### T57 — Interrupted learning transaction recovery
+**Question:** Can a learning job be interrupted at every commit boundary without corrupting active cognitive state or duplicating effects?  
+**Protocol:** Terminate jobs before staging, during candidate generation, after immutable object upload, during DB transaction, after DB commit but before job acknowledgement, and between shards. Restart/retry with the same idempotency key.  
+**Pass criteria:** Active state equals either the prior committed version or the complete new committed version; never a partial mixture. Retries create no duplicate semantic effects. Orphaned immutable objects are detectable and safely collectable. The job resumes from the last durable committed cursor.
+
+### T58 — Incremental versus full recomputation under equal budgets
+**Question:** Does incremental learning reduce resource use without reducing competence or correctness?  
+**Protocol:** Run the same sequential episode stream through (a) full recomputation, (b) dependency-directed delta evaluation, and (c) DACS selective loading plus delta evaluation. Compare outputs, justifications, held-out transfer, regression, peak RSS, CPU time, I/O, and DB operations.  
+**Pass criteria:** Any efficiency claim is supported by repeatable measurements; semantic outputs and required validation standards are preserved. Report workloads where incremental overhead makes it slower.
+
+### T59 — Provider parity and deterministic replay
+**Question:** Does moving a bounded learning job between providers change cognitive semantics?  
+**Protocol:** Run the same versioned input, learner version, configuration, and deterministic seed locally and on supported hosted runners. Repeat with provider-specific storage adapters.  
+**Pass criteria:** Candidate sets, validation decisions, committed state, and inference results match within explicitly declared deterministic tolerances. Provider adapters may alter I/O scheduling and budgets, not meaning.
+
+### T60 — Portable state export and offline inference
+**Question:** Can a validated Gaifia cognitive state be packaged and used without its training provider?  
+**Protocol:** Export runtime version, schema metadata, cognitive records, procedure dependencies, required indexes or rebuild instructions, and integrity manifest. Import into a clean environment with network access disabled and run the same held-out inference suite.  
+**Pass criteria:** Import verifies hashes and schema compatibility; offline inference passes the declared suite; no hidden dependency on Render, GitHub Actions, D1, Neon, or R2 remains for basic local inference.
+
+### T61 — Bounded learning-shard throughput and restart overhead
+**Question:** What shard size best balances useful learning throughput, memory, job limits, and checkpoint overhead?  
+**Protocol:** Sweep shard sizes across representative episode batches. Measure useful validated updates per CPU-second, peak RSS, wall time, checkpoint bytes/time, retry waste, I/O, and held-out competence. Include deliberately interrupted runs.  
+**Pass criteria:** Select a shard policy from measured trade-offs, not intuition. Report confidence intervals/repeated runs where runtime variance is material.
+
+### T62 — Coding competence as transferable problem solving
+**Question:** Can the same cognitive architecture acquire programming competence rather than memorize source-code examples?  
+**Protocol:** Begin with small formal tasks with explicit input/output contracts. Require decomposition, procedure construction, generated code in a restricted sandbox, unit/property tests, counterexample-driven revision, and held-out task families with changed names/surface details. Compare retrieval-only, fixed-template, and learned-procedure baselines.  
+**Pass criteria:** Successful execution and held-out transfer are required; memorized snippets, unsafe execution, and untested output do not pass. This is a planned future capability test, not an implemented feature.
+
+**Status:** T56–T62 are planned. No provider probe, learning benchmark, restart test, offline package test, or coding-capability test has run yet.
