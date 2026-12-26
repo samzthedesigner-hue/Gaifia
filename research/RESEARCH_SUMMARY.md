@@ -171,3 +171,10 @@ The strongest path is not to choose one existing theory. It is to combine:
 The novel work is in the integration, the learning/validation loop, and the ability to develop new procedures safely—not in claiming that these established ideas are new.
 
 **Next action:** turn this synthesis into explicit data structures, operation contracts, scheduler rules, and falsifiable prototype tests in the architecture proposal.
+
+
+## Integrated architecture milestone — 2026-12-26
+
+The current component research has been consolidated into `research/INTEGRATED_COGNITIVE_ARCHITECTURE.md`. It specifies one shared cognitive state and scheduler; typed module contracts for language, goals, workspace, reasoning, inquiry, learning/discovery, validation, memory, and consolidation; end-to-end task/learning/failure/self-improvement cycles; restricted execution and permission boundaries; resource budgets; versioned change/rollback; and sequential G0–G6 implementation gates.
+
+This is a research/design milestone only. Gaifia has no implementation, no passing AI capability tests, and no measured performance results as of this date.
