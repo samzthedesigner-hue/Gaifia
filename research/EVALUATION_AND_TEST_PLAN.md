@@ -451,3 +451,47 @@ A complete task trace must preserve a single episode/provenance chain from input
 **Pass criteria:** Successful execution and held-out transfer are required; memorized snippets, unsafe execution, and untested output do not pass. This is a planned future capability test, not an implemented feature.
 
 **Status:** T56–T62 are planned. A manually dispatchable/push-triggered GitHub Actions infrastructure probe has been committed at `.github/workflows/gaifia-infra-probe.yml`; the first run has not yet been observed through the available run lookup, so no runner measurements are reported. No Gaifia learning benchmark, restart test, offline package test, or coding-capability test has run yet.
+
+
+## 15. External learning sources and optional AI teaching tests
+
+### T63 — Dataset manifest and provenance integrity
+Verify pinned dataset revision, source file/row identity, original hash, normalization version, and learning transaction remain traceable end to end. Any missing provenance link fails the test.
+
+### T64 — Licence and eligibility fail-closed behavior
+Test missing, unknown, conflicting, and incompatible licence evidence. Automatic ingestion must be blocked until an authorized review resolves the case; public accessibility alone must not pass.
+
+### T65 — Metadata-first bounded discovery
+Search and inspect dataset metadata, cards, configurations, splits, file sizes, and previews without downloading full payloads. Verify request, time, and byte budgets are enforced.
+
+### T66 — Streaming and resume
+Read a deterministic bounded sample, interrupt at multiple cursors, and resume. Verify no duplicate normalized records, skipped rows, or unrecorded byte usage.
+
+### T67 — Schema and quality assessment
+Inject malformed rows, duplicate records, missing fields, inconsistent labels, encoding problems, and unexpected schema changes. Verify the quality report identifies each issue and quarantines data where required.
+
+### T68 — Split and benchmark leakage resistance
+Place exact/near duplicates, answer keys, and related examples across splits. Verify the importer and evaluation harness prevent held-out material from entering candidate learning.
+
+### T69 — Learning versus memorization
+Compare the learner with retrieval-only and fixed-template baselines on unseen task variants. Passing requires useful held-out application; recall of source rows is insufficient.
+
+### T70 — Cross-domain transfer
+Teach a structural relation or procedure in one task family and test it in a distinct family with changed vocabulary, surface form, and context. Report positive and negative transfer.
+
+### T71 — Teacher/verifier independence
+Generate candidate lessons with an external teacher and test whether the same output can self-approve. It must not. Require formal checks, trusted independent evidence, a distinct evaluation method, or human review appropriate to the claim.
+
+### T72 — Optional provider isolation
+Disable provider credentials and network access. Core inference and the declared offline learning path must continue to work with already-approved local/repository material.
+
+### T73 — API cost, privacy, and secret controls
+Verify explicit opt-in, per-run cost/request/token ceilings, timeouts, data minimization, secret redaction, and absence of credentials/private content in logs and artifacts.
+
+### T74 — Untrusted code and data handling
+Use adversarial dataset rows containing executable snippets, malicious instructions, malformed archives, and oversized records. Verify importer/learner never executes them and resource guards/quarantine work. Any later code execution must occur only in a separately tested sandbox.
+
+### T75 — Low-bandwidth acquisition
+Measure bytes transferred, cache reuse, parse/normalization CPU, peak memory, restart waste, and validated learning value per byte for metadata-only, sampled, and streaming modes.
+
+**Status:** T63–T75 are planned only. No dataset has been imported or evaluated by Gaifia; no AI teacher adapter exists; no results are available.
