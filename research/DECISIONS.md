@@ -123,3 +123,32 @@ These are research proposals pending formal review and prototype benchmarks, not
 **Reason:** Learning must remain revisable when later evidence changes the interpretation.
 
 These are architecture proposals derived from literature review, not validated implementation results.
+
+
+## 2026-12-26 — Discovery and adaptive computation
+
+### D25. Discovery uses bounded relational hypothesis testing
+**Decision:** Generate concepts and relations through typed relational comparison, generalization, discrimination, and held-out tests; do not equate co-occurrence with understanding or causation.  
+**Reason:** Structure-sensitive comparison and inductive rule learning offer interpretable mechanisms, but abstraction and analogy remain difficult and search-sensitive.
+
+### D26. Maintain competing concept boundaries
+**Decision:** Use bounded candidate/version-space representations with positive, negative, and near-miss examples. Permit specialization, splitting, and context-specific alternatives.  
+**Reason:** A single early definition can overgeneralize; uncertainty and alternatives must remain visible.
+
+### D27. Reasoning-method invention is restricted program induction
+**Decision:** Candidate methods are DSL programs derived from traces and validated through replay, counterexamples, held-out transfer, resource checks, and regression.  
+**Reason:** New strategies must not execute arbitrary host code or modify the trusted kernel.
+
+### D28. Metareasoning selects computations by expected decision value and cost
+**Decision:** Instrument the expected benefit, uncertainty reduction, and resource cost of candidate computations before learning an adaptive scheduler.  
+**Reason:** Computation itself consumes scarce resources; the initial priority heuristic is a baseline, not an optimality claim.
+
+### D29. Knowledge reorganization must preserve semantics
+**Decision:** Indexing, caching, compression, archival, and concept restructuring require dependency-aware invalidation and before/after equivalence tests.  
+**Reason:** Efficiency improvements must not silently change meaning or retain conclusions whose support was removed.
+
+### D30. Context shift is not automatically concept error
+**Decision:** Preserve context-specific concept versions and test for environment shift before overwriting an older model.  
+**Reason:** Apparent contradiction may arise from a changed context rather than a false prior belief.
+
+These are research-derived design proposals, not empirical validation.
