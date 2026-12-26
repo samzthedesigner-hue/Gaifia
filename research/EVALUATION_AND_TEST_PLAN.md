@@ -374,3 +374,21 @@ Adapt a representation to a changed context and restore the original without des
 Ensure the system distinguishes supplied observations from inferred properties and never claims access to visual, auditory, or physical evidence it did not receive.
 
 **Status:** T34–T45 are planned. No implementation or empirical results exist yet.
+
+
+## 12. Autonomous question discovery tests
+
+The research proposal defines T46–T55 in `AUTONOMOUS_QUESTION_DISCOVERY.md`: gap-detection precision, discriminating question selection, relevance-aware inquiry, held-out learning-progress measurement, policy comparison, question usefulness, safe inquiry boundaries, interruption/resumption, user burden, and resistance to false discovery.
+
+**Status:** T46–T55 are planned only. No inquiry controller or test harness exists; no results are available. Do not report these as passed.
+
+### Inquiry-policy baselines
+When implemented, compare under equal resource and interaction budgets:
+- fixed-priority gap handling;
+- round-robin candidate selection;
+- random eligible question selection;
+- maximum expected information gain (where hypotheses and outcome models are explicit);
+- learning-progress-only selection;
+- the proposed relevance/discrimination/reliability/progress/cost policy.
+
+Report held-out task-family improvement, decision-changing answers, hypothesis discrimination, false inquiry rate, user-question burden, resource cost, regressions, and abstention quality. Avoid a single aggregate score until component metrics are understood.
