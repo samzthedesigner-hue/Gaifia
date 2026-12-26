@@ -42,6 +42,7 @@ This is a hypothesis, not an established result. Intelligence still has computat
 - [Discovery and adaptive computation](research/DISCOVERY_AND_ADAPTIVE_COMPUTATION.md)
 - [Operator discovery and safe self-improvement](research/OPERATOR_DISCOVERY_AND_SAFE_SELF_IMPROVEMENT.md)
 - [Representation discovery and controlled change](research/REPRESENTATION_DISCOVERY_AND_CONTROLLED_CHANGE.md)
+- [Autonomous question discovery and evidence-seeking](research/AUTONOMOUS_QUESTION_DISCOVERY.md)
 - [Evaluation and test plan](research/EVALUATION_AND_TEST_PLAN.md)
 - [Decision log](research/DECISIONS.md)
 
