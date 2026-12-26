@@ -210,3 +210,28 @@ These are architecture decisions derived from literature review. No operator inv
 **Reason:** The first system is text-only.
 
 These are research-derived architecture decisions, not implementation or capability results.
+
+
+## 2026-12-26 — Autonomous question discovery and evidence-seeking
+
+### D43. Inquiry is a bounded controller over unified cognition
+**Decision:** Generate and prioritize questions from explicit gaps, prediction failures, contradictions, task failures, representation strain, and user goals. Inquiry is not a separate agent or a novelty-seeking reward loop.  
+**Reason:** The system needs to choose what to learn next while remaining integrated with shared memory, reasoning, representation, and learning.
+
+### D44. Separate four inquiry motivations
+**Decision:** Track epistemic, instrumental, competence-development, and representational inquiry separately.  
+**Reason:** Learning what is true, learning what helps a goal, learning what procedure works, and discovering missing distinctions have different success criteria.
+
+### D45. Information gain is not sufficient value
+**Decision:** Rank eligible inquiries using relevance, hypothesis discrimination, source reliability, expected learning progress, decision impact, risk, and resource/interaction cost. Preserve component estimates and compare against simple baselines.  
+**Reason:** A high-information question can be irrelevant, unreliable, or too expensive.
+
+### D46. Initial inquiry remains internal and user-mediated
+**Decision:** Initially allow memory/test inspection, synthetic sandbox experiments, and user clarification only. External access and real-world side effects remain disabled unless explicitly authorized for a specific action.  
+**Reason:** Curiosity does not confer permissions; autonomous exploration must not become unauthorized access or action.
+
+### D47. Inquiry policies require held-out evaluation
+**Decision:** Measure learning progress on frozen task families and compare inquiry selection against fixed-priority, round-robin, random, and information-gain baselines under equal budgets.  
+**Reason:** Novelty, surprise, or training-set improvement alone does not establish useful learning.
+
+These are proposed architecture decisions derived from research review. The inquiry controller has not been implemented or tested.
