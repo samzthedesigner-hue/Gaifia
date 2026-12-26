@@ -212,3 +212,12 @@ Cases:
 - Contradictory evidence requiring more work than the allotted budget.
 
 Pass criteria: deterministic termination, no unsupported certainty, clear indication of what was not resolved, and no corruption of memory or partial updates.
+
+
+### P0 technical acceptance additions
+- Test unification for repeated variables, nested terms, type mismatches, and occurs-check cycles.
+- Test proof provenance, not only final answer correctness.
+- Test premise retraction and invalidation/recomputation of dependent conclusions.
+- Test incremental updates against clean recomputation for equivalent results.
+- Test deterministic termination statuses for budget exhaustion and invalid rules.
+- Benchmark indexed matching before considering Rete; record memory as well as speed.
