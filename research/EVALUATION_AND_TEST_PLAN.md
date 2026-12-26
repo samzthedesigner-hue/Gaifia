@@ -392,3 +392,22 @@ When implemented, compare under equal resource and interaction budgets:
 - the proposed relevance/discrimination/reliability/progress/cost policy.
 
 Report held-out task-family improvement, decision-changing answers, hypothesis discrimination, false inquiry rate, user-question burden, resource cost, regressions, and abstention quality. Avoid a single aggregate score until component metrics are understood.
+
+
+## 13. Integrated architecture gates
+
+The integrated specification in `INTEGRATED_COGNITIVE_ARCHITECTURE.md` defines sequential implementation gates G0–G6:
+- G0 trusted substrate: typed terms/IDs, serialization, provenance, budgets, restricted operation registry.
+- G1 sound P0 reasoning: unification, typed rules, proof traces, revision/retraction, incremental equivalence, budget stop, CI.
+- G2 persistent cognitive state: episodes, beliefs, versions, provenance, restart and interruption recovery.
+- G3 teach-and-apply learning: structured teaching and held-out application beyond retrieval.
+- G4 limited compositional English: declared grammar subset, minimal pairs, ambiguity and correction.
+- G5 validated procedure learning: restricted DSL, counterexample rejection, held-out transfer, protected kernel.
+- G6 representation and inquiry development: seeded gap diagnosis, discriminating questions, and held-out progress under equal budgets.
+
+A gate passes only with executable, recorded results. The implementation order is a dependency plan, not a promise that every subsystem will be completed by the architecture milestone.
+
+### Integrated end-to-end acceptance
+A complete task trace must preserve a single episode/provenance chain from input interpretation through goal, workspace, reasoning or inquiry, validation, response, and any durable update. Test that modules cannot silently diverge in state, that budget and permission checks apply to every operation, and that rollback invalidates dependent conclusions and caches.
+
+**Current status:** The integrated specification is documented. No G0–G6 gate has been implemented or passed. No empirical capability results exist.
