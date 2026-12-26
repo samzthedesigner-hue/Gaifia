@@ -322,3 +322,32 @@ These are proposed design decisions, not implementation results. See [DEMAND_ACT
 **Reason:** Programming is a demanding transferable problem-solving domain; a separate coding agent/brain would duplicate the architecture and undermine unity.
 
 These decisions are architecture proposals informed by provider documentation. No training job, AI implementation, or capability benchmark has yet run.
+
+
+## 2026-12-26 — External learning sources and optional AI assistance
+
+### D66. Use source-independent learning acquisition
+**Decision:** Dataset repositories, human teaching, optional AI-assisted lessons, and Gaifia's own experience must enter through adapters into one shared learning lifecycle.  
+**Reason:** Learning should not depend on a single provider or confuse the source of information with its validity.
+
+### D67. Hugging Face is the initial dataset discovery catalogue
+**Decision:** Build metadata-first discovery for public Hugging Face datasets, with pinned revisions and bounded previews/samples. Do not mirror or bulk-download repositories by default.  
+**Reason:** The Hub provides broad dataset discovery and streaming, while metadata-first inspection limits bandwidth, storage, and compute costs.
+
+### D68. Dataset eligibility fails closed
+**Decision:** Require provenance, revision identity, licence/terms review, content and quality checks, safety screening, split integrity, and resource fit before automatic ingestion. Unknown or incompatible licence evidence requires review and blocks automatic use.  
+**Reason:** Public availability is not equivalent to permission, correctness, safety, or suitability.
+
+### D69. Dataset ingestion is not learning
+**Decision:** Preserve source-row provenance through normalization and require held-out transfer beyond retrieval or memorization before crediting a learning result.  
+**Reason:** Import volume and training-set performance do not demonstrate acquired competence.
+
+### D70. External AI teaching is optional and non-authoritative
+**Decision:** External models may propose curricula, explanations, examples, counterexamples, and critiques only through an opt-in adapter with explicit cost and privacy limits. Generated material requires independent verification and provenance.  
+**Reason:** Gaifia must learn and operate without external AI; a generator must not self-certify its own output.
+
+### D71. Keep dataset discovery separate from model acquisition
+**Decision:** The Hugging Face integration targets dataset repositories and data files only. It must not download pretrained model weights or call model inference endpoints as part of the core learning path.  
+**Reason:** The project remains an independently developed, non-neural cognitive architecture.
+
+These are design decisions, not implementation results. See [EXTERNAL_LEARNING_SOURCES_AND_AI_ASSISTED_DEVELOPMENT.md](EXTERNAL_LEARNING_SOURCES_AND_AI_ASSISTED_DEVELOPMENT.md).
