@@ -273,3 +273,31 @@ Protocol:
 
 Pass criteria: active memory cost decreases measurably, archived evidence remains recoverable, and dependency correctness is preserved.
 
+
+
+## 9. Discovery and adaptive-computation tests
+
+### T17 — Concept induction and discrimination
+Provide structured positive examples, negative examples, and near misses. Induce a concept definition, preserve alternatives, and classify held-out cases. Fail if it memorizes examples or hides counterexamples.
+
+### T18 — Relational analogy transfer
+Present structurally analogous episodes with different surface entities. Require explicit role mapping, identify non-matching details, and test a projected inference on a held-out target. Fail if transfer relies only on shared words or superficial attributes.
+
+### T19 — Novel relation discovery
+Provide episodes where a latent relation can be hypothesized. Require evidence, scope, alternatives, and a discriminating prediction. Add a counterexample and verify revision. Association must not be promoted to causation without causal evidence.
+
+### T20 — Procedure invention
+Provide repeated successful traces and a counterexample to an overgeneralized candidate. Require a restricted DSL method that transfers to held-out inputs and is rejected when unsafe or over-budget.
+
+### T21 — Metareasoning efficiency
+Compare learned or heuristic compute selection with fixed-order and round-robin baselines under equal budgets. Measure answer quality, decision changes, compute cost, and abstention calibration. Require repeatable benefit before claiming improvement.
+
+### T22 — Semantics-preserving reorganization
+Reindex, cache, compress, split, or archive a knowledge store. Compare answers, derivations, and dependency behavior before and after. Any unexplained semantic change fails.
+
+### T23 — Context shift
+Train on one context, introduce a changed context and then restore the original. Verify context-specific adaptation without destructive overwriting or false merging.
+
+### T24 — Budgeted discovery
+Force exhaustion at different points in candidate generation, alignment, and synthesis. Verify bounded termination, resumable partial state, and explicit incomplete status rather than an unsupported negative conclusion.
+
