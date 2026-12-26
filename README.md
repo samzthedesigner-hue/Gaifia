@@ -44,6 +44,7 @@ This is a hypothesis, not an established result. Intelligence still has computat
 - [Representation discovery and controlled change](research/REPRESENTATION_DISCOVERY_AND_CONTROLLED_CHANGE.md)
 - [Autonomous question discovery and evidence-seeking](research/AUTONOMOUS_QUESTION_DISCOVERY.md)
 - [Integrated cognitive architecture specification](research/INTEGRATED_COGNITIVE_ARCHITECTURE.md)
+- [Demand-activated cognitive subsystems (lazy knowledge and competence loading)](research/DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md)
 - [Evaluation and test plan](research/EVALUATION_AND_TEST_PLAN.md)
 - [Decision log](research/DECISIONS.md)
 
