@@ -29,7 +29,7 @@ This is a hypothesis, not an established result. Intelligence still has computat
 - No TF-IDF, fuzzy matching, vector search, or RAG as the intelligence mechanism. Retrieval may support memory.
 - No equating stored facts/documents with understanding.
 - No human-level or frontier-model claims without reproducible evidence.
-- No code generation as the first capability; text understanding and response come first.
+- No separate coding brain; programming is a planned competence of the same shared cognitive architecture, introduced through staged and testable capabilities.
 
 ## Research documents
 
@@ -45,6 +45,7 @@ This is a hypothesis, not an established result. Intelligence still has computat
 - [Autonomous question discovery and evidence-seeking](research/AUTONOMOUS_QUESTION_DISCOVERY.md)
 - [Integrated cognitive architecture specification](research/INTEGRATED_COGNITIVE_ARCHITECTURE.md)
 - [Demand-activated cognitive subsystems (lazy knowledge and competence loading)](research/DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md)
+- [Resource-bounded training and portable execution](research/RESOURCE_BOUNDED_TRAINING_AND_PORTABLE_EXECUTION.md)
 - [Evaluation and test plan](research/EVALUATION_AND_TEST_PLAN.md)
 - [Decision log](research/DECISIONS.md)
 
@@ -57,7 +58,7 @@ A literally empty program cannot parse teaching commands or arbitrary English. "
 ## Milestones
 
 1. **By 2026-12-31:** Complete an evidence-based architecture, subsystem contracts, learning lifecycle, memory model, test plan, resource strategy, and implementation roadmap.
-2. **After architecture approval:** Build isolated prototypes and run reproducible CPU tests on GitHub-hosted runners.
+2. **After architecture approval:** Build isolated prototypes and run reproducible CPU tests and bounded learning jobs on GitHub-hosted runners, subject to private-repository usage limits.
 3. **Later:** Integrate prototypes into one text-based cognitive system; measure generalization, learning transfer, reliability, memory growth, latency, and resource use.
 
 ## Verified status — 2026-12-26
