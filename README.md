@@ -59,3 +59,5 @@ The first deep research phase is documented in [DEEP_RESEARCH_PHASE_1.md](resear
 **Current direction:** a protected, compact primitive kernel plus a developmental layer that can learn concepts, language constructions, procedures, and meta-procedures. A literally empty program cannot understand arbitrary teaching language; “empty” means no pretrained model or preloaded domain knowledge, not zero built-in computational operations.
 
 No implementation or empirical capability tests have been run. The current work is research and design only.
+
+- [P0 technical design](research/P0_TECHNICAL_DESIGN.md)
