@@ -37,6 +37,7 @@ This is a hypothesis to test, not an established result. Intelligence still has 
 - [Architecture proposal](research/ARCHITECTURE_PROPOSAL.md)
 - [Evaluation and test plan](research/EVALUATION_AND_TEST_PLAN.md)
 - [Decision log](research/DECISIONS.md)
+- [Deep research phase 1](research/DEEP_RESEARCH_PHASE_1.md)
 
 ## Milestones
 
