@@ -8,7 +8,7 @@
 
 Gaifia investigates whether a compact, non-neural computational architecture can progressively acquire language, concepts, knowledge, reasoning procedures, and new problem-solving capabilities on ordinary consumer hardware.
 
-Teaching and file ingestion are acquisition channels, not intelligence by themselves. Acquired information must be interpreted, structured, connected, tested, and used in new situations.
+Teaching and file ingestion are acquisition channels, not intelligence by themselves. Acquired information must be interpreted, structured, connected, tested, and used in new situations. Planned sources include curated public datasets (initially discoverable through Hugging Face), human teaching, Gaifia's own experience, and optional AI-generated teaching material. All sources use the same provenance-aware learning lifecycle; no external AI is required for core inference or learning.
 
 ## Core research hypothesis
 
@@ -24,7 +24,7 @@ This is a hypothesis, not an established result. Intelligence still has computat
 
 ## Non-goals
 
-- No pretrained model or external LLM API as core intelligence.
+- No pretrained model or external LLM API as core intelligence. Optional AI-assisted teaching may propose material only under explicit opt-in, independent verification, and cost/privacy limits.
 - No API wrapper presented as independently developed AI.
 - No TF-IDF, fuzzy matching, vector search, or RAG as the intelligence mechanism. Retrieval may support memory.
 - No equating stored facts/documents with understanding.
@@ -46,6 +46,7 @@ This is a hypothesis, not an established result. Intelligence still has computat
 - [Integrated cognitive architecture specification](research/INTEGRATED_COGNITIVE_ARCHITECTURE.md)
 - [Demand-activated cognitive subsystems (lazy knowledge and competence loading)](research/DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md)
 - [Resource-bounded training and portable execution](research/RESOURCE_BOUNDED_TRAINING_AND_PORTABLE_EXECUTION.md)
+- [External learning sources and optional AI-assisted development](research/EXTERNAL_LEARNING_SOURCES_AND_AI_ASSISTED_DEVELOPMENT.md)
 - [Evaluation and test plan](research/EVALUATION_AND_TEST_PLAN.md)
 - [Decision log](research/DECISIONS.md)
 
@@ -67,5 +68,7 @@ A literally empty program cannot parse teaching commands or arbitrary English. "
 - No AI implementation exists yet.
 - No empirical AI capability tests have been run.
 - A small GitHub Actions infrastructure probe is committed to measure the actual hosted runner; it is not an AI training test.
+- Hugging Face dataset discovery, licence/provenance gates, bounded streaming, and optional AI-assisted teaching are specified but not implemented.
+- No Hugging Face dataset has been imported; no external AI teacher has been connected.
 - Gaifia correctness and learning CI remain deferred until executable P0 code and a real test harness exist.
 - Research findings, design proposals, hypotheses, and measured results are kept distinct.
