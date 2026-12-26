@@ -260,3 +260,28 @@ These are proposed architecture decisions derived from research review. The inqu
 **Reason:** The project targets constrained hardware and has no demonstrated need for distributed execution.
 
 These decisions define the integration baseline; they remain proposals until prototype evidence supports or revises them.
+
+
+## 2026-12-26 — Demand-activated cognitive subsystems
+
+### D53. Separate sparse activation from lazy loading
+**Decision:** Gaifia should select a task-relevant subset of cognitive resources and load only those resources into active memory. Conditional activation and physical residency are separate mechanisms and must be measured separately.  
+**Reason:** Sparse computation does not automatically reduce total memory residency; lazy loading/offloading is a distinct runtime concern.
+
+### D54. Use explicit knowledge and competence partitions, not neural experts
+**Decision:** The selectable units are typed knowledge partitions, validated procedures, language constructions, inference operators, and representation resources over one shared cognitive state. Do not adopt neural MoE experts or a neural gating network.  
+**Reason:** This preserves Gaifia's non-neural, no-pretrained-model direction while borrowing demand-driven activation.
+
+### D55. Start with deterministic routing; learn routing from validated episodes later
+**Decision:** The initial activation planner uses inspectable task requirements, types, preconditions, dependencies, provenance, and measured costs. Later routing-policy changes are candidates learned from audited outcomes and must pass held-out evaluation against a frozen baseline.  
+**Reason:** There is no trained router or training pipeline today, and an opaque learned gate would be premature.
+
+### D56. Durable knowledge is not cache memory
+**Decision:** Persistent storage is authoritative; resident cache and task workspace are disposable copies with explicit version checks. Eviction never deletes durable knowledge or changes belief status.  
+**Reason:** Memory pressure must not cause accidental forgetting or semantic changes.
+
+### D57. Demand loading must preserve completeness and expose misses
+**Decision:** A retrieval/activation miss returns an explicit incomplete or unknown state and may trigger bounded expansion; it must not be silently treated as proof that knowledge is absent.  
+**Reason:** A sparse planner can fail by not selecting relevant knowledge, so routing recall must be measured independently of reasoning accuracy.
+
+These are proposed design decisions, not implementation results. See [DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md](DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md).
