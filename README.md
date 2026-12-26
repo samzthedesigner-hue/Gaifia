@@ -41,12 +41,13 @@ This is a hypothesis, not an established result. Intelligence still has computat
 - [Memory and concept development](research/MEMORY_AND_CONCEPT_DEVELOPMENT.md)
 - [Discovery and adaptive computation](research/DISCOVERY_AND_ADAPTIVE_COMPUTATION.md)
 - [Operator discovery and safe self-improvement](research/OPERATOR_DISCOVERY_AND_SAFE_SELF_IMPROVEMENT.md)
+- [Representation discovery and controlled change](research/REPRESENTATION_DISCOVERY_AND_CONTROLLED_CHANGE.md)
 - [Evaluation and test plan](research/EVALUATION_AND_TEST_PLAN.md)
 - [Decision log](research/DECISIONS.md)
 
 ## Current architecture direction
 
-A protected, compact primitive kernel works with a developmental competence layer. The system has one shared experience-to-competence lifecycle, applied to typed knowledge: declarative, lexical/constructional, procedural, and meta-procedural. Memory preserves both specific episodes and revisable abstractions. New procedures must pass validation and held-out transfer before promotion.
+A protected, compact primitive kernel works with a developmental competence layer. The system has one shared experience-to-competence lifecycle, applied to typed knowledge: declarative, lexical/constructional, procedural, and meta-procedural. Memory preserves specific episodes and revisable abstractions. The system may develop linked representational views when its current representation proves inadequate. New procedures and representations must pass validation and held-out transfer before promotion.
 
 A literally empty program cannot parse teaching commands or arbitrary English. "Empty" means no pretrained model or preloaded domain knowledge, not zero built-in computational operations.
 
