@@ -40,6 +40,7 @@ This is a hypothesis, not an established result. Intelligence still has computat
 - [Unified learning mechanism](research/UNIFIED_LEARNING_MECHANISM.md)
 - [Memory and concept development](research/MEMORY_AND_CONCEPT_DEVELOPMENT.md)
 - [Discovery and adaptive computation](research/DISCOVERY_AND_ADAPTIVE_COMPUTATION.md)
+- [Operator discovery and safe self-improvement](research/OPERATOR_DISCOVERY_AND_SAFE_SELF_IMPROVEMENT.md)
 - [Evaluation and test plan](research/EVALUATION_AND_TEST_PLAN.md)
 - [Decision log](research/DECISIONS.md)
 
