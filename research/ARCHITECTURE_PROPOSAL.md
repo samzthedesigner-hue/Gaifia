@@ -265,3 +265,8 @@ Every task has explicit limits for inference steps, search depth, candidate coun
 ### 11.6 Important boundary
 
 A literal zero-capability program cannot interpret the word “Teach” or understand a question. The initial substrate must contain a small tokenizer, interaction grammar, typed constructors, core operations, validators, and resource guards. This is compatible with no pretrained model and no preloaded domain knowledge.
+
+
+## Integration baseline — 2026-12-26
+
+The component-level proposal in this document is now consolidated in [Integrated Cognitive Architecture](INTEGRATED_COGNITIVE_ARCHITECTURE.md). That specification defines the shared cognitive state, module contracts, end-to-end cycles, permission and resource boundaries, versioned change protocol, implementation dependency order, and G0–G6 acceptance gates. Use it as the integration baseline; retain this document as the original functional architecture proposal and research rationale.
