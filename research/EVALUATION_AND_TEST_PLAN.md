@@ -450,7 +450,7 @@ A complete task trace must preserve a single episode/provenance chain from input
 **Protocol:** Begin with small formal tasks with explicit input/output contracts. Require decomposition, procedure construction, generated code in a restricted sandbox, unit/property tests, counterexample-driven revision, and held-out task families with changed names/surface details. Compare retrieval-only, fixed-template, and learned-procedure baselines.  
 **Pass criteria:** Successful execution and held-out transfer are required; memorized snippets, unsafe execution, and untested output do not pass. This is a planned future capability test, not an implemented feature.
 
-**Status:** T56–T62 are planned. A manually dispatchable/push-triggered GitHub Actions infrastructure probe has been committed at `.github/workflows/gaifia-infra-probe.yml`; the first run has not yet been observed through the available run lookup, so no runner measurements are reported. No Gaifia learning benchmark, restart test, offline package test, or coding-capability test has run yet.
+**Status:** T56 has an initial successful infrastructure-only run (GitHub Actions run [52006253808](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52006253808)); measured values and limitations are recorded in `RESOURCE_BOUNDED_TRAINING_AND_PORTABLE_EXECUTION.md`. T57–T62 remain planned. No Gaifia learning benchmark, restart test, offline package test, or coding-capability test has run.
 
 
 ## 15. External learning sources and optional AI teaching tests
