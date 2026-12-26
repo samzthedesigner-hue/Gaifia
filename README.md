@@ -66,5 +66,6 @@ A literally empty program cannot parse teaching commands or arbitrary English. "
 - Research and design documents have been committed and fetched back for verification.
 - No AI implementation exists yet.
 - No empirical AI capability tests have been run.
-- GitHub Actions tests are intentionally deferred until executable P0 code and a real test harness exist.
+- A small GitHub Actions infrastructure probe is committed to measure the actual hosted runner; it is not an AI training test.
+- Gaifia correctness and learning CI remain deferred until executable P0 code and a real test harness exist.
 - Research findings, design proposals, hypotheses, and measured results are kept distinct.
