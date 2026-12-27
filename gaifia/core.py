@@ -6,7 +6,7 @@ canonical serialization, and explicit resource budgets for later cognition.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from enum import Enum
 import hashlib
 import json
@@ -100,7 +100,7 @@ def _normal(value: Any) -> Any:
     if isinstance(value, Enum):
         return value.value
     if hasattr(value, "__dataclass_fields__"):
-        return {k: _normal(v) for k, v in value.__dict__.items()}
+        return {item.name: _normal(getattr(value, item.name)) for item in fields(value)}
     if isinstance(value, dict):
         return {str(k): _normal(value[k]) for k in sorted(value, key=str)}
     if isinstance(value, (tuple, list)):
