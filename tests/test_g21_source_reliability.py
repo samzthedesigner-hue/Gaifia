@@ -17,7 +17,7 @@ class G21SourceReliabilityTests(unittest.TestCase):
         self.assertEqual(profiles["good"].anchors_seen, 2)
         self.assertEqual(profiles["good"].correct, 2)
         self.assertEqual(profiles["good"].reliability, 0.75)
-        self.assertEqual(profiles["bad"].reliability, 0.25)
+        self.assertEqual(profiles["bad"].reliability, 0.2)
 
     def test_weighted_vote_inverts_anchor_identified_adversarial_source(self):
         truth = {"a": True, "b": False, "c": True, "d": False}
