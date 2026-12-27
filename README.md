@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G12); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G13); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -32,7 +32,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - No separate coding brain; programming is intended as a competence of the same shared cognitive architecture.
 
 ## Research documents
-- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
+- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)\n- [G14 non-relational procedural learning — proposed protocol](research/G14_NONRELATIONAL_PROCEDURE_LEARNING.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
