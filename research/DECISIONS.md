@@ -477,3 +477,20 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 ### D96. State the benchmark's hypothesis-space limitation
 **Decision:** G5 results are valid only for synthetic two-link relational compositions until evaluated on task families outside that grammar.
 **Reason:** The current learner is designed around this hypothesis space; success cannot establish arbitrary concept discovery or general intelligence.
+
+
+## 2026-12-27 — G6 bounded variable-length chain induction
+
+### D97. Extend relational induction with a configurable chain grammar
+**Decision:** Add a separate G6 learner that enumerates typed binary relation chains with configurable body-length bounds and both argument orientations, while preserving G3's fixed two-link API.
+**Reason:** The next falsifiable expansion is to test whether the learner can fit a three-link target that G3 cannot, without hard-coding a domain-specific pattern.
+
+### D98. Prefer the least complex exact candidate
+**Decision:** Rank exact-fitting candidates by body length after coverage errors; a shorter exact chain must outrank a longer exact chain.
+**Reason:** Search should avoid unnecessary complexity when a simpler candidate explains all labelled evidence. This is a ranking preference, not a truth guarantee.
+
+### D99. Keep the grammar boundary explicit
+**Decision:** G6 supports linear chains of typed binary relations only. Branching rules, recursion, negation, arithmetic, general DSL synthesis, and automatic promotion remain out of scope.
+**Reason:** Passing a three-link synthetic benchmark establishes expansion within this grammar, not unrestricted concept or program discovery.
+
+**Verified evidence:** GitHub Actions run 26 (52115214978), commit `6d842dcd10f65010d90f56ad764eacea2393601d`, passed all 42 repository tests, including four G6 tests.
