@@ -65,7 +65,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G11 observation-first motif discovery](research/G11_OBSERVATION_FIRST_MOTIF_DISCOVERY.md)
 - [G12 contrastive abstraction evaluation](research/G12_CONTRASTIVE_ABSTRACTION_EVALUATION.md)
 - [G14 non-relational arithmetic procedure learning](research/G14_NONRELATIONAL_PROCEDURE_LEARNING.md)
-- [G15 persistent cognitive state](research/G15_PERSISTENT_COGNITIVE_STATE.md)\n- [G16 persistent procedural memory](research/G16_PERSISTENT_PROCEDURAL_MEMORY.md)\n- [G17 shared procedure lifecycle — proposed protocol](research/G17_SHARED_PROCEDURE_LIFECYCLE.md)
+- [G15 persistent cognitive state](research/G15_PERSISTENT_COGNITIVE_STATE.md)\n- [G16 persistent procedural memory](research/G16_PERSISTENT_PROCEDURAL_MEMORY.md)\n- [G17 shared procedure lifecycle (implemented; 97-test CI pass) — proposed protocol](research/G17_SHARED_PROCEDURE_LIFECYCLE.md)
 
 ## Implemented gates
 
