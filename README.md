@@ -93,6 +93,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 
 | G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; included in passing G0–G15 regression |
 | G16 | Validated arithmetic procedures promoted into persistent memory and safely executed after restart | Six G16 tests; passed in 93-test G0–G16 regression |
+| G17 | Shared persistent promotion/execution lifecycle for arithmetic and relational procedures | 97-test full regression passed |
+| G18 | Missing-aware inquiry with independent post-inquiry audit; failed audit blocks selection | 102-test full regression passed |
+| G19 | Paired seeded multi-world disagreement-vs-random inquiry benchmark with disjoint audit sets | 106-test full regression passed; 30-world benchmark recorded below |
 
 **Latest verified full regression:** GitHub Actions run [52145075925](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52145075925) passed **106 tests, 0 failures** (3.085 seconds) and completed the 30-world G19 benchmark. Disagreement selected an audit-passing candidate in 30/30 worlds at 2.40 mean queries; random did so in 30/30 at 3.53 mean queries. These are descriptive results from one clean synthetic generator, not evidence of broad intelligence.
 
