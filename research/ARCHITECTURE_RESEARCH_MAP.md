@@ -2,7 +2,7 @@
 
 **Purpose:** Keep architecture decisions tied to reproducible evidence. This map separates demonstrated mechanisms from hypotheses and open research; it is not a claim that Gaifia is already generally intelligent.
 
-**Current verified baseline:** G0–G14 regression suite passes in GitHub Actions run 52141065522: 81 tests, 2.626 seconds. G15 persistence implementation is under test; it is not yet part of the verified baseline.
+**Current verified baseline:** G0–G15 regression suite passes in GitHub Actions run 52141379972: 87 tests, 1.401 seconds. This includes six G15 persistence tests; see the G15 report.
 
 ## 1. Evidence ledger
 
@@ -16,7 +16,7 @@
 | Observation-first discovery | G11 | Frequent typed two-edge motifs can be proposed directly from observations without target rules | Frequency is not meaning or utility |
 | Contrastive evaluation and revision | G12 | Positive/negative labels can reject frequent distractors and counterexamples can make proposals ineligible | Labels are supplied externally; same-observation evaluation; not autonomous inquiry |
 | Active evidence selection | G13 | Hypothesis-disagreement selects labels that distinguish a supplied finite hypothesis set; 2 queries versus 5 average random queries in one controlled toy problem | One synthetic problem; supplied hypotheses; noiseless oracle; not connected to an external evidence source |
-| Non-relational procedural learning | G14 | Bounded arithmetic expressions learned from examples; ambiguity and counterexample handling; held-out transfer on four arithmetic function families | Tiny supplied grammar, noiseless synthetic data, no autonomous example selection or persistent promotion |
+| Non-relational procedural learning | G14 | Bounded arithmetic expressions learned from examples; ambiguity and counterexample handling; held-out transfer on four arithmetic function families | Tiny supplied grammar, noiseless synthetic data, no autonomous example selection or persistent promotion |\n| Persistent cognitive state | G15 | File-backed snapshots survive restart; integrity digest, dependency-aware reload, staged atomic replacement and explicit snapshot rollback | Single-process local file prototype; no multi-process locking, authenticated integrity, automatic dependency invalidation or memory consolidation |
 
 ## 2. Proposed architecture (not yet validated as an integrated system)
 
@@ -64,7 +64,7 @@ These are hypotheses, not established findings. Compare alternatives empirically
 
 ## 5. Training and test policy
 
-Gaifia currently has **algorithmic learning-mechanism tests**, not neural-weight training. G3–G14 test induction, abstraction, generalization, contrastive evaluation, active inquiry and bounded arithmetic procedure learning. They do not train a neural model or prove general intelligence.
+Gaifia currently has **algorithmic learning-mechanism tests**, not neural-weight training. G3–G15 test induction, abstraction, generalization, contrastive evaluation, active inquiry, bounded arithmetic procedure learning and persistence. They do not train a neural model or prove general intelligence.
 
 For every new learning mechanism:
 1. Define train/validation/test separation and prevent leakage.
@@ -98,7 +98,7 @@ Passing these criteria would justify selecting and freezing an initial architect
 Next:
 1. **Broaden active-inquiry evaluation:** use multiple generated worlds, noisy labels, missing observations, candidate misspecification and distribution shifts; retain an untouched final test set.
 2. **G14 arithmetic benchmark:** initial cross-family transfer tests now pass for addition, subtraction, multiplication and square-plus. Broaden this with repeated generated targets, noise, input-distribution shifts and stronger baselines.
-3. **G15 persistence prototype:** test atomic file-backed snapshots, integrity validation, restart recovery and rollback. Then add dependency-aware revision and episodic/semantic/procedural consolidation.
+3. **G15 persistence prototype:** verified atomic file-backed snapshots, integrity validation, restart recovery and explicit rollback. Next add dependency-aware invalidation, episodic/semantic/procedural organization and consolidation.
 4. **Language bridge:** teach a small compositional vocabulary and constructions and test unseen combinations.
 5. **Integrated learning loop:** connect inquiry, reasoning, learning, memory and verification through one controller only after their interfaces are stable.
 
