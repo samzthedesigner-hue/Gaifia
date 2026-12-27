@@ -213,3 +213,5 @@ __all__ = [
     "GaifiaError", "Provenance", "RecordStatus", "ResourceBudget",
     "Term", "TermKind", "canonical_json", "stable_digest",
 ]
+
+# G2 implementation continues in gaifia/incremental.py.
