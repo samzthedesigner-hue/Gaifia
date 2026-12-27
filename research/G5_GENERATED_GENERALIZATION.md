@@ -1,6 +1,6 @@
 # G5 — Generated Generalization and Baseline Evaluation
 
-**Status:** Experiment harness committed; CI verification pending.
+**Status:** G5 synthetic generalization experiment passed; GitHub Actions run 24 verified all 38 repository tests on 2026-12-27.
 
 ## Research question
 
@@ -52,3 +52,28 @@ Run the complete repository suite with:
 `python -m unittest discover -s tests -v`
 
 The G5 tests are in `tests/test_g5_generalization.py`. CI must pass against the commit containing this test before results are marked verified.
+
+
+## Verified results — 2026-12-27
+
+GitHub Actions run 24 (52114739609), commit `f4c5f257db5c358f31b7f791f43334841a3573d5`, completed successfully. The full suite reported 38 tests and `OK`.
+
+Across 12 deterministic trials (three task families × four seeds):
+
+| Measure | Result |
+|---|---:|
+| Independent generated trials | 12 |
+| Training/validation/test entity overlap | 0 |
+| Induced candidate held-out precision | 1.00 in all trials |
+| Induced candidate held-out recall | 1.00 in all trials |
+| Induced candidate held-out F1 | 1.00 in all trials |
+| Exact-example memorizer held-out recall | 0.00 in all trials |
+| Hand-authored oracle held-out F1 | 1.00 in all trials |
+
+The test harness also verifies explicit search ceilings of 100,000 candidate operations and 2,000,000 inference steps for the measured workload. It asserts completion within those limits; this is not a hardware performance benchmark and does not report peak memory or wall-time distributions.
+
+## Interpretation
+
+This is positive evidence that the generic candidate generator can recover a two-link relation composition from labelled examples and apply it to disjoint entity sets across three predicate/type families. It defeats exact pair memorization on this generated benchmark.
+
+It does **not** show that Gaifia independently invented the concept of composition, discovered arbitrary rules, learned language, or generalized outside the grammar deliberately built into G3. The task generator and learner share the two-link composition hypothesis class. The oracle baseline is an upper bound, not an independent learning competitor. Broader and out-of-grammar evaluation remains mandatory.
