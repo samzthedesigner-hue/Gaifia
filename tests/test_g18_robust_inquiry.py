@@ -35,7 +35,7 @@ class G18RobustInquiryTests(unittest.TestCase):
             self.hypotheses, self.pool, self.responses,
             audit_labels=audit, query_budget=4, min_audit_accuracy=1.0
         )
-        self.assertEqual(result.selected_hypothesis, "target")
+        self.assertIsNone(result.selected_hypothesis)
         self.assertEqual(result.audit_accuracy, 0.0)
         self.assertFalse(result.adequate)
 
