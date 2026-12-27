@@ -87,6 +87,7 @@ def promote_arithmetic_procedure(
     if store.get(record_id) is not None:
         raise GaifiaError(f"record already exists: {record_id}")
 
+    budget = budget or ResourceBudget(max_candidates=10_000, max_steps=1_000_000)
     result = induce_arithmetic_procedures(
         training, max_operators=max_operators, constants=constants,
         max_abs_value=max_abs_value, budget=budget,
