@@ -544,4 +544,4 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Decision:** G9 is described as common-subexpression factoring across learned chain rules, not arbitrary concept invention. Raw-observation concept discovery, non-prefix subgraph invention, semantic naming, and revision remain future work.
 **Reason:** The source rules already expose the repeated structure; the demonstrated novelty is the reusable abstraction and its cross-procedure application.
 
-**Initial G9 tests:** T131–T135; CI verification pending.
+**Initial G9 tests:** T131–T135. Verified: GitHub Actions run 52124677384 passed all 55 repository tests across G0–G9 (test step: 0.782 seconds).
