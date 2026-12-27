@@ -65,7 +65,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G3 | Bounded two-link binary relational rule induction from positive/negative examples | Included in passing CI |
 | G4 | In-memory multi-episode evidence accumulation and counterexample-driven candidate invalidation | Included in passing CI |
 
-**Latest verified run:** GitHub Actions run 17 (52112328894), commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9ac; 34 unit tests ran and passed. These are deterministic prototype tests, not evidence of broad intelligence.
+**Latest verified run:** GitHub Actions run 20 (52112557178); 35 unit tests ran and passed, including incomplete-search safety for multi-episode revision. These are deterministic prototype tests, not evidence of broad intelligence.
 
 ## G3 experiment boundary
 
