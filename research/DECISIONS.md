@@ -462,3 +462,18 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 ### D93. Incomplete induction cannot revoke prior competence
 **Decision:** If candidate enumeration or evaluation exhausts its budget, return an uncommitted incomplete event and preserve the previous accepted candidate state.
 **Reason:** Absence from a partial search is not evidence that a previously supported candidate has been disproved.
+
+
+## 2026-12-27 — G5 generated generalization benchmark
+
+### D94. Separate training, validation and final test entities
+**Decision:** G5 uses independently generated train, validation and test graphs with disjoint entity identifiers. Candidate induction receives training only; the selected rule is frozen before validation and test.
+**Reason:** New entity identifiers and graph combinations provide a direct check against exact-example memorization and reduce test leakage.
+
+### D95. Compare learned candidates with explicit baselines
+**Decision:** Report exact-example memorization and a hand-authored oracle rule alongside the induced candidate.
+**Reason:** A learner should outperform a recall-only baseline while remaining consistent with a known upper-bound implementation. The oracle is not presented as a learning competitor.
+
+### D96. State the benchmark's hypothesis-space limitation
+**Decision:** G5 results are valid only for synthetic two-link relational compositions until evaluated on task families outside that grammar.
+**Reason:** The current learner is designed around this hypothesis space; success cannot establish arbitrary concept discovery or general intelligence.
