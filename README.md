@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G9); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G10); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -58,7 +58,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
 - [G7 branching relational induction](research/G7_BRANCHING_RELATIONAL_INDUCTION.md)
 - [G8 evidence-driven representation selection](research/G8_REPRESENTATION_SELECTION.md)
-- [G9 reusable intermediate relation invention](research/G9_REUSABLE_INTERMEDIATE_RELATION_INVENTION.md)
+- [G9 reusable intermediate relation invention](research/G9_REUSABLE_INTERMEDIATE_RELATION_INVENTION.md)\n- [G10 abstraction efficiency](research/G10_ABSTRACTION_EFFICIENCY.md)
 
 ## Implemented gates
 
@@ -73,11 +73,11 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 | G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
 | G8 | Evidence-driven selection between chain and connected-graph representation families | Four G8 tests passed; 50-test G0–G8 regression passed |
-| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |
+| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |\n| G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests added; CI verification pending |
 
-**Latest verified run:** GitHub Actions run 52124677384 passed all 55 tests across G0–G9 (test step: 0.782 seconds). G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified run:** G0–G9 baseline: GitHub Actions run 52124677384 passed all 55 tests (test step: 0.782 seconds). G10 is awaiting its first CI run. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
-## G9 experiment boundary
+## G10 experiment boundary\n\nG10 measures whether G9 factoring reduces deterministic join attempts while preserving the original predicate vocabulary's exact closure. The benchmark varies the number of procedures reusing the same prefix. It reports operation counts, not hardware speed, memory, energy, or universal abstraction benefit. See the G10 report.\n\n## G9 experiment boundary
 
 G9 searches for a common ordered proper prefix across multiple learned chain rules for distinct targets. It defines one typed intermediate predicate from that prefix and rewrites each procedure to reuse it. This is bounded relational common-subexpression factoring, not unrestricted concept invention. See the G9 report for its test protocol and limitations.
 
