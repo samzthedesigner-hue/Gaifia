@@ -102,10 +102,10 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G19 | Paired seeded multi-world disagreement-vs-random inquiry benchmark with disjoint audit sets | 106-test full regression passed; 30-world benchmark recorded below |
 | G20 | Inquiry under noise, missingness, contradictions, distribution shift and misspecified candidate sets | 113-test full regression and paired adverse-evidence benchmark passed |
 | G21 | Anchor-calibrated source reliability, weighted aggregation and calibration diagnostics | 118-test full regression and three-condition benchmark passed |
-| G22 | Time-window reliability drift and pairwise shared-error diagnostics | 123-test full regression and G19–G22 benchmarks passed |
-| G23 | Post-calibration deception, sparse anchors, anchor-detected groups, abstention and known-group oracle comparison | Pending CI verification |
+| G22 | Time-window reliability drift and pairwise shared-error diagnostics | 123-test full regression and G19–G23 benchmarks passed |
+| G23 | Post-calibration deception, sparse anchors, anchor-detected groups, abstention and known-group oracle comparison | 129-test G0–G23 regression passed; G23 deception benchmark passed (run 115 had 128 tests before final assertion was added) |
 
-**Latest verified full regression:** GitHub Actions run [52148992436](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52148992436) passed **123 tests, 0 failures** and executed G19, G20, G21 and G22 benchmarks. G22 detected the deliberately degrading source and the deliberately correlated source pair in its synthetic diagnostic. See the G22 report for exact measurements and limits.
+**Latest verified full regression before the final G23 assertion:** GitHub Actions run [52151194706](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52151194706) passed **128 tests, 0 failures** and executed G19–G23 benchmarks. A follow-up run is triggered for the additional G23 regression assertion and final documentation/workflow updates.
 
 ## G18 experiment boundary
 
