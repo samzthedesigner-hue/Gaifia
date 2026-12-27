@@ -32,7 +32,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - No separate coding brain; programming is intended as a competence of the same shared cognitive architecture.
 
 ## Research documents
-- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)\n- [G14 non-relational procedural learning — proposed protocol](research/G14_NONRELATIONAL_PROCEDURE_LEARNING.md)
+- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -83,7 +83,8 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests passed in the 59-test G0–G10 regression |
 | G11 | Discover recurring typed two-edge relational motifs directly from observations | Four G11 tests passed in the 63-test G0–G12 regression |
 | G12 | Contrastive scoring of motif proposals against supplied positive/negative labels; counterexample-based eligibility revision | Five G12 tests; included in passing full regression |
-| G13 | Cost-bounded active inquiry by hypothesis disagreement, compared with seeded random selection | Six G13 tests; included in passing G0–G14 regression |\n| G14 | Bounded arithmetic-expression induction, ambiguity detection, counterexample revision, and held-out transfer across four function families | Seven G14 tests; 81-test G0–G14 regression passed |
+| G13 | Cost-bounded active inquiry by hypothesis disagreement, compared with seeded random selection | Six G13 tests; included in passing G0–G14 regression |
+| G14 | Bounded arithmetic-expression induction, ambiguity detection, counterexample revision, and held-out transfer across four function families | Seven G14 tests; 81-test G0–G14 regression passed |
 
 **Latest verified run:** G0–G14 GitHub Actions run 52141065522 passed all 81 tests (test step: 2.626 seconds), including seven G14 arithmetic-learning tests. The G0–G13 baseline also passed 74 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
