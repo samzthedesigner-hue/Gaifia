@@ -1,6 +1,6 @@
 # G3 — Bounded Relational Rule Induction
 
-**Status:** Initial bounded prototype committed; GitHub Actions run 13 passed all 30 repository tests on 2026-12-27.  
+**Status:** Initial bounded prototype committed; GitHub Actions run 17 passed all 34 repository tests on 2026-12-27.  
 **Date:** 2026-12-27
 
 ## Objective
@@ -57,3 +57,6 @@ A successful synthetic test would establish only narrow relational rule inductio
 ## CI evidence
 
 GitHub Actions run 52111879553 checked out commit 3ac8a72995827790b14cdaa319e61546290314ad. The complete suite reported 30 tests run and OK, including all six G3 tests. The held-out application test uses new entity names and no target labels for the new pair. This is a narrow synthetic transfer test, not an independent benchmark or broad learning claim.
+
+
+The subsequent multi-episode revision tests are recorded in the G4 note. Run 17 checked out commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9ac and reported 34 tests, OK.
