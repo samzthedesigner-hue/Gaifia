@@ -510,4 +510,4 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Decision:** The initial G7 benchmark uses two synthetic typed task families with triangular three-relation conditions and separate entity identifiers for training and held-out application.
 **Reason:** The test asks whether a candidate graph pattern transfers beyond memorized entity pairs. Synthetic success does not establish broad concept discovery.
 
-**Verification status:** The G7 implementation and tests have been committed. Full CI verification is pending; do not treat the preceding G0–G6 run as evidence that G7 tests passed.
+**Verified evidence:** GitHub Actions run 33 (52123269224), commit `9e3ca1e2759712c972995681437bae61873e25c3`, passed all 46 tests, including all four G7 tests. The first G7 run exposed benchmark shortcuts; the corrected dataset added direct-only and chain-only decoys before the passing run.
