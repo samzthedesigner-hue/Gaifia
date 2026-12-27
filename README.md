@@ -72,3 +72,18 @@ A literally empty program cannot parse teaching commands or arbitrary English. "
 - No Hugging Face dataset has been imported; no external AI teacher has been connected.
 - Gaifia correctness and learning CI remain deferred until executable P0 code and a real test harness exist.
 - Research findings, design proposals, hypotheses, and measured results are kept distinct.
+
+- [First executable learning engine and experiment specification](research/FIRST_EXECUTABLE_LEARNING_ENGINE.md)
+
+## Next executable phase — 2026-12-27
+
+The next work is implementation and falsification, not additional infrastructure selection:
+1. Build G0 typed terms, provenance, budgets, deterministic serialization and a test harness.
+2. Build G1 positive-rule reasoning and proof traces.
+3. Compare incremental insertion/retraction with full recomputation.
+4. Prototype bounded generate-test-constrain rule induction and measure held-out transfer.
+5. Add mock-tool learning only after the protected execution boundary exists.
+
+The first curriculum uses controlled synthetic relational tasks. Hugging Face streaming and broader public datasets remain planned acquisition channels, not a substitute for a working learner.
+
+**Current status:** the new learning-engine document, decisions D72–D78 and tests T76–T85 are research specifications only. No Gaifia source code, dataset ingestion, inference benchmark or learning run has been completed.
