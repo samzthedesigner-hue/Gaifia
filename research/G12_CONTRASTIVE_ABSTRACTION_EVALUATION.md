@@ -1,6 +1,6 @@
 # G12 — Contrastive evaluation of relational abstractions
 
-**Status:** Implementation committed; CI verification pending.
+**Status:** Implemented and verified in GitHub Actions run 52127132010 (commit `2ff6725dec086f8d709464ae5b19c1425323c1bf`); all 68 repository tests passed, including five G12 tests. The regression test step completed in 2.024 seconds.
 
 ## Research question
 
