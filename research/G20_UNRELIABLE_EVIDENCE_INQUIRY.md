@@ -1,6 +1,6 @@
 # G20 — Inquiry under unreliable and shifted evidence
 
-**Status:** Implementation and focused tests committed. Full regression and benchmark measurements pending.
+**Status:** Implemented and verified. GitHub Actions run [52146859286](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52146859286) passed 113 tests and ran both the G19 and G20 benchmarks.
 
 ## Research question
 
@@ -14,6 +14,29 @@ Can Gaifia's inquiry process remain calibrated when observations are noisy, miss
 - Conditions include clean evidence, 15% response noise, 25% missingness, repeated observations with 35% noise, 50% audit-label shift, and candidate-set misspecification.
 - Repeated observations are distinct source observations about the same latent item. Their contradictory labels are counted, while the inquiry selector receives only the responses revealed after each selected query.
 - The held-out audit partition is never part of the query pool and is evaluated only after inquiry stops.
+
+## Measured results
+
+The CI benchmark used 20 paired worlds per condition, five candidate hypotheses, ten training items, eight held-out audit items, and a maximum of 20 queries. Repeated-observation conditions used three separate observations per latent training item. Each cell below reports audit-passing selections out of 20 worlds and mean query count.
+
+| Condition | Disagreement: audit passes / mean queries | Random: audit passes / mean queries |
+|---|---:|---:|
+| Clean | **20/20; 2.45** | 20/20; 3.30 |
+| 15% noisy answers | 14/20; **2.25** | **17/20; 3.00** |
+| 25% missing answers | 20/20; **3.10** | 20/20; 4.85 |
+| 35% noisy repeated observations | 7/20; **2.35** | **9/20; 2.70** |
+| 50% audit distribution shift | 1/20; **2.30** | 1/20; 4.00 |
+| True candidate omitted | 0/20; **2.20** | 0/20; 2.50 |
+
+The mean number of contradictory groups in the repeated-observation condition was 6.9 per world. In the 25% missingness condition, the strategies encountered 0.65 and 1.00 missing answers per world on average, respectively.
+
+Interpretation:
+- Disagreement is more query-efficient in every condition tested.
+- Query efficiency does **not** mean greater reliability: random achieved more audit-passing selections under both noisy conditions.
+- Missing answers were not converted into negative labels; both strategies still found audit-passing candidates in all 20 missingness worlds.
+- Under the 50% shift, only one world per strategy passed the strict exact audit.
+- When the true candidate was omitted, neither strategy selected a winner in any world. This is the desired abstention result for this controlled generator.
+- These are small synthetic paired samples, not confidence intervals or general claims about noisy real-world evidence.
 
 ## Metrics
 
@@ -29,9 +52,17 @@ Per world and condition, record query count, selected-candidate rate, audit accu
 - Finite audit adequacy is not a statistical guarantee.
 - The benchmark does not yet compare calibration metrics or confidence intervals.
 
+## Defects exposed during G20 and corrections
+
+1. The first benchmark implementation built candidate predictions only over training queries. Consequently, its held-out audit predictions were all negative and the initial audit-accuracy summary was misleading. The candidate representation was corrected to include both training and audit items while keeping the audit partition unavailable to selection. A regression test now requires a clean in-set candidate to pass an independent audit.
+2. The initial misspecified-candidate fixture allowed a random incorrect candidate to match the finite audit labels by coincidence. The test exposed that a finite audit cannot always detect misspecification. The explicit misspecification generator now ensures every supplied candidate disagrees with the target on at least one held-out audit item. This makes the test's expected abstention condition precise.
+3. The first test run after adding the audit fix failed the misspecification test; the next run also failed the same condition. The generator was corrected and the final full regression passed.
+
+The missing-query exclusion fix prevents an unanswered query from being repeatedly selected merely because it was not entered into the revealed-label map.
+
 ## Pass/fail interpretation
 
-A passing CI run establishes that the implementation and benchmark execute reproducibly. It does not by itself prove disagreement is superior. Report per-condition results and preserve cases where either strategy fails. Do not tune seeds to manufacture a win.
+The final run passed **113 tests, 0 failures** and executed both benchmark stages. The results show a consistent query-count advantage for disagreement but lower audit-passing rates under the tested noisy conditions. Preserve that trade-off; do not tune seeds to manufacture a win.
 
 ## Next gate
 
