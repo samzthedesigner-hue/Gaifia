@@ -79,5 +79,67 @@ class G3InductionTests(unittest.TestCase):
             induce_two_link_rules("grandparent", facts, [], negatives)
 
 
+    def test_later_counterexample_invalidates_previously_acceptable_rule(self):
+        from gaifia.induction import InductionSession
+        session = InductionSession("grandparent")
+        first = session.add_episode(
+            [a("parent", "alice", "ben"), a("parent", "ben", "cara")],
+            [a("grandparent", "alice", "cara")],
+            [],
+        )
+        self.assertTrue(first.newly_acceptable_rule_ids)
+        second = session.add_episode(
+            [a("parent", "cara", "alice")],
+            [],
+            [a("grandparent", "alice", "alice")],
+        )
+        self.assertEqual(second.episode_number, 2)
+        self.assertTrue(second.invalidated_rule_ids)
+        self.assertFalse(any(item.acceptable for item in second.result.candidates))
+        self.assertEqual(session.episode_count, 2)
+
+    def test_session_rejects_contradictory_labels_across_episodes(self):
+        from gaifia.induction import InductionSession
+        session = InductionSession("grandparent")
+        session.add_episode(
+            [a("parent", "alice", "ben"), a("parent", "ben", "cara")],
+            [a("grandparent", "alice", "cara")], [],
+        )
+        with self.assertRaises(ValueError):
+            session.add_episode(
+                [], [], [a("grandparent", "alice", "cara")]
+            )
+
+    def test_session_preserves_prior_examples_when_new_episode_arrives(self):
+        from gaifia.induction import InductionSession
+        session = InductionSession("grandparent")
+        session.add_episode(
+            [a("parent", "alice", "ben"), a("parent", "ben", "cara")],
+            [a("grandparent", "alice", "cara")], [],
+        )
+        event = session.add_episode(
+            [a("parent", "erin", "faye"), a("parent", "faye", "gina")],
+            [a("grandparent", "erin", "gina")], [],
+        )
+        self.assertTrue(event.result.complete)
+        self.assertTrue(any(item.acceptable for item in event.result.candidates))
+        self.assertEqual(session.episode_count, 2)
+
+    def test_session_does_not_commit_invalid_episode(self):
+        from gaifia.induction import InductionSession
+        session = InductionSession("grandparent")
+        session.add_episode(
+            [a("parent", "alice", "ben"), a("parent", "ben", "cara")],
+            [a("grandparent", "alice", "cara")], [],
+        )
+        with self.assertRaises(ValueError):
+            session.add_episode(
+                [a("parent", "cara", "alice")],
+                [a("grandparent", "alice", "alice")],
+                [a("grandparent", "alice", "alice")],
+            )
+        self.assertEqual(session.episode_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
