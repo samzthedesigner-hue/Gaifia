@@ -540,3 +540,20 @@ Measure bytes transferred, cache reuse, parse/normalization CPU, peak memory, re
 **Pass:** correct tool/argument selection on held-out schemas; failures are handled; no live side effect occurs; denied actions remain denied regardless of learned policy.
 
 All tests are planned. None has been executed because Gaifia has no implementation or test harness yet.
+
+
+## G0 executable substrate tests — 2026-12-27
+
+The first executable suite is `tests/test_g0_substrate.py` and is run by `.github/workflows/gaifia-g0-tests.yml`.
+
+- T86: typed terms and atoms preserve declared types and variable kinds.
+- T87: malformed variable names are rejected.
+- T88: provenance requires source identity and source kind.
+- T89: dependent records cannot be inserted before their dependencies.
+- T90: duplicate record identifiers are rejected.
+- T91: status changes create a new record version.
+- T92: canonical serialization and stable digest are independent of mapping insertion order.
+- T93: resource budgets stop work at declared step/candidate limits.
+- T94: store snapshots are deterministic.
+
+These are substrate tests only. They do not test inference, generalization, rule induction, held-out transfer, incremental maintenance, durable recovery or AI capability. Record the CI result separately after the workflow completes.
