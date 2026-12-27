@@ -120,3 +120,8 @@ The G13 comparison should not assume that disagreement automatically equals info
 
 - G17 shared procedure lifecycle: **implemented and CI-verified**. Arithmetic and relational adapters use the same persistent promotion/execution contract while retaining separate semantics. Run 52144093794: 97 tests passed.
 - Next: G18 robust active inquiry under noisy, missing and shifted evidence, with random and uncertainty baselines. Do not interpret G17 as cross-domain concept transfer.
+
+
+### G18 — next experiment
+
+See [G18 robust active inquiry protocol](G18_ROBUST_ACTIVE_INQUIRY.md). Evaluate disagreement-guided inquiry across multiple generated worlds, noisy/missing answers, distribution shift and misspecified hypothesis sets; compare random, uncertainty and information-gain baselines. G18 is drafted only, not implemented or tested.
