@@ -155,6 +155,7 @@ class RevisionEvent:
     invalidated_rule_ids: tuple[str, ...]
     newly_acceptable_rule_ids: tuple[str, ...]
     result: InductionResult
+    committed: bool = True
 
 
 class InductionSession:
@@ -220,6 +221,12 @@ class InductionSession:
             self.target_predicate, combined_facts, combined_positive,
             self._negatives | new_negatives, budget,
         )
+        if not result.complete:
+            # A partial search cannot invalidate a previously accepted rule.
+            # Return the incomplete attempt without committing its evidence.
+            return RevisionEvent(
+                len(self._events) + 1, previous, previous, (), (), result, False
+            )
         current = {item.rule.rule_id for item in result.candidates if item.acceptable}
         previous_set = set(previous)
         event = RevisionEvent(
