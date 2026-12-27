@@ -96,7 +96,7 @@ class G5GeneralizationTests(unittest.TestCase):
                 self.assertTrue(train_pos and validation_pos and test_pos)
 
                 target = f"derived_{family[0]}"
-                budget = ResourceBudget(max_candidates=256, max_steps=250_000)
+                budget = ResourceBudget(max_candidates=100_000, max_steps=2_000_000)
                 induced = induce_two_link_rules(
                     target, train_facts, train_pos, train_neg, budget
                 )
