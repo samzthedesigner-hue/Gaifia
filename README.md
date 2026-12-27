@@ -73,9 +73,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 | G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
 | G8 | Evidence-driven selection between chain and connected-graph representation families | Four G8 tests passed; 50-test G0–G8 regression passed |
-| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five initial tests; CI verification pending |
+| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |
 
-**Latest verified G0–G8 run:** GitHub Actions run 52123860697 passed all 50 tests (test step: 0.558 seconds). G9 has since been added; its regression verification is pending. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified run:** GitHub Actions run 52124677384 passed all 55 tests across G0–G9 (test step: 0.782 seconds). G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
 ## G9 experiment boundary
 
