@@ -65,6 +65,12 @@ class G0SubstrateTests(unittest.TestCase):
         with self.assertRaises(BudgetExceeded):
             budget.consume_candidate()
 
+    def test_record_serializes_with_slots_and_enums(self):
+        record = CognitiveRecord("r1", "fact", {"n": 1}, self.source)
+        encoded = canonical_json(record)
+        self.assertIn('"status":"active"', encoded)
+        self.assertIn('"record_id":"r1"', encoded)
+
     def test_snapshot_is_deterministic(self):
         store = CognitiveStore()
         store.add(CognitiveRecord("b", "fact", {"n": 2}, self.source))
