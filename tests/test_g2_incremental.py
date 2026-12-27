@@ -67,6 +67,20 @@ class G2IncrementalTests(unittest.TestCase):
         result = infer_semi_naive(facts, rules)
         self.assertEqual(sum(1 for x in result.facts if x == atom("reach", "a", "b")), 1)
 
+    def test_delta_evaluation_reduces_join_work_on_chain(self):
+        facts = [atom("edge", f"n{i}", f"n{i+1}") for i in range(9)]
+        rules = transitive_rules()
+        naive_budget = ResourceBudget(max_steps=500000, max_candidates=500000,
+                                      max_wall_seconds=10)
+        delta_budget = ResourceBudget(max_steps=500000, max_candidates=500000,
+                                      max_wall_seconds=10)
+        naive = infer(facts, rules, naive_budget)
+        delta = infer_semi_naive(facts, rules, delta_budget)
+        self.assertTrue(naive.complete)
+        self.assertTrue(delta.complete)
+        self.assertEqual(naive.facts, delta.facts)
+        self.assertLess(delta_budget.steps_used, naive_budget.steps_used)
+
     def test_budget_exhaustion_is_explicit(self):
         result = infer_semi_naive(
             [atom("edge", "a", "b")], transitive_rules(),
