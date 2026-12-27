@@ -115,6 +115,9 @@ def _expressions(max_operators: int, constants: tuple[int, ...]) -> tuple[Expr, 
             for left, right, op in product(
                 by_count[left_count], by_count[right_count], ("+", "-", "*")
             ):
+                # Canonicalize commutative operands to avoid false ambiguity.
+                if op in {"+", "*"} and render(left) > render(right):
+                    continue
                 current.add(Expr(op, left=left, right=right))
         by_count[count] = current
     return tuple(sorted(
