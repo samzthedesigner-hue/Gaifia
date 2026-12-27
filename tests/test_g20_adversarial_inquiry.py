@@ -37,6 +37,14 @@ class G20AdversarialInquiryTests(unittest.TestCase):
         self.assertEqual(result.results[0].missing_count, 4)
         self.assertFalse(result.results[0].selected)
 
+    def test_clean_in_set_world_can_pass_independent_audit(self):
+        condition = G20Condition("clean_audit")
+        result = run_g20_experiments(
+            seeds=tuple(range(12)), conditions=(condition,),
+            train_items=12, audit_items=8, query_budget=24,
+        )
+        self.assertTrue(any(r.adequate for r in result.results))
+
     def test_misspecified_candidates_do_not_force_a_winner(self):
         condition = G20Condition("misspecified", include_target=False)
         result = run_g20_experiments(
