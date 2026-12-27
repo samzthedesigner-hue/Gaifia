@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G14); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G14 plus G15 persistence prototype); not yet an integrated AI assistant.; not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
