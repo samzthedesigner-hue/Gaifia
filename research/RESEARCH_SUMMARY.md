@@ -178,3 +178,20 @@ The novel work is in the integration, the learning/validation loop, and the abil
 The current component research has been consolidated into `research/INTEGRATED_COGNITIVE_ARCHITECTURE.md`. It specifies one shared cognitive state and scheduler; typed module contracts for language, goals, workspace, reasoning, inquiry, learning/discovery, validation, memory, and consolidation; end-to-end task/learning/failure/self-improvement cycles; restricted execution and permission boundaries; resource budgets; versioned change/rollback; and sequential G0–G6 implementation gates.
 
 This is a research/design milestone only. Gaifia has no implementation, no passing AI capability tests, and no measured performance results as of this date.
+
+
+## 10. Next research-to-implementation phase — 2026-12-27
+
+The most important remaining gap is executable evidence. The next prototype is a structured typed reasoning and learning kernel, not a broad chat interface.
+
+Research reviewed for this phase:
+- Soar experience-based chunking and its generality/correctness concerns: https://soar.eecs.umich.edu/soar_manual/04_ProceduralKnowledgeLearning/
+- Popper-style generate-test-constrain inductive logic programming: https://link.springer.com/article/10.1007/s10994-020-05934-z
+- Incremental materialized-view maintenance, including counting and DRed: https://www.cs.umd.edu/projects/hermes/publications/abstracts/mvi.html
+- Hugging Face Dataset Viewer API and streaming: https://huggingface.co/docs/dataset-viewer/quick_start and https://huggingface.co/docs/datasets/main/stream
+
+The first experiment compares full recomputation with incremental insertion/retraction, using full recomputation as the correctness oracle. The next learning experiment induces restricted relational rules from positive, negative and near-miss examples, then tests held-out transfer and counterexample revision. Synthetic generators provide known ground truth before external corpora are introduced.
+
+The implementation gates are G0 trusted substrate, G1 sound reasoning, G2 incremental equivalence, G3 demonstrated learning, and G4 resumable training. Tool-use learning begins with typed mock tools; identity and personality are versioned behavioural targets; safety recognition is learned while enforcement remains protected in the kernel.
+
+See [First Executable Learning Engine](FIRST_EXECUTABLE_LEARNING_ENGINE.md) for the complete experiment protocol. No code, dataset ingestion, or learning result has yet been produced.
