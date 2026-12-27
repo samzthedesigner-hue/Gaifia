@@ -96,8 +96,10 @@ def _world(seed: int, condition: G20Condition, train_items: int, audit_items: in
             return train_items + int(query.left.split("-")[1])
         return int(query.left.split("-")[1])
 
+    # Candidate extensions cover both partitions. Only training observations
+    # enter the selector; the audit partition remains withheld until evaluation.
     hypotheses = {
-        name: frozenset(q for q in training if latent_index(q) in positives)
+        name: frozenset(q for q in training + audit if latent_index(q) in positives)
         for name, positives in hypotheses_latent.items()
     }
     responses = {}
