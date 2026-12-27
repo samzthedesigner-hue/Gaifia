@@ -57,9 +57,14 @@ class G12ContrastiveDiscoveryTests(unittest.TestCase):
             min_precision=1.0, min_recall=1.0,
         )
         self.assertIsNotNone(initial.selected)
-        revised_negatives = negatives + [ContrastivePair("g12", "good_s0", "good_d0")]
+        # A later episode adds a new observed path and labels its endpoints negative.
+        revised_facts = facts + [
+            a("opaque_a", "good_s3", "good_m3"),
+            a("opaque_b", "good_m3", "good_d3", "hub", "destination"),
+        ]
+        revised_negatives = negatives + [ContrastivePair("g12", "good_s3", "good_d3")]
         revised = evaluate_contrastive_motifs(
-            facts, positives, revised_negatives, min_support=2,
+            revised_facts, positives, revised_negatives, min_support=2,
             min_precision=1.0, min_recall=1.0,
         )
         self.assertTrue(revised.complete)
