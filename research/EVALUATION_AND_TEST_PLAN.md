@@ -572,3 +572,16 @@ Implemented in `tests/test_g1_reasoning.py`:
 - T101: exhausted inference budget produces an explicit incomplete result.
 
 The 17-test combined G0/G1 test step passed on the G1 partial-binding fix commit. These are finite reasoning correctness tests, not rule-learning or generalization tests.
+
+
+## G2 semi-naive inference tests — 2026-12-27
+
+- T102: naive and semi-naive transitive closure equivalence.
+- T103: rule/fact order invariance.
+- T104: multi-rule derivation chain.
+- T105: duplicate derivation deduplication.
+- T106: explicit budget exhaustion.
+- T107: exhaustive differential check over 64 directed-acyclic edge subsets on four ordered nodes.
+- T108: deterministic join-attempt count comparison on a nine-edge chain; require identical closure and fewer attempts for semi-naive evaluation.
+
+These tests are committed but the latest CI execution has not yet been confirmed. Do not mark G2 accepted until the workflow runs against the commit containing both `gaifia/incremental.py` and `tests/test_g2_incremental.py`. A passing finite differential suite is not a universal proof.
