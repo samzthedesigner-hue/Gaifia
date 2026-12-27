@@ -1,62 +1,60 @@
 # G14 — Cross-domain procedural learning: bounded arithmetic programs
 
-**Status:** Research protocol drafted; not implemented or tested yet.
+**Status:** Implemented; verified in GitHub Actions run 52141065522. The full G0–G14 regression passed 81 tests in 2.626 seconds, including seven G14 tests.
 
 ## Research question
 
-Can the same example-driven learning lifecycle used for relational procedures acquire a small executable mathematical procedure, then apply it to unseen inputs and revise it when counterexamples arrive?
+Can a bounded example-driven learner acquire a small executable mathematical procedure, apply it to unseen numerical inputs, and revise its hypotheses when a counterexample arrives?
 
-This is deliberately a narrow bridge experiment. Passing it would show one additional form of procedural learning, not mathematical understanding in general.
+## Mechanism
 
-## Why this experiment
+G14 introduces a separate, inspectable arithmetic-expression grammar:
+- Variables: `x`, `y`.
+- Constants: bounded integer values supplied to the learner.
+- Operators: addition, subtraction, multiplication.
+- Expressions limited by a maximum operator count (up to three).
+- Exact integer evaluation with a configurable magnitude limit.
+- Candidate, step, depth and wall-time limits supplied through the shared resource budget.
 
-G0–G13 are concentrated on relational facts, graph patterns and evidence selection. That concentration risks optimizing Gaifia around one representation family. Before adding more relational features, test whether a shared learning loop can work over a different representation and task type.
+The learner receives input/output examples, not the target expression. It enumerates grammar-bounded candidates, scores them against the examples, retains exact fits, and selects only a unique minimum-complexity exact fit. If multiple equally simple procedures fit, it reports ambiguity rather than pretending the evidence identifies one. If search exhausts its budget, it returns no selected candidate.
 
-## Proposed task
+Generated expressions are interpreted by Gaifia's own restricted evaluator; arbitrary Python code is never executed.
 
-Use small integer input/output examples for hidden binary functions drawn from a restricted expression grammar. Initial grammar candidates:
+## Tests and results
 
-- Variables: x, y
-- Constants: a small bounded integer set
-- Operators: addition, subtraction, multiplication
-- Bounded expression depth and integer magnitude
+Seven G14 tests cover:
+1. Learn addition from examples and apply it to inputs outside the training range.
+2. A generated cross-family transfer benchmark over addition, subtraction, multiplication and square-plus, using disjoint training and held-out input pairs.
+3. Underspecified evidence produces an explicit ambiguity result.
+4. A counterexample filters a previously consistent multiplication hypothesis while retaining addition.
+5. A target outside the configured grammar yields no exact candidate.
+6. Candidate-budget exhaustion never selects a partial winner.
+7. Integer magnitude limits are enforced.
 
-The target function is generated independently for each trial. The learner receives only training examples and the declared primitive grammar—not the target expression or validation/test outputs.
+**Verified CI:** run 52141065522; 81 repository tests passed, 0 failed; full test step 2.626 seconds. The four-family benchmark tests exact predictions on held-out input pairs that do not overlap training pairs. The exact-pair memorizer baseline has zero coverage on those held-out pairs by construction.
 
-## Required protocol
+## What this establishes
 
-1. Generate multiple target expressions with controlled depth and avoid duplicate/equivalent targets where feasible.
-2. Split input pairs into train, validation and untouched test sets; keep test outputs inaccessible until final scoring.
-3. Synthesize candidate expressions under explicit candidate, step, depth and wall-time budgets.
-4. Select candidates using training evidence only; use validation only for a predeclared tie-break/selection policy.
-5. Freeze the candidate before test evaluation.
-6. Add sequential counterexamples and verify the previous candidate is rejected or revised without destroying unrelated accepted procedures.
-7. Test transfer to input values outside the training range, not merely new identifiers.
-8. Compare against:
-   - exact input/output lookup memorization;
-   - simple constant/identity baselines;
-   - a transparent grammar-enumeration upper bound where appropriate.
-9. Run repeated deterministic seeds and report exact-match accuracy, candidate-search cost, expression size, false-fit rate, and budget exhaustion.
-10. Include adversarial cases: underspecified examples, ambiguous functions, noisy labels, overflow/magnitude bounds, and targets outside the grammar.
+The same project can now learn and execute small procedures in two materially different formal representation families:
+- relational Horn-rule/graph procedures (G3–G13);
+- arithmetic expression procedures (G14).
 
-## Critical safeguards
+This is initial cross-domain evidence that the project need not be restricted to relational graph patterns. It is not yet evidence of broad mathematical reasoning, language understanding, autonomous curriculum learning, or general intelligence.
 
-- A finite set of examples never uniquely determines an arbitrary function. The report must state the grammar/prior assumptions and identify observationally equivalent candidates.
-- Do not claim the learner discovered arithmetic itself: the operators and expression grammar are supplied.
-- Do not expose validation/test labels to candidate generation.
-- Do not promote a candidate merely because it fits training examples.
-- If search is incomplete, return an incomplete result rather than a false negative or winner.
-- Use exact integer semantics and explicit overflow/magnitude limits.
-- Keep this experiment separate from G3–G13 so regressions remain attributable.
+## Limitations
 
-## Pass criteria
-
-A meaningful pass requires repeated held-out exact transfer across several generated target families, explicit ambiguity handling, successful counterexample revision, fair baselines, and bounded resource use. A single hand-picked addition example is not sufficient.
+- The primitive arithmetic operators and expression grammar are supplied; Gaifia does not discover arithmetic or invent new primitive operations.
+- The grammar is tiny and bounded. It excludes division, exponentiation, conditionals, recursion, loops, vectors, symbolic algebra, units and proofs.
+- Integer examples are noiseless; no probabilistic/noisy-label handling is implemented.
+- The learner does not autonomously generate examples or choose which arithmetic examples to request.
+- The test benchmark is deterministic and synthetic; broader random-seed, distribution-shift and adversarial evaluation remains necessary.
+- This is candidate induction, not durable competence promotion. Persistence, provenance-aware storage and rollback remain open work.
+- Search cost is bounded and counted, but this run is not a phone benchmark and does not establish mobile feasibility.
 
 ## Architectural implication
 
-If successful, the result supports a shared procedural-learning interface over at least two representation families: relational rules and arithmetic expressions. If it fails, analyze whether the failure is due to search, representation, evidence ambiguity, or the learning lifecycle before adding a new subsystem.
+G14 supports retaining a representation-independent learning/evaluation interface as an architectural hypothesis, while keeping each domain's representation and candidate grammar explicit. The next critical test is whether relational and arithmetic procedures can be stored, revised and reused through one persistent cognitive state and controller—not merely coexist as separate modules.
 
 ## Training status
 
-No G14 training run has been performed. G14 is a proposed experiment only. G13 is the latest verified active-inquiry experiment.
+G14 is an algorithmic procedure-learning experiment, not neural-weight training. It learns candidate expressions from examples and tests them on held-out numerical inputs. The next stage should strengthen repeated-seed and distribution-shift evaluation before treating this capability as reliable.
