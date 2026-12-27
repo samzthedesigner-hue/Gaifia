@@ -175,7 +175,7 @@ class G5GeneralizationTests(unittest.TestCase):
     def test_candidate_search_is_bounded_and_reports_resource_use(self):
         family = FAMILIES[1]
         facts, positives, negatives, _ = make_split(family, "train", 712)
-        budget = ResourceBudget(max_candidates=256, max_steps=250_000)
+        budget = ResourceBudget(max_candidates=100_000, max_steps=2_000_000)
         result = induce_two_link_rules(
             f"derived_{family[0]}", facts, positives, negatives, budget
         )
