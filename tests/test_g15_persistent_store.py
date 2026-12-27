@@ -83,11 +83,11 @@ class G15PersistentStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "memory.json"
             store = PersistentCognitiveStore(path)
-            store.add(record("z_child", {"value": 2}, ("a_parent",)))
-            store.add(record("a_parent", {"value": 1}))
+            store.add(record("a_child", {"value": 2}, ("z_parent",)))
+            store.add(record("z_parent", {"value": 1}))
             reopened = PersistentCognitiveStore(path)
             self.assertEqual(len(reopened.records()), 2)
-            self.assertEqual(reopened.get("z_child").dependencies, ("a_parent",))
+            self.assertEqual(reopened.get("a_child").dependencies, ("z_parent",))
 
 
 if __name__ == "__main__":
