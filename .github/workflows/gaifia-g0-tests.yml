@@ -21,6 +21,7 @@ jobs:
   g0-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Regression suite covers G0 through G7.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
