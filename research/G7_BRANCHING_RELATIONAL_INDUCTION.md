@@ -1,6 +1,6 @@
 # G7 — Bounded Branching Relational Induction
 
-**Status:** Implemented; full G7 CI verification pending.
+**Status:** Implemented; verified in GitHub Actions run 33 (52123269224), commit `9e3ca1e2759712c972995681437bae61873e25c3`.
 
 ## Research question
 
@@ -39,6 +39,10 @@ Four tests are added:
 - Confirm the G6 linear-chain learner cannot fit the triangular target in the staffing family.
 - Check that every proposed candidate body is connected.
 - Confirm explicit incomplete status under a zero-candidate budget.
+
+## Verification and benchmark correction
+
+The first G7 CI run exposed two useful benchmark defects: a direct relation alone could reproduce the positive labels, and the linear-chain comparison did not contain a chain-only counterexample. The curriculum was corrected by adding both a direct-only decoy and a chain-only decoy. The corrected full suite passed: **46 tests, including all four G7 tests**, in GitHub Actions run 33. The G6 linear-chain learner then failed to fit the triangle target as intended, while G7 transferred the three-variable conjunction to held-out entities in both families.
 
 ## Limits
 
