@@ -611,3 +611,12 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Reason:** Safe revision needs recoverability, while security claims must match the mechanism.
 
 **Initial G15 verification:** GitHub Actions run 52141379972 passed all 87 repository tests across G0–G15 (test step: 1.401 seconds). Six G15 tests cover restart recovery, provenance/dependencies/status/version, rollback, corruption detection, failed-write isolation and dependency-order-independent loading.
+
+
+## 2026-12-27 — Persistent procedural competence
+
+### D117. Persist only independently validated procedures
+**Decision:** G16 promotes an arithmetic procedure only after a unique minimum-complexity training fit passes a disjoint validation set; it stores structured expression data with provenance and executes only active, supported grammar versions through the restricted evaluator.  
+**Reason:** A transient candidate is not durable competence. Persistence must not turn an unvalidated hypothesis into trusted knowledge.  
+**Evidence:** G16, GitHub Actions run 52143512978, six tests; full G0–G16 regression passed 93/93.  
+**Boundary:** The lifecycle is currently implemented only for the narrow G14 arithmetic grammar. This does not establish general procedural memory.
