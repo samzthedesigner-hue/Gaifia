@@ -141,5 +141,26 @@ class G3InductionTests(unittest.TestCase):
         self.assertEqual(session.episode_count, 1)
 
 
+    def test_incomplete_episode_does_not_invalidate_or_commit(self):
+        from gaifia.induction import InductionSession
+        session = InductionSession("grandparent")
+        first = session.add_episode(
+            [a("parent", "alice", "ben"), a("parent", "ben", "cara")],
+            [a("grandparent", "alice", "cara")], [],
+        )
+        self.assertTrue(first.newly_acceptable_rule_ids)
+        incomplete = session.add_episode(
+            [a("parent", "ben", "alice")], [],
+            [a("grandparent", "alice", "alice")],
+            ResourceBudget(max_candidates=0),
+        )
+        self.assertFalse(incomplete.committed)
+        self.assertFalse(incomplete.result.complete)
+        self.assertEqual(incomplete.retained_rule_ids,
+                         first.newly_acceptable_rule_ids)
+        self.assertEqual(incomplete.invalidated_rule_ids, ())
+        self.assertEqual(session.episode_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
