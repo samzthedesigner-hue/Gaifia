@@ -384,3 +384,18 @@ These are design decisions, not implementation results. See [EXTERNAL_LEARNING_S
 **Reason:** A learned policy must never be able to learn around the controls that contain it.
 
 These decisions define the next executable research phase. They are not evidence that the engine or any listed capability has been implemented.
+
+
+## 2026-12-27 — First executable G0 substrate
+
+### D79. Implement the trusted substrate before inference
+**Decision:** Start the executable system with typed terms/atoms, provenance-bearing records, dependency validation, deterministic serialization, stable digests, and explicit resource budgets.  
+**Reason:** Later reasoning and learning must operate over validated, inspectable state with bounded resource use.
+
+### D80. Keep the first G0 store in-memory and explicitly temporary
+**Decision:** The first substrate uses an in-memory store; durable persistence, transactional updates, checkpointing and recovery are separate gates.  
+**Reason:** Avoid prematurely committing to a storage architecture before the record semantics and workload are measured.
+
+### D81. G0 passing tests do not establish learning
+**Decision:** Treat G0 tests as substrate correctness only. No learning claim is permitted until G1 inference and held-out rule acquisition experiments pass.  
+**Reason:** Data structures and deterministic bookkeeping are necessary foundations, not evidence of acquired competence.
