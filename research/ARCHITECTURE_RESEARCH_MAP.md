@@ -114,3 +114,9 @@ The G13 comparison should not assume that disagreement automatically equals info
 - **Evaluation itself is easy to bias.** Active-learning comparisons need fixed query budgets, repeated seeds, leakage-free hidden labels, appropriate passive/random baselines and a final untouched test set. See Lüth et al., [Navigating the Pitfalls of Active Learning Evaluation](https://papers.neurips.cc/paper_files/paper/2023/hash/1ed4723f12853cbd02aecb8160f5e0c9-Abstract-Conference.html).
 
 **Gaifia-specific implication:** implement deterministic hypothesis-disagreement first, not a probability-based uncertainty score unless calibrated probabilities are actually available. Compare it with random selection under identical label and compute budgets. Then add a separate uncertainty baseline only if Gaifia can define and validate an explicit uncertainty measure. Keep the final test labels inaccessible to the query selector.
+
+
+## Current gate status — 2026-12-27
+
+- G17 shared procedure lifecycle: **implemented and CI-verified**. Arithmetic and relational adapters use the same persistent promotion/execution contract while retaining separate semantics. Run 52144093794: 97 tests passed.
+- Next: G18 robust active inquiry under noisy, missing and shifted evidence, with random and uncertainty baselines. Do not interpret G17 as cross-domain concept transfer.
