@@ -48,6 +48,7 @@ class G21SourceReliabilityTests(unittest.TestCase):
         self.assertEqual(len(first.summaries), 6)
         self.assertTrue(all(0 <= m.coverage <= 1 for m in first.summaries))
         self.assertTrue(all(0 <= m.brier_score <= 1 for m in first.summaries))
+        self.assertTrue(any(m.coverage > 0 for m in first.summaries))
 
     def test_invalid_method_and_prior_rejected(self):
         with self.assertRaises(ValueError):
