@@ -147,4 +147,99 @@ def induce_two_link_rules(
         return InductionResult(tuple(candidates), False, str(exc))
 
 
-__all__ = ["InductionResult", "RuleScore", "induce_two_link_rules"]
+@dataclass(frozen=True, slots=True)
+class RevisionEvent:
+    episode_number: int
+    previous_acceptable_rule_ids: tuple[str, ...]
+    retained_rule_ids: tuple[str, ...]
+    invalidated_rule_ids: tuple[str, ...]
+    newly_acceptable_rule_ids: tuple[str, ...]
+    result: InductionResult
+
+
+class InductionSession:
+    """In-memory, multi-episode induction with counterexample-led re-evaluation.
+
+    Each episode contributes background facts and labelled examples. The full
+    accumulated evidence is re-evaluated; earlier accepted candidates can be
+    invalidated. This session is not durable memory or automatic rule promotion.
+    """
+
+    def __init__(self, target_predicate: str) -> None:
+        if not target_predicate or not target_predicate.strip():
+            raise GaifiaError("target predicate must be non-empty")
+        self.target_predicate = target_predicate
+        self._facts: set[Atom] = set()
+        self._positives: set[Atom] = set()
+        self._negatives: set[Atom] = set()
+        self._last_result: InductionResult | None = None
+        self._events: list[RevisionEvent] = []
+
+    @property
+    def episode_count(self) -> int:
+        return len(self._events)
+
+    @property
+    def history(self) -> tuple[RevisionEvent, ...]:
+        return tuple(self._events)
+
+    def add_episode(
+        self,
+        background_facts: Iterable[Atom],
+        positive_examples: Iterable[Atom],
+        negative_examples: Iterable[Atom],
+        budget: ResourceBudget | None = None,
+    ) -> RevisionEvent:
+        new_facts = set(background_facts)
+        new_positives = set(_ground(positive_examples, self.target_predicate))
+        new_negatives = set(_ground(negative_examples, self.target_predicate))
+        if any(atom.predicate == self.target_predicate for atom in new_facts):
+            raise GaifiaError("target facts must not appear in background data")
+        if new_positives & new_negatives:
+            raise GaifiaError("an example cannot be both positive and negative")
+        if (self._positives | new_positives) & (self._negatives | new_negatives):
+            raise GaifiaError("new episode contradicts an earlier labelled example")
+        combined_facts = self._facts | new_facts
+        if combined_facts and len({fact.context for fact in combined_facts}) != 1:
+            raise GaifiaError("learning session background must share one context")
+        combined_positive = self._positives | new_positives
+        if combined_positive and len({
+            (a.arguments[0].type_name, a.arguments[1].type_name)
+            for a in combined_positive
+        }) != 1:
+            raise GaifiaError("learning session target types changed between episodes")
+
+        previous = tuple(
+            item.rule.rule_id for item in (self._last_result.candidates
+                                           if self._last_result else ())
+            if item.acceptable
+        )
+        # Stage the episode locally. Commit session state only after validation
+        # and candidate search return, including an explicit incomplete result.
+        result = induce_two_link_rules(
+            self.target_predicate, combined_facts, combined_positive,
+            self._negatives | new_negatives, budget,
+        )
+        current = {item.rule.rule_id for item in result.candidates if item.acceptable}
+        previous_set = set(previous)
+        event = RevisionEvent(
+            len(self._events) + 1,
+            previous,
+            tuple(sorted(previous_set & current)),
+            tuple(sorted(previous_set - current)),
+            tuple(sorted(current - previous_set)),
+            result,
+        )
+        self._facts = combined_facts
+        self._positives = combined_positive
+        self._negatives.update(new_negatives)
+        self._last_result = result
+        self._events.append(event)
+        return event
+
+
+__all__ = [
+    "InductionResult", "InductionSession", "RevisionEvent", "RuleScore",
+    "induce_two_link_rules",
+]
+
