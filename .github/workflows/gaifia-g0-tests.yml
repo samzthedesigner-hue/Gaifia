@@ -1,4 +1,4 @@
-name: Gaifia G0-G22 regression tests
+name: Gaifia G0-G23 regression tests
 
 on:
   push:
@@ -21,13 +21,13 @@ jobs:
   g0-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Full deterministic regression suite covers G0 through G22, followed by paired G19, G20 and G21 benchmarks.
+    # Full deterministic regression suite covers G0 through G23, followed by paired G19, G20 and G21 benchmarks.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run deterministic G0-G22 tests
+      - name: Run deterministic G0-G23 tests
         run: python -m unittest discover -s tests -v
       - name: Run paired G19 benchmark
         run: |
@@ -40,6 +40,10 @@ jobs:
         run: |
           python -c "from dataclasses import asdict; import json; from gaifia.g21_source_reliability import run_g21_source_reliability; print(json.dumps([asdict(x) for x in run_g21_source_reliability().summaries], sort_keys=True))"
 
-      - name: Run G22 source-drift diagnostics
+      - name: Run G23 source-drift diagnostics
         run: |
           python -c "from dataclasses import asdict; import json; from gaifia.g22_source_drift import run_g22_diagnostics; r=run_g22_diagnostics(); print(json.dumps({'drift': [asdict(x) for x in r.drift], 'error_links': [asdict(x) for x in r.error_links]}, sort_keys=True))"
+
+      - name: Run G23 deceptive-source benchmark
+        run: |
+          python -c "from dataclasses import asdict; import json; from gaifia.g23_deceptive_sources import run_g23_experiments; r=run_g23_experiments(); print(json.dumps({'summaries': [asdict(x) for x in r.summaries], 'anchor_group_links': r.anchor_group_links, 'caveat': r.caveat}, sort_keys=True))"
