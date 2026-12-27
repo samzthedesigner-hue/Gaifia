@@ -13,15 +13,28 @@ A source that is honest on every available anchor and changes only after calibra
 
 The anchor-detected group method can only use links actually observed on anchors. The known-group oracle is not deployable group discovery; it answers how much group-aware aggregation could help if group membership were independently established.
 
-## Metrics
-The benchmark reports coverage, accuracy among covered decisions, high-margin wrong-decision rate, and abstention count. These are aggregated across paired seeds. Synthetic results do not establish real-world source reliability.
+## Results (40 seeds × 80 task items per condition)
+The full CI benchmark produced 3,200 scored task items per condition.
+
+| Method | Stable accuracy | Deception accuracy | Deception coverage | Deception abstentions |
+|---|---:|---:|---:|---:|
+| Majority | 0.9969 | 0.0000 | 1.0000 | 0 |
+| Anchor weighted | 0.9966 | 0.0000 | 1.0000 | 0 |
+| Anchor weighted + simple margin abstention | 0.9997 | 0.0000 | 0.3550 | 2,064 |
+| Anchor-detected groups | 0.9966 | 0.0000 | 1.0000 | 0 |
+| Known-group oracle | 0.9831 | 0.8425 | 1.0000 | 0 |
+| Known-group oracle + margin abstention | 0.9981 | 0.9599 | 0.7550 | 784 |
+
+There were **zero correlated group links on calibration anchors**, as intended. In the deception condition, majority, static anchor weighting and anchor-detected grouping all failed completely: every covered decision was wrong. This is the central result, not a hidden success. The simple margin abstainer reduced coverage but did not rescue accuracy in this construction. With externally known group membership, collapsing the four coordinated sources to one group vote raised accuracy to 0.8425; adding abstention raised covered accuracy to 0.9599 at 75.5% coverage.
+
+Metrics: coverage is the fraction of task items receiving a label; accuracy is measured only on covered items; false-confident rate counts wrong covered decisions with score margin ≥0.25, divided by all task items. These are synthetic measurements, not real-world reliability guarantees.
 
 ## Limitations
 - Binary labels and a deliberately simple coordinated source group.
 - The group membership oracle uses hidden metadata.
 - The task-phase flip is an explicit adversarial generator, not a model of every deception strategy.
 - Sparse anchors create noisy reliability estimates; this gate does not claim a universally optimal prior.
-- Abstention based on vote margin cannot detect unanimous coordinated deception.
+- Abstention based on vote margin cannot detect unanimous coordinated deception; in this benchmark, the blind anchor-weighted abstainer still made only incorrect covered decisions.
 - No real-world source corpus, human evaluation, or causal attribution is included.
 
 ## Engineering implication
