@@ -494,3 +494,20 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Reason:** Passing a three-link synthetic benchmark establishes expansion within this grammar, not unrestricted concept or program discovery.
 
 **Verified evidence:** GitHub Actions run 26 (52115214978), commit `6d842dcd10f65010d90f56ad764eacea2393601d`, passed all 42 repository tests, including four G6 tests.
+
+
+## 2026-12-27 — G7 bounded branching relational induction
+
+### D100. Search connected relational body graphs, not only linear chains
+**Decision:** Add a separate G7 learner that enumerates connected typed binary body graphs with shared variables, including branches and cycles, while keeping the trusted G1 inference engine unchanged.
+**Reason:** Many useful relations depend on multiple simultaneous constraints; a linear chain cannot express every conjunction or shared-endpoint condition.
+
+### D101. Require connectedness and explicit complexity bounds
+**Decision:** G7 candidates must form one connected graph, use a caller-bounded number of body atoms and variables, and consume explicit candidate/inference budgets.
+**Reason:** Disconnected conjunctions can create accidental correlations and needlessly expand search. Explicit bounds make the hypothesis space inspectable and resource-limited.
+
+### D102. Evaluate branching discovery on disjoint entities
+**Decision:** The initial G7 benchmark uses two synthetic typed task families with triangular three-relation conditions and separate entity identifiers for training and held-out application.
+**Reason:** The test asks whether a candidate graph pattern transfers beyond memorized entity pairs. Synthetic success does not establish broad concept discovery.
+
+**Verification status:** The G7 implementation and tests have been committed. Full CI verification is pending; do not treat the preceding G0–G6 run as evidence that G7 tests passed.
