@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G3); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G6); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -54,7 +54,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G2 incremental inference](research/G2_INCREMENTAL_INFERENCE.md)
 - [G3 bounded rule induction](research/G3_BOUNDED_RULE_INDUCTION.md)
 - [G4 multi-episode revision](research/G4_MULTI_EPISODE_REVISION.md)
-- [G5 generated generalization](research/G5_GENERATED_GENERALIZATION.md)
+- [G5 generated generalization](research/G5_GENERATED_GENERALIZATION.md)\n- [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
 
 ## Implemented gates
 
@@ -65,11 +65,11 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G2 | Semi-naive delta evaluation compared against naive reference evaluator | Included in passing CI |
 | G3 | Bounded two-link binary relational rule induction from positive/negative examples | Included in passing CI |
 | G4 | In-memory multi-episode evidence accumulation and counterexample-driven candidate invalidation | Included in passing CI |
-| G5 | Generated disjoint-split transfer across three relation/type families | 12/12 synthetic trials passed; included in passing CI |
+| G5 | Generated disjoint-split transfer across three relation/type families | 12/12 synthetic trials passed; included in passing CI |\n| G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 
-**Latest verified run:** GitHub Actions run 24 (52114739609), commit f4c5f257db5c358f31b7f791f43334841a3573d5; 38 unit tests ran and passed. G5's 12 generated trials achieved exact held-out results. These are synthetic, grammar-specific tests—not evidence of broad intelligence. These are deterministic prototype tests, not evidence of broad intelligence.
+**Latest verified run:** GitHub Actions run 26 (52115214978), commit 6d842dcd10f65010d90f56ad764eacea2393601d; 42 unit tests ran and passed. G5's 12 generated trials and G6's two three-link transfer families achieved exact held-out results. These are synthetic, grammar-specific tests—not evidence of broad intelligence.
 
-## G5 experiment boundary
+## G6 experiment boundary\n\nG6 adds a separate bounded learner that searches configurable-length chains of typed binary relations (default range two to three links), with both argument orientations. It discovers a three-link rule from positive and negative examples in two synthetic task families and transfers it to disjoint held-out entity sets. G3's fixed two-link learner cannot fit the same three-link target. When a shorter exact rule is available, it is ranked ahead of longer exact candidates. This remains a linear-chain grammar, not general program induction. See the G6 report for details and limitations.\n\n## G5 experiment boundary
 
 G5 evaluates the existing two-link learner on 12 independently generated train/validation/test trials across three predicate/type families. Entity identifiers are disjoint across splits. The induced rule achieved precision, recall and F1 of 1.0 on every generated held-out test; an exact-example memorizer had zero held-out recall. This supports transfer within the deliberately implemented two-link grammar only. See the G5 report for the protocol, baselines and limitations.
 
@@ -81,7 +81,7 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 - Persistent cognitive state, checkpointing, and recovery.
 - All-support proof tracking and safe fact deletion/retraction.
-- General inductive logic programming beyond the narrow two-link grammar.
+- General inductive logic programming beyond the bounded linear-chain grammar (G6).
 - Durable learning sessions, provenance-linked candidate promotion, and rollback.
 - Natural-language understanding or generation.
 - Broad concept/representation discovery.
