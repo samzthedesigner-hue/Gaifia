@@ -32,6 +32,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - No separate coding brain; programming is intended as a competence of the same shared cognitive architecture.
 
 ## Research documents
+- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -80,9 +81,10 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |
 | G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests passed in the 59-test G0–G10 regression |
 | G11 | Discover recurring typed two-edge relational motifs directly from observations | Four G11 tests passed in the 63-test G0–G12 regression |
-| G12 | Contrastive scoring of motif proposals against supplied positive/negative labels; counterexample-based eligibility revision | Five G12 tests; 68-test G0–G12 regression passed |
+| G12 | Contrastive scoring of motif proposals against supplied positive/negative labels; counterexample-based eligibility revision | Five G12 tests; included in passing full regression |
+| G13 | Cost-bounded active inquiry by hypothesis disagreement, compared with seeded random selection | Six G13 tests; 74-test G0–G13 regression passed |
 
-**Latest verified run:** G0–G12 GitHub Actions run 52127132010 passed all 68 tests (test step: 2.024 seconds). This includes five G12 tests. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified run:** G0–G13 GitHub Actions run 52139933062 passed all 74 tests (test step: 1.845 seconds), including six G13 active-inquiry tests. The G0–G12 baseline also passed 68 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
 ## Training status
 
