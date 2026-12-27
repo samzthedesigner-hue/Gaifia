@@ -33,7 +33,8 @@ This remains a research hypothesis. The current prototypes establish only narrow
 
 ## Research documents
 
-- [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)\n- [Research summary](research/RESEARCH_SUMMARY.md)
+- [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
+- [Research summary](research/RESEARCH_SUMMARY.md)
 - [Architecture proposal](research/ARCHITECTURE_PROPOSAL.md)
 - [P0 technical design](research/P0_TECHNICAL_DESIGN.md)
 - [Deep research phase 1](research/DEEP_RESEARCH_PHASE_1.md)
@@ -58,7 +59,10 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
 - [G7 branching relational induction](research/G7_BRANCHING_RELATIONAL_INDUCTION.md)
 - [G8 evidence-driven representation selection](research/G8_REPRESENTATION_SELECTION.md)
-- [G9 reusable intermediate relation invention](research/G9_REUSABLE_INTERMEDIATE_RELATION_INVENTION.md)\n- [G10 abstraction efficiency](research/G10_ABSTRACTION_EFFICIENCY.md)\n- [G11 observation-first motif discovery](research/G11_OBSERVATION_FIRST_MOTIF_DISCOVERY.md)\n- [G12 contrastive abstraction evaluation](research/G12_CONTRASTIVE_ABSTRACTION_EVALUATION.md)
+- [G9 reusable intermediate relation invention](research/G9_REUSABLE_INTERMEDIATE_RELATION_INVENTION.md)
+- [G10 abstraction efficiency](research/G10_ABSTRACTION_EFFICIENCY.md)
+- [G11 observation-first motif discovery](research/G11_OBSERVATION_FIRST_MOTIF_DISCOVERY.md)
+- [G12 contrastive abstraction evaluation](research/G12_CONTRASTIVE_ABSTRACTION_EVALUATION.md)
 
 ## Implemented gates
 
@@ -73,15 +77,30 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 | G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
 | G8 | Evidence-driven selection between chain and connected-graph representation families | Four G8 tests passed; 50-test G0–G8 regression passed |
-| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |\n| G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests passed in the 59-test G0–G10 regression |\n| G11 | Discover recurring typed two-edge relational motifs directly from observations | Four G11 tests passed in the 63-test G0–G12 regression |
+| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |
+| G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests passed in the 59-test G0–G10 regression |
+| G11 | Discover recurring typed two-edge relational motifs directly from observations | Four G11 tests passed in the 63-test G0–G12 regression |
+| G12 | Contrastive scoring of motif proposals against supplied positive/negative labels; counterexample-based eligibility revision | Five G12 tests; 68-test G0–G12 regression passed |
 
 **Latest verified run:** G0–G12 GitHub Actions run 52127132010 passed all 68 tests (test step: 2.024 seconds). This includes five G12 tests. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
-## Training status\n\nGaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates.\n\n## G12 experiment boundary
+## Training status
+
+Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates.
+
+## G12 experiment boundary
 
 G12 scores G11's observation-first motif proposals against explicit positive and negative endpoint-pair labels. It reports precision, recall and F1, rejects frequent distractors, and lets later counterexamples change candidate eligibility. Candidate proposals remain unpromoted; labels are externally supplied and the motif grammar remains two-edge paths. See the G12 report.
 
-## G11 experiment boundary\n\nG11 mines recurring typed two-edge paths directly from ground observations, without target rules or task-specific target names. It proposes (but does not promote) reusable intermediate predicates. Frequency is only a candidate signal, not proof of usefulness or truth. The first implementation is quadratic and bounded. See the G11 report.\n\n## G10 experiment boundary\n\nG10 measures whether G9 factoring reduces deterministic join attempts while preserving the original predicate vocabulary's exact closure. The benchmark varies the number of procedures reusing the same prefix. It reports operation counts, not hardware speed, memory, energy, or universal abstraction benefit. See the G10 report.\n\n## G9 experiment boundary
+## G11 experiment boundary
+
+G11 mines recurring typed two-edge paths directly from ground observations, without target rules or task-specific target names. It proposes (but does not promote) reusable intermediate predicates. Frequency is only a candidate signal, not proof of usefulness or truth. The first implementation is quadratic and bounded. See the G11 report.
+
+## G10 experiment boundary
+
+G10 measures whether G9 factoring reduces deterministic join attempts while preserving the original predicate vocabulary's exact closure. The benchmark varies the number of procedures reusing the same prefix. It reports operation counts, not hardware speed, memory, energy, or universal abstraction benefit. See the G10 report.
+
+## G9 experiment boundary
 
 G9 searches for a common ordered proper prefix across multiple learned chain rules for distinct targets. It defines one typed intermediate predicate from that prefix and rewrites each procedure to reuse it. This is bounded relational common-subexpression factoring, not unrestricted concept invention. See the G9 report for its test protocol and limitations.
 
