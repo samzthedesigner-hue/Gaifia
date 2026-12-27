@@ -87,3 +87,10 @@ The next work is implementation and falsification, not additional infrastructure
 The first curriculum uses controlled synthetic relational tasks. Hugging Face streaming and broader public datasets remain planned acquisition channels, not a substitute for a working learner.
 
 **Current status:** the new learning-engine document, decisions D72–D78 and tests T76–T85 are research specifications only. No Gaifia source code, dataset ingestion, inference benchmark or learning run has been completed.
+
+
+## Executable implementation status — 2026-12-27
+
+**G0 substrate: initial implementation committed; CI verification pending.** The repository now contains a small Python package under `gaifia/` with typed terms/atoms, provenance-bearing cognitive records, record dependency checks, deterministic canonical JSON and SHA-256 digests, versioned status changes, and explicit step/candidate/record/time budgets. Unit tests are in `tests/test_g0_substrate.py`; GitHub Actions runs them on relevant pushes and pull requests.
+
+**Scope limits:** the store is currently in-memory; persistence/checkpoint recovery, inference, rule learning, incremental updates, language understanding, tools and autonomous research are not implemented. This G0 substrate is not evidence of learning or intelligence. The first CI run must pass before proceeding to G1.
