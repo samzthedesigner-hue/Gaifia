@@ -594,3 +594,20 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Reason:** Training-example fit alone is not competence. A procedure must apply beyond the examples and revise when new evidence contradicts it.
 
 **Initial G14 verification:** GitHub Actions run 52141065522 passed all 81 repository tests across G0–G14 (test step: 2.626 seconds). Seven G14 tests include four-family held-out transfer (addition, subtraction, multiplication and square-plus), ambiguity handling, counterexample filtering, out-of-grammar rejection, and resource guards.
+
+
+## 2026-12-27 — G15 persistent cognitive state
+
+### D123. Add a minimal durable state boundary
+**Decision:** Wrap the G0 cognitive store with versioned, deterministic JSON snapshots, a content digest, staged mutations and atomic file replacement.
+**Reason:** Learning that disappears after process exit cannot support cumulative development; persistence must be tested before designing higher-level consolidation.
+
+### D124. Validate state before loading or restoring
+**Decision:** Verify schema and digest, reconstruct records with provenance/status/version/dependencies, and reject missing or cyclic dependency graphs. Restore validates the full replacement before committing it.
+**Reason:** Corrupt or incomplete memory must not silently enter the active cognitive state.
+
+### D125. Keep rollback explicit and distinguish integrity from authentication
+**Decision:** Support restoring a previously captured valid snapshot; document that an unkeyed SHA-256 digest detects accidental corruption but does not authenticate against an attacker who can rewrite both payload and digest.
+**Reason:** Safe revision needs recoverability, while security claims must match the mechanism.
+
+**Initial G15 verification:** GitHub Actions run 52141379972 passed all 87 repository tests across G0–G15 (test step: 1.401 seconds). Six G15 tests cover restart recovery, provenance/dependencies/status/version, rollback, corruption detection, failed-write isolation and dependency-order-independent loading.
