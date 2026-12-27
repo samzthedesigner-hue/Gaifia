@@ -90,14 +90,17 @@ def run_robust_inquiry(
             name for name, positives in normalized.items()
             if all((q in positives) == label for q, label in revealed.items())
         ))
-        selected = survivors[0] if len(survivors) == 1 else None
+        candidate = survivors[0] if len(survivors) == 1 else None
         accuracy = None
         adequate = False
-        if selected is not None and audit:
-            predicted = normalized[selected]
+        if candidate is not None and audit:
+            predicted = normalized[candidate]
             accuracy = sum((q in predicted) == label
                            for q, label in audit.items()) / len(audit)
             adequate = accuracy >= min_audit_accuracy
+        # A unique version-space survivor is only a candidate. It is not
+        # selected as a winner until an independent adequacy audit passes.
+        selected = candidate if adequate else None
         return RobustInquiryResult(
             tuple(steps), survivors, selected, accuracy, adequate, True,
             missing, None,
