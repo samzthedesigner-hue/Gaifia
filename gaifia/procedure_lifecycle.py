@@ -49,6 +49,49 @@ class ProcedureRegistry:
         return adapter
 
 
+
+class ArithmeticExpressionAdapter:
+    """G14 arithmetic grammar adapter; keeps G14's bounded evaluator semantics."""
+    domain = "arithmetic"
+    grammar_version = 1
+
+    def validate(self, payload: object, evidence: dict[str, Any],
+                 budget: ResourceBudget) -> Validation:
+        from .arithmetic_induction import ArithmeticExample, evaluate
+        from .procedure_memory import _decode
+        expression = _decode(payload)
+        examples = evidence.get("validation_examples")
+        if not isinstance(examples, list) or not examples:
+            raise GaifiaError("arithmetic held-out validation examples are required")
+        maximum = evidence.get("max_abs_value", 1_000_000)
+        if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 0:
+            raise GaifiaError("invalid arithmetic evaluator limit")
+        checked = 0
+        for item in examples:
+            if not isinstance(item, dict) or set(item) != {"x", "y", "output"}:
+                raise GaifiaError("malformed arithmetic validation example")
+            budget.consume_steps()
+            predicted = evaluate(expression, item["x"], item["y"],
+                                 max_abs_value=maximum)
+            checked += 1
+            if predicted != item["output"]:
+                return Validation(False, {"checked": checked},
+                                  "held-out arithmetic validation failed")
+        return Validation(True, {"checked": checked},
+                          "held-out arithmetic validation passed")
+
+    def execute(self, payload: object, inputs: dict[str, Any],
+                budget: ResourceBudget) -> int:
+        from .arithmetic_induction import evaluate
+        from .procedure_memory import _decode
+        if not isinstance(inputs, dict) or "x" not in inputs or "y" not in inputs:
+            raise GaifiaError("arithmetic execution requires x and y")
+        budget.consume_steps()
+        maximum = inputs.get("max_abs_value", 1_000_000)
+        return evaluate(_decode(payload), inputs["x"], inputs["y"],
+                        max_abs_value=maximum)
+
+
 class RelationalRuleAdapter:
     domain = "relational_horn"
     grammar_version = 1
@@ -188,6 +231,6 @@ def execute_procedure(store: PersistentCognitiveStore, record_id: str,
 
 
 __all__ = [
-    "ProcedureRegistry", "RelationalRuleAdapter", "Validation",
+    "ArithmeticExpressionAdapter", "ProcedureRegistry", "RelationalRuleAdapter", "Validation",
     "execute_procedure", "promote_procedure",
 ]
