@@ -178,9 +178,15 @@ def run_g21_source_reliability(
     worlds = []
     for seed in seeds:
         for condition in conditions:
-            anchor_truth, anchor_obs, task_truth, task_obs = _make_world(
+            anchor_truth, anchor_obs, task_truth, source_task_obs = _make_world(
                 seed, condition, anchor_count, task_count
             )
+            # The generator stores source -> item; aggregation consumes
+            # item -> source so each item's independent evidence is colocated.
+            task_obs = {
+                item: {source: values[item] for source, values in source_task_obs.items()}
+                for item in task_truth
+            }
             profiles = estimate_source_profiles(anchor_truth, anchor_obs)
             majority = aggregate_evidence(
                 task_obs, profiles, method="majority", min_confidence=min_confidence
