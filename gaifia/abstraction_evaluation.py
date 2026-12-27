@@ -75,10 +75,17 @@ def evaluate_abstraction_efficiency(
     factored_rules = (invention.definition_rule, *invention.rewritten_rules)
     factored = infer(original_facts, factored_rules, factored_budget)
     complete = baseline.complete and factored.complete
-    equivalent = complete and baseline.facts == factored.facts
+    # The factored closure intentionally contains additional intermediate
+    # atoms. Compare the original vocabulary's projection, not raw set equality.
+    original_predicates = {atom.predicate for atom in original_facts}
+    original_predicates.update(rule.head.predicate for rule in original_rules)
+    projected_factored = frozenset(
+        atom for atom in factored.facts if atom.predicate in original_predicates
+    )
+    equivalent = complete and baseline.facts == projected_factored
     return AbstractionEfficiencyResult(
         complete, equivalent, baseline_budget.steps_used,
-        factored_budget.steps_used, len(baseline.facts), len(factored.facts),
+        factored_budget.steps_used, len(baseline.facts), len(projected_factored),
         invention.shared_prefix_length, len(invention.rewritten_rules),
         None if complete else (baseline.stop_reason or factored.stop_reason),
     )
