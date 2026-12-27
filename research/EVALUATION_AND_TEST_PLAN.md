@@ -597,3 +597,13 @@ These tests are committed but the latest CI execution has not yet been confirmed
 - T114: reject an empty positive set.
 
 These tests evaluate a deliberately narrow hypothesis grammar, not arbitrary rule discovery. See `research/G3_BOUNDED_RULE_INDUCTION.md`. CI and local execution remain unverified until the full suite is run.
+
+
+## G4 — multi-episode counterexample revision
+
+- T115: a later counterexample invalidates a previously acceptable candidate rule.
+- T116: contradictory labels across episodes are rejected.
+- T117: later episodes preserve and combine prior evidence.
+- T118: rejected/invalid episodes do not mutate the learning session.
+
+Run 17 (commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9ac) passed all 34 tests. The revision session is in-memory and limited to the G3 two-link hypothesis grammar. See research/G4_MULTI_EPISODE_REVISION.md.
