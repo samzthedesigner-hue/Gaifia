@@ -33,7 +33,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 
 ## Research documents
 
-- [Research summary](research/RESEARCH_SUMMARY.md)
+- [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)\n- [Research summary](research/RESEARCH_SUMMARY.md)
 - [Architecture proposal](research/ARCHITECTURE_PROPOSAL.md)
 - [P0 technical design](research/P0_TECHNICAL_DESIGN.md)
 - [Deep research phase 1](research/DEEP_RESEARCH_PHASE_1.md)
@@ -58,7 +58,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
 - [G7 branching relational induction](research/G7_BRANCHING_RELATIONAL_INDUCTION.md)
 - [G8 evidence-driven representation selection](research/G8_REPRESENTATION_SELECTION.md)
-- [G9 reusable intermediate relation invention](research/G9_REUSABLE_INTERMEDIATE_RELATION_INVENTION.md)\n- [G10 abstraction efficiency](research/G10_ABSTRACTION_EFFICIENCY.md)\n- [G11 observation-first motif discovery](research/G11_OBSERVATION_FIRST_MOTIF_DISCOVERY.md)
+- [G9 reusable intermediate relation invention](research/G9_REUSABLE_INTERMEDIATE_RELATION_INVENTION.md)\n- [G10 abstraction efficiency](research/G10_ABSTRACTION_EFFICIENCY.md)\n- [G11 observation-first motif discovery](research/G11_OBSERVATION_FIRST_MOTIF_DISCOVERY.md)\n- [G12 contrastive abstraction evaluation](research/G12_CONTRASTIVE_ABSTRACTION_EVALUATION.md)
 
 ## Implemented gates
 
@@ -75,9 +75,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G8 | Evidence-driven selection between chain and connected-graph representation families | Four G8 tests passed; 50-test G0–G8 regression passed |
 | G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |\n| G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests passed in the 59-test G0–G10 regression |\n| G11 | Discover recurring typed two-edge relational motifs directly from observations | Four G11 tests passed in the 63-test G0–G12 regression |
 
-**Latest verified run:** G0–G9 baseline: GitHub Actions run 52124677384 passed all 55 tests (test step: 0.782 seconds). G10 verification: GitHub Actions run 52125119921 passed all 59 tests (test step: 1.483 seconds). G11 verification: GitHub Actions run 52125630495 passed all 63 tests (test step: 2.505 seconds). G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified run:** G0–G12 GitHub Actions run 52127132010 passed all 68 tests (test step: 2.024 seconds). This includes five G12 tests. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
-## G12 experiment boundary
+## Training status\n\nGaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates.\n\n## G12 experiment boundary
 
 G12 scores G11's observation-first motif proposals against explicit positive and negative endpoint-pair labels. It reports precision, recall and F1, rejects frequent distractors, and lets later counterexamples change candidate eligibility. Candidate proposals remain unpromoted; labels are externally supplied and the motif grammar remains two-edge paths. See the G12 report.
 
