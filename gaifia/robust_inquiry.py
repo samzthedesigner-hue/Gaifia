@@ -74,8 +74,11 @@ def run_robust_inquiry(
             ))
             if len(current) <= 1:
                 break
+            # Pass the complete inquiry pool: the selector itself excludes
+            # previously revealed items. Passing only `available` would make
+            # prior revealed labels look foreign on the second round.
             query = select_inquiry(
-                normalized, available, revealed, strategy=strategy,
+                normalized, pool, revealed, strategy=strategy,
                 seed=seed + round_index, budget=budget,
             )
             if query is None:
