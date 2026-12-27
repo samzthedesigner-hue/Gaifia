@@ -65,7 +65,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G11 observation-first motif discovery](research/G11_OBSERVATION_FIRST_MOTIF_DISCOVERY.md)
 - [G12 contrastive abstraction evaluation](research/G12_CONTRASTIVE_ABSTRACTION_EVALUATION.md)
 - [G14 non-relational arithmetic procedure learning](research/G14_NONRELATIONAL_PROCEDURE_LEARNING.md)
-- [G15 persistent cognitive state](research/G15_PERSISTENT_COGNITIVE_STATE.md)
+- [G15 persistent cognitive state](research/G15_PERSISTENT_COGNITIVE_STATE.md)\n- [G16 persistent procedural memory](research/G16_PERSISTENT_PROCEDURAL_MEMORY.md)
 
 ## Implemented gates
 
@@ -87,9 +87,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G13 | Cost-bounded active inquiry by hypothesis disagreement, compared with seeded random selection | Six G13 tests; included in passing G0–G15 regression |
 | G14 | Bounded arithmetic-expression induction, ambiguity detection, counterexample revision, and held-out transfer across four function families | Seven G14 tests; included in passing G0–G15 regression |
 
-| G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; 87-test G0–G15 regression passed |
+| G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; included in passing G0–G15 regression |\n| G16 | Validated arithmetic procedures promoted into persistent memory and safely executed after restart | Six G16 tests; awaiting CI verification |
 
-**Latest verified run:** G0–G15 GitHub Actions run 52141379972 passed all 87 tests (test step: 1.401 seconds), including six G15 persistence tests. The G0–G13 baseline also passed 74 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified run before G16:** G0–G15 GitHub Actions run 52141379972 passed all 87 tests (test step: 1.401 seconds), including six G15 persistence tests. G16 integration is awaiting its first full regression result. The G0–G13 baseline also passed 74 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
 ## Training status
 
