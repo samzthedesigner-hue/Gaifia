@@ -94,3 +94,12 @@ The first curriculum uses controlled synthetic relational tasks. Hugging Face st
 **G0 substrate: initial implementation committed; CI verification pending.** The repository now contains a small Python package under `gaifia/` with typed terms/atoms, provenance-bearing cognitive records, record dependency checks, deterministic canonical JSON and SHA-256 digests, versioned status changes, and explicit step/candidate/record/time budgets. Unit tests are in `tests/test_g0_substrate.py`; GitHub Actions runs them on relevant pushes and pull requests.
 
 **Scope limits:** the store is currently in-memory; persistence/checkpoint recovery, inference, rule learning, incremental updates, language understanding, tools and autonomous research are not implemented. This G0 substrate is not evidence of learning or intelligence. The first CI run must pass before proceeding to G1.
+
+
+## Executable progress — G0 and G1 (2026-12-27)
+
+- G0 trusted substrate implemented in `gaifia/core.py`.
+- G1 initial positive relational inference implemented in `gaifia/reasoning.py`: typed unification, safe function-free Horn rules, bounded forward chaining and proof traces.
+- Tests: 10 G0 + 7 G1 tests passed in the GitHub Actions test step.
+- An early serialization bug and a partial-binding join bug were exposed by CI and fixed; regression coverage was added.
+- This is initial substrate/inference correctness only. Rule induction, incremental updates, durable persistence, language, tools and autonomous research remain unimplemented. See [implementation report](research/G0_G1_IMPLEMENTATION_REPORT.md).
