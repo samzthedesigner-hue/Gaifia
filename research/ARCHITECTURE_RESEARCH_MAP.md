@@ -2,7 +2,7 @@
 
 **Purpose:** Keep architecture decisions tied to reproducible evidence. This map separates demonstrated mechanisms from hypotheses and open research; it is not a claim that Gaifia is already generally intelligent.
 
-**Current verified baseline:** G0–G14 regression suite passes in GitHub Actions run 52141065522: 81 tests, 2.626 seconds. This includes seven G14 arithmetic-learning tests; see the G14 report.
+**Current verified baseline:** G0–G14 regression suite passes in GitHub Actions run 52141065522: 81 tests, 2.626 seconds. G15 persistence implementation is under test; it is not yet part of the verified baseline.
 
 ## 1. Evidence ledger
 
@@ -98,7 +98,7 @@ Passing these criteria would justify selecting and freezing an initial architect
 Next:
 1. **Broaden active-inquiry evaluation:** use multiple generated worlds, noisy labels, missing observations, candidate misspecification and distribution shifts; retain an untouched final test set.
 2. **G14 arithmetic benchmark:** initial cross-family transfer tests now pass for addition, subtraction, multiplication and square-plus. Broaden this with repeated generated targets, noise, input-distribution shifts and stronger baselines.
-3. **Persistence and revision:** save/reload state, track dependencies, retract unsupported conclusions and preserve independently supported knowledge.
+3. **G15 persistence prototype:** test atomic file-backed snapshots, integrity validation, restart recovery and rollback. Then add dependency-aware revision and episodic/semantic/procedural consolidation.
 4. **Language bridge:** teach a small compositional vocabulary and constructions and test unseen combinations.
 5. **Integrated learning loop:** connect inquiry, reasoning, learning, memory and verification through one controller only after their interfaces are stable.
 
