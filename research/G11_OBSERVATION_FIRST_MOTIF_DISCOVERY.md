@@ -1,6 +1,6 @@
 # G11 — Observation-first recurring relational motif discovery
 
-**Status:** Initial implementation committed; CI verification pending.
+**Status:** Implemented and verified in GitHub Actions run 52125630495; all 63 repository tests passed (test step: 2.505 seconds).
 
 ## Research question
 
@@ -41,3 +41,8 @@ The miner does not use target labels, target names, pre-existing learned rules, 
 ## Next steps
 
 Add contrastive evaluation to distinguish recurring but irrelevant patterns from task-useful abstractions, then generalize motif shape and test noisy/missing observations.
+
+
+## Verified result
+
+The observation-first tests passed: opaque relation names were sufficient to discover repeated typed paths; the resulting definition applied to disjoint new entities; rare motifs were rejected; and zero candidate budget returned no partial proposals. This is evidence only for the bounded two-edge motif grammar.
