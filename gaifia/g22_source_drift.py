@@ -73,8 +73,8 @@ def detect_correlated_errors(
             common=[item for item,truth in anchor_truth.items()
                     if anchor_observations[a].get(item) is not None
                     and anchor_observations[b].get(item) is not None]
-            shared=sum(anchor_observations[a][item] != truth
-                       and anchor_observations[b][item] != truth
+            shared=sum(anchor_observations[a][item] != anchor_truth[item]
+                       and anchor_observations[b][item] != anchor_truth[item]
                        and anchor_observations[a][item] == anchor_observations[b][item]
                        for item in common)
             rate=shared/len(common) if common else 0.0
