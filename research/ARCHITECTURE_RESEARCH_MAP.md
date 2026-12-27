@@ -2,7 +2,7 @@
 
 **Purpose:** Keep architecture decisions tied to reproducible evidence. This map separates demonstrated mechanisms from hypotheses and open research; it is not a claim that Gaifia is already generally intelligent.
 
-**Current verified baseline:** G0–G12 regression suite passes in GitHub Actions run 52127132010: 68 tests, 2.024 seconds. G12's five tests are included. The G12 report and decision log record the run.
+**Current verified baseline:** G0–G13 regression suite passes in GitHub Actions run 52139933062: 74 tests, 1.845 seconds. This includes six G13 active-inquiry tests; see the G13 report.
 
 ## 1. Evidence ledger
 
@@ -89,9 +89,16 @@ Do not declare architecture readiness until Gaifia demonstrates, in one integrat
 
 Passing these criteria would justify selecting and freezing an initial architecture for broader training—not claiming human-level or general intelligence.
 
-## 7. Immediate next experiment
+## 7. Immediate next research sequence
 
-Design **G13: cost-sensitive active inquiry**. The research question is whether Gaifia can choose which labelled example to request next to distinguish competing motif hypotheses. Use a fixed pool of hidden labels and equal query budgets; compare random, uncertainty-based and disagreement-based selection. Evaluate final held-out F1, query efficiency, calibration of uncertainty and resource use. The selector must only see currently revealed evidence and candidate predictions, never hidden labels. Start with a small deterministic benchmark and preserve the current G0–G12 regression suite as the baseline.
+**G13 is implemented and has passed its initial controlled test.** The disagreement selector identified the hidden target hypothesis in two queries, compared with an average of five queries for 30 seeded random runs on the same deliberately constructed finite problem. This is only an initial proof of mechanism; the candidate set is supplied and the oracle is noiseless.
+
+Next:
+1. **Broaden active-inquiry evaluation:** use multiple generated worlds, noisy labels, missing observations, candidate misspecification and distribution shifts; retain an untouched final test set.
+2. **Non-relational training benchmark:** introduce a small mathematical or algorithmic task to test whether the same learning lifecycle works beyond relational motifs.
+3. **Persistence and revision:** save/reload state, track dependencies, retract unsupported conclusions and preserve independently supported knowledge.
+4. **Language bridge:** teach a small compositional vocabulary and constructions and test unseen combinations.
+5. **Integrated learning loop:** connect inquiry, reasoning, learning, memory and verification through one controller only after their interfaces are stable.
 
 
 ## 8. Active-inquiry literature notes
