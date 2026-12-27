@@ -72,10 +72,10 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G5 | Generated disjoint-split transfer across three relation/type families | 12/12 synthetic trials passed; included in passing CI |
 | G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 | G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
-| G8 | Evidence-driven selection between chain and connected-graph representation families | Initial four tests; CI verification pending |
+| G8 | Evidence-driven selection between chain and connected-graph representation families | Four G8 tests passed; 50-test G0–G8 regression passed |
 | G8 | Evidence-driven selection between chain and connected-graph representation families | Initial four tests; CI verification pending |
 
-**Latest verified G0–G7 run:** GitHub Actions run 33 (52123269224), commit 9e3ca1e2759712c972995681437bae61873e25c3; 46 unit tests ran and passed. G8 has been added since that run; its verification is pending. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified run:** GitHub Actions run 52123860697 passed all 50 tests across G0–G8 (test step: 0.558 seconds). G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
 ## G8 experiment boundary
 
