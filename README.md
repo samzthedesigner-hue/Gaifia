@@ -108,3 +108,6 @@ The first curriculum uses controlled synthetic relational tasks. Hugging Face st
 ## G2 progress — 2026-12-27
 
 A semi-naive delta evaluator has been added in `gaifia/incremental.py`, retaining the original G1 evaluator as a reference oracle. It is designed to avoid repeating joins whose premises were all already known in earlier rounds. Differential tests compare closures and count join attempts. The G2 CI run is pending confirmation; see [G2 incremental inference](research/G2_INCREMENTAL_INFERENCE.md).
+
+ 
+**G3 — bounded rule induction:** `gaifia/induction.py` now searches a small typed grammar of two-link binary relation compositions from positive and negative examples. Candidates remain proposals; tests are specified for held-out application to new entities. Execution and CI verification are pending, and this narrow prototype is not general learning.
