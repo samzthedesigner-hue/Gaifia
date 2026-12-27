@@ -54,7 +54,8 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G2 incremental inference](research/G2_INCREMENTAL_INFERENCE.md)
 - [G3 bounded rule induction](research/G3_BOUNDED_RULE_INDUCTION.md)
 - [G4 multi-episode revision](research/G4_MULTI_EPISODE_REVISION.md)
-- [G5 generated generalization](research/G5_GENERATED_GENERALIZATION.md)\n- [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
+- [G5 generated generalization](research/G5_GENERATED_GENERALIZATION.md)
+- [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
 - [G7 branching relational induction](research/G7_BRANCHING_RELATIONAL_INDUCTION.md)
 
 ## Implemented gates
@@ -66,16 +67,21 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G2 | Semi-naive delta evaluation compared against naive reference evaluator | Included in passing CI |
 | G3 | Bounded two-link binary relational rule induction from positive/negative examples | Included in passing CI |
 | G4 | In-memory multi-episode evidence accumulation and counterexample-driven candidate invalidation | Included in passing CI |
-| G5 | Generated disjoint-split transfer across three relation/type families | 12/12 synthetic trials passed; included in passing CI |\n| G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
-| G7 | Bounded connected relational body-graph induction, including branching and cycles | Pending full CI verification |
+| G5 | Generated disjoint-split transfer across three relation/type families | 12/12 synthetic trials passed; included in passing CI |
+| G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
+| G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
 
-**Latest verified run:** GitHub Actions run 26 (52115214978), commit 6d842dcd10f65010d90f56ad764eacea2393601d; 42 unit tests ran and passed. G5's 12 generated trials and G6's two three-link transfer families achieved exact held-out results. These are synthetic, grammar-specific tests—not evidence of broad intelligence.
+**Latest verified run:** GitHub Actions run 33 (52123269224), commit 9e3ca1e2759712c972995681437bae61873e25c3; 46 unit tests ran and passed. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
 ## G7 experiment boundary
 
 G7 introduces a separate bounded learner that enumerates connected typed binary relational body graphs. Unlike G6's linear chains, variables may be shared across multiple atoms, allowing triangular constraints and branching structures. The initial tests use two synthetic task families where a target relation requires three simultaneous relations forming a triangle. The induced procedure is evaluated on disjoint held-out entity identifiers. This is still a fixed-size graph-pattern grammar, not general relational program synthesis. See the G7 report for the exact protocol and limitations.
 
-## G6 experiment boundary\n\nG6 adds a separate bounded learner that searches configurable-length chains of typed binary relations (default range two to three links), with both argument orientations. It discovers a three-link rule from positive and negative examples in two synthetic task families and transfers it to disjoint held-out entity sets. G3's fixed two-link learner cannot fit the same three-link target. When a shorter exact rule is available, it is ranked ahead of longer exact candidates. This remains a linear-chain grammar, not general program induction. See the G6 report for details and limitations.\n\n## G5 experiment boundary
+## G6 experiment boundary
+
+G6 adds a separate bounded learner that searches configurable-length chains of typed binary relations (default range two to three links), with both argument orientations. It discovers a three-link rule from positive and negative examples in two synthetic task families and transfers it to disjoint held-out entity sets. G3's fixed two-link learner cannot fit the same three-link target. When a shorter exact rule is available, it is ranked ahead of longer exact candidates. This remains a linear-chain grammar, not general program induction. See the G6 report for details and limitations.
+
+## G5 experiment boundary
 
 G5 evaluates the existing two-link learner on 12 independently generated train/validation/test trials across three predicate/type families. Entity identifiers are disjoint across splits. The induced rule achieved precision, recall and F1 of 1.0 on every generated held-out test; an exact-example memorizer had zero held-out recall. This supports transfer within the deliberately implemented two-link grammar only. See the G5 report for the protocol, baselines and limitations.
 
@@ -98,8 +104,8 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 ## Next development sequence
 
-1. Independent generated curricula, strict train/validation/test separation, and adversarial evaluation.
-2. Measure candidate-search scaling, memory growth, and transfer beyond the current synthetic family.
+1. Expand from fixed-size graph patterns into variable-size relational structure and counterexample-directed search.
+2. Add adversarial/noisy curricula and measure candidate-search scaling, memory growth, and transfer beyond synthetic families.
 3. Add durable provenance-linked learning transactions, checkpointing, and rollback.
 4. Tool-use competence against deterministic mock tools.
 5. Language constructions and broader representational learning only after the structured learning loop is reliable.
