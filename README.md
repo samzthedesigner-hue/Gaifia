@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G15); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G18); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -32,7 +32,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - No separate coding brain; programming is intended as a competence of the same shared cognitive architecture.
 
 ## Research documents
-- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
+- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)\n- [G18 robust inquiry with missing evidence and held-out audit](research/G18_ROBUST_ACTIVE_INQUIRY.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -89,11 +89,11 @@ This remains a research hypothesis. The current prototypes establish only narrow
 
 | G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; included in passing G0–G15 regression |\n| G16 | Validated arithmetic procedures promoted into persistent memory and safely executed after restart | Six G16 tests; passed in 93-test G0–G16 regression |
 
-**Latest verified run before G16:** G0–G15 GitHub Actions run 52141379972 passed all 87 tests (test step: 1.401 seconds), including six G15 persistence tests. G16 integration is awaiting its first full regression result. The G0–G13 baseline also passed 74 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified full regression:** GitHub Actions run [52144559600](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52144559600) passed **102 tests, 0 failures** (3.607 seconds), including G18. An earlier G18 run exposed a false-certainty defect: a unique candidate was returned despite failing the independent audit. This was corrected before the final passing run. All transfer results remain synthetic and grammar-specific—not evidence of broad intelligence.
 
-## Training status
+## G18 experiment boundary\n\nG18 extends G13 with explicit missing answers and a separate post-inquiry adequacy audit. Missing answers are not treated as negative evidence. A unique survivor is only a candidate; selection requires passing a non-empty independent audit. The current gate does not yet sweep generated noise rates, repeated contradictions, or multiple shifted worlds. See the G18 report.\n\n## Training status
 
-Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates.
+Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
 
 ## G12 experiment boundary
 
