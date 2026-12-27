@@ -39,6 +39,12 @@ def make_split(family, label):
         ))
         positives.add(make_atom(f"qualified_{name}", lefts[i], rights[i],
                                 a_type, b_type, context))
+    # Add a chain-only decoy and a direct-relation-only decoy. Neither is
+    # positive alone: the target requires the full three-edge conjunction.
+    facts.append(make_atom(second, middles[0], rights[1],
+                           middle_type, b_type, context))
+    facts.append(make_atom(third, lefts[0], rights[3],
+                           a_type, b_type, context))
     all_pairs = {
         make_atom(f"qualified_{name}", left, right, a_type, b_type, context)
         for left in lefts for right in rights
