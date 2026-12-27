@@ -73,11 +73,15 @@ def detect_correlated_errors(
             common=[item for item,truth in anchor_truth.items()
                     if anchor_observations[a].get(item) is not None
                     and anchor_observations[b].get(item) is not None]
-            shared=sum(anchor_observations[a][item] != anchor_truth[item]
-                       and anchor_observations[b][item] != anchor_truth[item]
-                       and anchor_observations[a][item] == anchor_observations[b][item]
-                       for item in common)
-            rate=shared/len(common) if common else 0.0
+            shared=0
+            either_error=0
+            for item in common:
+                a_wrong=anchor_observations[a][item] != anchor_truth[item]
+                b_wrong=anchor_observations[b][item] != anchor_truth[item]
+                shared += int(a_wrong and b_wrong
+                              and anchor_observations[a][item] == anchor_observations[b][item])
+                either_error += int(a_wrong or b_wrong)
+            rate=shared/either_error if either_error else 0.0
             out.append(ErrorLink(a,b,rate,len(common),
                 shared>=minimum_shared_errors and rate>=link_rate))
     return tuple(out)
