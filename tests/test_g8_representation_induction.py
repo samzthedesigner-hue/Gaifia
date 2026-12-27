@@ -25,7 +25,7 @@ def chain_task(label):
 
 
 def graph_task(label):
-    context = f"g8:graph:{label}"
+    context = "g8:graph"
     lefts = [f"{label}_a{i}" for i in range(4)]
     mids = [f"{label}_m{i}" for i in range(4)]
     rights = [f"{label}_b{i}" for i in range(4)]
