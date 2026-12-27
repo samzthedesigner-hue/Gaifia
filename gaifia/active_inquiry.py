@@ -42,6 +42,7 @@ def select_inquiry(
     query_pool: Iterable[ContrastivePair],
     revealed_labels: Mapping[ContrastivePair, bool] | None = None,
     *,
+    asked_queries: Iterable[ContrastivePair] = (),
     strategy: str = "disagreement",
     seed: int = 0,
     budget: ResourceBudget | None = None,
@@ -56,7 +57,10 @@ def select_inquiry(
     revealed = dict(revealed_labels or {})
     if any(query not in pool for query in revealed):
         raise ValueError("revealed labels must belong to the query pool")
-    available = tuple(query for query in pool if query not in revealed)
+    asked = frozenset(asked_queries)
+    if not asked.issubset(pool):
+        raise ValueError("asked queries must belong to the query pool")
+    available = tuple(query for query in pool if query not in revealed and query not in asked)
     if not available:
         return None
     consistent = _consistent_hypotheses(normalized, revealed)
