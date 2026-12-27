@@ -40,7 +40,7 @@ jobs:
         run: |
           python -c "from dataclasses import asdict; import json; from gaifia.g21_source_reliability import run_g21_source_reliability; print(json.dumps([asdict(x) for x in run_g21_source_reliability().summaries], sort_keys=True))"
 
-      - name: Run G23 source-drift diagnostics
+      - name: Run G22 source-drift diagnostics
         run: |
           python -c "from dataclasses import asdict; import json; from gaifia.g22_source_drift import run_g22_diagnostics; r=run_g22_diagnostics(); print(json.dumps({'drift': [asdict(x) for x in r.drift], 'error_links': [asdict(x) for x in r.error_links]}, sort_keys=True))"
 
