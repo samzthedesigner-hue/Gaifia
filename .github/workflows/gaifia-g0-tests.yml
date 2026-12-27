@@ -1,4 +1,4 @@
-name: Gaifia G0-G19 regression tests
+name: Gaifia G0-G20 regression tests
 
 on:
   push:
@@ -29,6 +29,9 @@ jobs:
           python-version: "3.12"
       - name: Run deterministic G0-G19 tests
         run: python -m unittest discover -s tests -v
-      - name: Run paired G19 multi-world benchmark
+      - name: Run paired G19 benchmark
         run: |
           python -c "from dataclasses import asdict; import json; from gaifia.multiworld_inquiry import run_multiworld_comparison; print(json.dumps([asdict(x) for x in run_multiworld_comparison().summaries], sort_keys=True))"
+      - name: Run paired G20 adverse-evidence benchmark
+        run: |
+          python -c "from dataclasses import asdict; import json; from gaifia.g20_adversarial_inquiry import run_g20_experiments; print(json.dumps([asdict(x) for x in run_g20_experiments().summaries], sort_keys=True))"
