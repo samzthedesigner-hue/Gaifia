@@ -2,7 +2,7 @@
 
 **Purpose:** Keep architecture decisions tied to reproducible evidence. This map separates demonstrated mechanisms from hypotheses and open research; it is not a claim that Gaifia is already generally intelligent.
 
-**Current verified baseline before G16:** G0–G15 regression suite passes in GitHub Actions run 52141379972: 87 tests, 1.401 seconds. G16 is implemented and awaiting CI verification.
+**Current verified baseline:** G0–G16 regression suite passes in GitHub Actions run 52143512978: 93 tests, 3.456 seconds. This includes six G16 procedure-memory tests.
 
 ## 1. Evidence ledger
 
