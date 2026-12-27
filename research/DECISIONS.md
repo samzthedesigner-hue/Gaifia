@@ -511,3 +511,20 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Reason:** The test asks whether a candidate graph pattern transfers beyond memorized entity pairs. Synthetic success does not establish broad concept discovery.
 
 **Verified evidence:** GitHub Actions run 33 (52123269224), commit `9e3ca1e2759712c972995681437bae61873e25c3`, passed all 46 tests, including all four G7 tests. The first G7 run exposed benchmark shortcuts; the corrected dataset added direct-only and chain-only decoys before the passing run.
+
+
+## 2026-12-27 — G8 evidence-driven representation selection
+
+### D103. Compare representation families on identical evidence
+**Decision:** G8 coordinates the existing chain and connected-graph learners over the same facts and labels, with a shared resource budget.
+**Reason:** A representation should be selected because it explains the observations, not because the task name or developer preselected a structure.
+
+### D104. Incomplete search cannot lose a representation contest
+**Decision:** G8 declares no winner unless every compared family completes. Candidate absence in a partial search is not negative evidence.
+**Reason:** Resource exhaustion must not bias selection toward the family that happened to finish first.
+
+### D105. Keep selection distinct from representation invention
+**Decision:** The initial G8 gate selects among predefined chain and connected-graph grammars. It does not claim to invent new representation families or intermediate concepts.
+**Reason:** The next capability must be demonstrated separately with controlled experiments and held-out evaluation.
+
+**Initial G8 tests:** T127–T130; CI verification pending at the time of this commit.
