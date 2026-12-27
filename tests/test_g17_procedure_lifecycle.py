@@ -1,0 +1,92 @@
+"""G17: relational procedures share a validated persistent lifecycle."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from gaifia.core import Atom, GaifiaError, Provenance, Term, TermKind, RecordStatus
+from gaifia.persistent_store import PersistentCognitiveStore
+from gaifia.procedure_lifecycle import (
+    ProcedureRegistry, RelationalRuleAdapter, execute_procedure, promote_procedure,
+)
+from gaifia.reasoning import Rule
+
+
+def c(name, typ):
+    return Term(name, TermKind.CONSTANT, typ)
+
+
+def v(name, typ):
+    return Term(name, TermKind.VARIABLE, typ)
+
+
+class G17LifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.adapter = RelationalRuleAdapter()
+        self.registry = ProcedureRegistry()
+        self.registry.register(self.adapter)
+        x, y, z = v("X", "person"), v("Y", "person"), v("Z", "person")
+        self.rule = Rule("parent_chain", Atom("grandparent", (x, z), "kin"),
+                         (Atom("parent", (x, y), "kin"),
+                          Atom("parent", (y, z), "kin")))
+        self.provenance = Provenance("g17-fixture", "generated")
+
+    def evidence(self):
+        facts = [
+            Atom("parent", (c("a", "person"), c("b", "person")), "kin"),
+            Atom("parent", (c("b", "person"), c("c", "person")), "kin"),
+            Atom("parent", (c("d", "person"), c("e", "person")), "kin"),
+            Atom("parent", (c("e", "person"), c("f", "person")), "kin"),
+        ]
+        positive = [Atom("grandparent", (c("a", "person"), c("c", "person")), "kin")]
+        negative = [Atom("grandparent", (c("a", "person"), c("f", "person")), "kin")]
+        return {"validation_facts": [self.adapter._atom(a) for a in facts],
+                "positive_examples": [self.adapter._atom(a) for a in positive],
+                "negative_examples": [self.adapter._atom(a) for a in negative]}, facts
+
+    def test_shared_lifecycle_persists_executes_and_retracts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            store = PersistentCognitiveStore(path)
+            evidence, facts = self.evidence()
+            result = promote_procedure(store, "rel:grandparent", self.adapter,
+                self.adapter.encode_rule(self.rule), evidence, self.provenance)
+            self.assertTrue(result.passed, result.reason)
+            reopened = PersistentCognitiveStore(path)
+            output = execute_procedure(reopened, "rel:grandparent", self.registry,
+                {"facts": [self.adapter._atom(a) for a in facts]})
+            expected = Atom("grandparent", (c("a", "person"), c("c", "person")), "kin")
+            self.assertIn(expected, output.facts)
+            reopened.replace_status("rel:grandparent", RecordStatus.RETRACTED)
+            with self.assertRaisesRegex(GaifiaError, "inactive"):
+                execute_procedure(reopened, "rel:grandparent", self.registry,
+                    {"facts": [self.adapter._atom(a) for a in facts]})
+
+    def test_validation_failure_does_not_persist(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = PersistentCognitiveStore(Path(folder) / "state.json")
+            evidence, _ = self.evidence()
+            evidence["negative_examples"] = []
+            evidence["positive_examples"] = [
+                self.adapter._atom(Atom("grandparent", (c("a", "person"), c("f", "person")), "kin"))
+            ]
+            result = promote_procedure(store, "bad", self.adapter,
+                self.adapter.encode_rule(self.rule), evidence, self.provenance)
+            self.assertFalse(result.passed)
+            self.assertIsNone(store.get("bad"))
+
+    def test_unknown_domain_and_malformed_payload_fail_closed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = PersistentCognitiveStore(Path(folder) / "state.json")
+            evidence, _ = self.evidence()
+            promote_procedure(store, "good", self.adapter,
+                self.adapter.encode_rule(self.rule), evidence, self.provenance)
+            record = store.get("good")
+            object.__setattr__(record, "payload", {
+                **record.payload, "domain": "arbitrary_import"
+            })
+            with self.assertRaisesRegex(GaifiaError, "unknown"):
+                execute_procedure(store, "good", self.registry, {"facts": []})
+
+
+if __name__ == "__main__":
+    unittest.main()
