@@ -528,3 +528,20 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Reason:** The next capability must be demonstrated separately with controlled experiments and held-out evaluation.
 
 **Initial G8 tests:** T127–T130. Verified: GitHub Actions run 52123860697 passed all 50 repository tests (G0–G8). An earlier transfer fixture failed because it changed the semantic context between train and held-out facts; the fixture was corrected and the full suite passed.
+
+
+## 2026-12-27 — G9 reusable intermediate relation invention
+
+### D106. Invent reusable predicates by factoring repeated learned structure
+**Decision:** G9 searches for a common proper ordered prefix across at least two candidate chain rules for distinct target predicates. It introduces one typed binary intermediate predicate defined by that prefix and rewrites each target rule to reuse it.
+**Reason:** Repeated structure across procedures is a bounded, testable source of abstraction and a first step beyond selecting predefined representation families.
+
+### D107. Keep invention bounded and proposal-only
+**Decision:** The initial invention grammar requires one external start variable and one boundary variable shared by prefix and suffix. Search consumes explicit budget; incomplete search returns no invention. The result is not automatically promoted.
+**Reason:** This prevents an opaque or partial synthesis result from silently becoming trusted competence.
+
+### D108. Distinguish relational factoring from unconstrained concept invention
+**Decision:** G9 is described as common-subexpression factoring across learned chain rules, not arbitrary concept invention. Raw-observation concept discovery, non-prefix subgraph invention, semantic naming, and revision remain future work.
+**Reason:** The source rules already expose the repeated structure; the demonstrated novelty is the reusable abstraction and its cross-procedure application.
+
+**Initial G9 tests:** T131–T135; CI verification pending.
