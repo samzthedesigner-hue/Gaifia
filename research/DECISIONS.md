@@ -562,3 +562,18 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Reason:** This provides a controlled revision test while avoiding premature durable competence claims.
 
 **Initial G12 tests:** Five tests compare a frequent distractor with a lower-frequency useful motif, inject a later counterexample, reject contradictory labels, verify fail-closed budgets, and reject candidates without positive evidence. Verified: GitHub Actions run 52127132010 passed all 68 repository tests across G0–G12 (test step: 2.024 seconds).
+
+
+## 2026-12-27 — G13 active inquiry
+
+### D117. Test hypothesis disagreement before probabilistic uncertainty
+**Decision:** Start active inquiry with explicit version-space disagreement and compare it with seeded random selection. Do not claim a separate uncertainty strategy when uncertainty is computed from the same binary committee votes; those rankings are equivalent in this setting.
+**Reason:** Gaifia currently has explicit symbolic candidate hypotheses, not calibrated probabilities. The initial mechanism should match what the system actually represents.
+
+### D118. Keep query selection blind to unrevealed labels
+**Decision:** The selector receives candidate predictions, the query pool, and previously revealed labels only. The oracle label is accessed only after the query has been selected.
+**Reason:** Prevent label leakage and make the inquiry experiment reproducible.
+
+### D119. G13 remains proposal-level inquiry
+**Decision:** G13 may request labels and narrow a candidate set, but it cannot promote a candidate into trusted knowledge.
+**Reason:** Query efficiency does not establish truth, semantic usefulness, or durable competence.
