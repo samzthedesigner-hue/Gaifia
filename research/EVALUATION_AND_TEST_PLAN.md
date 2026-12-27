@@ -608,3 +608,16 @@ These tests evaluate a deliberately narrow hypothesis grammar, not arbitrary rul
 - T119: incomplete candidate search does not invalidate previously accepted candidates or commit partial evidence.
 
 Run 17 (commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9ac) passed all 34 tests. The revision session is in-memory and limited to the G3 two-link hypothesis grammar. See research/G4_MULTI_EPISODE_REVISION.md.
+
+
+## G5 — generated generalization and baseline evaluation
+
+- T120: train, validation and test entities are pairwise disjoint across generated trials.
+- T121: induce a rule from training-only examples and evaluate on separately generated validation and test facts.
+- T122: compare against exact-example memorization (held-out recall expected to be zero under disjoint entity IDs).
+- T123: compare against an explicit hand-authored oracle rule (upper-bound baseline).
+- T124: run 12 deterministic trials across three relation families with distinct predicate names and endpoint types.
+- T125: enforce and report candidate/step budget consumption.
+- T126: verify validation and test facts are not supplied to induction.
+
+See `research/G5_GENERATED_GENERALIZATION.md`. Results must remain labelled synthetic and grammar-specific.
