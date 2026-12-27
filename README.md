@@ -32,7 +32,8 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - No separate coding brain; programming is intended as a competence of the same shared cognitive architecture.
 
 ## Research documents
-- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)\n- [G18 robust inquiry with missing evidence and held-out audit](research/G18_ROBUST_ACTIVE_INQUIRY.md)
+- [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
+- [G18 robust inquiry with missing evidence and held-out audit](research/G18_ROBUST_ACTIVE_INQUIRY.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -65,7 +66,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G11 observation-first motif discovery](research/G11_OBSERVATION_FIRST_MOTIF_DISCOVERY.md)
 - [G12 contrastive abstraction evaluation](research/G12_CONTRASTIVE_ABSTRACTION_EVALUATION.md)
 - [G14 non-relational arithmetic procedure learning](research/G14_NONRELATIONAL_PROCEDURE_LEARNING.md)
-- [G15 persistent cognitive state](research/G15_PERSISTENT_COGNITIVE_STATE.md)\n- [G16 persistent procedural memory](research/G16_PERSISTENT_PROCEDURAL_MEMORY.md)\n- [G17 shared procedure lifecycle (implemented; 97-test CI pass) — proposed protocol](research/G17_SHARED_PROCEDURE_LIFECYCLE.md)
+- [G15 persistent cognitive state](research/G15_PERSISTENT_COGNITIVE_STATE.md)
+- [G16 persistent procedural memory](research/G16_PERSISTENT_PROCEDURAL_MEMORY.md)
+- [G17 shared procedure lifecycle (implemented; 97-test CI pass) — proposed protocol](research/G17_SHARED_PROCEDURE_LIFECYCLE.md)
 
 ## Implemented gates
 
@@ -87,11 +90,16 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G13 | Cost-bounded active inquiry by hypothesis disagreement, compared with seeded random selection | Six G13 tests; included in passing G0–G15 regression |
 | G14 | Bounded arithmetic-expression induction, ambiguity detection, counterexample revision, and held-out transfer across four function families | Seven G14 tests; included in passing G0–G15 regression |
 
-| G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; included in passing G0–G15 regression |\n| G16 | Validated arithmetic procedures promoted into persistent memory and safely executed after restart | Six G16 tests; passed in 93-test G0–G16 regression |
+| G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; included in passing G0–G15 regression |
+| G16 | Validated arithmetic procedures promoted into persistent memory and safely executed after restart | Six G16 tests; passed in 93-test G0–G16 regression |
 
 **Latest verified full regression:** GitHub Actions run [52144559600](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52144559600) passed **102 tests, 0 failures** (3.607 seconds), including G18. An earlier G18 run exposed a false-certainty defect: a unique candidate was returned despite failing the independent audit. This was corrected before the final passing run. All transfer results remain synthetic and grammar-specific—not evidence of broad intelligence.
 
-## G18 experiment boundary\n\nG18 extends G13 with explicit missing answers and a separate post-inquiry adequacy audit. Missing answers are not treated as negative evidence. A unique survivor is only a candidate; selection requires passing a non-empty independent audit. The current gate does not yet sweep generated noise rates, repeated contradictions, or multiple shifted worlds. See the G18 report.\n\n## Training status
+## G18 experiment boundary
+
+G18 extends G13 with explicit missing answers and a separate post-inquiry adequacy audit. Missing answers are not treated as negative evidence. A unique survivor is only a candidate; selection requires passing a non-empty independent audit. The current gate does not yet sweep generated noise rates, repeated contradictions, or multiple shifted worlds. See the G18 report.
+
+## Training status
 
 Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
 
