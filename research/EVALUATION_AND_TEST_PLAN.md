@@ -620,4 +620,4 @@ Run 17 (commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9ac) passed all 34 tests. Th
 - T125: enforce and report candidate/step budget consumption.
 - T126: verify validation and test facts are not supplied to induction.
 
-See `research/G5_GENERATED_GENERALIZATION.md`. Results must remain labelled synthetic and grammar-specific.
+See `research/G5_GENERATED_GENERALIZATION.md`. **Verified:** run 24 passed all 38 tests; the 12 generated trials achieved exact held-out precision/recall/F1, while the exact-example memorizer had zero held-out recall. Results remain synthetic and grammar-specific.
