@@ -54,6 +54,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G2 incremental inference](research/G2_INCREMENTAL_INFERENCE.md)
 - [G3 bounded rule induction](research/G3_BOUNDED_RULE_INDUCTION.md)
 - [G4 multi-episode revision](research/G4_MULTI_EPISODE_REVISION.md)
+- [G5 generated generalization](research/G5_GENERATED_GENERALIZATION.md)
 
 ## Implemented gates
 
@@ -64,8 +65,13 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G2 | Semi-naive delta evaluation compared against naive reference evaluator | Included in passing CI |
 | G3 | Bounded two-link binary relational rule induction from positive/negative examples | Included in passing CI |
 | G4 | In-memory multi-episode evidence accumulation and counterexample-driven candidate invalidation | Included in passing CI |
+| G5 | Generated disjoint-split transfer across three relation/type families | 12/12 synthetic trials passed; included in passing CI |
 
-**Latest verified run:** GitHub Actions run 20 (52112557178); 35 unit tests ran and passed, including incomplete-search safety for multi-episode revision. These are deterministic prototype tests, not evidence of broad intelligence.
+**Latest verified run:** GitHub Actions run 24 (52114739609), commit f4c5f257db5c358f31b7f791f43334841a3573d5; 38 unit tests ran and passed. G5's 12 generated trials achieved exact held-out results. These are synthetic, grammar-specific tests—not evidence of broad intelligence. These are deterministic prototype tests, not evidence of broad intelligence.
+
+## G5 experiment boundary
+
+G5 evaluates the existing two-link learner on 12 independently generated train/validation/test trials across three predicate/type families. Entity identifiers are disjoint across splits. The induced rule achieved precision, recall and F1 of 1.0 on every generated held-out test; an exact-example memorizer had zero held-out recall. This supports transfer within the deliberately implemented two-link grammar only. See the G5 report for the protocol, baselines and limitations.
 
 ## G3 experiment boundary
 
