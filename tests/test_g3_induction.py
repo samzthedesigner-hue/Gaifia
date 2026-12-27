@@ -89,12 +89,12 @@ class G3InductionTests(unittest.TestCase):
         )
         self.assertTrue(first.newly_acceptable_rule_ids)
         second = session.add_episode(
-            [a("parent", "cara", "alice")],
+            [a("parent", "ben", "alice")],
             [],
             [a("grandparent", "alice", "alice")],
         )
         self.assertEqual(second.episode_number, 2)
-        self.assertTrue(second.invalidated_rule_ids, msg=f"previous={second.previous_acceptable_rule_ids}; current={[x.rule.rule_id for x in second.result.candidates if x.acceptable]}; first_new={first.newly_acceptable_rule_ids}")
+        self.assertTrue(second.invalidated_rule_ids)
         self.assertFalse(any(item.acceptable for item in second.result.candidates))
         self.assertEqual(session.episode_count, 2)
 
