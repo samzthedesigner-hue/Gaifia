@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G21); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G22); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -37,6 +37,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G19 paired multi-world active-inquiry comparison](research/G19_MULTIWORLD_ACTIVE_INQUIRY.md)
 - [G20 inquiry under unreliable and shifted evidence](research/G20_UNRELIABLE_EVIDENCE_INQUIRY.md)
 - [G21 anchor-calibrated source reliability](research/G21_ANCHOR_CALIBRATED_SOURCE_RELIABILITY.md)
+- [G22 source drift and correlated errors](research/G22_SOURCE_DRIFT_AND_CORRELATED_ERRORS.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -98,6 +99,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G17 | Shared persistent promotion/execution lifecycle for arithmetic and relational procedures | 97-test full regression passed |
 | G18 | Missing-aware inquiry with independent post-inquiry audit; failed audit blocks selection | 102-test full regression passed |
 | G19 | Paired seeded multi-world disagreement-vs-random inquiry benchmark with disjoint audit sets | 106-test full regression passed; 30-world benchmark recorded below |
+| G20 | Inquiry under noise, missingness, contradictions, distribution shift and misspecified candidate sets | 113-test full regression and paired adverse-evidence benchmark passed |
+| G21 | Anchor-calibrated source reliability, weighted aggregation and calibration diagnostics | 118-test full regression and three-condition benchmark passed |
+| G22 | Time-window reliability drift and pairwise shared-error diagnostics | CI verification pending |
 
 **Latest verified full regression:** GitHub Actions run [52147282227](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52147282227) passed **118 tests, 0 failures** and executed the G19, G20 and G21 benchmarks. G21 found anchor-weighted voting helped with independent and consistently adversarial sources, but correlated source errors remained difficult. See the G21 report for metrics and limitations.
 
@@ -105,7 +109,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 
 G18 extends G13 with explicit missing answers and a separate post-inquiry adequacy audit. Missing answers are not treated as negative evidence. A unique survivor is only a candidate; selection requires passing a non-empty independent audit. The current gate does not yet sweep generated noise rates, repeated contradictions, or multiple shifted worlds. See the G18 report.
 
-## G20 adverse-evidence inquiry boundary\n\nG20 tested controlled response noise, missing answers, contradictory labels from repeated observations, shifted audit labels and candidate-set misspecification. Disagreement was more query-efficient, but less reliable than random in noisy conditions. Both strategies abstained in all deliberately misspecified worlds. G21 adds anchor-calibrated source reliability, weighted evidence aggregation and calibration diagnostics. Under independent and adversarial-source conditions it improved accuracy and Brier score; correlated errors remained a weakness. The final run passed 118 tests and all three benchmark stages.\n\n## G19 multi-world inquiry boundary\n\nG19 generates independently seeded finite worlds and compares disagreement-guided selection with seeded random selection under identical query budgets. Each world separates the training-query pool from a held-out audit partition. The selector cannot query audit items; audit labels are checked only after inquiry stops. Across 30 paired seeded worlds, disagreement averaged 2.40 queries versus 3.53 for random, with both achieving exact finite-audit agreement in all worlds. Noise, missingness sweeps, repeated contradictory answers and candidate-set misspecification remain future work. See the G19 report for exact measured results and limitations.\n\n## Training status
+## G22 source drift boundary\n\nG22 compares source reliability on disjoint early and recent anchor windows and flags repeated shared incorrect claims between source pairs. It is a diagnostic only; it does not yet correct correlated groups or prove reliability under deceptive anchor behaviour.\n\n## G20 adverse-evidence inquiry boundary\n\nG20 tested controlled response noise, missing answers, contradictory labels from repeated observations, shifted audit labels and candidate-set misspecification. Disagreement was more query-efficient, but less reliable than random in noisy conditions. Both strategies abstained in all deliberately misspecified worlds. G21 adds anchor-calibrated source reliability, weighted evidence aggregation and calibration diagnostics. Under independent and adversarial-source conditions it improved accuracy and Brier score; correlated errors remained a weakness. The final run passed 118 tests and all three benchmark stages.\n\n## G19 multi-world inquiry boundary\n\nG19 generates independently seeded finite worlds and compares disagreement-guided selection with seeded random selection under identical query budgets. Each world separates the training-query pool from a held-out audit partition. The selector cannot query audit items; audit labels are checked only after inquiry stops. Across 30 paired seeded worlds, disagreement averaged 2.40 queries versus 3.53 for random, with both achieving exact finite-audit agreement in all worlds. Noise, missingness sweeps, repeated contradictory answers and candidate-set misspecification remain future work. See the G19 report for exact measured results and limitations.\n\n## Training status
 
 Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
 
