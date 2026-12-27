@@ -92,3 +92,15 @@ Passing these criteria would justify selecting and freezing an initial architect
 ## 7. Immediate next experiment
 
 Design **G13: cost-sensitive active inquiry**. The research question is whether Gaifia can choose which labelled example to request next to distinguish competing motif hypotheses. Use a fixed pool of hidden labels and equal query budgets; compare random, uncertainty-based and disagreement-based selection. Evaluate final held-out F1, query efficiency, calibration of uncertainty and resource use. The selector must only see currently revealed evidence and candidate predictions, never hidden labels. Start with a small deterministic benchmark and preserve the current G0–G12 regression suite as the baseline.
+
+
+## 8. Active-inquiry literature notes
+
+The G13 comparison should not assume that disagreement automatically equals information gain.
+
+- **Uncertainty sampling** selects cases the current learner finds least certain. It is a useful low-cost baseline, but uncertainty estimates can be poorly calibrated and may over-focus on outliers. See Nguyen, Shaker & Hüllermeier, [How to measure uncertainty in uncertainty sampling for active learning](https://doi.org/10.1007/s10994-021-06003-9).
+- **Query-by-committee / hypothesis disagreement** selects examples on which currently plausible hypotheses disagree. This fits Gaifia's explicit candidate/version-space setting more naturally than pretending it has calibrated neural probabilities. See the [active-learning survey by Tharwat & Schenck](https://doi.org/10.3390/math11040820).
+- **Representativeness and diversity** matter: a query can be uncertain yet atypical or redundant. Candidate query scoring should eventually consider whether a point is representative and whether it adds evidence not already covered. See the [survey of active-learning query strategies](https://doi.org/10.1007/s11390-020-9487-4).
+- **Evaluation itself is easy to bias.** Active-learning comparisons need fixed query budgets, repeated seeds, leakage-free hidden labels, appropriate passive/random baselines and a final untouched test set. See Lüth et al., [Navigating the Pitfalls of Active Learning Evaluation](https://papers.neurips.cc/paper_files/paper/2023/hash/1ed4723f12853cbd02aecb8160f5e0c9-Abstract-Conference.html).
+
+**Gaifia-specific implication:** implement deterministic hypothesis-disagreement first, not a probability-based uncertainty score unless calibrated probabilities are actually available. Compare it with random selection under identical label and compute budgets. Then add a separate uncertainty baseline only if Gaifia can define and validate an explicit uncertainty measure. Keep the final test labels inaccessible to the query selector.
