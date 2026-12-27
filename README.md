@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G15); not yet an integrated AI assistant.; not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G15); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -87,7 +87,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G13 | Cost-bounded active inquiry by hypothesis disagreement, compared with seeded random selection | Six G13 tests; included in passing G0–G15 regression |
 | G14 | Bounded arithmetic-expression induction, ambiguity detection, counterexample revision, and held-out transfer across four function families | Seven G14 tests; included in passing G0–G15 regression |
 
-| G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; 87-test G0–G15 regression passed |\n\n**Latest verified run:** G0–G15 GitHub Actions run 52141379972 passed all 87 tests (test step: 1.401 seconds), including six G15 persistence tests. The G0–G13 baseline also passed 74 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+| G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; 87-test G0–G15 regression passed |
+
+**Latest verified run:** G0–G15 GitHub Actions run 52141379972 passed all 87 tests (test step: 1.401 seconds), including six G15 persistence tests. The G0–G13 baseline also passed 74 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
 ## Training status
 
