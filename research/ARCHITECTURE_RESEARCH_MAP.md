@@ -14,7 +14,9 @@
 | Variable-size relational structure | G6–G8 | Bounded linear chains and connected branching graph patterns; selection between two predefined families | Fixed grammars, binary predicates, bounded search |
 | Abstraction and reuse | G9–G10 | Factoring common prefixes into intermediate relations; projected semantic equivalence and reduced join counts on tested workloads | Prefix factoring only; operation counts are not hardware speed |
 | Observation-first discovery | G11 | Frequent typed two-edge motifs can be proposed directly from observations without target rules | Frequency is not meaning or utility |
-| Contrastive evaluation and revision | G12 | Positive/negative labels can reject frequent distractors and counterexamples can make proposals ineligible | Labels are supplied externally; same-observation evaluation; not autonomous inquiry |\n| Active evidence selection | G13 | Hypothesis-disagreement selects labels that distinguish a supplied finite hypothesis set; 2 queries versus 5 average random queries in one controlled toy problem | One synthetic problem; supplied hypotheses; noiseless oracle; not connected to an external evidence source |
+| Contrastive evaluation and revision | G12 | Positive/negative labels can reject frequent distractors and counterexamples can make proposals ineligible | Labels are supplied externally; same-observation evaluation; not autonomous inquiry |
+| Active evidence selection | G13 | Hypothesis-disagreement selects labels that distinguish a supplied finite hypothesis set; 2 queries versus 5 average random queries in one controlled toy problem | One synthetic problem; supplied hypotheses; noiseless oracle; not connected to an external evidence source |
+| Non-relational procedural learning | G14 | Bounded arithmetic expressions learned from examples; ambiguity and counterexample handling; held-out transfer on four arithmetic function families | Tiny supplied grammar, noiseless synthetic data, no autonomous example selection or persistent promotion |
 
 ## 2. Proposed architecture (not yet validated as an integrated system)
 
