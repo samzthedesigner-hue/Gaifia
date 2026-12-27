@@ -2,7 +2,7 @@
 
 **Purpose:** Keep architecture decisions tied to reproducible evidence. This map separates demonstrated mechanisms from hypotheses and open research; it is not a claim that Gaifia is already generally intelligent.
 
-**Current verified baseline:** G0–G15 regression suite passes in GitHub Actions run 52141379972: 87 tests, 1.401 seconds. This includes six G15 persistence tests; see the G15 report.
+**Current verified baseline before G16:** G0–G15 regression suite passes in GitHub Actions run 52141379972: 87 tests, 1.401 seconds. G16 is implemented and awaiting CI verification.
 
 ## 1. Evidence ledger
 
@@ -17,7 +17,7 @@
 | Contrastive evaluation and revision | G12 | Positive/negative labels can reject frequent distractors and counterexamples can make proposals ineligible | Labels are supplied externally; same-observation evaluation; not autonomous inquiry |
 | Active evidence selection | G13 | Hypothesis-disagreement selects labels that distinguish a supplied finite hypothesis set; 2 queries versus 5 average random queries in one controlled toy problem | One synthetic problem; supplied hypotheses; noiseless oracle; not connected to an external evidence source |
 | Non-relational procedural learning | G14 | Bounded arithmetic expressions learned from examples; ambiguity and counterexample handling; held-out transfer on four arithmetic function families | Tiny supplied grammar, noiseless synthetic data, no autonomous example selection or persistent promotion |
-| Persistent cognitive state | G15 | File-backed snapshots survive restart; integrity digest, dependency-aware reload, staged atomic replacement and explicit snapshot rollback | Single-process local file prototype; no multi-process locking, authenticated integrity, automatic dependency invalidation or memory consolidation |
+| Persistent cognitive state | G15 | File-backed snapshots survive restart; integrity digest, dependency-aware reload, staged atomic replacement and explicit snapshot rollback | Single-process local file prototype; no multi-process locking, authenticated integrity, automatic dependency invalidation or memory consolidation |\n| Persistent procedural competence | G16 | Arithmetic procedure candidates are trained, independently validated, stored with provenance, reloaded and applied to unseen inputs | Only G14 arithmetic grammar integrated; finite validation; relational procedures not yet in shared lifecycle |
 
 ## 2. Proposed architecture (not yet validated as an integrated system)
 
@@ -65,7 +65,7 @@ These are hypotheses, not established findings. Compare alternatives empirically
 
 ## 5. Training and test policy
 
-Gaifia currently has **algorithmic learning-mechanism tests**, not neural-weight training. G3–G15 test induction, abstraction, generalization, contrastive evaluation, active inquiry, bounded arithmetic procedure learning and persistence. They do not train a neural model or prove general intelligence.
+Gaifia currently has **algorithmic learning-mechanism tests**, not neural-weight training. G3–G16 test induction, abstraction, generalization, contrastive evaluation, active inquiry, bounded arithmetic procedure learning and persistence. They do not train a neural model or prove general intelligence.
 
 For every new learning mechanism:
 1. Define train/validation/test separation and prevent leakage.
