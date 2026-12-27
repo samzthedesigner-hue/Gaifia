@@ -103,9 +103,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G20 | Inquiry under noise, missingness, contradictions, distribution shift and misspecified candidate sets | 113-test full regression and paired adverse-evidence benchmark passed |
 | G21 | Anchor-calibrated source reliability, weighted aggregation and calibration diagnostics | 118-test full regression and three-condition benchmark passed |
 | G22 | Time-window reliability drift and pairwise shared-error diagnostics | 123-test full regression and G19–G23 benchmarks passed |
-| G23 | Post-calibration deception, sparse anchors, anchor-detected groups, abstention and known-group oracle comparison | 129-test G0–G23 regression passed; G23 deception benchmark passed (run 115 had 128 tests before final assertion was added) |
+| G23 | Post-calibration deception, sparse anchors, anchor-detected groups, abstention and known-group oracle comparison | 129-test G0–G23 regression passed in run 117 |
 
-**Latest verified full regression before the final G23 assertion:** GitHub Actions run [52151194706](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52151194706) passed **128 tests, 0 failures** and executed G19–G23 benchmarks. A follow-up run is triggered for the additional G23 regression assertion and final documentation/workflow updates.
+**Latest verified full regression:** GitHub Actions run [52151297308](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52151297308) passed **129 tests, 0 failures** and executed the G19–G23 benchmarks.
 
 ## G18 experiment boundary
 
