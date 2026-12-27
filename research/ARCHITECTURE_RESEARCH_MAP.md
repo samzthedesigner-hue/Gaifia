@@ -2,7 +2,7 @@
 
 **Purpose:** Keep architecture decisions tied to reproducible evidence. This map separates demonstrated mechanisms from hypotheses and open research; it is not a claim that Gaifia is already generally intelligent.
 
-**Current verified baseline:** G0–G16 regression suite passes in GitHub Actions run 52143512978: 93 tests, 3.456 seconds. This includes six G16 procedure-memory tests.
+**Current verified baseline before G20:** G0–G19 regression passed 106 tests in GitHub Actions run 52145152316. G20 implementation and six focused tests are committed; its adverse-evidence benchmark is awaiting CI verification.
 
 ## 1. Evidence ledger
 
@@ -18,6 +18,10 @@
 | Active evidence selection | G13 | Hypothesis-disagreement selects labels that distinguish a supplied finite hypothesis set; 2 queries versus 5 average random queries in one controlled toy problem | One synthetic problem; supplied hypotheses; noiseless oracle; not connected to an external evidence source |
 | Non-relational procedural learning | G14 | Bounded arithmetic expressions learned from examples; ambiguity and counterexample handling; held-out transfer on four arithmetic function families | Tiny supplied grammar, noiseless synthetic data, no autonomous example selection or persistent promotion |
 | Persistent cognitive state | G15 | File-backed snapshots survive restart; integrity digest, dependency-aware reload, staged atomic replacement and explicit snapshot rollback | Single-process local file prototype; no multi-process locking, authenticated integrity, automatic dependency invalidation or memory consolidation |\n| Persistent procedural competence | G16 | Arithmetic procedure candidates are trained, independently validated, stored with provenance, reloaded and applied to unseen inputs | Only G14 arithmetic grammar integrated; finite validation; relational procedures not yet in shared lifecycle |
+| Shared procedure lifecycle | G17 | Arithmetic and relational procedures use one validated persistent promotion/execution API | Two adapters only; no broad cross-domain learning claim |
+| Robust active inquiry | G18 | Missing answers remain missing; independent audit failure blocks candidate selection | Synthetic finite candidate sets; no open-world discovery |
+| Multi-world question selection | G19 | Disagreement averaged 2.40 queries versus 3.53 random across 30 clean paired worlds; both passed finite audits | One synthetic generator; target included; clean labels |
+| Adverse-evidence inquiry | G20 | Explicitly excludes already-asked unanswered queries; benchmarks noise, missingness, repeated contradictory observations, audit shift and candidate misspecification | CI benchmark pending; synthetic conditions, not real source reliability or domain adaptation |
 
 ## 2. Proposed architecture (not yet validated as an integrated system)
 
