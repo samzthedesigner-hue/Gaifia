@@ -88,6 +88,14 @@ def _instantiate(atom: Atom, substitution: dict[str, Term]) -> Atom:
     return Atom(atom.predicate, tuple(args), atom.context)
 
 
+def _apply_partial(atom: Atom, substitution: dict[str, Term]) -> Atom:
+    """Apply known bindings while leaving not-yet-bound variables intact."""
+    return Atom(atom.predicate,
+                tuple(substitution.get(t.name, t) if t.kind is TermKind.VARIABLE else t
+                      for t in atom.arguments),
+                atom.context)
+
+
 def _join_body(body: tuple[Atom, ...], facts: tuple[Atom, ...],
                budget: ResourceBudget, index: int = 0,
                substitution: dict[str, Term] | None = None,
@@ -99,7 +107,7 @@ def _join_body(body: tuple[Atom, ...], facts: tuple[Atom, ...],
     pattern = body[index]
     for fact in facts:
         budget.consume_steps()
-        candidate = unify(_instantiate(pattern, substitution), fact) if substitution else unify(pattern, fact)
+        candidate = unify(_apply_partial(pattern, substitution), fact)
         if candidate is None:
             continue
         merged = dict(substitution)
