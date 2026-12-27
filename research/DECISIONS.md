@@ -351,3 +351,36 @@ These decisions are architecture proposals informed by provider documentation. N
 **Reason:** The project remains an independently developed, non-neural cognitive architecture.
 
 These are design decisions, not implementation results. See [EXTERNAL_LEARNING_SOURCES_AND_AI_ASSISTED_DEVELOPMENT.md](EXTERNAL_LEARNING_SOURCES_AND_AI_ASSISTED_DEVELOPMENT.md).
+
+
+## 2026-12-27 — First executable learning engine
+
+### D72. Build the first learner around a narrow executable proof, not broad feature count
+**Decision:** Implement G0 trusted substrate and G1 sound structured reasoning before autonomous research, broad language, external tools, or personality adaptation.  
+**Reason:** The repository currently contains architecture research but no executable cognitive kernel. A small falsifiable experiment is the shortest route to evidence.
+
+### D73. Use structured typed tasks before claiming open-English learning
+**Decision:** The first learning experiments use typed terms, facts, rules, queries, and labelled examples. Natural-language parsing is a separate later gate.  
+**Reason:** This isolates reasoning and learning correctness from the difficult problem of broad non-neural language interpretation.
+
+### D74. Compare incremental maintenance against full recomputation
+**Decision:** Treat full recomputation as the correctness oracle; incremental insertion and retraction must produce identical supported conclusions and proof validity after every update.  
+**Reason:** Incremental computation is only useful if it preserves semantics. Measure work saved and dependency-memory overhead, including cases with alternative proofs.
+
+### D75. Research bounded failure-directed rule induction
+**Decision:** Prototype a restricted generate-test-constrain learner inspired by Popper/inductive logic programming, with explicit positive, negative, near-miss and held-out examples.  
+**Reason:** Counterexamples should prune candidate search and improve generalization; candidate search must remain finite and inspectable.
+
+### D76. Begin with controlled synthetic curricula, then expand to external datasets
+**Decision:** Use independent synthetic generators for the first learning gates; add Hugging Face and other external corpora only after schema adapters, provenance, licence review, split hygiene and transfer evaluation exist.  
+**Reason:** Controlled ground truth and hard negatives make the first experiments reproducible and prevent large noisy corpora from hiding basic defects.
+
+### D77. Train tool-use competence first against deterministic mock tools
+**Decision:** Represent tools as typed action schemas and train goal-to-tool selection, argument construction, postcondition checking and failure recovery in a mock environment before enabling live side effects.  
+**Reason:** This tests transferable tool competence without granting unproven code execution or external permissions.
+
+### D78. Separate learned safety recognition from protected safety enforcement
+**Decision:** Teach the system to recognize risky and untrusted inputs, but enforce permissions, resource limits, confirmation, audit and rollback in the protected kernel. Identity facts and communication style are versioned learning targets that cannot override truthfulness or safety invariants.  
+**Reason:** A learned policy must never be able to learn around the controls that contain it.
+
+These decisions define the next executable research phase. They are not evidence that the engine or any listed capability has been implemented.
