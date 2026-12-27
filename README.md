@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G7); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G9); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -58,7 +58,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
 - [G7 branching relational induction](research/G7_BRANCHING_RELATIONAL_INDUCTION.md)
 - [G8 evidence-driven representation selection](research/G8_REPRESENTATION_SELECTION.md)
-- [G8 evidence-driven representation selection](research/G8_REPRESENTATION_SELECTION.md)
+- [G9 reusable intermediate relation invention](research/G9_REUSABLE_INTERMEDIATE_RELATION_INVENTION.md)
 
 ## Implemented gates
 
@@ -73,9 +73,13 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 | G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
 | G8 | Evidence-driven selection between chain and connected-graph representation families | Four G8 tests passed; 50-test G0–G8 regression passed |
-| G8 | Evidence-driven selection between chain and connected-graph representation families | Initial four tests; CI verification pending |
+| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five initial tests; CI verification pending |
 
-**Latest verified run:** GitHub Actions run 52123860697 passed all 50 tests across G0–G8 (test step: 0.558 seconds). G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified G0–G8 run:** GitHub Actions run 52123860697 passed all 50 tests (test step: 0.558 seconds). G9 has since been added; its regression verification is pending. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+
+## G9 experiment boundary
+
+G9 searches for a common ordered proper prefix across multiple learned chain rules for distinct targets. It defines one typed intermediate predicate from that prefix and rewrites each procedure to reuse it. This is bounded relational common-subexpression factoring, not unrestricted concept invention. See the G9 report for its test protocol and limitations.
 
 ## G8 experiment boundary
 
@@ -116,8 +120,9 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 ## Next development sequence
 
-1. Add counterexample-directed representation revision and carefully bounded intermediate-relation invention.
-2. Expand to variable-size relational structures and adversarial/noisy curricula; measure search scaling and transfer beyond synthetic families.
+1. Compare the computational benefit of G9 factoring against unfactored procedures, including abstraction overhead.
+2. Add non-prefix substructure invention and counterexample-directed abstraction revision.
+3. Expand to variable-size relational structures and adversarial/noisy curricula; measure search scaling and transfer beyond synthetic families.
 3. Add durable provenance-linked learning transactions, checkpointing, and rollback.
 4. Tool-use competence against deterministic mock tools.
 5. Language constructions and broader representational learning only after the structured learning loop is reliable.
