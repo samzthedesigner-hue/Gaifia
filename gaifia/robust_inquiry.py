@@ -78,8 +78,9 @@ def run_robust_inquiry(
             # previously revealed items. Passing only `available` would make
             # prior revealed labels look foreign on the second round.
             query = select_inquiry(
-                normalized, pool, revealed, strategy=strategy,
-                seed=seed + round_index, budget=budget,
+                normalized, pool, revealed,
+                asked_queries=(item for item, _ in steps),
+                strategy=strategy, seed=seed + round_index, budget=budget,
             )
             if query is None:
                 break
