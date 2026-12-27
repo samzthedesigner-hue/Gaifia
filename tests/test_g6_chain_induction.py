@@ -22,7 +22,7 @@ def split(family, label):
     name, relation, kind = family
     context = f"g6:{name}"
     nodes = [f"{name}_{label}_{i}" for i in range(7)]
-    facts = tuple(atom(relation, nodes[i], nodes[i + +1], kind, context)
+    facts = tuple(atom(relation, nodes[i], nodes[i + 1], kind, context)
                   for i in range(6))
     positives = {
         atom(f"result_{name}", nodes[i], nodes[i + 3], kind, context)
