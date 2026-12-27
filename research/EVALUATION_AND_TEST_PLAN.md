@@ -1,6 +1,6 @@
 # Evaluation and Test Plan
 
-**Status:** Active; G0–G12 executable learning-mechanism tests are implemented and passing  
+**Status:** Active; G0–G13 executable learning-mechanism tests are implemented and passing  
 **Updated:** 2026-12-27
 
 ## 1. Evaluation rules
@@ -158,8 +158,8 @@ No workflow is added yet because no implementation or test harness exists. Add C
 | G9–G10 abstraction and efficiency | Passing | Common-prefix factoring preserves projected closure and reduces deterministic join attempts on tested workloads. |
 | G11 observation-first motif discovery | Passing | Recurring typed two-edge motifs are proposed directly from observations. |
 | G12 contrastive evaluation | Passing | Five tests verify distractor rejection, counterexample revision, contradictory-label rejection and budget-safe stopping. |
-| Full regression | Passing | GitHub Actions run 52127132010: 68 tests passed in 2.024 seconds. |
-| Active inquiry / autonomous query selection | Not yet implemented | Proposed G13; compare random, uncertainty and hypothesis-disagreement selection. |
+| Full regression | Passing | GitHub Actions run 52139933062: 74 tests passed in 1.845 seconds. |
+| Active inquiry / query selection | Passing initial G13 test | Hypothesis disagreement selected informative evidence; controlled case required 2 queries versus 5 average for 30 seeded random runs. Six tests included in 74-test full regression. |
 | Non-relational learning (math/algorithms) | Not yet implemented | Required to test transfer beyond relational rules. |
 | Durable memory and dependency-aware retraction | Not yet implemented | In-memory records and session-local revision are insufficient. |
 | Compositional natural-language learning | Not yet implemented | No demonstrated natural-language competence yet. |
@@ -627,3 +627,8 @@ Run 17 (commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9ac) passed all 34 tests. Th
 - T126: verify validation and test facts are not supplied to induction.
 
 See `research/G5_GENERATED_GENERALIZATION.md`. **Verified:** run 24 passed all 38 tests; the 12 generated trials achieved exact held-out precision/recall/F1, while the exact-example memorizer had zero held-out recall. Results remain synthetic and grammar-specific.
+
+
+## 9. G13 active inquiry result
+
+G13 compares a seeded random query baseline with a symbolic hypothesis-disagreement strategy. On the controlled finite test problem, disagreement identified the hidden target hypothesis in two queries; 30 seeded random runs used the full five-query budget on average. Six G13 tests cover disagreement, use of revealed labels, comparison with random selection, inconsistent evidence, budget exhaustion, and invalid inputs. This is an initial mechanism test only; the candidate hypotheses are supplied, the oracle is noiseless, and the benchmark is synthetic. See `G13_ACTIVE_INQUIRY.md`.
