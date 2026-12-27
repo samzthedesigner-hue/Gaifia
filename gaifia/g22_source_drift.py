@@ -97,13 +97,12 @@ def run_g22_diagnostics(*, seeds: tuple[int,...]=tuple(range(30)),
         for i in range(anchor_count):
             item=f"{seed}:{i}"; gold=bool(rng.getrandbits(1)); truth[item]=gold
             recent=i>=early_count
+            # Draw one shared shock per item, then apply it to both correlated sources.
+            shared_flip=rng.random()<0.35
             for s in obs:
                 if s=="stable": flip=rng.random()<0.08
                 elif s=="drifter": flip=rng.random()<(0.08 if not recent else 0.48)
-                else:
-                    # Two sources share a common error process.
-                    shared=rng.random()<0.35
-                    flip=shared if s=="colluder_a" else shared if s=="colluder_b" else False
+                else: flip=shared_flip
                 obs[s][item]=not gold if flip else gold
     early=tuple(k for k in truth if int(k.split(":")[1])<early_count)
     recent=tuple(k for k in truth if int(k.split(":")[1])>=early_count)
