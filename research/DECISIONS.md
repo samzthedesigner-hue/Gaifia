@@ -457,3 +457,8 @@ These decisions define the next executable research phase. They are not evidence
 **Reason:** Learning must expose its revisions and protect the integrity of accumulated evidence.
 
 These are prototype semantics. Durable memory, provenance-linked transactions, and general hypothesis revision remain future work.
+
+
+### D93. Incomplete induction cannot revoke prior competence
+**Decision:** If candidate enumeration or evaluation exhausts its budget, return an uncommitted incomplete event and preserve the previous accepted candidate state.
+**Reason:** Absence from a partial search is not evidence that a previously supported candidate has been disproved.
