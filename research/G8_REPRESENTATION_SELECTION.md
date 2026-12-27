@@ -1,6 +1,6 @@
 # G8 — Evidence-driven representation-family selection
 
-**Status:** Initial bounded prototype implemented; CI verification pending.  
+**Status:** Initial bounded prototype implemented and verified in GitHub Actions.  
 **Date:** 2026-12-27
 
 ## Research question
@@ -44,4 +44,4 @@ The complexity score is a small deterministic proxy, not a formal minimum-descri
 
 ## Reproducibility
 
-The tests are deterministic and use independently named train/held-out entities. Exact results and CI run identifiers will be added only after the GitHub Actions logs are inspected.
+The tests are deterministic and use disjoint train/held-out entity identifiers while preserving the same semantic context. GitHub Actions run 52123860697 passed all 50 repository tests (G0–G8); the test step completed in 0.558 seconds. An earlier G8 transfer test failed because the fixture incorrectly changed the semantic context between train and held-out data. The fixture was corrected, and the complete regression suite then passed. The failure is retained in Actions history.
