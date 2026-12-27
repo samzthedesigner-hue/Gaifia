@@ -109,7 +109,7 @@ def discover_recurrent_motifs(
             budget.consume_candidate()
             if len(pairs) < min_support:
                 continue
-            first_pred, _, first_sig, second_pred, second_sig, left_type, right_type = key
+            first_pred, motif_context, first_sig, second_pred, second_sig, left_type, right_type = key
             digest = hashlib.sha256(repr(key).encode()).hexdigest()[:12]
             x = Term("X", TermKind.VARIABLE, left_type)
             y = Term("Y", TermKind.VARIABLE, right_type)
@@ -122,8 +122,8 @@ def discover_recurrent_motifs(
             # second_sig stores shared argument position; orient accordingly.
             second_args = (m, y) if second_shared_index == 0 else (y, m)
             body = (
-                Atom(first_pred, first_args, context),
-                Atom(second_pred, second_args, context),
+                Atom(first_pred, first_args, motif_context),
+                Atom(second_pred, second_args, motif_context),
             )
             head = Atom(f"g11_motif_{digest}", (x, y), context)
             definition = Rule(f"g11:motif:{digest}", head, body)
