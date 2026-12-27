@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G14 plus G15 persistence prototype); not yet an integrated AI assistant.; not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G15); not yet an integrated AI assistant.; not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -65,6 +65,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G11 observation-first motif discovery](research/G11_OBSERVATION_FIRST_MOTIF_DISCOVERY.md)
 - [G12 contrastive abstraction evaluation](research/G12_CONTRASTIVE_ABSTRACTION_EVALUATION.md)
 - [G14 non-relational arithmetic procedure learning](research/G14_NONRELATIONAL_PROCEDURE_LEARNING.md)
+- [G15 persistent cognitive state](research/G15_PERSISTENT_COGNITIVE_STATE.md)
 
 ## Implemented gates
 
@@ -83,10 +84,10 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests passed in the 59-test G0–G10 regression |
 | G11 | Discover recurring typed two-edge relational motifs directly from observations | Four G11 tests passed in the 63-test G0–G12 regression |
 | G12 | Contrastive scoring of motif proposals against supplied positive/negative labels; counterexample-based eligibility revision | Five G12 tests; included in passing full regression |
-| G13 | Cost-bounded active inquiry by hypothesis disagreement, compared with seeded random selection | Six G13 tests; included in passing G0–G14 regression |
-| G14 | Bounded arithmetic-expression induction, ambiguity detection, counterexample revision, and held-out transfer across four function families | Seven G14 tests; 81-test G0–G14 regression passed |
+| G13 | Cost-bounded active inquiry by hypothesis disagreement, compared with seeded random selection | Six G13 tests; included in passing G0–G15 regression |
+| G14 | Bounded arithmetic-expression induction, ambiguity detection, counterexample revision, and held-out transfer across four function families | Seven G14 tests; included in passing G0–G15 regression |
 
-**Latest verified run:** G0–G14 GitHub Actions run 52141065522 passed all 81 tests (test step: 2.626 seconds), including seven G14 arithmetic-learning tests. The G0–G13 baseline also passed 74 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+| G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; 87-test G0–G15 regression passed |\n\n**Latest verified run:** G0–G15 GitHub Actions run 52141379972 passed all 87 tests (test step: 1.401 seconds), including six G15 persistence tests. The G0–G13 baseline also passed 74 tests in run 52127132010. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
 
 ## Training status
 
