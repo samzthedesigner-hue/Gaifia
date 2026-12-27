@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G22); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G23); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -38,6 +38,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G20 inquiry under unreliable and shifted evidence](research/G20_UNRELIABLE_EVIDENCE_INQUIRY.md)
 - [G21 anchor-calibrated source reliability](research/G21_ANCHOR_CALIBRATED_SOURCE_RELIABILITY.md)
 - [G22 source drift and correlated errors](research/G22_SOURCE_DRIFT_AND_CORRELATED_ERRORS.md)
+- [G23 deceptive sources and group-aware evidence](research/G23_DECEPTIVE_SOURCES_AND_GROUP_AWARE_EVIDENCE.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -102,6 +103,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G20 | Inquiry under noise, missingness, contradictions, distribution shift and misspecified candidate sets | 113-test full regression and paired adverse-evidence benchmark passed |
 | G21 | Anchor-calibrated source reliability, weighted aggregation and calibration diagnostics | 118-test full regression and three-condition benchmark passed |
 | G22 | Time-window reliability drift and pairwise shared-error diagnostics | 123-test full regression and G19–G22 benchmarks passed |
+| G23 | Post-calibration deception, sparse anchors, anchor-detected groups, abstention and known-group oracle comparison | Pending CI verification |
 
 **Latest verified full regression:** GitHub Actions run [52148992436](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52148992436) passed **123 tests, 0 failures** and executed G19, G20, G21 and G22 benchmarks. G22 detected the deliberately degrading source and the deliberately correlated source pair in its synthetic diagnostic. See the G22 report for exact measurements and limits.
 
@@ -109,7 +111,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 
 G18 extends G13 with explicit missing answers and a separate post-inquiry adequacy audit. Missing answers are not treated as negative evidence. A unique survivor is only a candidate; selection requires passing a non-empty independent audit. The current gate does not yet sweep generated noise rates, repeated contradictions, or multiple shifted worlds. See the G18 report.
 
-## G22 source drift boundary\n\nG22 compared 600 early and 600 recent anchors per source. The deliberately degrading source fell from 0.935 to 0.518 smoothed accuracy and was flagged; the stable source changed by only −0.010 and was not flagged. The two shared-shock sources had a 1.00 shared-error overlap score and were linked. This is a diagnostic only; it does not yet correct correlated groups or prove reliability under deceptive anchor behaviour.\n\n## G20 adverse-evidence inquiry boundary\n\nG20 tested controlled response noise, missing answers, contradictory labels from repeated observations, shifted audit labels and candidate-set misspecification. Disagreement was more query-efficient, but less reliable than random in noisy conditions. Both strategies abstained in all deliberately misspecified worlds. G21 adds anchor-calibrated source reliability, weighted evidence aggregation and calibration diagnostics. Under independent and adversarial-source conditions it improved accuracy and Brier score; correlated errors remained a weakness. G22 begins testing temporal drift and shared error patterns.\n\n## G19 multi-world inquiry boundary\n\nG19 generates independently seeded finite worlds and compares disagreement-guided selection with seeded random selection under identical query budgets. Each world separates the training-query pool from a held-out audit partition. The selector cannot query audit items; audit labels are checked only after inquiry stops. Across 30 paired seeded worlds, disagreement averaged 2.40 queries versus 3.53 for random, with both achieving exact finite-audit agreement in all worlds. Noise, missingness sweeps, repeated contradictory answers and candidate-set misspecification remain future work. See the G19 report for exact measured results and limitations.\n\n## Training status
+## G22 source drift boundary\n\nG22 compared 600 early and 600 recent anchors per source. The deliberately degrading source fell from 0.935 to 0.518 smoothed accuracy and was flagged; the stable source changed by only −0.010 and was not flagged. The two shared-shock sources had a 1.00 shared-error overlap score and were linked. This is a diagnostic only; it does not yet correct correlated groups or prove reliability under deceptive anchor behaviour.\n\n## G20 adverse-evidence inquiry boundary\n\nG20 tested controlled response noise, missing answers, contradictory labels from repeated observations, shifted audit labels and candidate-set misspecification. Disagreement was more query-efficient, but less reliable than random in noisy conditions. Both strategies abstained in all deliberately misspecified worlds. G21 adds anchor-calibrated source reliability, weighted evidence aggregation and calibration diagnostics. Under independent and adversarial-source conditions it improved accuracy and Brier score; correlated errors remained a weakness. G22 begins testing temporal drift and shared error patterns. G23 tests a harder boundary: sources that pass calibration and change behaviour afterward.\n\n## G19 multi-world inquiry boundary\n\nG19 generates independently seeded finite worlds and compares disagreement-guided selection with seeded random selection under identical query budgets. Each world separates the training-query pool from a held-out audit partition. The selector cannot query audit items; audit labels are checked only after inquiry stops. Across 30 paired seeded worlds, disagreement averaged 2.40 queries versus 3.53 for random, with both achieving exact finite-audit agreement in all worlds. Noise, missingness sweeps, repeated contradictory answers and candidate-set misspecification remain future work. See the G19 report for exact measured results and limitations.\n\n## G23 deceptive-source boundary\n\nG23 compares majority, anchor-weighted, abstaining, anchor-detected-group and known-group-oracle aggregation. The oracle uses hidden group membership and is an upper bound, not a deployable detector. If sources are honest on every calibration anchor and coordinate deception only afterward, anchor-only evidence cannot identify that future change. See the G23 report.\n\n## Training status
 
 Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
 
@@ -179,4 +181,4 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 The system must earn each capability through reproducible tests. A green CI run means the implemented tests passed—not that the architecture's larger research hypothesis has been proven.
 
 
-Next research protocol: [G20 — noisy, missing, contradictory and misspecified multi-world inquiry](research/G19_MULTIWORLD_ACTIVE_INQUIRY.md).
+Next research protocol: [G23 — deceptive sources, sparse anchors and group-aware evidence](research/G23_DECEPTIVE_SOURCES_AND_GROUP_AWARE_EVIDENCE.md).
