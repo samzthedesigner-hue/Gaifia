@@ -1,6 +1,6 @@
 # G3 — Bounded Relational Rule Induction
 
-**Status:** Initial bounded prototype committed; local execution and CI verification pending.  
+**Status:** Initial bounded prototype committed; GitHub Actions run 13 passed all 30 repository tests on 2026-12-27.  
 **Date:** 2026-12-27
 
 ## Objective
@@ -52,3 +52,8 @@ The test is designed to falsify memorization: the new pair is not present in the
 6. Add durable candidate/provenance records only after the candidate semantics are stable.
 
 A successful synthetic test would establish only narrow relational rule induction within this grammar—not broad concept learning, language understanding, or general intelligence.
+
+
+## CI evidence
+
+GitHub Actions run 52111879553 checked out commit 3ac8a72995827790b14cdaa319e61546290314ad. The complete suite reported 30 tests run and OK, including all six G3 tests. The held-out application test uses new entity names and no target labels for the new pair. This is a narrow synthetic transfer test, not an independent benchmark or broad learning claim.
