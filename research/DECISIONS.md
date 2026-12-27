@@ -577,3 +577,20 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 ### D119. G13 remains proposal-level inquiry
 **Decision:** G13 may request labels and narrow a candidate set, but it cannot promote a candidate into trusted knowledge.
 **Reason:** Query efficiency does not establish truth, semantic usefulness, or durable competence.
+
+
+## 2026-12-27 — G14 arithmetic procedure induction
+
+### D120. Test procedural learning beyond relational representations
+**Decision:** Add a bounded arithmetic-expression learner as a separate domain experiment. It uses a supplied grammar of variables, constants, addition, subtraction and multiplication, with exact bounded evaluation.
+**Reason:** The earlier gates were heavily concentrated on relational graph structures. A second representation family is needed before claiming that Gaifia's learning lifecycle is not tied to one domain.
+
+### D121. Preserve ambiguity and fail closed
+**Decision:** Retain all exact candidate fits, select only a unique minimum-complexity fit, report ambiguity when evidence does not distinguish equally simple procedures, and select nothing after budget exhaustion.
+**Reason:** Finite examples underdetermine arbitrary functions; a learner must not confuse one convenient fit with a uniquely identified procedure.
+
+### D122. Require held-out numerical transfer and counterexample revision
+**Decision:** Evaluate arithmetic candidates on disjoint input pairs and add counterexamples that eliminate previously consistent candidates. Compare against exact-pair memorization and enforce operation/magnitude budgets.
+**Reason:** Training-example fit alone is not competence. A procedure must apply beyond the examples and revise when new evidence contradicts it.
+
+**Initial G14 verification:** GitHub Actions run 52141065522 passed all 81 repository tests across G0–G14 (test step: 2.626 seconds). Seven G14 tests include four-family held-out transfer (addition, subtraction, multiplication and square-plus), ambiguity handling, counterexample filtering, out-of-grammar rejection, and resource guards.
