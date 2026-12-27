@@ -414,3 +414,18 @@ These decisions define the next executable research phase. They are not evidence
 ### D84. Report budget exhaustion as incomplete
 **Decision:** If inference exhausts its step, candidate or time budget, return the partial known state with an explicit incomplete status; never silently present it as a complete closure.  
 **Reason:** Resource-bounded reasoning must preserve the distinction between false, unknown and not yet computed.
+
+
+## 2026-12-27 — G2 semi-naive inference
+
+### D85. Preserve a naive reference evaluator
+**Decision:** Keep the straightforward full-recomputation evaluator as a correctness oracle while introducing optimized evaluation.  
+**Reason:** Optimizations must be compared against an independently understandable baseline.
+
+### D86. Use semi-naive delta evaluation for positive recursive rules
+**Decision:** For each rule-body position, evaluate joins with that position restricted to the previous round's delta and other positions drawn from known facts. Deduplicate new conclusions before the next round.  
+**Reason:** Any newly derived conclusion must depend on at least one newly available premise; previously closed combinations need not be regenerated each round.
+
+### D87. Defer deletion/retraction until proof support is explicit
+**Decision:** G2 supports insert-only closure. Do not implement fact deletion until the system can track all independent justifications and dependent conclusions.  
+**Reason:** Removing a fact must not retract a conclusion that still has another valid proof.
