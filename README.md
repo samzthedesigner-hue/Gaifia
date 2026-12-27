@@ -159,3 +159,6 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 5. Language constructions and broader representational learning only after the structured learning loop is reliable.
 
 The system must earn each capability through reproducible tests. A green CI run means the implemented tests passed—not that the architecture's larger research hypothesis has been proven.
+
+
+Next research protocol: [G18 — Robust active inquiry under noisy, missing and shifted evidence](research/G18_ROBUST_ACTIVE_INQUIRY.md).
