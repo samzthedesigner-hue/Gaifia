@@ -631,3 +631,10 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Boundary:** This proves lifecycle interoperability only. It does not prove shared concept formation, cross-domain transfer, robust noisy learning, or general intelligence. Synthetic validation remains a limitation.
 
 **Next:** G18 tests active inquiry across multiple generated worlds with noisy/missing observations and distribution shift, comparing random, uncertainty and hypothesis-disagreement strategies.
+
+
+## D119 — Next gate targets robust evidence acquisition (2026-12-27)
+
+**Decision:** After G17, prioritize G18 rather than adding another procedure grammar. Test active inquiry across multiple generated worlds with noisy labels, missing responses, contradictions, distribution shift and misspecified hypothesis sets. Compare random, disagreement, uncertainty and information-gain strategies under paired seeds. Preserve abstention when evidence is insufficient.
+
+**Status:** Protocol drafted in `research/G18_ROBUST_ACTIVE_INQUIRY.md`; no implementation or result is claimed yet.
