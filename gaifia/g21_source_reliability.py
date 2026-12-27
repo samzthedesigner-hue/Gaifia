@@ -146,13 +146,15 @@ def _make_world(seed: int, condition: str, anchor_count: int, task_count: int):
                   for i in range(task_count)}
 
     def observations(truth):
-        result = {}
-        for source, reliability in sources.items():
-            result[source] = {}
-            for item, gold in truth.items():
+        result = {source: {} for source in sources}
+        for item, gold in truth.items():
+            # A single shared shock flips all sources on an item, creating
+            # correlated errors in addition to each source's independent noise.
+            common_flip = condition == "correlated_errors" and rng.random() < 0.20
+            for source, reliability in sources.items():
                 label = not gold if rng.random() > reliability else gold
-                if condition == "correlated_errors" and rng.random() < 0.20:
-                    label = not gold
+                if common_flip:
+                    label = not label
                 result[source][item] = label
         return result
 
