@@ -58,6 +58,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
 - [G7 branching relational induction](research/G7_BRANCHING_RELATIONAL_INDUCTION.md)
 - [G8 evidence-driven representation selection](research/G8_REPRESENTATION_SELECTION.md)
+- [G8 evidence-driven representation selection](research/G8_REPRESENTATION_SELECTION.md)
 
 ## Implemented gates
 
@@ -72,8 +73,13 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 | G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
 | G8 | Evidence-driven selection between chain and connected-graph representation families | Initial four tests; CI verification pending |
+| G8 | Evidence-driven selection between chain and connected-graph representation families | Initial four tests; CI verification pending |
 
 **Latest verified G0–G7 run:** GitHub Actions run 33 (52123269224), commit 9e3ca1e2759712c972995681437bae61873e25c3; 46 unit tests ran and passed. G8 has been added since that run; its verification is pending. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+
+## G8 experiment boundary
+
+G8 compares the existing G6 chain and G7 connected-graph learners on identical evidence under a shared resource budget. It selects an exact-fitting representation only when both searches complete; incomplete search yields no winner. This is selection among two predefined grammars, not open-ended representation invention. See the G8 report for the protocol and limitations.
 
 ## G8 experiment boundary
 
