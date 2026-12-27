@@ -1,6 +1,6 @@
 # G13 — Cost-bounded active inquiry
 
-**Status:** Implemented in source and tests; CI verification pending.
+**Status:** Implemented and verified in GitHub Actions run 52139933062; all 74 repository tests passed, including six G13 tests. Test step: 1.845 seconds.
 
 ## Research question
 
@@ -47,3 +47,8 @@ Active-learning literature distinguishes uncertainty-based, disagreement-based, 
 - Lüth et al., [Navigating the Pitfalls of Active Learning Evaluation](https://papers.neurips.cc/paper_files/paper/2023/hash/1ed4723f12853cbd02aecb8160f5e0c9-Abstract-Conference.html).
 
 G13 is an initial active-inquiry mechanism test. It is not yet evidence that Gaifia can autonomously conduct open-ended research.
+
+
+## Verified result
+
+The controlled benchmark selected a hypothesis-discriminating query and identified the target hypothesis in two queries, while the 30 seeded random baseline runs averaged five queries (the fixed query budget). This is a result on one deliberately constructed finite hypothesis problem, not a general claim about active learning performance. The full regression passed 74/74 tests.
