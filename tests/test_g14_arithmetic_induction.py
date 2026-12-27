@@ -25,6 +25,40 @@ class G14ArithmeticInductionTests(unittest.TestCase):
         from gaifia.arithmetic_induction import evaluate
         self.assertEqual(evaluate(result.selected, 17, 29), 46)
 
+    def test_generated_arithmetic_families_transfer_to_disjoint_inputs(self):
+        from gaifia.arithmetic_induction import evaluate
+        targets = {
+            "addition": lambda x, y: x + y,
+            "subtraction": lambda x, y: x - y,
+            "multiplication": lambda x, y: x * y,
+            "square_plus": lambda x, y: x * x + y,
+        }
+        train_pairs = [(x, y) for x in range(-2, 3) for y in range(-2, 3)]
+        heldout_pairs = [(x, y) for x in range(3, 6) for y in range(6, 9)]
+        self.assertFalse(set(train_pairs) & set(heldout_pairs))
+        for name, target in targets.items():
+            train = tuple(ArithmeticExample(x, y, target(x, y))
+                          for x, y in train_pairs)
+            budget = ResourceBudget(max_candidates=10_000, max_steps=1_000_000)
+            result = induce_arithmetic_procedures(
+                train, max_operators=2, budget=budget,
+            )
+            self.assertTrue(result.complete, f"{name}: {result.stop_reason}")
+            self.assertIsNotNone(result.selected, name)
+            predictions = [evaluate(result.selected, x, y)
+                           for x, y in heldout_pairs]
+            expected = [target(x, y) for x, y in heldout_pairs]
+            self.assertEqual(predictions, expected, name)
+            # Exact-pair memorization has no overlap with this held-out split.
+            memorizer_predictions = {
+                (example.x, example.y): example.output for example in train
+            }
+            self.assertEqual(
+                sum((x, y) in memorizer_predictions for x, y in heldout_pairs), 0
+            )
+            self.assertLessEqual(budget.candidates_used, 10_000)
+            self.assertLessEqual(budget.steps_used, 1_000_000)
+
     def test_underspecified_examples_are_reported_as_ambiguous(self):
         result = induce_arithmetic_procedures(
             (ArithmeticExample(2, 2, 4),),
