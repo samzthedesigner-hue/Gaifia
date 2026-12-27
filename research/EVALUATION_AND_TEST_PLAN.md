@@ -1,6 +1,6 @@
 # Evaluation and Test Plan
 
-**Status:** Active; G0–G13 executable learning-mechanism tests are implemented and passing  
+**Status:** Active; G0–G14 executable learning-mechanism tests are implemented and passing  
 **Updated:** 2026-12-27
 
 ## 1. Evaluation rules
@@ -14,6 +14,13 @@
 - Run deterministic core tests on GitHub-hosted CPU runners. Local phone/laptop profiling is required before claiming device suitability.
 
 ## 2. Test tracks
+
+### T9 — Cross-domain arithmetic procedure induction (G14)
+**Question:** Can a bounded example-driven learner infer an executable arithmetic expression and transfer it to unseen numerical inputs?
+
+Protocol: provide examples for hidden functions from a declared expression grammar; hold out disjoint input pairs; retain ambiguity when multiple equally simple expressions fit; inject counterexamples; compare with exact-pair memorization; enforce candidate, step, depth and magnitude budgets.
+
+Pass criteria: exact held-out transfer on the declared synthetic function families, correct ambiguity and counterexample behavior, no selection after incomplete search, and reproducible full-regression success. This does not establish general mathematical understanding.
 
 ### T1 — Symbolic representation and composition
 **Question:** Can the system represent facts and compose relations correctly?
