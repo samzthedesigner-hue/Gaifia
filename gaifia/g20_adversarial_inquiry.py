@@ -42,6 +42,7 @@ class G20Summary:
     condition: str
     strategy: str
     worlds: int
+    audited_worlds: int
     selected_worlds: int
     adequate_worlds: int
     mean_queries: float
@@ -183,11 +184,12 @@ def run_g20_experiments(
     for condition in conditions:
         for strategy in ("disagreement", "random"):
             group = [r for r in rows if r.condition == condition.name and r.strategy == strategy]
+            audited = [r.audit_accuracy for r in group if r.audit_accuracy is not None]
             summaries.append(G20Summary(
-                condition.name, strategy, len(group),
+                condition.name, strategy, len(group), len(audited),
                 sum(r.selected for r in group), sum(r.adequate for r in group),
                 sum(r.query_count for r in group) / len(group),
-                sum(r.audit_accuracy or 0.0 for r in group) / len(group),
+                sum(audited) / len(audited) if audited else 0.0,
                 sum(r.missing_count for r in group) / len(group),
                 sum(r.contradictory_groups for r in group) / len(group),
             ))
