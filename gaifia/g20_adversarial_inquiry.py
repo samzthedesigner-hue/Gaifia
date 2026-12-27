@@ -77,7 +77,14 @@ def _world(seed: int, condition: G20Condition, train_items: int, audit_items: in
     index = 0
     while len(hypotheses_latent) < candidate_count:
         candidate = frozenset(i for i in range(latent_count) if rng.random() < 0.45)
-        if candidate not in hypotheses_latent.values():
+        matches_target_audit = all(
+            (i in candidate) == (i in target)
+            for i in range(train_items, latent_count)
+        )
+        # In the explicit misspecification condition, no candidate is allowed
+        # to coincidentally match every held-out target label.
+        if (candidate not in hypotheses_latent.values()
+                and (condition.include_target or not matches_target_audit)):
             hypotheses_latent[f"candidate-{index}"] = candidate
             index += 1
 
