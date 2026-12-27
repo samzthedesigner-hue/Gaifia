@@ -1,4 +1,4 @@
-name: Gaifia G0 substrate tests
+name: Gaifia G0-G2 regression tests
 
 on:
   push:
@@ -26,5 +26,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run deterministic G0 tests
+      - name: Run deterministic G0-G2 tests
         run: python -m unittest discover -s tests -v
