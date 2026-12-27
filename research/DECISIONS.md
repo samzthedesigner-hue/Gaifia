@@ -527,4 +527,4 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Decision:** The initial G8 gate selects among predefined chain and connected-graph grammars. It does not claim to invent new representation families or intermediate concepts.
 **Reason:** The next capability must be demonstrated separately with controlled experiments and held-out evaluation.
 
-**Initial G8 tests:** T127–T130; CI verification pending at the time of this commit.
+**Initial G8 tests:** T127–T130. Verified: GitHub Actions run 52123860697 passed all 50 repository tests (G0–G8). An earlier transfer fixture failed because it changed the semantic context between train and held-out facts; the fixture was corrected and the full suite passed.
