@@ -495,3 +495,48 @@ Use adversarial dataset rows containing executable snippets, malicious instructi
 Measure bytes transferred, cache reuse, parse/normalization CPU, peak memory, restart waste, and validated learning value per byte for metadata-only, sampled, and streaming modes.
 
 **Status:** T63–T75 are planned only. No dataset has been imported or evaluated by Gaifia; no AI teacher adapter exists; no results are available.
+
+
+## 8. First executable learning engine — additional tests (2026-12-27)
+
+### T76 — Typed term and rule substrate
+**Input:** constants, variables, typed compound terms, positive facts, finite Horn rules and queries.  
+**Pass:** deterministic parsing/serialization; type errors rejected; substitutions are consistent; every derived answer includes a valid proof trace.
+
+### T77 — Sound closure against an independent oracle
+**Input:** small generated Datalog fixtures with known closures.  
+**Pass:** exact equality with independently computed expected results; no unsupported facts; resource exhaustion is explicit and bounded.
+
+### T78 — Incremental insertion equivalence
+**Input:** a sequence of fact insertions over fixed rules.  
+**Pass:** after every insertion, incremental closure and proof support equal a clean full recomputation.
+
+### T79 — Incremental retraction and alternative proofs
+**Input:** remove premises used by one or more derivations, including facts with multiple independent proof paths.  
+**Pass:** unsupported conclusions are removed; independently supported conclusions remain; final state equals full recomputation after each update.
+
+### T80 — Rule induction from positive and negative examples
+**Input:** background relations, training positives, negatives, and a bounded hypothesis grammar.  
+**Pass:** induced rule covers all training positives and none of the training negatives; report search budget and candidate count. This alone does not pass the learning gate.
+
+### T81 — Held-out relational transfer
+**Input:** sealed examples with new entity identifiers and new combinations or structures, excluded from candidate generation and tuning.  
+**Pass:** learned rule correctly solves the declared transfer cases; compare against memorization and hand-authored baselines.
+
+### T82 — Counterexample-directed revision
+**Input:** a previously promoted candidate plus a valid counterexample.  
+**Pass:** candidate is suspended or scoped; the counterexample is retained; revised candidate rejects the near miss while preserving valid cases; dependencies are revalidated.
+
+### T83 — Resource and incremental crossover benchmark
+**Input:** increasing fact/rule/update sizes under fixed budgets.  
+**Pass:** report wall time, CPU time, peak memory, operation counts and dependency overhead for full and incremental methods; identify workloads where incremental maintenance loses.
+
+### T84 — Checkpoint/resume and idempotency
+**Input:** interrupt a bounded learning shard at deterministic checkpoints and resume it, including duplicate job delivery.  
+**Pass:** final accepted state matches uninterrupted execution; no duplicate durable effects; incomplete candidates are never promoted.
+
+### T85 — Mock-tool schema transfer and permission boundary
+**Input:** reviewed mock tool schemas, known and unseen compatible schemas, invalid arguments, timeouts and simulated side effects.  
+**Pass:** correct tool/argument selection on held-out schemas; failures are handled; no live side effect occurs; denied actions remain denied regardless of learned policy.
+
+All tests are planned. None has been executed because Gaifia has no implementation or test harness yet.
