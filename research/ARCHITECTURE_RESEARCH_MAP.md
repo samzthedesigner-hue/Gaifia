@@ -2,7 +2,7 @@
 
 **Purpose:** Keep architecture decisions tied to reproducible evidence. This map separates demonstrated mechanisms from hypotheses and open research; it is not a claim that Gaifia is already generally intelligent.
 
-**Current verified baseline:** G0–G20 regression passed 113 tests, 0 failures, and both G19/G20 benchmarks completed in GitHub Actions run 52146859286.
+**Current verified baseline before G21:** G0–G20 regression passed 113 tests, 0 failures, and G19/G20 benchmarks completed in run 52146859286. G21 source-reliability implementation and tests are committed; its CI benchmark is pending.
 
 ## 1. Evidence ledger
 
@@ -21,7 +21,8 @@
 | Shared procedure lifecycle | G17 | Arithmetic and relational procedures use one validated persistent promotion/execution API | Two adapters only; no broad cross-domain learning claim |
 | Robust active inquiry | G18 | Missing answers remain missing; independent audit failure blocks candidate selection | Synthetic finite candidate sets; no open-world discovery |
 | Multi-world question selection | G19 | Disagreement averaged 2.40 queries versus 3.53 random across 30 clean paired worlds; both passed finite audits | One synthetic generator; target included; clean labels |
-| Adverse-evidence inquiry | G20 | Across six conditions and 20 paired worlds each, disagreement used fewer queries; random had more audit-passing selections under noisy conditions; both abstained in all deliberately misspecified worlds | Synthetic finite worlds; no source reliability learning, calibrated confidence, or real domain adaptation |
+| Adverse-evidence inquiry | G20 | Across six conditions and 20 paired worlds each, disagreement used fewer queries; random had more audit-passing selections under noisy conditions; both abstained in all deliberately misspecified worlds | Synthetic finite worlds; no source reliability learning or real domain adaptation |
+| Anchor-calibrated source reliability | G21 | Beta-smoothed source accuracy from disjoint labelled anchors; weighted/majority aggregation; abstention and Brier/ECE diagnostics | CI pending; assumes stable source reliability and trusted anchors; weighted scores are not guaranteed calibrated probabilities |
 
 ## 2. Proposed architecture (not yet validated as an integrated system)
 
