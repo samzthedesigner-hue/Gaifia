@@ -53,6 +53,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G0/G1 implementation report](research/G0_G1_IMPLEMENTATION_REPORT.md)
 - [G2 incremental inference](research/G2_INCREMENTAL_INFERENCE.md)
 - [G3 bounded rule induction](research/G3_BOUNDED_RULE_INDUCTION.md)
+- [G4 multi-episode revision](research/G4_MULTI_EPISODE_REVISION.md)
 
 ## Implemented gates
 
@@ -62,8 +63,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G1 | Typed unification, safe positive function-free Horn rules, bounded forward chaining, proof traces | Included in passing CI |
 | G2 | Semi-naive delta evaluation compared against naive reference evaluator | Included in passing CI |
 | G3 | Bounded two-link binary relational rule induction from positive/negative examples | Included in passing CI |
+| G4 | In-memory multi-episode evidence accumulation and counterexample-driven candidate invalidation | Included in passing CI |
 
-**Latest verified run:** GitHub Actions run 52111879553, commit 3ac8a72995827790b14cdaa319e61546290314ad; 30 unit tests ran and passed. G2's 24-test suite also passed in run 52111874858. These are deterministic prototype tests, not evidence of broad intelligence.
+**Latest verified run:** GitHub Actions run 17 (52112328894), commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9ac; 34 unit tests ran and passed. These are deterministic prototype tests, not evidence of broad intelligence.
 
 ## G3 experiment boundary
 
@@ -73,7 +75,8 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 - Persistent cognitive state, checkpointing, and recovery.
 - All-support proof tracking and safe fact deletion/retraction.
-- General inductive logic programming or counterexample-guided revision across learning episodes.
+- General inductive logic programming beyond the narrow two-link grammar.
+- Durable learning sessions, provenance-linked candidate promotion, and rollback.
 - Natural-language understanding or generation.
 - Broad concept/representation discovery.
 - Programming competence, tool use, autonomous research, and specialist worker scheduling.
@@ -83,9 +86,9 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 ## Next development sequence
 
-1. G4: counterexample-guided revision of proposed rules across successive learning episodes.
-2. Independent generated curricula, split hygiene, and adversarial evaluation.
-3. Provenance-aware durable learning transactions and rollback.
+1. Independent generated curricula, strict train/validation/test separation, and adversarial evaluation.
+2. Measure candidate-search scaling, memory growth, and transfer beyond the current synthetic family.
+3. Add durable provenance-linked learning transactions, checkpointing, and rollback.
 4. Tool-use competence against deterministic mock tools.
 5. Language constructions and broader representational learning only after the structured learning loop is reliable.
 
