@@ -1,0 +1,94 @@
+# Gaifia Architecture Research Map
+
+**Purpose:** Keep architecture decisions tied to reproducible evidence. This map separates demonstrated mechanisms from hypotheses and open research; it is not a claim that Gaifia is already generally intelligent.
+
+**Current verified baseline:** G0–G12 regression suite passes in GitHub Actions run 52127132010: 68 tests, 2.024 seconds. G12's five tests are included. The G12 report and decision log record the run.
+
+## 1. Evidence ledger
+
+| Capability | Current evidence | What is actually demonstrated | Boundary |
+|---|---|---|---|
+| Typed symbolic state and provenance | G0 | Typed terms, records, dependencies, status/version updates, deterministic snapshots and explicit budgets | In-memory substrate; no durable transactional cognition |
+| Positive inference | G1–G2 | Typed Horn-rule inference and semi-naive incremental closure; differential tests against a reference evaluator | Positive, function-free rules; no deletion/retraction |
+| Learning relational procedures | G3–G5 | Bounded rule induction from labelled examples; multi-episode counterexample revision; transfer to disjoint generated entities | Narrow two-link grammar and synthetic data |
+| Variable-size relational structure | G6–G8 | Bounded linear chains and connected branching graph patterns; selection between two predefined families | Fixed grammars, binary predicates, bounded search |
+| Abstraction and reuse | G9–G10 | Factoring common prefixes into intermediate relations; projected semantic equivalence and reduced join counts on tested workloads | Prefix factoring only; operation counts are not hardware speed |
+| Observation-first discovery | G11 | Frequent typed two-edge motifs can be proposed directly from observations without target rules | Frequency is not meaning or utility |
+| Contrastive evaluation and revision | G12 | Positive/negative labels can reject frequent distractors and counterexamples can make proposals ineligible | Labels are supplied externally; same-observation evaluation; not autonomous inquiry |
+
+## 2. Proposed architecture (not yet validated as an integrated system)
+
+A resource-bounded cognitive system with:
+- **Protected kernel:** typed primitives, restricted execution, validators, resource guards, deterministic audit, versioned commits and rollback.
+- **Shared cognitive state:** observations, episodes, entities/terms, beliefs, concepts, procedures, goals, inquiries, justifications, provenance and budgets.
+- **Cognitive controller:** task interpretation, decomposition, scheduling, delegation, monitoring, stopping and user-approval boundaries.
+- **Representation and reasoning services:** multiple linked representations over shared state, with bounded inference and explicit uncertainty.
+- **Learning and discovery:** declarative, lexical/constructional, procedural and meta-procedural change; candidate changes remain proposals until independently validated.
+- **Inquiry and evaluation:** select informative observations or questions, compare hypotheses, acquire evidence and revise.
+- **Memory and consolidation:** working, episodic, semantic, procedural and lexical/constructional memory with provenance-aware revision and selective forgetting.
+- **Language interface:** map natural-language input into grounded internal structures and express results with uncertainty; language is an interface and competency, not the whole intelligence.
+
+This is a hypothesis for an eventual unified architecture, not a decision to freeze these modules or their implementation boundaries.
+
+## 3. Critical open questions and research order
+
+### A. Evidence acquisition / active inquiry
+Can Gaifia choose which missing labels or observations best distinguish competing hypotheses under a fixed cost budget? Compare random sampling, uncertainty sampling and hypothesis-disagreement/information-gain selection. Evaluate on hidden labels, distractors, noisy labels and distribution shifts. Prevent leakage: the query selector must not see withheld answers.
+
+### B. Learning beyond relational motifs
+Can the same learning lifecycle acquire mathematical procedures, algorithmic procedures and causal/event structure without hand-authoring each task grammar? Require transfer to new surface forms and task instances, counterexamples, and ablations against memorization.
+
+### C. Language grounding
+Can natural-language examples be mapped into typed entities, relations, events, constraints and procedures, with ambiguity and provenance retained? Begin with controlled compositional language, then paraphrases and unseen combinations. Do not claim language understanding from keyword mapping alone.
+
+### D. Integrated memory and durable revision
+Can multiple learning episodes be committed, consolidated, contradicted, retracted and recovered safely? Test persistence across process restarts, provenance chains, dependency invalidation, rollback, selective forgetting and regression.
+
+### E. Unified control / autonomy
+Can one controller choose among reasoning, inquiry, learning, memory and specialist procedures while respecting resource budgets and authorization? Test task decomposition, tool selection, interruption, recovery, stopping and safe approval gates.
+
+### F. Efficiency and deployment
+Measure actual peak memory, wall time, CPU, energy where possible, and scaling on ordinary CPU and constrained mobile hardware. Current CI runtimes and join counts are not sufficient evidence of mobile feasibility.
+
+## 4. Competing hypotheses to test
+
+1. **Symbolic-first developmental core:** explicit typed representations and program-like procedures can support meaningful learning and transfer at low resource cost.
+2. **Hybrid representations:** several linked representations may be necessary; no single graph/rule form will handle language, mathematics, events and procedures well.
+3. **Incremental local adaptation:** targeted local updates and reusable procedures may be more efficient than repeatedly recomputing global state.
+4. **Inquiry as a core capability:** learning quality may depend as much on selecting informative evidence as on the induction algorithm.
+5. **Memory as cognitive state:** durable, revisable state with provenance may be essential; a retrieval-only external store is insufficient.
+
+These are hypotheses, not established findings. Compare alternatives empirically rather than selecting the most appealing one.
+
+## 5. Training and test policy
+
+Gaifia currently has **algorithmic learning-mechanism tests**, not neural-weight training. G3–G12 test induction, abstraction, generalization, contrastive evaluation and revision. They do not train a neural model or prove general intelligence.
+
+For every new learning mechanism:
+1. Define train/validation/test separation and prevent leakage.
+2. Compare against memorization, simple heuristics and a transparent upper bound.
+3. Test disjoint entities, new task instances, paraphrases or domain shifts as appropriate.
+4. Inject counterexamples, noise, missing evidence and contradictory evidence.
+5. Test resource exhaustion and verify no partial candidate is silently promoted.
+6. Record exact metrics, costs, seeds, versions and CI logs.
+7. Keep candidate proposals separate from trusted competence; require independent validation and rollback.
+8. Add ablations to identify which mechanism caused any improvement.
+
+## 6. Phase A exit criteria — not yet met
+
+Do not declare architecture readiness until Gaifia demonstrates, in one integrated reproducible system:
+- at least three materially different domains (for example relational reasoning, mathematical/procedural tasks and compositional language);
+- learning from examples or interaction rather than importing finished rules;
+- held-out transfer and meaningful counterexample-driven revision in each domain;
+- shared concepts or procedures reused across domains;
+- persistent memory with provenance, contradiction handling and safe rollback;
+- active evidence selection that outperforms random selection under equal budgets;
+- resource measurements on ordinary CPU, plus a constrained-device feasibility profile;
+- independent baselines, ablations and repeated seeded runs;
+- a unified controller that coordinates these capabilities without bypassing validation or safety constraints.
+
+Passing these criteria would justify selecting and freezing an initial architecture for broader training—not claiming human-level or general intelligence.
+
+## 7. Immediate next experiment
+
+Design **G13: cost-sensitive active inquiry**. The research question is whether Gaifia can choose which labelled example to request next to distinguish competing motif hypotheses. Use a fixed pool of hidden labels and equal query budgets; compare random, uncertainty-based and disagreement-based selection. Evaluate final held-out F1, query efficiency, calibration of uncertainty and resource use. The selector must only see currently revealed evidence and candidate predictions, never hidden labels. Start with a small deterministic benchmark and preserve the current G0–G12 regression suite as the baseline.
