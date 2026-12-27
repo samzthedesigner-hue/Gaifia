@@ -1,6 +1,6 @@
 # G15 — Persistent cognitive state, integrity and rollback
 
-**Status:** Implemented; awaiting full GitHub Actions verification.
+**Status:** Implemented and verified in GitHub Actions run 52141379972; all 87 repository tests passed, including six G15 tests. Test step: 1.401 seconds.
 
 ## Research question
 
@@ -40,3 +40,8 @@ A SHA-256 digest detects accidental or unsophisticated modification; it is not a
 ## Architectural implication
 
 If verified, this provides a small persistence primitive for later shared cognitive state. It does not prove that Gaifia can consolidate, forget or revise knowledge correctly; those require separate experiments built on this storage boundary.
+
+
+## Verified result
+
+The G0–G15 full regression passed 87/87 tests in GitHub Actions run 52141379972. The six G15 tests verified persistence across reopening, provenance/dependency/status/version restoration, rollback from a captured snapshot, digest-corruption rejection, no mutation after failed dependency insertion, invalid-restore safety, and dependency-order-independent reload.
