@@ -429,3 +429,18 @@ These decisions define the next executable research phase. They are not evidence
 ### D87. Defer deletion/retraction until proof support is explicit
 **Decision:** G2 supports insert-only closure. Do not implement fact deletion until the system can track all independent justifications and dependent conclusions.  
 **Reason:** Removing a fact must not retract a conclusion that still has another valid proof.
+
+ 
+## 2026-12-27 — G3 bounded relational rule induction
+
+### D88. Learn candidate rules from examples, not from preloaded target rules
+**Decision:** Begin rule induction with a finite typed grammar of two-link binary relation compositions, scored against positive and negative target examples using the G1 inference oracle.  
+**Reason:** This creates a small falsifiable acquisition experiment before expanding to arbitrary program synthesis.
+
+### D89. Candidate fit is not proof of truth
+**Decision:** Keep induced rules as proposals; require counterexamples, held-out transfer, regression and provenance-aware promotion before they become durable competence.  
+**Reason:** Multiple hypotheses can fit a small training set, and accidental correlations must not be silently promoted.
+
+### D90. Bound hypothesis generation and inference together
+**Decision:** Candidate enumeration and candidate evaluation consume explicit shared budgets and return an incomplete result on exhaustion.  
+**Reason:** Search growth must remain observable and bounded on consumer hardware.
