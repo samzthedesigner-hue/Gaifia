@@ -1,6 +1,6 @@
 # G10 — Measuring the computational value of abstraction
 
-**Status:** Initial controlled benchmark implemented; CI verification pending.
+**Status:** Implemented and verified in GitHub Actions run 52125119921; all 59 repository tests passed (test step: 1.483 seconds).
 
 ## Question
 
@@ -51,3 +51,4 @@ This is a deterministic operation-count experiment, not a wall-clock speed or me
 2. Discover candidate substructures directly from observations, not only previously induced rules.
 3. Add noisy, missing, and counterexample-bearing observations.
 4. Measure memory and wall time on ordinary CPU hardware after semantic equivalence is established.
+\n\n## Verified result\n\nThe six-procedure workload preserved the baseline closure and reduced deterministic join attempts. The eight-procedure workload saved more absolute join attempts than the two-procedure workload. The no-sharing case and zero-budget case did not report a win. Exact counts are recorded in the CI job log; this result is specific to the generated workload and current evaluator.\n
