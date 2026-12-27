@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G11); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G12); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -73,9 +73,13 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 | G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
 | G8 | Evidence-driven selection between chain and connected-graph representation families | Four G8 tests passed; 50-test G0–G8 regression passed |
-| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |\n| G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests passed in the 59-test G0–G10 regression |\n| G11 | Discover recurring typed two-edge relational motifs directly from observations | Four G11 tests passed in the 63-test G0–G11 regression |
+| G9 | Invent and reuse an intermediate relation by factoring common structure across learned procedures | Five G9 tests passed; 55-test G0–G9 regression passed |\n| G10 | Compare unfactored and factored inference by exact projected closure and deterministic join-attempt counts | Four G10 tests passed in the 59-test G0–G10 regression |\n| G11 | Discover recurring typed two-edge relational motifs directly from observations | Four G11 tests passed in the 63-test G0–G12 regression |
 
 **Latest verified run:** G0–G9 baseline: GitHub Actions run 52124677384 passed all 55 tests (test step: 0.782 seconds). G10 verification: GitHub Actions run 52125119921 passed all 59 tests (test step: 1.483 seconds). G11 verification: GitHub Actions run 52125630495 passed all 63 tests (test step: 2.505 seconds). G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+
+## G12 experiment boundary
+
+G12 scores G11's observation-first motif proposals against explicit positive and negative endpoint-pair labels. It reports precision, recall and F1, rejects frequent distractors, and lets later counterexamples change candidate eligibility. Candidate proposals remain unpromoted; labels are externally supplied and the motif grammar remains two-edge paths. See the G12 report.
 
 ## G11 experiment boundary\n\nG11 mines recurring typed two-edge paths directly from ground observations, without target rules or task-specific target names. It proposes (but does not promote) reusable intermediate predicates. Frequency is only a candidate signal, not proof of usefulness or truth. The first implementation is quadratic and bounded. See the G11 report.\n\n## G10 experiment boundary\n\nG10 measures whether G9 factoring reduces deterministic join attempts while preserving the original predicate vocabulary's exact closure. The benchmark varies the number of procedures reusing the same prefix. It reports operation counts, not hardware speed, memory, energy, or universal abstraction benefit. See the G10 report.\n\n## G9 experiment boundary
 
@@ -105,6 +109,8 @@ G5 evaluates the existing two-link learner on 12 independently generated train/v
 
 G3 searches a deliberately limited grammar of two-link compositions between typed binary relations. It proposes candidate rules, evaluates them against positive and negative examples, and applies an accepted candidate to new entity names without target labels. It does not yet discover arbitrary programs, language meanings, recursive concepts, causal laws, or unrestricted procedures. Candidate proposals are not automatically promoted into durable memory.
 
+- Contrastive evidence acquisition and durable candidate revision/promotion; G12 evaluates supplied labels but does not autonomously acquire them.
+
 ## Not implemented yet
 
 - Persistent cognitive state, checkpointing, and recovery.
@@ -120,8 +126,7 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 ## Next development sequence
 
-1. Compare the computational benefit of G9 factoring against unfactored procedures, including abstraction overhead.
-2. Add non-prefix substructure invention and counterexample-directed abstraction revision.
+1. Add non-prefix substructure invention and counterexample-directed abstraction revision beyond the current two-edge motif grammar.
 3. Expand to variable-size relational structures and adversarial/noisy curricula; measure search scaling and transfer beyond synthetic families.
 3. Add durable provenance-linked learning transactions, checkpointing, and rollback.
 4. Tool-use competence against deterministic mock tools.
