@@ -1,6 +1,6 @@
 # G16 — Validated procedural memory across restarts
 
-**Status:** Implemented; awaiting GitHub Actions verification.
+**Status:** Implemented and verified in GitHub Actions run 52143512978; all 93 repository tests passed, including six G16 tests. Test step: 3.456 seconds.
 
 ## Research question
 
@@ -28,7 +28,7 @@ Six tests cover:
 - retracted procedures cannot execute;
 - malformed stored expressions are rejected.
 
-## Boundaries
+**Verified CI:** run 52143512978; 93 tests passed, 0 failed; test step 3.456 seconds.\n\n## Boundaries
 
 This is a narrow arithmetic procedural-memory integration, not a complete shared memory architecture. It does not yet persist relational rules through the same promotion interface, automatically detect downstream dependency invalidation, consolidate episodes, or learn a new grammar. Validation is finite and grammar-relative. The arithmetic grammar remains supplied and tiny.
 
