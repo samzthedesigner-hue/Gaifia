@@ -585,3 +585,15 @@ The 17-test combined G0/G1 test step passed on the G1 partial-binding fix commit
 - T108: deterministic join-attempt count comparison on a nine-edge chain; require identical closure and fewer attempts for semi-naive evaluation.
 
 These tests are committed but the latest CI execution has not yet been confirmed. Do not mark G2 accepted until the workflow runs against the commit containing both `gaifia/incremental.py` and `tests/test_g2_incremental.py`. A passing finite differential suite is not a universal proof.
+
+ 
+## G3 — bounded relational rule induction (prototype)
+
+- T109: induce a two-link relational composition from positive and negative target examples.
+- T110: apply an accepted candidate to new entities without target labels.
+- T111: ensure distractor/overgeneral candidates that cover negatives are rejected by the acceptance criterion.
+- T112: reject target-label leakage into background facts.
+- T113: candidate-budget exhaustion is explicit.
+- T114: reject an empty positive set.
+
+These tests evaluate a deliberately narrow hypothesis grammar, not arbitrary rule discovery. See `research/G3_BOUNDED_RULE_INDUCTION.md`. CI and local execution remain unverified until the full suite is run.
