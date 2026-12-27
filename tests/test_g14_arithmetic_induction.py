@@ -37,7 +37,7 @@ class G14ArithmeticInductionTests(unittest.TestCase):
 
     def test_counterexample_filters_previous_candidates(self):
         initial = induce_arithmetic_procedures(
-            (ArithmeticExample(1, 2, 3),),
+            (ArithmeticExample(2, 2, 4),),
             max_operators=1, constants=(-1, 0, 1),
             budget=ResourceBudget(max_candidates=1_000, max_steps=100_000),
         )
