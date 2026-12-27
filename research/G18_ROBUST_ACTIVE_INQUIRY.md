@@ -1,80 +1,40 @@
-# G18 — Robust active inquiry under noisy, missing and shifted evidence
+# G18 — Robust inquiry with missing evidence and held-out adequacy audit
 
-**Status:** Research protocol drafted; not implemented or tested.
+**Status:** Implemented; full repository regression passed in GitHub Actions run 52144559600: 102 tests, 0 failures (3.607 seconds).
 
-## Question
+## Research question
 
-Does Gaifia's disagreement-guided inquiry strategy select useful evidence reliably when observations are noisy, incomplete, or drawn from a changed environment, rather than only on one clean finite problem?
+Can the G13 disagreement selector avoid treating missing evidence as a negative answer, and can Gaifia refuse to endorse a unique candidate that fails an independent audit?
 
-## Hypothesis
+## Implementation
 
-Selecting queries that partition the remaining hypothesis set should reduce the number of oracle queries needed to identify a supported hypothesis compared with random selection. That advantage may shrink or reverse under noisy labels, missing answers, poor hypothesis coverage, or distribution shift. The system must detect these conditions rather than report false certainty.
+Added `gaifia/robust_inquiry.py` with:
+- Explicit three-valued oracle responses: `True`, `False`, or `None`.
+- Missing answers are recorded but never used to eliminate hypotheses.
+- Query selection continues over unasked items, using only hypotheses and revealed non-missing labels.
+- A separate audit-label mapping is withheld from query selection and used only after inquiry ends.
+- A unique surviving hypothesis is merely a candidate. It becomes selected only if a non-empty independent audit meets the declared accuracy threshold.
+- Candidate-budget exhaustion returns an incomplete result and never selects a winner.
+- Deterministic query ordering and bounded query count.
 
-## Experimental worlds
+## Verification
 
-Generate deterministic, seeded finite relational worlds from several independently parameterized families:
-- Linear and branching relational structures.
-- Shared-property / classification worlds.
-- Small causal worlds with explicit intervention labels (not correlation-only labels).
+- Initial G18 run 52144456349 failed: a unique candidate was returned despite a failed audit. This exposed a real false-certainty defect.
+- Corrected the lifecycle so audit failure leaves `selected_hypothesis=None`.
+- Final full regression: run 52144559600 — **102 tests passed, 0 failures**.
 
-For each world, generate a hidden target, a candidate hypothesis set, queryable cases and a disjoint final test set. Vary world size, relation density, candidate-set size and target complexity. Candidate hypotheses must sometimes omit the true target to test misspecification.
+## What this establishes
 
-## Evidence conditions
+The prototype distinguishes a unique survivor under revealed evidence from a candidate that independently passes an audit. Missing responses are not silently converted to negative labels, and an audited failure blocks selection.
 
-Run separate controlled conditions:
-1. Clean complete labels.
-2. Symmetric label noise at multiple rates.
-3. Missing oracle responses at multiple rates.
-4. Contradictory observations and repeated queries.
-5. Distribution shift between inquiry and final evaluation.
-6. Combined noise + missingness + shift.
-7. Misspecified hypothesis sets with no exact candidate.
+## Limitations
 
-Never silently convert a missing answer into a negative label. Track each answer's source, query, confidence/reliability assumption and world/phase.
+This is not yet a full noisy-learning or distribution-shift benchmark:
+- Noise and shift are supplied as fixed response/audit maps; this gate does not generate or sweep noise rates.
+- It does not model repeated queries with contradictory repeated answers; each query is asked at most once.
+- The audit set is an externally supplied finite set, not a calibrated statistical confidence interval or proof of open-world adequacy.
+- No paired multi-world statistical comparison against random selection has yet been run.
+- The disagreement selector still assumes a supplied finite hypothesis set. A wrong candidate set can be rejected only when the audit exposes the mismatch.
+- No natural-language question generation or autonomous scientific discovery.
 
-## Strategies / baselines
-
-Compare under identical worlds and query budgets:
-- Uniform random query selection.
-- Current hypothesis-disagreement selection.
-- Uncertainty-only selection where candidate support can be estimated.
-- A simple information-gain / expected partition-balance strategy.
-- Oracle-best query as an upper bound only (not deployable).
-
-Use paired seeds and report distributions, not only averages.
-
-## Required metrics
-
-- Queries to identify the target when identifiable.
-- Held-out accuracy, precision, recall and calibration.
-- False-certainty rate when no candidate is adequate.
-- Abstention / unresolved rate.
-- Robustness as noise, missingness and shift increase.
-- Query diversity and repeated-query waste.
-- Resource use: candidates evaluated, inference steps, wall time.
-- Performance against random baseline with paired confidence intervals or a suitable nonparametric paired test.
-
-## Required controls
-
-- The inquiry strategy receives only revealed answers.
-- Final test labels never enter candidate scoring or query selection.
-- Missing responses remain explicitly missing.
-- Repeated or contradictory labels are handled according to a declared evidence policy.
-- Candidate-set misspecification must trigger unresolved/expand-hypothesis behavior, not forced selection.
-- Incomplete searches and exhausted budgets cannot produce a winner.
-- Include a memorization / majority-label baseline where appropriate.
-
-## Pass criteria
-
-G18 passes only if:
-1. Disagreement or information-gain selection beats random on query efficiency across multiple independent clean worlds.
-2. It does not gain that advantage by leaking hidden labels or test data.
-3. Under noise, missingness and shift, the system's uncertainty/abstention behavior is measurably safer than forced selection.
-4. Misspecified candidate sets are detected or remain unresolved rather than confidently selecting a wrong hypothesis.
-5. All results are reproducible from stored seeds and the full regression suite remains green.
-
-A failure to beat random under a condition is a valid result. Revise or narrow the strategy rather than tuning only to the benchmark.
-
-## Boundaries
-
-This remains controlled synthetic inquiry, not open-world curiosity, natural-language question generation, autonomous scientific discovery, or proof of intelligence. A pass demonstrates a more robust evidence-acquisition policy only.
+G18 is a narrow safety/uncertainty improvement, **not** evidence that active inquiry is robust in general. Next: seeded multi-world generation, controlled noise/missingness/shift sweeps, random and information-gain baselines, and paired metrics with final test labels isolated from selection.
