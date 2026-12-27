@@ -561,4 +561,4 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Decision:** New negative labels are evaluated against the same candidate and can reduce its score or make it ineligible. Proposals remain ephemeral and are not promoted to trusted knowledge.
 **Reason:** This provides a controlled revision test while avoiding premature durable competence claims.
 
-**Initial G12 tests:** Five tests compare a frequent distractor with a lower-frequency useful motif, inject a later counterexample, reject contradictory labels, verify fail-closed budgets, and reject candidates without positive evidence. CI verification pending.
+**Initial G12 tests:** Five tests compare a frequent distractor with a lower-frequency useful motif, inject a later counterexample, reject contradictory labels, verify fail-closed budgets, and reject candidates without positive evidence. Verified: GitHub Actions run 52127132010 passed all 68 repository tests across G0–G12 (test step: 2.024 seconds).
