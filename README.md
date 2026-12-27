@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G18); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G19); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-27  
 **Initial interface target:** Text  
@@ -34,6 +34,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 ## Research documents
 - [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
 - [G18 robust inquiry with missing evidence and held-out audit](research/G18_ROBUST_ACTIVE_INQUIRY.md)
+- [G19 paired multi-world active-inquiry comparison](research/G19_MULTIWORLD_ACTIVE_INQUIRY.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -93,13 +94,13 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G15 | Atomic file-backed cognitive snapshots, integrity checks, restart recovery, dependency restoration and explicit rollback | Six G15 tests; included in passing G0–G15 regression |
 | G16 | Validated arithmetic procedures promoted into persistent memory and safely executed after restart | Six G16 tests; passed in 93-test G0–G16 regression |
 
-**Latest verified full regression:** GitHub Actions run [52144559600](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52144559600) passed **102 tests, 0 failures** (3.607 seconds), including G18. An earlier G18 run exposed a false-certainty defect: a unique candidate was returned despite failing the independent audit. This was corrected before the final passing run. All transfer results remain synthetic and grammar-specific—not evidence of broad intelligence.
+**Latest verified full regression before G19:** GitHub Actions run [52144667876](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52144667876) passed **102 tests, 0 failures** (1.512 seconds), including G18. G19 adds four tests and a paired multi-world benchmark; its CI result is tracked in Actions. All transfer results remain synthetic and grammar-specific—not evidence of broad intelligence.
 
 ## G18 experiment boundary
 
 G18 extends G13 with explicit missing answers and a separate post-inquiry adequacy audit. Missing answers are not treated as negative evidence. A unique survivor is only a candidate; selection requires passing a non-empty independent audit. The current gate does not yet sweep generated noise rates, repeated contradictions, or multiple shifted worlds. See the G18 report.
 
-## Training status
+## G19 multi-world inquiry boundary\n\nG19 generates independently seeded finite worlds and compares disagreement-guided selection with seeded random selection under identical query budgets. Each world separates the training-query pool from a held-out audit partition. The selector cannot query audit items; audit labels are checked only after inquiry stops. CI runs both the full regression suite and a 30-world paired benchmark. Noise, missingness sweeps, repeated contradictory answers and candidate-set misspecification remain future work. See the G19 report for exact measured results and limitations.\n\n## Training status
 
 Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
 
@@ -169,4 +170,4 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 The system must earn each capability through reproducible tests. A green CI run means the implemented tests passed—not that the architecture's larger research hypothesis has been proven.
 
 
-Next research protocol: [G18 — Robust active inquiry under noisy, missing and shifted evidence](research/G18_ROBUST_ACTIVE_INQUIRY.md).
+Next research protocol: [G20 — noisy, missing, contradictory and misspecified multi-world inquiry](research/G19_MULTIWORLD_ACTIVE_INQUIRY.md).
