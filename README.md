@@ -103,3 +103,8 @@ The first curriculum uses controlled synthetic relational tasks. Hugging Face st
 - Tests: 10 G0 + 7 G1 tests passed in the GitHub Actions test step.
 - An early serialization bug and a partial-binding join bug were exposed by CI and fixed; regression coverage was added.
 - This is initial substrate/inference correctness only. Rule induction, incremental updates, durable persistence, language, tools and autonomous research remain unimplemented. See [implementation report](research/G0_G1_IMPLEMENTATION_REPORT.md).
+
+
+## G2 progress — 2026-12-27
+
+A semi-naive delta evaluator has been added in `gaifia/incremental.py`, retaining the original G1 evaluator as a reference oracle. It is designed to avoid repeating joins whose premises were all already known in earlier rounds. Differential tests compare closures and count join attempts. The G2 CI run is pending confirmation; see [G2 incremental inference](research/G2_INCREMENTAL_INFERENCE.md).
