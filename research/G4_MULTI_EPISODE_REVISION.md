@@ -1,6 +1,6 @@
 # G4 — Multi-Episode Counterexample-Guided Revision
 
-**Status:** In-memory revision session implemented; 34-test G0-G3/G4 suite passed in GitHub Actions run 17 on 2026-12-27.
+**Status:** In-memory revision session implemented; 35-test G0-G4 suite passed in GitHub Actions run 20 on 2026-12-27.
 
 ## Objective
 
@@ -44,3 +44,6 @@ GitHub Actions run 17 checked out commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9a
 
 
 The revision API returns an explicit uncommitted event when candidate search is incomplete. It preserves the prior accepted candidate set and does not increment the committed episode count.
+
+
+Latest CI evidence: run 20 (52112557178) passed all 35 tests, including T119, against the commit containing the incomplete-session safety fix.
