@@ -1,7 +1,7 @@
 # Evaluation and Test Plan
 
-**Status:** Planned; no empirical AI tests executed yet  
-**Date:** 2026-12-26
+**Status:** Active; G0–G12 executable learning-mechanism tests are implemented and passing  
+**Updated:** 2026-12-27
 
 ## 1. Evaluation rules
 
@@ -147,20 +147,26 @@ When implementation begins:
 
 No workflow is added yet because no implementation or test harness exists. Add CI with P0, not before there are tests to run.
 
-## 5. Current test results (2026-12-26)
+## 5. Current test results (2026-12-27)
 
 | Area | Status | Result |
 |---|---|---|
-| Repository audit | Completed | Gaifia is private, default branch `main`, empty before this research bootstrap. |
-| Research desk review | Initial pass completed | Relevant foundations identified: Soar, ACT-R, NARS, case-based reasoning, program synthesis, continual learning. |
-| Architecture | Drafted | Proposed; not implemented or validated. |
-| Formal inference tests | Not run | No inference engine exists yet. |
-| Teach-and-apply tests | Not run | No learning engine exists yet. |
-| Procedure learning tests | Not run | No synthesis or promotion pipeline exists yet. |
-| English understanding tests | Not run | No parser exists yet. |
-| Resource benchmarks | Not run | No executable prototype exists yet. |
+| G0–G2 substrate and inference | Passing | Typed state, bounded inference and incremental inference tests pass. |
+| G3–G4 relational learning and revision | Passing | Bounded rule induction and multi-episode counterexample revision tests pass. |
+| G5 held-out generalization | Passing | 12 generated trials across three relation/type families achieved perfect metrics within the bounded two-link grammar. |
+| G6–G8 structure and representation selection | Passing | Variable-length chains, branching patterns and selection between two predefined grammars pass synthetic transfer tests. |
+| G9–G10 abstraction and efficiency | Passing | Common-prefix factoring preserves projected closure and reduces deterministic join attempts on tested workloads. |
+| G11 observation-first motif discovery | Passing | Recurring typed two-edge motifs are proposed directly from observations. |
+| G12 contrastive evaluation | Passing | Five tests verify distractor rejection, counterexample revision, contradictory-label rejection and budget-safe stopping. |
+| Full regression | Passing | GitHub Actions run 52127132010: 68 tests passed in 2.024 seconds. |
+| Active inquiry / autonomous query selection | Not yet implemented | Proposed G13; compare random, uncertainty and hypothesis-disagreement selection. |
+| Non-relational learning (math/algorithms) | Not yet implemented | Required to test transfer beyond relational rules. |
+| Durable memory and dependency-aware retraction | Not yet implemented | In-memory records and session-local revision are insufficient. |
+| Compositional natural-language learning | Not yet implemented | No demonstrated natural-language competence yet. |
+| Integrated controller and end-to-end learning loop | Not yet implemented | Current modules are research prototypes, not one integrated agent. |
+| Device-level resource profile | Not yet measured | CI runtime is not a substitute for peak-memory and low-end CPU measurements. |
 
-**Important:** "Not run" is the honest result. The repository bootstrap and literature review are not AI capability tests.
+**Interpretation:** Gaifia is already running algorithmic developmental-learning experiments; it is not training neural weights. G3–G12 test whether bounded experience can induce reusable relational procedures and abstractions, transfer them to unseen entities, and revise them after counterexamples. These are genuine learning-mechanism tests, but they do not establish general intelligence or broad training readiness.
 
 ## 6. First executable acceptance gate
 
