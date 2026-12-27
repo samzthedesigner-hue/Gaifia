@@ -605,5 +605,6 @@ These tests evaluate a deliberately narrow hypothesis grammar, not arbitrary rul
 - T116: contradictory labels across episodes are rejected.
 - T117: later episodes preserve and combine prior evidence.
 - T118: rejected/invalid episodes do not mutate the learning session.
+- T119: incomplete candidate search does not invalidate previously accepted candidates or commit partial evidence.
 
 Run 17 (commit 24a5b07b44a03fa7461c06f58dd65e50cf91c9ac) passed all 34 tests. The revision session is in-memory and limited to the G3 two-link hypothesis grammar. See research/G4_MULTI_EPISODE_REVISION.md.
