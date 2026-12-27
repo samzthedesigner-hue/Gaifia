@@ -6,7 +6,8 @@ from pathlib import Path
 from gaifia.core import Atom, GaifiaError, Provenance, Term, TermKind, RecordStatus
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.procedure_lifecycle import (
-    ArithmeticExpressionAdapter, ProcedureRegistry, RelationalRuleAdapter,\n    execute_procedure, promote_procedure,
+    ArithmeticExpressionAdapter, ProcedureRegistry, RelationalRuleAdapter,
+    execute_procedure, promote_procedure,
 )
 from gaifia.reasoning import Rule
 
