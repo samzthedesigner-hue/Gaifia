@@ -399,3 +399,18 @@ These decisions define the next executable research phase. They are not evidence
 ### D81. G0 passing tests do not establish learning
 **Decision:** Treat G0 tests as substrate correctness only. No learning claim is permitted until G1 inference and held-out rule acquisition experiments pass.  
 **Reason:** Data structures and deterministic bookkeeping are necessary foundations, not evidence of acquired competence.
+
+
+## 2026-12-27 — G1 positive relational inference
+
+### D82. Start with typed, function-free positive Horn inference
+**Decision:** Implement typed unification and bounded forward chaining over finite ground facts and safe positive rules, with proof traces.  
+**Reason:** This creates a small inspectable inference engine before adding negation, arithmetic, open-ended terms or language parsing.
+
+### D83. Keep rule learning separate from rule execution
+**Decision:** G1 accepts supplied rules; candidate rule induction is a later milestone after the inference oracle and evaluation splits are stable.  
+**Reason:** Separating execution correctness from acquisition prevents a faulty reasoner from being mistaken for a learner.
+
+### D84. Report budget exhaustion as incomplete
+**Decision:** If inference exhausts its step, candidate or time budget, return the partial known state with an explicit incomplete status; never silently present it as a complete closure.  
+**Reason:** Resource-bounded reasoning must preserve the distinction between false, unknown and not yet computed.
