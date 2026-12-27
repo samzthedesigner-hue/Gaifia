@@ -27,8 +27,8 @@ class G14ArithmeticInductionTests(unittest.TestCase):
 
     def test_underspecified_examples_are_reported_as_ambiguous(self):
         result = induce_arithmetic_procedures(
-            (ArithmeticExample(1, 2, 3),),
-            max_operators=1,
+            (ArithmeticExample(2, 2, 4),),
+            max_operators=1, constants=(-1, 0, 1),
             budget=ResourceBudget(max_candidates=1_000, max_steps=100_000),
         )
         self.assertTrue(result.complete)
@@ -38,7 +38,7 @@ class G14ArithmeticInductionTests(unittest.TestCase):
     def test_counterexample_filters_previous_candidates(self):
         initial = induce_arithmetic_procedures(
             (ArithmeticExample(1, 2, 3),),
-            max_operators=1,
+            max_operators=1, constants=(-1, 0, 1),
             budget=ResourceBudget(max_candidates=1_000, max_steps=100_000),
         )
         initial_exact = {render(item.expression) for item in initial.candidates if item.exact}
@@ -46,8 +46,8 @@ class G14ArithmeticInductionTests(unittest.TestCase):
         self.assertIn("(x * y)", initial_exact)
 
         revised = induce_arithmetic_procedures(
-            (ArithmeticExample(1, 2, 3), ArithmeticExample(2, 3, 5)),
-            max_operators=1,
+            (ArithmeticExample(2, 2, 4), ArithmeticExample(2, 3, 5)),
+            max_operators=1, constants=(-1, 0, 1),
             budget=ResourceBudget(max_candidates=1_000, max_steps=100_000),
         )
         revised_exact = {render(item.expression) for item in revised.candidates if item.exact}
@@ -59,7 +59,7 @@ class G14ArithmeticInductionTests(unittest.TestCase):
         result = induce_arithmetic_procedures(
             (ArithmeticExample(1, 2, 8), ArithmeticExample(2, 3, 27),
              ArithmeticExample(3, 4, 64)),
-            max_operators=1,
+            max_operators=1, constants=(-1, 0, 1),
             budget=ResourceBudget(max_candidates=1_000, max_steps=100_000),
         )
         self.assertTrue(result.complete)
