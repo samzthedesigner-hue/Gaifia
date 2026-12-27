@@ -444,3 +444,16 @@ These decisions define the next executable research phase. They are not evidence
 ### D90. Bound hypothesis generation and inference together
 **Decision:** Candidate enumeration and candidate evaluation consume explicit shared budgets and return an incomplete result on exhaustion.  
 **Reason:** Search growth must remain observable and bounded on consumer hardware.
+
+
+## 2026-12-27 — G4 multi-episode counterexample revision
+
+### D91. Re-evaluate candidate rules against accumulated episodes
+**Decision:** Maintain an explicit in-memory induction session that accumulates labelled examples and background facts, then re-scores candidates after each new episode.
+**Reason:** A rule that fits an initial sample must remain revisable when later evidence contradicts it.
+
+### D92. Preserve revision events and reject contradictory labels
+**Decision:** Record which previously acceptable candidates remain, become invalidated, or newly fit; reject contradictory labels and do not commit invalid episodes.
+**Reason:** Learning must expose its revisions and protect the integrity of accumulated evidence.
+
+These are prototype semantics. Durable memory, provenance-linked transactions, and general hypothesis revision remain future work.
