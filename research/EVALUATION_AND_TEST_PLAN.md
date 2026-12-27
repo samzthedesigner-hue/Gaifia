@@ -557,3 +557,18 @@ The first executable suite is `tests/test_g0_substrate.py` and is run by `.githu
 - T94: store snapshots are deterministic.
 
 These are substrate tests only. They do not test inference, generalization, rule induction, held-out transfer, incremental maintenance, durable recovery or AI capability. Record the CI result separately after the workflow completes.
+
+
+## G1 positive inference tests — 2026-12-27
+
+Implemented in `tests/test_g1_reasoning.py`:
+
+- T95: variable unification binds a variable to a compatible ground term.
+- T96: repeated variables enforce identity across argument positions.
+- T97: type mismatches prevent unification.
+- T98: unsafe rules with unbound head variables are rejected.
+- T99: parent-to-grandparent inference derives a held-out query and records its supporting premises.
+- T100: query matching returns only compatible ground facts.
+- T101: exhausted inference budget produces an explicit incomplete result.
+
+The 17-test combined G0/G1 test step passed on the G1 partial-binding fix commit. These are finite reasoning correctness tests, not rule-learning or generalization tests.
