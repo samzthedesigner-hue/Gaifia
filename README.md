@@ -57,6 +57,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G5 generated generalization](research/G5_GENERATED_GENERALIZATION.md)
 - [G6 variable-length chain induction](research/G6_VARIABLE_LENGTH_CHAIN_INDUCTION.md)
 - [G7 branching relational induction](research/G7_BRANCHING_RELATIONAL_INDUCTION.md)
+- [G8 evidence-driven representation selection](research/G8_REPRESENTATION_SELECTION.md)
 
 ## Implemented gates
 
@@ -70,8 +71,13 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G5 | Generated disjoint-split transfer across three relation/type families | 12/12 synthetic trials passed; included in passing CI |
 | G6 | Configurable typed binary relation-chain induction; three-link discovery and held-out transfer | 2 task families passed; four G6 tests included in passing CI |
 | G7 | Bounded connected relational body-graph induction, including branching and cycles | Two task families transferred; four G7 tests passed in full CI |
+| G8 | Evidence-driven selection between chain and connected-graph representation families | Initial four tests; CI verification pending |
 
-**Latest verified run:** GitHub Actions run 33 (52123269224), commit 9e3ca1e2759712c972995681437bae61873e25c3; 46 unit tests ran and passed. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+**Latest verified G0–G7 run:** GitHub Actions run 33 (52123269224), commit 9e3ca1e2759712c972995681437bae61873e25c3; 46 unit tests ran and passed. G8 has been added since that run; its verification is pending. G5's 12 generated trials, G6's two three-link transfer families, and G7's two branching transfer families passed their synthetic tests. These are grammar-specific results—not evidence of broad intelligence.
+
+## G8 experiment boundary
+
+G8 compares the existing G6 chain and G7 connected-graph learners on identical evidence under a shared resource budget. It selects an exact-fitting representation only when both searches complete; incomplete search yields no winner. This is selection among two predefined grammars, not open-ended representation invention. See the G8 report for the protocol and limitations.
 
 ## G7 experiment boundary
 
@@ -104,8 +110,8 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 ## Next development sequence
 
-1. Expand from fixed-size graph patterns into variable-size relational structure and counterexample-directed search.
-2. Add adversarial/noisy curricula and measure candidate-search scaling, memory growth, and transfer beyond synthetic families.
+1. Add counterexample-directed representation revision and carefully bounded intermediate-relation invention.
+2. Expand to variable-size relational structures and adversarial/noisy curricula; measure search scaling and transfer beyond synthetic families.
 3. Add durable provenance-linked learning transactions, checkpointing, and rollback.
 4. Tool-use competence against deterministic mock tools.
 5. Language constructions and broader representational learning only after the structured learning loop is reliable.
