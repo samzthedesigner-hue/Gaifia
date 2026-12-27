@@ -1,6 +1,6 @@
 # G17 — Shared validated-procedure lifecycle across representations
 
-**Status:** Research protocol drafted; not implemented or tested.
+**Status:** Implemented and verified in CI on 2026-12-27.
 
 ## Research question
 
@@ -66,3 +66,32 @@ This does not prove cross-domain concept transfer. It proves, at most, that two 
 ## Architectural consequence
 
 If successful, retain a representation-independent procedure-management contract and representation-specific adapters. If unsuccessful, preserve the separate systems and diagnose which lifecycle operations genuinely cannot be shared.
+
+
+## Implementation and results (2026-12-27)
+
+Implemented in `gaifia/procedure_lifecycle.py`:
+
+- A representation-independent procedure envelope and common `promote_procedure` / `execute_procedure` API.
+- A closed, explicit adapter registry; no dynamic imports or arbitrary plugin loading.
+- An arithmetic adapter retaining the G14 expression decoder/evaluator.
+- A relational Horn-rule adapter with structured term/atom encoding, rule reconstruction, held-out positive/negative validation, and bounded inference.
+- Shared persistent storage through G15, provenance, validation result, grammar version and lifecycle status.
+- Execution rejects missing/inactive records, failed validation, unknown domains and unsupported grammar versions.
+
+Tests cover:
+- Both arithmetic and relational procedures through the same promotion and execution API.
+- Restart persistence and held-out transfer for each representation.
+- Retraction refusal, malformed/unknown-domain rejection and validation failure without persistence.
+
+**CI:** GitHub Actions run `52144093794` passed: **97 tests, 0 failures**, 2.646 seconds. The immediately preceding run `52144040116` failed on a malformed test import; corrected in the next commit and the full suite then passed.
+
+### Interpretation
+
+G17 passes its narrow engineering gate: two distinct procedure representations can share one governed persistent lifecycle while retaining separate validators, payload formats and executors.
+
+This does **not** establish that arithmetic and relational learning share a common discovery mechanism, transfer concepts between domains, or constitute general intelligence. The relational validation fixture is controlled and synthetic. Evidence-reference identity, training/validation provenance separation, dependency invalidation, and full lifecycle transitions beyond active/retracted still need strengthening before broad use.
+
+### Next gate
+
+G18 should test whether active inquiry remains useful under noisy, missing and distribution-shifted observations across multiple generated worlds, with random-query, uncertainty and disagreement baselines. This tests whether Gaifia can decide what evidence to seek rather than merely validate supplied evidence.
