@@ -1,6 +1,6 @@
 # G9 — Reusable intermediate relation invention
 
-**Status:** Initial bounded prototype committed; CI verification pending.  
+**Status:** Initial bounded prototype committed and verified in GitHub Actions.  
 **Date:** 2026-12-27
 
 ## Research question
@@ -26,6 +26,8 @@ The common-prefix search is bounded by the shared candidate budget. Incomplete s
 - T133: repeat the mechanism in a second typed task family with different predicate and entity types.
 - T134: unrelated rule prefixes do not force an invention.
 - T135: budget exhaustion is explicit and returns no partial invention.
+
+**Verified:** GitHub Actions run 52124677384 passed all 55 repository tests across G0–G9; the test step completed in 0.782 seconds. An earlier run before the workflow rename also passed all 55 tests (run 52124652068).
 
 ## Interpretation
 
