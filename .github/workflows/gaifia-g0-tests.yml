@@ -21,7 +21,7 @@ jobs:
   g0-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Full deterministic regression suite covers G0 through G21, followed by paired G19 and G20 benchmarks.
+    # Full deterministic regression suite covers G0 through G21, followed by paired G19, G20 and G21 benchmarks.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
