@@ -620,3 +620,14 @@ These are prototype semantics. Durable memory, provenance-linked transactions, a
 **Reason:** A transient candidate is not durable competence. Persistence must not turn an unvalidated hypothesis into trusted knowledge.  
 **Evidence:** G16, GitHub Actions run 52143512978, six tests; full G0–G16 regression passed 93/93.  
 **Boundary:** The lifecycle is currently implemented only for the narrow G14 arithmetic grammar. This does not establish general procedural memory.
+
+
+## D118 — Shared procedure lifecycle passed its narrow gate (2026-12-27)
+
+**Decision:** Retain a representation-independent procedure envelope and lifecycle API, with explicitly registered representation-specific adapters.
+
+**Evidence:** G17 integrated G14 arithmetic expressions and G3 relational Horn rules through common persistent promotion and execution. Restart, held-out validation, malformed/unknown-domain rejection and retraction refusal are covered. GitHub Actions run 52144093794 passed 97 tests in 2.646 seconds.
+
+**Boundary:** This proves lifecycle interoperability only. It does not prove shared concept formation, cross-domain transfer, robust noisy learning, or general intelligence. Synthetic validation remains a limitation.
+
+**Next:** G18 tests active inquiry across multiple generated worlds with noisy/missing observations and distribution shift, comparing random, uncertainty and hypothesis-disagreement strategies.
