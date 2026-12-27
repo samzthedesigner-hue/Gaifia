@@ -1,6 +1,6 @@
 # G2 — Incremental Relational Inference
 
-**Status:** Prototype committed; differential CI verification pending.  
+**Status:** Prototype committed; G0-G2 CI verified on 2026-12-27 (24 tests passed in run 12).  
 **Date:** 2026-12-27
 
 ## Objective
@@ -57,3 +57,8 @@ T107 is exhaustive only over that finite generated graph family, not a proof for
 4. Introduce all-support proof tracking before deletion/retraction.
 5. Add an explicit fact-insertion API that records the delta and provenance.
 6. Only then design deletion/rederivation semantics.
+
+
+## CI evidence
+
+GitHub Actions run 52111874858 completed successfully for the G0-G2 suite. The log reports 24 tests run and OK, including the exhaustive 64-graph differential comparison and the operation-count comparison. This verifies the committed test suite, not correctness for all possible rule sets or production-scale performance.
