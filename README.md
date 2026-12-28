@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G34 plus a shared operation-graph executor); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G37); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-28  
 **Initial interface target:** Text  
@@ -50,6 +50,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G33 bounded curriculum stream intake](research/G33_BOUNDED_CURRICULUM_STREAM_INTAKE.md)
 - [G34 typed task-intent frame](research/G34_TYPED_TASK_INTENT_FRAME.md)
 - [Unified cognitive operation graph](research/UNIFIED_COGNITIVE_OPERATION_GRAPH.md)
+- [G35 unified cognitive operation runtime](research/G35_UNIFIED_COGNITIVE_OPERATION_RUNTIME.md)
+- [G36 core inference runtime integration](research/G36_CORE_INFERENCE_RUNTIME_INTEGRATION.md)
+- [G37 cognitive control and episodic memory](research/G37_COGNITIVE_CONTROL_AND_EPISODIC_MEMORY.md)
 - [Pre-training foundations and runtime contract](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
@@ -127,9 +130,11 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G32 | Branching relational graph induction connected to durable procedure promotion, held-out validation and resumable sessions | Included in the 216-test full regression; branching-graph session path exercised |
 | G33 | Bounded hash-verified JSONL curriculum stream intake with byte/record caps, strict schema, duplicate rejection and provenance locator retention | Included in the 216-test full regression; does not discover sources or semantically parse content |
 | G34 | Typed task-intent candidate frame with evidence spans, confidence basis, ambiguity handling, abstention and strict separation from execution permission | Included in the 216-test full regression; not a natural-language parser |
-| Shared operation graph | Closed registry, typed ports, DAG validation, stable scheduling, output references, cost reservations, shared budget, contradiction/failure outcomes and digest traces | 10 operation-graph tests included in passing 216-test regression; handlers must be trusted and pure; no automatic planner or durable graph resume yet |
+| G35 | Typed deterministic operation runtime with lineage, explicit effects, pure-by-default execution, shared budgets and replay-stable traces | Included in passing 216-test regression |
+| G36 | G1 forward chaining and G2 semi-naive inference registered as operations; paired closure parity and shared-budget tests | Included in passing 216-test regression |
+| G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling and idempotent replay | 12 G37 tests added; latest full CI verification pending |
 
-**Latest verified full regression:** GitHub Actions run [52324612664](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52324612664) passed **216 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session smoke experiment.
+**Latest verified full regression before G37:** GitHub Actions run [52324612664](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52324612664) passed **216 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session smoke experiment. G37 verification is pending.
 
 ## G18 experiment boundary
 
