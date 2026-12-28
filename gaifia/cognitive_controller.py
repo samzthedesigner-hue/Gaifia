@@ -8,6 +8,7 @@ and stores an auditable episode in the shared persistent cognitive store.
 from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
+import time
 from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
 from .g34_intent_frame import IntentResolution, PermissionScope, ResolutionStatus, SpeechAct, TaskFamily
 from .g35_operation_runtime import ExecutionPolicy, ExecutionResult, ExecutionStatus, OperationEffect, OperationGraph, OperationRegistry, execute_graph
@@ -93,6 +94,15 @@ def _execution_data(result: ExecutionResult) -> dict:
         } for row in result.trace],
     }
 
+def _has_incomplete_payload(result: ExecutionResult) -> bool:
+    """Catch handlers that return a partial domain result inside a completed dispatch."""
+    for value in result.outputs.values():
+        if getattr(value.data, "complete", None) is False:
+            return True
+        if isinstance(value.data, dict) and value.data.get("complete") is False:
+            return True
+    return False
+
 class CognitiveController:
     """One transparent control loop over intent, trusted operations and memory.
 
@@ -125,6 +135,7 @@ class CognitiveController:
                 record_id, replay_payload=prior.payload)
 
         execution = None
+        active_budget = budget or ResourceBudget()
         if resolution.status is ResolutionStatus.NEEDS_CLARIFICATION:
             status, reason = ControlStatus.NEEDS_CLARIFICATION, resolution.reason
         elif resolution.status is ResolutionStatus.ABSTAINED or resolution.frame is None:
@@ -146,9 +157,12 @@ class CognitiveController:
             else:
                 try:
                     execution = execute_graph(
-                        graph, self.registry, budget=budget,
+                        graph, self.registry, budget=active_budget,
                         policy=ExecutionPolicy(frozenset({OperationEffect.PURE})))
-                    if execution.status is ExecutionStatus.COMPLETE:
+                    if execution.status is ExecutionStatus.COMPLETE and _has_incomplete_payload(execution):
+                        status, reason = ControlStatus.DEFERRED, (
+                            "operation returned a partial domain result; it is not a completed task")
+                    elif execution.status is ExecutionStatus.COMPLETE:
                         status, reason = ControlStatus.EXECUTED, execution.reason
                     elif execution.status is ExecutionStatus.DEFERRED:
                         status, reason = ControlStatus.DEFERRED, execution.reason
@@ -166,6 +180,17 @@ class CognitiveController:
                             if resolution.frame else TaskFamily.UNKNOWN.value),
             "intent": intent, "graph": graph_data, "status": status.value,
             "reason": reason,
+            "budget": {
+                "limits": {"steps": active_budget.max_steps,
+                           "candidates": active_budget.max_candidates,
+                           "records": active_budget.max_records,
+                           "depth": active_budget.max_depth,
+                           "wall_seconds": active_budget.max_wall_seconds},
+                "usage": {"steps": active_budget.steps_used,
+                          "candidates": active_budget.candidates_used,
+                          "records": active_budget.records_used,
+                          "wall_seconds": max(0.0, time.monotonic() - active_budget._started)},
+            },
             "execution": _execution_data(execution) if execution is not None else None,
         }
         self.store.add(CognitiveRecord(
