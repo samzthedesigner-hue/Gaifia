@@ -102,7 +102,7 @@ class AdaptivePlanningTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             store = PersistentCognitiveStore(Path(directory) / "memory.json")
             planner = AdaptivePlanner(self.registry, store=store)
-        result = ExecutionResult(ExecutionStatus.FAILED, {}, (), "trace", "failed")
+            result = ExecutionResult(ExecutionStatus.FAILED, {}, (), "trace", "failed")
             record = planner.record_outcome(task_id="t", attempt=1,
                                             plan_id="p", result=result)
             self.assertEqual(record.kind, "strategy_observation")
