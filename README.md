@@ -114,11 +114,11 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G25 | Metadata-first curriculum intake, conservative provenance/licence gates, duplicate corpus rejection and deterministic group-disjoint experience split | 11 G25 tests included in passing 144-test G0–G25 regression |
 | G26 | Multi-episode cohort runner: three separate arithmetic tasks, disjoint held-out transfer, shared persistent store, restart recovery and failure isolation | 4 G26 tests included in passing 148-test G0–G26 regression (run 125) |
 | G27 | Restart-safe bounded session runner with manifest integrity, atomic cursor journal, pause/resume, crash recovery after acquisition, and idempotent completion | 6 G27 tests included in passing 154-test G0–G27 regression (run 131); bounded two-episode CI session passed |
-| G29 | G28 n-ary expressions connected to shared procedure lifecycle: experience acquisition, disjoint held-out validation, durable promotion and post-restart replay | 5 G29 tests included in passing 164-test G0–G29 regression (run 145) |
-| G30 | One G27 session schedules two-input arithmetic and n-ary expression learners with shared pause/resume journal and domain-bound manifest | Implemented; CI verification pending |
 | G28 | N-ary compositional integer-function induction over indexed variables, with arithmetic and min/max primitives, canonicalization, held-out transfer tests and bounded search | 5 G28 tests included in passing 159-test G0–G28 regression (run 140) |
+| G29 | G28 n-ary expressions connected to shared procedure lifecycle: experience acquisition, disjoint held-out validation, durable promotion and post-restart replay | 5 G29 tests included in passing 164-test G0–G29 regression (run 145) |
+| G30 | One G27 session schedules two-input arithmetic and n-ary expression learners with shared pause/resume journal and domain-bound manifest | 3 G30 tests included in passing 167-test G0–G30 regression (run 149); multi-domain resume and interruption recovery passed |
 
-**Latest verified full regression:** GitHub Actions run [52314851824](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52314851824) passed **154 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 continuous-session smoke experiment.
+**Latest verified full regression:** GitHub Actions run [52316361673](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52316361673) passed **167 tests, 0 failures**, all G19–G23 benchmarks, and the bounded resumable-session smoke experiment.
 
 ## G18 experiment boundary
 
@@ -150,7 +150,7 @@ G25 adds a metadata-first eligibility gate and deterministic group-disjoint expe
 
 ## Training status
 
-Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G24 connects example acquisition, bounded candidate induction, disjoint validation, persistent promotion and post-restart replay into one narrow executable cycle. G26 repeats this narrow cycle across several arithmetic episodes in one persistent store. G27 adds a restart-safe session journal and bounded pause/resume across invocations. This is resumable continuous execution of the narrow arithmetic experiment, not broad-domain learning or neural-weight training. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
+Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G24 connects example acquisition, bounded candidate induction, disjoint validation, persistent promotion and post-restart replay into one narrow executable cycle. G26 repeats this narrow cycle across several arithmetic episodes in one persistent store. G27 adds a restart-safe session journal; G30 schedules both two-input and n-ary integer-expression learners through that journal. This is resumable multi-grammar symbolic training, not broad-domain learning or neural-weight training. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
 
 ## G12 experiment boundary
 
@@ -201,7 +201,6 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 - General inductive logic programming beyond the bounded linear-chain and connected-body grammars (G6–G7).
 - Cumulative resource-budget accounting across session restarts and automated unattended scheduling.
 - Natural-language understanding or generation.
-- Integration of G28/G29's n-ary learner into G27's resumable multi-domain session scheduler.
 - Broad concept/representation discovery.
 - Programming competence, tool use, autonomous research, and specialist worker scheduling.
 - External dataset discovery/streaming and verified provenance/licence pipeline; G25 currently provides a local metadata gate only.
@@ -210,7 +209,7 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 ## Next development sequence
 
-1. Extend G27 to schedule typed episode adapters (relational, binary arithmetic and n-ary expressions) with cumulative budget checkpoints.
+1. Add validated relational episodes to the multi-domain scheduler, then test genuine transfer across representation families.
 3. Expand to variable-size relational structures and adversarial/noisy curricula; measure search scaling and transfer beyond synthetic families.
 3. Add cumulative budget checkpoints, store-digest binding, and session-level rollback.
 4. Tool-use competence against deterministic mock tools.
