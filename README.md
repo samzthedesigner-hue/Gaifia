@@ -132,9 +132,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G34 | Typed task-intent candidate frame with evidence spans, confidence basis, ambiguity handling, abstention and strict separation from execution permission | Included in the 216-test full regression; not a natural-language parser |
 | G35 | Typed deterministic operation runtime with lineage, explicit effects, pure-by-default execution, shared budgets and replay-stable traces | Included in passing 216-test regression |
 | G36 | G1 forward chaining and G2 semi-naive inference registered as operations; paired closure parity and shared-budget tests | Included in passing 216-test regression |
-| G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling and idempotent replay | 12 G37 tests added; latest full CI verification pending |
+| G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling, idempotent replay, actual logical resource accounting and partial-result deferral | 15 G37 tests included in passing 231-test full regression |
 
-**Latest verified full regression before G37:** GitHub Actions run [52324612664](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52324612664) passed **216 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session smoke experiment. G37 verification is pending.
+**Latest verified full regression:** GitHub Actions run [52327455027](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52327455027) passed **231 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session smoke experiment.
 
 ## G18 experiment boundary
 
