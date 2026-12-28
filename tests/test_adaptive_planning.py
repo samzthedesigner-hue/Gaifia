@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from gaifia.core import GaifiaError, ResourceBudget
 from gaifia.g35_operation_runtime import (
@@ -97,14 +99,15 @@ class AdaptivePlanningTests(unittest.TestCase):
             self.planner.select((candidate("same"), candidate("same")))
 
     def test_outcome_is_append_only_and_non_learning(self):
-        store = PersistentCognitiveStore()
-        planner = AdaptivePlanner(self.registry, store=store)
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            planner = AdaptivePlanner(self.registry, store=store)
         result = ExecutionResult(ExecutionStatus.FAILED, {}, (), "trace", "failed")
-        record = planner.record_outcome(task_id="t", attempt=1,
-                                        plan_id="p", result=result)
-        self.assertEqual(record.kind, "strategy_observation")
-        self.assertEqual(store.get(record.record_id).payload["execution_status"], "failed")
-        self.assertEqual(store.get(record.record_id).payload["plan_id"], "p")
+            record = planner.record_outcome(task_id="t", attempt=1,
+                                            plan_id="p", result=result)
+            self.assertEqual(record.kind, "strategy_observation")
+            self.assertEqual(store.get(record.record_id).payload["execution_status"], "failed")
+            self.assertEqual(store.get(record.record_id).payload["plan_id"], "p")
 
 
 if __name__ == "__main__":
