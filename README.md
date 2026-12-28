@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G31); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G34 plus a shared operation-graph executor); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-28  
 **Initial interface target:** Text  
@@ -46,6 +46,11 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G29 n-ary learning lifecycle](research/G29_NARY_LEARNING_LIFECYCLE.md)
 - [G30 multi-domain resumable training](research/G30_MULTI_DOMAIN_RESUMABLE_TRAINING.md)
 - [G31 relational multi-domain learning](research/G31_RELATIONAL_MULTI_DOMAIN_LEARNING.md)
+- [G32 branching relational learning](research/G32_BRANCHING_RELATIONAL_LEARNING.md)
+- [G33 bounded curriculum stream intake](research/G33_BOUNDED_CURRICULUM_STREAM_INTAKE.md)
+- [G34 typed task-intent frame](research/G34_TYPED_TASK_INTENT_FRAME.md)
+- [Unified cognitive operation graph](research/UNIFIED_COGNITIVE_OPERATION_GRAPH.md)
+- [Pre-training foundations and runtime contract](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -119,8 +124,12 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G29 | G28 n-ary expressions connected to shared procedure lifecycle: experience acquisition, disjoint held-out validation, durable promotion and post-restart replay | 5 G29 tests included in passing 164-test G0–G29 regression (run 145) |
 | G30 | One G27 session schedules two-input arithmetic and n-ary expression learners with shared pause/resume journal and domain-bound manifest | 3 G30 tests included in passing 167-test G0–G30 regression (run 149); multi-domain resume and interruption recovery passed |
 | G31 | Relational chain learner added to the same persistent lifecycle and resumable session; entity-disjoint held-out validation and post-restart replay | 4 G31 tests included in passing 171-test G0–G31 regression (run 159); three-adapter session and crash recovery passed |
+| G32 | Branching relational graph induction connected to durable procedure promotion, held-out validation and resumable sessions | Included in the 216-test full regression; branching-graph session path exercised |
+| G33 | Bounded hash-verified JSONL curriculum stream intake with byte/record caps, strict schema, duplicate rejection and provenance locator retention | Included in the 216-test full regression; does not discover sources or semantically parse content |
+| G34 | Typed task-intent candidate frame with evidence spans, confidence basis, ambiguity handling, abstention and strict separation from execution permission | Included in the 216-test full regression; not a natural-language parser |
+| Shared operation graph | Closed registry, typed ports, DAG validation, stable scheduling, output references, cost reservations, shared budget, contradiction/failure outcomes and digest traces | 10 operation-graph tests included in passing 216-test regression; handlers must be trusted and pure; no automatic planner or durable graph resume yet |
 
-**Latest verified full regression:** GitHub Actions run [52316841452](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52316841452) passed **171 tests, 0 failures**, all G19–G23 benchmarks, and the bounded resumable-session smoke experiment.
+**Latest verified full regression:** GitHub Actions run [52324612664](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52324612664) passed **216 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session smoke experiment.
 
 ## G18 experiment boundary
 
