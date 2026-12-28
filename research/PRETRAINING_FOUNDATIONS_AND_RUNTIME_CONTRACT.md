@@ -273,3 +273,8 @@ These are active research questions, not solved design details. The system must 
 ## 8. Current implementation evidence
 
 As of 2026-12-28, G32 branching relational learning and G27 cumulative restart-persistent budgets are implemented. G33 adds bounded, hash-verified JSONL experience intake. GitHub Actions run 52321057991 passed 181 tests with zero failures; G19–G23 benchmark steps and the bounded G27 session experiment also passed. These results validate the current narrow mechanisms and ingestion contract only. They do not validate a natural-language intention parser, general curriculum discovery, broad semantic parsing, a unified cognitive controller, or general intelligence.
+
+
+## G34 task-intent contract update
+
+G34 now supplies a typed internal task-intent frame: candidate speech act, task family, desired outcome, constraints, context references, evidence spans, confidence basis, proposed permission scope and ambiguity notes. Its resolver abstains or requests clarification on weak or materially conflicting candidates. It deliberately grants no execution permission; action authorization remains a separate missing subsystem. G34 is not a natural-language parser and does not establish language understanding. GitHub Actions run [52321888033](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52321888033) passed **189 tests, 0 failures**, including all G34 tests, G19–G23 benchmarks and the bounded G27 session experiment.
