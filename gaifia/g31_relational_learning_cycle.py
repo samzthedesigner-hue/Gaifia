@@ -2,12 +2,11 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
-from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, RecordStatus
+from .core import Atom, CognitiveRecord, GaifiaError, Provenance, ResourceBudget, RecordStatus
 from .persistent_store import PersistentCognitiveStore
 from .chain_induction import induce_chain_rules
 from .procedure_lifecycle import (RelationalRuleAdapter, ProcedureRegistry,
     execute_procedure, promote_procedure)
-from .reasoning import Atom
 
 @dataclass(frozen=True, slots=True)
 class RelationalLearningEpisode:
