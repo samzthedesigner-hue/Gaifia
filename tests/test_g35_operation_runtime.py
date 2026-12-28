@@ -114,6 +114,20 @@ class G35OperationRuntimeTests(unittest.TestCase):
         self.assertEqual(result.status, ExecutionStatus.FAILED)
         self.assertIn("declared expected", result.reason)
 
+    def test_later_invalid_node_is_preflighted_before_any_handler(self):
+        called = []
+        registry = OperationRegistry()
+        registry.register(OperationSpec("first", "1", "test", {}, "value"),
+            lambda _: called.append(True) or CognitiveValue("value", 1))
+        registry.register(OperationSpec("second", "1", "test", {"x": "integer"}, "done"),
+            lambda _: CognitiveValue("done", True))
+        graph = OperationGraph("preflight", (
+            OperationNode("n1", "first", {}),
+            OperationNode("n2", "second", {"x": CognitiveValue("text", "bad")})))
+        with self.assertRaisesRegex(GaifiaError, "requires integer"):
+            execute_graph(graph, registry)
+        self.assertEqual(called, [])
+
     def test_duplicate_ids_rejected(self):
         registry = registry_for_add()
         with self.assertRaisesRegex(GaifiaError, "already registered"):
