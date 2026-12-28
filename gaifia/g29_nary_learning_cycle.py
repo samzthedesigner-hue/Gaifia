@@ -9,6 +9,18 @@ from .procedure_lifecycle import (NaryExpressionAdapter, ProcedureRegistry,
     execute_procedure, promote_procedure)
 
 @dataclass(frozen=True, slots=True)
+class NaryLearningEpisode:
+    """Typed n-ary curriculum episode accepted by the G30 session runner."""
+    episode_id: str
+    procedure_id: str
+    training: tuple[NaryExample, ...]
+    validation: tuple[NaryExample, ...]
+    provenance: Provenance
+    max_operators: int = 2
+    constants: tuple[int, ...] = ()
+    max_abs_value: int = 1_000_000
+
+@dataclass(frozen=True, slots=True)
 class NaryLearningResult:
     experience_id: str
     procedure_id: str | None
@@ -106,4 +118,4 @@ def run_nary_learning_cycle(store: PersistentCognitiveStore, procedure_id: str,
         tuple(stages), len(training), len(validation), len(induced.candidates),
         "unique n-ary candidate passed held-out validation and restart replay")
 
-__all__ = ["NaryLearningResult", "run_nary_learning_cycle"]
+__all__ = ["NaryLearningEpisode", "NaryLearningResult", "run_nary_learning_cycle"]
