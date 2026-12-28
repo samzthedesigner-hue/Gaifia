@@ -9,12 +9,12 @@ from gaifia.persistent_store import PersistentCognitiveStore
 
 def episode(task, *, status="executed", output_kind="integer"):
     graph = {"nodes": [
-        {"node_id": "n1", "operation_id": "math.add", "inputs": {
+        {"node_id": f"node-{task}", "operation_id": "math.add", "inputs": {
             "left": {"kind": "integer", "data_digest": "private-a"},
             "right": {"kind": "integer", "data_digest": "private-b"}}}
     ]}
-    execution = {"trace": [{"status": "complete"}],
-                 "outputs": {"n1": {"kind": output_kind, "data_digest": task}}}
+    execution = {"trace": [{"status": "complete", "node_id": f"node-{task}", "operation_id": "math.add"}],
+                 "outputs": {f"node-{task}": {"kind": output_kind, "data_digest": task}}}
     return CognitiveRecord(
         record_id=f"episode:{task}", kind="cognitive_episode",
         payload={"task_id": task, "task_family": "arithmetic",
@@ -102,3 +102,41 @@ def test_limits_validated(tmp_path):
     store = PersistentCognitiveStore(tmp_path / "memory.json")
     with pytest.raises(GaifiaError):
         MemoryConsolidator(store, min_independent_episodes=1)
+
+
+def test_real_episode_shape_ignores_local_node_ids_and_output_data(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "memory.json")
+    for task in ("task-a", "task-b", "task-c"):
+        store.add(episode(task))
+    result = MemoryConsolidator(store).consolidate()
+    assert len(result) == 1
+    assert result[0].status is ConsolidationStatus.PROPOSED
+
+
+def test_trace_must_match_actual_graph_nodes(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "memory.json")
+    row = episode("a")
+    payload = dict(row.payload)
+    payload["execution"] = dict(payload["execution"])
+    payload["execution"]["trace"] = [{
+        "status": "complete", "node_id": "some-other-node",
+        "operation_id": "math.add",
+    }]
+    store.add(CognitiveRecord(
+        record_id="episode:malformed", kind="cognitive_episode",
+        payload=payload, provenance=Provenance("malformed", "test")))
+    assert MemoryConsolidator(store).consolidate() == ()
+
+
+def test_task_families_are_not_mixed(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "memory.json")
+    for task in ("a", "b", "c"):
+        row = episode(task)
+        payload = dict(row.payload)
+        payload["task_family"] = "arithmetic" if task != "c" else "logic"
+        store.add(CognitiveRecord(
+            record_id=row.record_id, kind=row.kind, payload=payload,
+            provenance=row.provenance))
+    results = MemoryConsolidator(store).consolidate()
+    assert len(results) == 2
+    assert all(x.status is ConsolidationStatus.INSUFFICIENT_EVIDENCE for x in results)
