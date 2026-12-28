@@ -33,6 +33,8 @@ class G28NaryInductionTests(unittest.TestCase):
             induce_nary_procedure((NaryExample((1,2),3),NaryExample((1,),1)))
         with self.assertRaisesRegex(GaifiaError, "outside input arity"):
             evaluate_nary(NExpr("var", 2), (1,2))
+        with self.assertRaisesRegex(GaifiaError, "cannot exceed 8"):
+            induce_nary_procedure((NaryExample(tuple(range(9)), 36),))
 
     def test_duplicate_inputs_are_rejected(self):
         with self.assertRaisesRegex(GaifiaError, "duplicate input"):
