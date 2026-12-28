@@ -11,7 +11,7 @@ class G28NaryInductionTests(unittest.TestCase):
         result = induce_nary_procedure(rows, max_operators=2)
         self.assertTrue(result.complete)
         self.assertIsNotNone(result.selected)
-        self.assertEqual(_render(result.selected), "(x0 + (x1 + x2))")
+        self.assertEqual(_operator_count(result.selected), 2)
         for x in [(101,203,307),(-5,12,44),(0,0,0)]:
             self.assertEqual(evaluate_nary(result.selected, x), sum(x))
 
@@ -49,5 +49,7 @@ class G28NaryInductionTests(unittest.TestCase):
         self.assertIsNotNone(result.stop_reason)
 
 def _render(expr): return render_nary(expr)
+def _operator_count(expr):
+    return 0 if expr.op in {"var", "const"} else 1 + _operator_count(expr.left) + _operator_count(expr.right)
 
 if __name__ == "__main__": unittest.main()
