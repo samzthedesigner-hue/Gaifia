@@ -5,10 +5,10 @@ next episode. This orchestrates the registered arithmetic, n-ary expression, rel
 """
 from __future__ import annotations
 from dataclasses import asdict, dataclass
-import json, os, tempfile
+import json, os, tempfile, time
 from pathlib import Path
 from typing import Iterable
-from .core import GaifiaError, ResourceBudget, stable_digest
+from .core import BudgetExceeded, GaifiaError, ResourceBudget, stable_digest
 from .persistent_store import PersistentCognitiveStore
 from .g26_learning_cohort import LearningEpisode
 from .g24_learning_cycle import run_arithmetic_learning_cycle
@@ -17,7 +17,7 @@ from .g31_relational_learning_cycle import RelationalLearningEpisode, run_relati
 from .g32_branching_learning_cycle import BranchingRelationalLearningEpisode, run_branching_relational_learning_cycle
 from .procedure_lifecycle import RelationalRuleAdapter
 
-_SCHEMA = 1
+_SCHEMA = 2
 
 @dataclass(frozen=True, slots=True)
 class SessionProgress:
@@ -98,7 +98,7 @@ def _atomic_write(path: Path, raw: str) -> None:
 def _load(path: Path) -> dict:
     try:
         envelope = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(envelope, dict) or envelope.get("schema") != _SCHEMA:
+        if not isinstance(envelope, dict) or envelope.get("schema") not in (1, _SCHEMA):
             raise GaifiaError("unsupported training-session journal schema")
         payload, digest = envelope.get("payload"), envelope.get("digest")
         if not isinstance(payload, dict) or stable_digest(payload) != digest:
@@ -120,7 +120,11 @@ def run_training_session(store: PersistentCognitiveStore,
                          max_episodes: int | None = None,
                          budget_per_episode: ResourceBudget | None = None
                          ) -> SessionProgress:
-    """Advance a durable session by at most max_episodes episodes."""
+    """Advance a durable session under cumulative, restart-persistent budgets.
+
+    A budget-exhausted episode remains at the cursor. Resume with the same
+    manifest and equal-or-higher resource limits to continue safely.
+    """
     if not session_id or not session_id.strip():
         raise GaifiaError("session_id must be non-empty")
     if max_episodes is not None and max_episodes < 0:
@@ -137,6 +141,9 @@ def run_training_session(store: PersistentCognitiveStore,
     manifest_digest = stable_digest([_episode_data(x) for x in rows])
     if journal.exists():
         state = _load(journal)
+        state.setdefault("budget_limits", None)
+        state.setdefault("budget_usage", {"steps": 0, "candidates": 0,
+                                          "records": 0, "wall_seconds": 0.0})
         if state.get("session_id") != session_id:
             raise GaifiaError("session_id does not match existing journal")
         if state.get("manifest_digest") != manifest_digest:
@@ -147,8 +154,40 @@ def run_training_session(store: PersistentCognitiveStore,
         state = {"session_id": session_id, "manifest_digest": manifest_digest,
                  "total_episodes": len(rows), "next_episode": 0,
                  "completed": [], "learned": [], "not_learned": [],
-                 "deferred": [], "invalid": []}
+                 "deferred": [], "invalid": [],
+                 "budget_limits": None,
+                 "budget_usage": {"steps": 0, "candidates": 0,
+                                  "records": 0, "wall_seconds": 0.0}}
         _save(journal, state)
+    usage = state["budget_usage"]
+    if budget_per_episode is None:
+        if state["budget_limits"] is not None:
+            raise GaifiaError("resuming a budgeted session requires its budget")
+    else:
+        limits = {"steps": budget_per_episode.max_steps,
+                  "candidates": budget_per_episode.max_candidates,
+                  "records": budget_per_episode.max_records,
+                  "wall_seconds": budget_per_episode.max_wall_seconds}
+        previous = state["budget_limits"]
+        if previous is not None and any(limits[k] < previous[k] for k in limits):
+            raise GaifiaError("session resource limits cannot be reduced on resume")
+        state["budget_limits"] = limits
+        budget_per_episode.steps_used = usage["steps"]
+        budget_per_episode.candidates_used = usage["candidates"]
+        budget_per_episode.records_used = usage["records"]
+        budget_per_episode._started = time.monotonic() - usage["wall_seconds"]
+        _save(journal, state)
+
+    def save_budget_usage():
+        if budget_per_episode is None:
+            return
+        usage["steps"] = budget_per_episode.steps_used
+        usage["candidates"] = budget_per_episode.candidates_used
+        usage["records"] = budget_per_episode.records_used
+        usage["wall_seconds"] = max(usage["wall_seconds"],
+                                    time.monotonic() - budget_per_episode._started)
+        _save(journal, state)
+
     processed = 0
     while state["next_episode"] < len(rows):
         if max_episodes is not None and processed >= max_episodes: break
@@ -182,9 +221,13 @@ def run_training_session(store: PersistentCognitiveStore,
                 outcome = result.status
             else:
                 raise GaifiaError("unsupported training episode type")
+        except BudgetExceeded:
+            save_budget_usage()
+            break
         except GaifiaError as exc:
             state["invalid"].append(f"{row.episode_id}:{exc}")
             outcome = "invalid"
+        save_budget_usage()
         state["completed"].append(row.episode_id)
         if outcome == "learned": state["learned"].append(row.episode_id)
         elif outcome == "deferred": state["deferred"].append(row.episode_id)
