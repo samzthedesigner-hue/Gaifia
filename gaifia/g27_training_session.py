@@ -1,7 +1,7 @@
 """G27: restart-safe, bounded continuous training sessions.
 The caller supplies the same ordered episode manifest on every resume. Each
 episode commits independently; an atomic digest-checked journal records the
-next episode. This orchestrates the registered arithmetic, n-ary expression and relational-chain learners.
+next episode. This orchestrates the registered arithmetic, n-ary expression, relational-chain and branching-relational learners.
 """
 from __future__ import annotations
 from dataclasses import asdict, dataclass
@@ -14,6 +14,7 @@ from .g26_learning_cohort import LearningEpisode
 from .g24_learning_cycle import run_arithmetic_learning_cycle
 from .g29_nary_learning_cycle import NaryLearningEpisode, run_nary_learning_cycle
 from .g31_relational_learning_cycle import RelationalLearningEpisode, run_relational_learning_cycle
+from .g32_branching_learning_cycle import BranchingRelationalLearningEpisode, run_branching_relational_learning_cycle
 from .procedure_lifecycle import RelationalRuleAdapter
 
 _SCHEMA = 1
@@ -33,7 +34,7 @@ class SessionProgress:
     def complete(self) -> bool:
         return self.next_episode == self.total_episodes and not self.paused
 
-def _episode_data(row: LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode) -> dict:
+def _episode_data(row: LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode | BranchingRelationalLearningEpisode) -> dict:
     if isinstance(row, LearningEpisode):
         data = {"domain": "arithmetic", "episode_id": row.episode_id,
                 "procedure_id": row.procedure_id,
@@ -65,6 +66,18 @@ def _episode_data(row: LearningEpisode | NaryLearningEpisode | RelationalLearnin
                 "provenance": asdict(row.provenance),
                 "min_body_length": row.min_body_length,
                 "max_body_length": row.max_body_length}
+    elif isinstance(row, BranchingRelationalLearningEpisode):
+        adapter = RelationalRuleAdapter()
+        data = {"domain": "relational_branching", "episode_id": row.episode_id,
+                "procedure_id": row.procedure_id, "target_predicate": row.target_predicate,
+                "training_facts": [adapter._atom(x) for x in row.training_facts],
+                "training_positive": [adapter._atom(x) for x in row.training_positive],
+                "training_negative": [adapter._atom(x) for x in row.training_negative],
+                "validation_facts": [adapter._atom(x) for x in row.validation_facts],
+                "validation_positive": [adapter._atom(x) for x in row.validation_positive],
+                "validation_negative": [adapter._atom(x) for x in row.validation_negative],
+                "provenance": asdict(row.provenance), "body_length": row.body_length,
+                "max_variables": row.max_variables}
     else:
         raise GaifiaError("unsupported training episode type")
     return data
@@ -103,7 +116,7 @@ def _save(path: Path, payload: dict) -> None:
 
 def run_training_session(store: PersistentCognitiveStore,
                          session_path: str | os.PathLike[str],
-                         session_id: str, episodes: Iterable[LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode], *,
+                         session_id: str, episodes: Iterable[LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode | BranchingRelationalLearningEpisode], *,
                          max_episodes: int | None = None,
                          budget_per_episode: ResourceBudget | None = None
                          ) -> SessionProgress:
@@ -161,6 +174,10 @@ def run_training_session(store: PersistentCognitiveStore,
                 outcome = result.status
             elif isinstance(row, RelationalLearningEpisode):
                 result = run_relational_learning_cycle(store, row,
+                    budget=budget_per_episode)
+                outcome = result.status
+            elif isinstance(row, BranchingRelationalLearningEpisode):
+                result = run_branching_relational_learning_cycle(store, row,
                     budget=budget_per_episode)
                 outcome = result.status
             else:
