@@ -1,4 +1,4 @@
-name: Gaifia G0-G30 regression tests
+name: Gaifia G0-G31 regression tests
 
 on:
   push:
@@ -21,13 +21,13 @@ jobs:
   g0-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Full deterministic regression suite covers G0 through G30, followed by paired G19, G20 and G21 benchmarks.
+    # Full deterministic regression suite covers G0 through G31, followed by paired G19, G20 and G21 benchmarks.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run deterministic G0-G30 tests
+      - name: Run deterministic G0-G31 tests
         run: python -m unittest discover -s tests -v
       - name: Run paired G19 benchmark
         run: |
