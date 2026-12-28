@@ -244,3 +244,8 @@ G33 extends G25's metadata-only gate with a bounded JSONL stream adapter. It ver
 ## G34 — Typed task-intent frame
 
 G34 adds a typed interpretation contract for speech act, task family, desired outcome, constraints, context references, evidence spans, confidence basis, ambiguity and proposed permission scope. The resolver abstains or requests clarification when confidence is weak or plausible candidates materially disagree. It never grants execution permission: a separate authorization layer is required before side effects. This is an internal contract, not a natural-language parser or evidence of natural-language understanding. See [G34 report](research/G34_TYPED_TASK_INTENT_FRAME.md).
+
+
+## G35 — Unified cognitive operation runtime
+
+G35 introduces a typed, deterministic operation-graph executor. Explicitly registered trusted handlers receive typed inputs, produce typed outputs, preserve provenance, account declared resource costs, and emit replay-stable traces. Graphs stop on failure, budget exhaustion, or unauthorized effects. External effects are denied by default and require a separate explicit policy. This is the shared execution contract, not yet an autonomous planner or natural-language understanding system. See [G35 report](research/G35_UNIFIED_COGNITIVE_OPERATION_RUNTIME.md).
