@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G26); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G27); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-28  
 **Initial interface target:** Text  
@@ -41,6 +41,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G23 deceptive sources and group-aware evidence](research/G23_DECEPTIVE_SOURCES_AND_GROUP_AWARE_EVIDENCE.md)
 - [G24 first unified developmental learning cycle](research/G24_FIRST_UNIFIED_LEARNING_CYCLE.md)
 - [G26 multi-episode learning cohort](research/G26_MULTI_EPISODE_LEARNING_COHORT.md)
+- [G27 restart-safe bounded training sessions](research/G27_RESTART_SAFE_TRAINING_SESSIONS.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -109,8 +110,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G24 | End-to-end arithmetic experience acquisition, bounded induction, disjoint held-out validation, persistent promotion and restart replay | 133-test G0–G24 regression passed in run 120 |
 | G25 | Metadata-first curriculum intake, conservative provenance/licence gates, duplicate corpus rejection and deterministic group-disjoint experience split | 11 G25 tests included in passing 144-test G0–G25 regression |
 | G26 | Multi-episode cohort runner: three separate arithmetic tasks, disjoint held-out transfer, shared persistent store, restart recovery and failure isolation | 4 G26 tests included in passing 148-test G0–G26 regression (run 125) |
+| G27 | Restart-safe bounded session runner with manifest integrity, atomic cursor journal, pause/resume, crash recovery after acquisition, and idempotent completion | 6 G27 tests included in passing 154-test G0–G27 regression (run 131); bounded two-episode CI session passed |
 
-**Latest verified full regression:** GitHub Actions run [52314128240](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52314128240) passed **148 tests, 0 failures** and executed the G19–G23 benchmarks.
+**Latest verified full regression:** GitHub Actions run [52314851824](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52314851824) passed **154 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 continuous-session smoke experiment.
 
 ## G18 experiment boundary
 
@@ -142,7 +144,7 @@ G25 adds a metadata-first eligibility gate and deterministic group-disjoint expe
 
 ## Training status
 
-Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G24 connects example acquisition, bounded candidate induction, disjoint validation, persistent promotion and post-restart replay into one narrow executable cycle. G26 repeats this narrow cycle across several arithmetic episodes in one persistent store. This remains bounded symbolic procedure induction, not broad-domain or continuous training. This is not yet continuous or broad-domain training. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
+Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G24 connects example acquisition, bounded candidate induction, disjoint validation, persistent promotion and post-restart replay into one narrow executable cycle. G26 repeats this narrow cycle across several arithmetic episodes in one persistent store. G27 adds a restart-safe session journal and bounded pause/resume across invocations. This is resumable continuous execution of the narrow arithmetic experiment, not broad-domain learning or neural-weight training. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
 
 ## G12 experiment boundary
 
@@ -188,10 +190,10 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 ## Not implemented yet
 
-- Persistent cognitive state, checkpointing, and recovery.
+- Integrated multi-component memory consolidation/revision beyond the existing persistent record store and session journal.
 - All-support proof tracking and safe fact deletion/retraction.
 - General inductive logic programming beyond the bounded linear-chain and connected-body grammars (G6–G7).
-- Durable learning sessions, provenance-linked candidate promotion, and rollback.
+- Cumulative resource-budget accounting across session restarts and automated unattended scheduling.
 - Natural-language understanding or generation.
 - Broad concept/representation discovery.
 - Programming competence, tool use, autonomous research, and specialist worker scheduling.
@@ -203,7 +205,7 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 1. Add non-prefix substructure invention and counterexample-directed abstraction revision beyond the current two-edge motif grammar.
 3. Expand to variable-size relational structures and adversarial/noisy curricula; measure search scaling and transfer beyond synthetic families.
-3. Add durable provenance-linked learning transactions, checkpointing, and rollback.
+3. Add cumulative budget checkpoints, store-digest binding, and session-level rollback.
 4. Tool-use competence against deterministic mock tools.
 5. Language constructions and broader representational learning only after the structured learning loop is reliable.
 
