@@ -11,7 +11,7 @@ def registry_for_add():
     registry = OperationRegistry()
     registry.register(OperationSpec("add-one", "1", "arithmetic",
         {"number": "integer"}, "integer", estimated_steps=2),
-        lambda values: CognitiveValue("integer", values["number"].data + 1))
+        lambda values, budget: CognitiveValue("integer", values["number"].data + 1))
     return registry
 
 class G35OperationRuntimeTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class G35OperationRuntimeTests(unittest.TestCase):
         registry = registry_for_add()
         registry.register(OperationSpec("stringify", "1", "representation",
             {"number": "integer"}, "text"),
-            lambda values: CognitiveValue("text", str(values["number"].data)))
+            lambda values, budget: CognitiveValue("text", str(values["number"].data)))
         graph = OperationGraph("chain", (
             OperationNode("n1", "add-one", {"number": CognitiveValue("integer", 4, ("episode:1",))}),
             OperationNode("n2", "stringify", {"number": OutputRef("n1")}),
@@ -65,7 +65,7 @@ class G35OperationRuntimeTests(unittest.TestCase):
         called = []
         registry = OperationRegistry()
         registry.register(OperationSpec("costly", "1", "test", {}, "done", estimated_steps=1),
-            lambda _: called.append(True) or CognitiveValue("done", True))
+            lambda _, budget: called.append(True) or CognitiveValue("done", True))
         result = execute_graph(OperationGraph("budget", (OperationNode("n1", "costly", {}),)),
                                registry, budget=ResourceBudget(max_steps=0))
         self.assertEqual(result.status, ExecutionStatus.DEFERRED)
@@ -76,7 +76,7 @@ class G35OperationRuntimeTests(unittest.TestCase):
         registry = OperationRegistry()
         registry.register(OperationSpec("send", "1", "external", {}, "done",
             effect=OperationEffect.EXTERNAL),
-            lambda _: called.append(True) or CognitiveValue("done", True))
+            lambda _, budget: called.append(True) or CognitiveValue("done", True))
         result = execute_graph(OperationGraph("external", (OperationNode("n1", "send", {}),)),
                                registry)
         self.assertEqual(result.status, ExecutionStatus.BLOCKED)
@@ -85,7 +85,7 @@ class G35OperationRuntimeTests(unittest.TestCase):
     def test_external_effect_requires_explicit_policy(self):
         registry = OperationRegistry()
         registry.register(OperationSpec("send", "1", "external", {}, "done",
-            effect=OperationEffect.EXTERNAL), lambda _: CognitiveValue("done", True))
+            effect=OperationEffect.EXTERNAL), lambda _, budget: CognitiveValue("done", True))
         result = execute_graph(OperationGraph("external", (OperationNode("n1", "send", {}),)),
             registry, policy=ExecutionPolicy(frozenset({OperationEffect.PURE, OperationEffect.EXTERNAL})))
         self.assertEqual(result.status, ExecutionStatus.COMPLETE)
@@ -94,9 +94,9 @@ class G35OperationRuntimeTests(unittest.TestCase):
         called = []
         registry = OperationRegistry()
         registry.register(OperationSpec("fail", "1", "test", {}, "value"),
-            lambda _: (_ for _ in ()).throw(RuntimeError("controlled failure")))
+            lambda _, budget: (_ for _ in ()).throw(RuntimeError("controlled failure")))
         registry.register(OperationSpec("after", "1", "test", {"value": "value"}, "done"),
-            lambda values: called.append(True) or CognitiveValue("done", True))
+            lambda values, budget: called.append(True) or CognitiveValue("done", True))
         graph = OperationGraph("failure", (
             OperationNode("n1", "fail", {}),
             OperationNode("n2", "after", {"value": OutputRef("n1")})))
@@ -105,10 +105,23 @@ class G35OperationRuntimeTests(unittest.TestCase):
         self.assertEqual(called, [])
         self.assertIn("controlled failure", result.reason)
 
+    def test_handler_uses_shared_budget_and_exhaustion_defers(self):
+        def consume(inputs, budget):
+            budget.consume_steps(5)
+            return CognitiveValue("done", True)
+        registry = OperationRegistry()
+        registry.register(OperationSpec("budgeted", "1", "test", {}, "done"),
+                          consume)
+        result = execute_graph(OperationGraph("shared-budget", (
+            OperationNode("n1", "budgeted", {}),)), registry,
+            budget=ResourceBudget(max_steps=3))
+        self.assertEqual(result.status, ExecutionStatus.DEFERRED)
+        self.assertEqual(result.reason, "step/depth budget exhausted")
+
     def test_output_kind_contract_enforced(self):
         registry = OperationRegistry()
         registry.register(OperationSpec("bad-output", "1", "test", {}, "expected"),
-            lambda _: CognitiveValue("actual", 1))
+            lambda _, budget: CognitiveValue("actual", 1))
         result = execute_graph(OperationGraph("output", (OperationNode("n1", "bad-output", {}),)),
                                registry)
         self.assertEqual(result.status, ExecutionStatus.FAILED)
@@ -118,9 +131,9 @@ class G35OperationRuntimeTests(unittest.TestCase):
         called = []
         registry = OperationRegistry()
         registry.register(OperationSpec("first", "1", "test", {}, "value"),
-            lambda _: called.append(True) or CognitiveValue("value", 1))
+            lambda _, budget: called.append(True) or CognitiveValue("value", 1))
         registry.register(OperationSpec("second", "1", "test", {"x": "integer"}, "done"),
-            lambda _: CognitiveValue("done", True))
+            lambda _, budget: CognitiveValue("done", True))
         graph = OperationGraph("preflight", (
             OperationNode("n1", "first", {}),
             OperationNode("n2", "second", {"x": CognitiveValue("text", "bad")})))
@@ -132,7 +145,7 @@ class G35OperationRuntimeTests(unittest.TestCase):
         registry = registry_for_add()
         with self.assertRaisesRegex(GaifiaError, "already registered"):
             registry.register(OperationSpec("add-one", "2", "arithmetic",
-                {"number": "integer"}, "integer"), lambda _: CognitiveValue("integer", 0))
+                {"number": "integer"}, "integer"), lambda _, budget: CognitiveValue("integer", 0))
         with self.assertRaisesRegex(GaifiaError, "node IDs must be unique"):
             OperationGraph("dup", (
                 OperationNode("same", "add-one", {}),
