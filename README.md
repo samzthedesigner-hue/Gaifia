@@ -134,9 +134,12 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G34 | Typed task-intent candidate frame with evidence spans, confidence basis, ambiguity handling, abstention and strict separation from execution permission | Included in the 216-test full regression; not a natural-language parser |
 | G35 | Typed deterministic operation runtime with lineage, explicit effects, pure-by-default execution, shared budgets and replay-stable traces | Included in passing 216-test regression |
 | G36 | G1 forward chaining and G2 semi-naive inference registered as operations; paired closure parity and shared-budget tests | Included in passing 216-test regression |
-| G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling, idempotent replay, actual logical resource accounting and partial-result deferral | 15 G37 tests included in passing 231-test full regression |
+| G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling, idempotent replay, actual logical resource accounting and partial-result deferral | Included in passing G0–G40 regression |
+| G38 | Append-only persistent working-memory workspace with goals, dependencies, assumptions, intermediate results, open questions, revision checks and closure validation | Included in passing G0–G40 regression |
+| G39 | Evidence-gated procedure-pattern proposals from repeated successful episodes; v2 canonicalizes graph order, validates trace/graph consistency, normalizes node IDs, and separates task families | 12 G39 tests; full regression pending on latest README revision |
+| G40 | Bounded deterministic selection and failure-triggered revision among caller-supplied typed G35 plans; persistent strategy observations remain audit-only | 10 G40 tests; included in passing G0–G40 regression |
 
-**Latest verified full regression:** GitHub Actions run [52327645583](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52327645583) passed **221 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session smoke experiment. G35 is the single canonical operation runtime; G37 connects it to intent gating and persistent episodic memory.
+**Latest verified full regression before the G39 v2 corrections:** GitHub Actions run [52332568382](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52332568382) passed **234 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session experiment at commit `b06363789cfec754dc8d5ac08a764e25d183fdd4`. A subsequent documentation-only G39 research update is on `main`; this README change triggers verification of the exact new branch revision. G35 remains the canonical operation runtime; G37 connects it to intent gating and persistent episodic memory.
 
 ## G18 experiment boundary
 
