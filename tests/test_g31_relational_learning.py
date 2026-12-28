@@ -2,7 +2,7 @@
 import tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-from gaifia.core import Atom, Provenance, Term, TermKind
+from gaifia.core import Atom, GaifiaError, Provenance, Term, TermKind
 from gaifia.arithmetic_induction import ArithmeticExample
 from gaifia.g26_learning_cohort import LearningEpisode
 from gaifia.g28_nary_induction import NaryExample
@@ -75,7 +75,7 @@ class G31RelationalLearningTests(unittest.TestCase):
                 episode.validation_positive,episode.validation_negative,
                 episode.provenance,episode.min_body_length,episode.max_body_length)
             store=PersistentCognitiveStore(path)
-            with self.assertRaisesRegex(Exception,"entity sets must be disjoint"):
+            with self.assertRaisesRegex(GaifiaError,"entity sets must be disjoint"):
                 run_relational_learning_cycle(store,overlapping)
             self.assertEqual(store.records(),())
 
