@@ -12,6 +12,7 @@ from .core import GaifiaError, ResourceBudget, stable_digest
 from .persistent_store import PersistentCognitiveStore
 from .g26_learning_cohort import LearningEpisode
 from .g24_learning_cycle import run_arithmetic_learning_cycle
+from .g29_nary_learning_cycle import NaryLearningEpisode, run_nary_learning_cycle
 
 _SCHEMA = 1
 
@@ -30,12 +31,17 @@ class SessionProgress:
     def complete(self) -> bool:
         return self.next_episode == self.total_episodes and not self.paused
 
-def _episode_data(row: LearningEpisode) -> dict:
-    return {"episode_id": row.episode_id, "procedure_id": row.procedure_id,
+def _episode_data(row: LearningEpisode | NaryLearningEpisode) -> dict:
+    domain = "arithmetic" if isinstance(row, LearningEpisode) else "nary_integer_expression"
+    data = {"domain": domain, "episode_id": row.episode_id,
+            "procedure_id": row.procedure_id,
             "training": [asdict(x) for x in row.training],
             "validation": [asdict(x) for x in row.validation],
             "provenance": asdict(row.provenance),
             "max_operators": row.max_operators, "constants": list(row.constants)}
+    if isinstance(row, NaryLearningEpisode):
+        data["max_abs_value"] = row.max_abs_value
+    return data
 
 def _atomic_write(path: Path, raw: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -71,7 +77,7 @@ def _save(path: Path, payload: dict) -> None:
 
 def run_training_session(store: PersistentCognitiveStore,
                          session_path: str | os.PathLike[str],
-                         session_id: str, episodes: Iterable[LearningEpisode], *,
+                         session_id: str, episodes: Iterable[LearningEpisode | NaryLearningEpisode], *,
                          max_episodes: int | None = None,
                          budget_per_episode: ResourceBudget | None = None
                          ) -> SessionProgress:
@@ -114,12 +120,21 @@ def run_training_session(store: PersistentCognitiveStore,
                 if store.get("experience:" + row.procedure_id) is None:
                     raise GaifiaError("procedure exists without its source experience")
                 outcome = "learned"
-            else:
+            elif isinstance(row, LearningEpisode):
                 result = run_arithmetic_learning_cycle(
                     store, row.procedure_id, row.training, row.validation,
                     row.provenance, max_operators=row.max_operators,
                     constants=row.constants, budget=budget_per_episode)
                 outcome = result.status
+            elif isinstance(row, NaryLearningEpisode):
+                result = run_nary_learning_cycle(
+                    store, row.procedure_id, row.training, row.validation,
+                    row.provenance, max_operators=row.max_operators,
+                    constants=row.constants, max_abs_value=row.max_abs_value,
+                    budget=budget_per_episode)
+                outcome = result.status
+            else:
+                raise GaifiaError("unsupported training episode type")
         except GaifiaError as exc:
             state["invalid"].append(f"{row.episode_id}:{exc}")
             outcome = "invalid"
