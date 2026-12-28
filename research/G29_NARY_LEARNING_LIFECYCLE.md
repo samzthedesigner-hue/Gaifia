@@ -1,7 +1,7 @@
 # G29 — End-to-end n-ary learning lifecycle
 
 **Date:** 2026-12-28  
-**Status:** Implemented; verification pending.
+**Status:** Implemented; verified in GitHub Actions run 145 (164 tests, zero failures).
 
 ## Objective
 
@@ -26,4 +26,4 @@ Five end-to-end tests cover:
 
 ## Boundary
 
-This is a genuine extension of the executable learning cycle to the G28 n-ary integer-function grammar. The operator vocabulary remains explicitly bounded (addition, subtraction, multiplication, min and max); it is not general programming, natural-language understanding, arbitrary-domain learning, or general intelligence. G27's current session manifest still uses the G26 arithmetic episode type; integrating multiple domain adapters into a single resumable curriculum remains future work.
+This is a genuine extension of the executable learning cycle to the G28 n-ary integer-function grammar. The operator vocabulary remains explicitly bounded (addition, subtraction, multiplication, min and max); it is not general programming, natural-language understanding, arbitrary-domain learning, or general intelligence. G30 subsequently integrated this n-ary episode type into the G27 resumable session runner.
