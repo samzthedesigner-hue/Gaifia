@@ -13,6 +13,8 @@ from .persistent_store import PersistentCognitiveStore
 from .g26_learning_cohort import LearningEpisode
 from .g24_learning_cycle import run_arithmetic_learning_cycle
 from .g29_nary_learning_cycle import NaryLearningEpisode, run_nary_learning_cycle
+from .g31_relational_learning_cycle import RelationalLearningEpisode, run_relational_learning_cycle
+from .procedure_lifecycle import RelationalRuleAdapter
 
 _SCHEMA = 1
 
@@ -31,8 +33,10 @@ class SessionProgress:
     def complete(self) -> bool:
         return self.next_episode == self.total_episodes and not self.paused
 
-def _episode_data(row: LearningEpisode | NaryLearningEpisode) -> dict:
-    domain = "arithmetic" if isinstance(row, LearningEpisode) else "nary_integer_expression"
+def _episode_data(row: LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode) -> dict:
+    if isinstance(row, LearningEpisode): domain = "arithmetic"
+    elif isinstance(row, NaryLearningEpisode): domain = "nary_integer_expression"
+    else: domain = "relational_chain"
     data = {"domain": domain, "episode_id": row.episode_id,
             "procedure_id": row.procedure_id,
             "training": [asdict(x) for x in row.training],
@@ -41,6 +45,19 @@ def _episode_data(row: LearningEpisode | NaryLearningEpisode) -> dict:
             "max_operators": row.max_operators, "constants": list(row.constants)}
     if isinstance(row, NaryLearningEpisode):
         data["max_abs_value"] = row.max_abs_value
+    elif isinstance(row, RelationalLearningEpisode):
+        adapter = RelationalRuleAdapter()
+        data.update({
+            "target_predicate": row.target_predicate,
+            "training_facts": [adapter._atom(x) for x in row.training_facts],
+            "training_positive": [adapter._atom(x) for x in row.training_positive],
+            "training_negative": [adapter._atom(x) for x in row.training_negative],
+            "validation_facts": [adapter._atom(x) for x in row.validation_facts],
+            "validation_positive": [adapter._atom(x) for x in row.validation_positive],
+            "validation_negative": [adapter._atom(x) for x in row.validation_negative],
+            "min_body_length": row.min_body_length,
+            "max_body_length": row.max_body_length,
+        })
     return data
 
 def _atomic_write(path: Path, raw: str) -> None:
@@ -77,7 +94,7 @@ def _save(path: Path, payload: dict) -> None:
 
 def run_training_session(store: PersistentCognitiveStore,
                          session_path: str | os.PathLike[str],
-                         session_id: str, episodes: Iterable[LearningEpisode | NaryLearningEpisode], *,
+                         session_id: str, episodes: Iterable[LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode], *,
                          max_episodes: int | None = None,
                          budget_per_episode: ResourceBudget | None = None
                          ) -> SessionProgress:
@@ -131,6 +148,10 @@ def run_training_session(store: PersistentCognitiveStore,
                     store, row.procedure_id, row.training, row.validation,
                     row.provenance, max_operators=row.max_operators,
                     constants=row.constants, max_abs_value=row.max_abs_value,
+                    budget=budget_per_episode)
+                outcome = result.status
+            elif isinstance(row, RelationalLearningEpisode):
+                result = run_relational_learning_cycle(store, row,
                     budget=budget_per_episode)
                 outcome = result.status
             else:
