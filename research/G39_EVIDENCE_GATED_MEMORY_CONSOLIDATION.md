@@ -56,6 +56,6 @@ knowledge.
   episodes from matching.
 - Trace rows must match the actual graph node IDs and operation IDs.
 - Task families are separated during grouping.
-- Output-kind comparison is normalized by graph order.
+- Output-kind comparison is normalized by graph order after grouping, so mismatches become disputed evidence.
 - Existing single-success, independence threshold, conflict, failure/defer,
   duplicate-task, filtering, append-only review and limit tests remain.
