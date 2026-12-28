@@ -1,7 +1,7 @@
 # G28 — N-ary compositional function induction
 
 **Date:** 2026-12-28  
-**Status:** Implemented; CI verification pending.
+**Status:** Implemented; verified in GitHub Actions run 140 (159 tests, zero failures).
 
 ## Research question
 
@@ -29,4 +29,6 @@ This remains symbolic integer-function induction in a declared grammar. It does 
 
 ## Verification
 
-CI status will be updated after the G28 regression workflow completes.
+Five G28 tests passed in the 159-test full regression. The CI job also passed the G19–G23 benchmarks and G27 bounded-session smoke experiment.
+
+Run: https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52315802401
