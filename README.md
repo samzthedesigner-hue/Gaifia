@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G39); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G40); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-28  
 **Initial interface target:** Text  
@@ -54,6 +54,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G37 cognitive control and episodic memory](research/G37_COGNITIVE_CONTROL_AND_EPISODIC_MEMORY.md)
 - [G38 persistent cognitive workspace](research/G38_PERSISTENT_COGNITIVE_WORKSPACE.md)
 - [G39 evidence-gated memory consolidation](research/G39_EVIDENCE_GATED_MEMORY_CONSOLIDATION.md)
+- [G40 deterministic adaptive planning](research/G40_ADAPTIVE_PLANNING.md)
 - [Pre-training foundations and runtime contract](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
@@ -269,3 +270,6 @@ G35 introduces a typed, deterministic operation-graph executor. Explicitly regis
 ## G36 — Core inference in the shared runtime
 
 G36 registers the existing G1 forward-chaining and G2 semi-naive inference engines as typed operations in the G35 runtime. Both now receive the executor's shared resource budget and return explicit completion summaries. A paired test verifies that they agree on the same relational closure and respect the common budget. This is integration of existing narrow relational reasoning, not general reasoning. See [G36 report](research/G36_CORE_INFERENCE_RUNTIME_INTEGRATION.md).
+
+
+| G40 | Bounded deterministic selection and failure-triggered revision among caller-supplied typed G35 plans; persistent strategy observations remain audit-only | 10 G40 tests; full CI verification pending |
