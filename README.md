@@ -133,7 +133,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G36 | G1 forward chaining and G2 semi-naive inference registered as operations; paired closure parity and shared-budget tests | Included in passing 216-test regression |
 | G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling, idempotent replay, actual logical resource accounting and partial-result deferral | 15 G37 tests included in passing 231-test full regression |
 
-**Latest verified full regression before canonical-runtime cleanup:** GitHub Actions run [52327455027](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52327455027) passed **231 tests, 0 failures**. The duplicate operation-graph implementation and its isolated tests were removed so G35 remains the single canonical executor; the regression is rerunning.
+**Latest verified full regression:** GitHub Actions run [52327645583](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52327645583) passed **221 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session smoke experiment. G35 is the single canonical operation runtime; G37 connects it to intent gating and persistent episodic memory.
 
 ## G18 experiment boundary
 
