@@ -26,6 +26,9 @@ class CognitiveValue:
             raise GaifiaError("cognitive value kind must be non-empty")
         if len(set(self.provenance)) != len(self.provenance):
             raise GaifiaError("duplicate value provenance is not allowed")
+        # Values must be canonically serializable so audit hashing cannot fail
+        # after an operation has already run.
+        stable_digest(self.data)
 
 @dataclass(frozen=True, slots=True)
 class OutputRef:
@@ -129,13 +132,40 @@ def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
     """Execute an ordered DAG; references may point only to earlier nodes."""
     budget = budget or ResourceBudget()
     policy = policy or ExecutionPolicy()
-    outputs: dict[str, CognitiveValue] = {}
-    trace: list[OperationTrace] = []
-    for ordinal, node in enumerate(graph.nodes):
+
+    # Validate the entire graph before executing the first handler. This avoids
+    # partial effects when a malformed later node is discovered.
+    prepared: list[tuple[OperationSpec, Handler]] = []
+    available_kinds: dict[str, str] = {}
+    for node in graph.nodes:
         registered = registry.get(node.operation_id)
         if registered is None:
             raise GaifiaError(f"unregistered operation: {node.operation_id}")
         spec, handler = registered
+        if set(node.inputs) != set(spec.input_kinds):
+            raise GaifiaError(
+                f"input names for {node.node_id} do not match operation contract")
+        for name, expected in spec.input_kinds.items():
+            source = node.inputs[name]
+            if isinstance(source, OutputRef):
+                actual = available_kinds.get(source.node_id)
+                if actual is None:
+                    raise GaifiaError(
+                        f"operation {node.node_id} references unavailable or later node "
+                        f"{source.node_id}")
+            elif isinstance(source, CognitiveValue):
+                actual = source.kind
+            else:
+                raise GaifiaError(f"unsupported input source for {node.node_id}.{name}")
+            if actual != expected:
+                raise GaifiaError(
+                    f"input {name} for {node.node_id} requires {expected}, received {actual}")
+        prepared.append((spec, handler))
+        available_kinds[node.node_id] = spec.output_kind
+
+    outputs: dict[str, CognitiveValue] = {}
+    trace: list[OperationTrace] = []
+    for ordinal, (node, (spec, handler)) in enumerate(zip(graph.nodes, prepared)):
         resolved: dict[str, CognitiveValue] = {}
         for name, source in node.inputs.items():
             if isinstance(source, OutputRef):
