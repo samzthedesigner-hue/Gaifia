@@ -1,4 +1,4 @@
-name: Gaifia G0-G35 regression tests
+name: Gaifia G0-G36 regression tests
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
   g0-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Full deterministic regression suite covers implemented tests through G35, followed by paired G19, G20 and G21 benchmarks.
+    # Full deterministic regression suite covers implemented tests through G36, followed by paired G19, G20 and G21 benchmarks.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
