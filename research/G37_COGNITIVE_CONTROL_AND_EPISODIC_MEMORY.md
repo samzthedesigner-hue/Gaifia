@@ -21,7 +21,8 @@ control cycle and persists the result as an episode.
    independently enables only PURE operations.
 7. The controller enforces a maximum graph-node count.
 8. G35 receives one shared resource budget; deferred, failed and blocked
-   outcomes remain explicit.
+   outcomes remain explicit. The episode records budget limits and actual
+   logical step/candidate/record consumption plus elapsed wall time.
 9. Each attempt is stored as a provenance-bearing cognitive_episode in the
    existing atomic persistent store. The record includes intent metadata,
    graph/input/output digests, operation trace, status and reason. Raw source
@@ -29,7 +30,10 @@ control cycle and persists the result as an episode.
 10. Repeated task IDs with identical requests are idempotently replayed from
     memory without executing again. Reusing an ID for a different request
     is rejected.
-11. Episodic recall can filter by task family. This is retrieval of recorded
+11. A handler can return a partial domain result while the outer graph
+    dispatch itself completes. G37 checks domain-level completeness and marks
+    such tasks DEFERRED rather than reporting success.
+12. Episodic recall can filter by task family. This is retrieval of recorded
     experience, not semantic consolidation or proof of learning.
 
 ## Limitations
@@ -48,4 +52,4 @@ Execution through G36's registered inference primitive; clarification and
 abstention gates; action and quoted-content blocking; pure-only execution;
 graph-size deferral; persistent episode recovery; family-filtered episodic
 recall; idempotent replay; task-ID collision rejection; budget-deferral
-journaling.
+journaling, partial-result deferral, and actual resource accounting.
