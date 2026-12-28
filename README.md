@@ -239,3 +239,8 @@ G32 branching relational learning is verified in run 52319394591. G27 cumulative
 ## G33 — Bounded curriculum stream intake
 
 G33 extends G25's metadata-only gate with a bounded JSONL stream adapter. It verifies the approved raw-stream SHA-256, enforces line/total-byte limits, requires per-record safety review and personal-data clearance, validates a strict record schema, quarantines malformed records, rejects duplicate IDs/content, and preserves source locators. Accepted records still require deterministic group-disjoint splitting and a domain-specific learner; ingestion alone is not learning. See [G33 stream intake](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md) for the broader data-pipeline contract. CI verification: run 52321057991 passed with 181 tests and all benchmark/session workflow steps successful.
+
+
+## G34 — Typed task-intent frame
+
+G34 adds a typed interpretation contract for speech act, task family, desired outcome, constraints, context references, evidence spans, confidence basis, ambiguity and proposed permission scope. The resolver abstains or requests clarification when confidence is weak or plausible candidates materially disagree. It never grants execution permission: a separate authorization layer is required before side effects. This is an internal contract, not a natural-language parser or evidence of natural-language understanding. See [G34 report](research/G34_TYPED_TASK_INTENT_FRAME.md).
