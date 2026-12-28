@@ -113,7 +113,7 @@ def evaluate_nary(expr: NExpr, inputs: Sequence[int], *,
         raise GaifiaError("expression magnitude limit exceeded")
     return value
 
-def _build(arity: int, max_operators: int, constants: tuple[int, ...]):
+def _build(arity: int, max_operators: int, constants: tuple[int, ...], budget: ResourceBudget):
     terminals = {NExpr("var", i) for i in range(arity)}
     terminals.update(NExpr("const", c) for c in constants)
     by_count = {0: terminals}
@@ -127,6 +127,8 @@ def _build(arity: int, max_operators: int, constants: tuple[int, ...]):
                 candidate = NExpr(op, left=left, right=right)
                 key = _canonical_key(candidate)
                 previous = current.get(key)
+                if previous is None:
+                    budget.consume_candidate()
                 if previous is None or render_nary(candidate) < render_nary(previous):
                     current[key] = candidate
         by_count[count] = set(current.values())
@@ -145,6 +147,8 @@ def induce_nary_procedure(examples: Iterable[NaryExample], *,
     rows = tuple(examples)
     if not rows: raise GaifiaError("at least one n-ary example is required")
     arity = len(rows[0].inputs)
+    if arity > 8:
+        raise GaifiaError("input arity cannot exceed 8 under the current bounded search")
     if any(len(x.inputs) != arity for x in rows):
         raise GaifiaError("all examples must have the same input arity")
     if len({x.inputs for x in rows}) != len(rows):
@@ -158,8 +162,7 @@ def induce_nary_procedure(examples: Iterable[NaryExample], *,
         max_candidates=100_000, max_records=10_000, max_wall_seconds=10)
     scores = []
     try:
-        for expr in _build(arity, max_operators, tuple(sorted(set(constants)))):
-            budget.consume_candidate()
+        for expr in _build(arity, max_operators, tuple(sorted(set(constants))), budget):
             matched = 0
             for row in rows:
                 try:
