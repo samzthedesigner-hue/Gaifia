@@ -40,8 +40,6 @@ def run_nary_learning_cycle(store: PersistentCognitiveStore, procedure_id: str,
     arity = len(training[0].inputs)
     if any(len(x.inputs) != arity for x in training + validation):
         raise GaifiaError("all examples must use the same input arity")
-    if store.get(procedure_id) is not None:
-        raise GaifiaError(f"procedure already exists: {procedure_id}")
     budget = budget or ResourceBudget(max_steps=1_000_000,
         max_candidates=100_000, max_records=10_000, max_wall_seconds=10)
     experience_id = "experience:" + procedure_id
@@ -61,6 +59,8 @@ def run_nary_learning_cycle(store: PersistentCognitiveStore, procedure_id: str,
         budget.consume_record()
         store.add(CognitiveRecord(experience_id, "learning_experience",
                                   expected_payload, provenance))
+    if store.get(procedure_id) is not None:
+        raise GaifiaError(f"procedure already exists: {procedure_id}")
     stages = ["experience_acquired", "candidate_induction"]
     induced = induce_nary_procedure(training, max_operators=max_operators,
         constants=constants, max_abs_value=max_abs_value, budget=budget)
