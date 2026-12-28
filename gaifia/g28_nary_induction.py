@@ -136,6 +136,8 @@ def induce_nary_procedure(examples: Iterable[NaryExample], *,
                 try:
                     matched += evaluate_nary(expr, row.inputs,
                         max_abs_value=max_abs_value, budget=budget) == row.output
+                except BudgetExceeded:
+                    raise
                 except GaifiaError:
                     pass
             scores.append(NaryScore(expr, matched, len(rows)-matched, _count(expr)))
