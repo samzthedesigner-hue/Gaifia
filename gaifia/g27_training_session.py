@@ -1,0 +1,138 @@
+"""G27: restart-safe, bounded continuous training sessions.
+The caller supplies the same ordered episode manifest on every resume. Each
+episode commits independently; an atomic digest-checked journal records the
+next episode. This orchestrates the current G26 arithmetic learner only.
+"""
+from __future__ import annotations
+from dataclasses import asdict, dataclass
+import json, os, tempfile
+from pathlib import Path
+from typing import Iterable
+from .core import GaifiaError, ResourceBudget, stable_digest
+from .persistent_store import PersistentCognitiveStore
+from .g26_learning_cohort import LearningEpisode
+from .g24_learning_cycle import run_arithmetic_learning_cycle
+
+_SCHEMA = 1
+
+@dataclass(frozen=True, slots=True)
+class SessionProgress:
+    session_id: str
+    total_episodes: int
+    next_episode: int
+    completed: tuple[str, ...]
+    learned: tuple[str, ...]
+    not_learned: tuple[str, ...]
+    deferred: tuple[str, ...]
+    invalid: tuple[str, ...]
+    paused: bool
+    @property
+    def complete(self) -> bool:
+        return self.next_episode == self.total_episodes and not self.paused
+
+def _episode_data(row: LearningEpisode) -> dict:
+    return {"episode_id": row.episode_id, "procedure_id": row.procedure_id,
+            "training": [asdict(x) for x in row.training],
+            "validation": [asdict(x) for x in row.validation],
+            "provenance": asdict(row.provenance),
+            "max_operators": row.max_operators, "constants": list(row.constants)}
+
+def _atomic_write(path: Path, raw: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp",
+                                     dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    except Exception:
+        try: os.unlink(temporary)
+        except FileNotFoundError: pass
+        raise
+
+def _load(path: Path) -> dict:
+    try:
+        envelope = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(envelope, dict) or envelope.get("schema") != _SCHEMA:
+            raise GaifiaError("unsupported training-session journal schema")
+        payload, digest = envelope.get("payload"), envelope.get("digest")
+        if not isinstance(payload, dict) or stable_digest(payload) != digest:
+            raise GaifiaError("training-session journal integrity check failed")
+        return payload
+    except GaifiaError: raise
+    except (OSError, ValueError, TypeError) as exc:
+        raise GaifiaError(f"invalid training-session journal: {exc}") from exc
+
+def _save(path: Path, payload: dict) -> None:
+    envelope = {"schema": _SCHEMA, "payload": payload,
+                "digest": stable_digest(payload)}
+    _atomic_write(path, json.dumps(envelope, sort_keys=True,
+                                   separators=(",", ":"), allow_nan=False))
+
+def run_training_session(store: PersistentCognitiveStore,
+                         session_path: str | os.PathLike[str],
+                         session_id: str, episodes: Iterable[LearningEpisode], *,
+                         max_episodes: int | None = None,
+                         budget_per_episode: ResourceBudget | None = None
+                         ) -> SessionProgress:
+    """Advance a durable session by at most max_episodes episodes."""
+    if not session_id or not session_id.strip():
+        raise GaifiaError("session_id must be non-empty")
+    if max_episodes is not None and max_episodes < 0:
+        raise GaifiaError("max_episodes cannot be negative")
+    rows = tuple(episodes)
+    if not rows: raise GaifiaError("training session requires at least one episode")
+    ids, procedures = [x.episode_id for x in rows], [x.procedure_id for x in rows]
+    if (any(not x.strip() for x in ids + procedures)
+            or len(set(ids)) != len(ids) or len(set(procedures)) != len(procedures)):
+        raise GaifiaError("episode and procedure IDs must be non-empty and unique")
+    journal = Path(session_path)
+    if journal.resolve() == store.path.resolve():
+        raise GaifiaError("session journal and cognitive store must use different paths")
+    manifest_digest = stable_digest([_episode_data(x) for x in rows])
+    if journal.exists():
+        state = _load(journal)
+        if state.get("session_id") != session_id:
+            raise GaifiaError("session_id does not match existing journal")
+        if state.get("manifest_digest") != manifest_digest:
+            raise GaifiaError("episode manifest changed; refusing unsafe resume")
+        if state.get("total_episodes") != len(rows):
+            raise GaifiaError("episode count does not match existing journal")
+    else:
+        state = {"session_id": session_id, "manifest_digest": manifest_digest,
+                 "total_episodes": len(rows), "next_episode": 0,
+                 "completed": [], "learned": [], "not_learned": [],
+                 "deferred": [], "invalid": []}
+        _save(journal, state)
+    processed = 0
+    while state["next_episode"] < len(rows):
+        if max_episodes is not None and processed >= max_episodes: break
+        row = rows[state["next_episode"]]
+        try:
+            existing = store.get(row.procedure_id)
+            if existing is not None:
+                if store.get("experience:" + row.procedure_id) is None:
+                    raise GaifiaError("procedure exists without its source experience")
+                outcome = "learned"
+            else:
+                result = run_arithmetic_learning_cycle(
+                    store, row.procedure_id, row.training, row.validation,
+                    row.provenance, max_operators=row.max_operators,
+                    constants=row.constants, budget=budget_per_episode)
+                outcome = result.status
+        except GaifiaError as exc:
+            state["invalid"].append(f"{row.episode_id}:{exc}")
+            outcome = "invalid"
+        state["completed"].append(row.episode_id)
+        if outcome == "learned": state["learned"].append(row.episode_id)
+        elif outcome == "deferred": state["deferred"].append(row.episode_id)
+        else: state["not_learned"].append(row.episode_id)
+        state["next_episode"] += 1
+        processed += 1
+        _save(journal, state)
+    return SessionProgress(session_id, len(rows), state["next_episode"],
+        tuple(state["completed"]), tuple(state["learned"]),
+        tuple(state["not_learned"]), tuple(state["deferred"]),
+        tuple(state["invalid"]), state["next_episode"] < len(rows))
+
+__all__ = ["SessionProgress", "run_training_session"]
