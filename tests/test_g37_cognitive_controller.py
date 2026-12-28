@@ -135,5 +135,24 @@ class CognitiveControllerTests(unittest.TestCase):
         self.assertEqual(result.status, ControlStatus.DEFERRED)
         self.assertEqual(self.store.get("episode:budget").payload["status"], "deferred")
 
+    def test_partial_domain_result_is_not_reported_as_task_success(self):
+        # G35 dispatch itself completes, but G1 returns an incomplete closure
+        # after the shared budget is exhausted inside its handler.
+        budget = ResourceBudget(max_steps=1)
+        result = self.controller.run("partial", resolved(), inference_graph(),
+                                     budget=budget)
+        self.assertEqual(result.execution.status.value, "complete")
+        self.assertFalse(result.execution.outputs["infer"].data.complete)
+        self.assertEqual(result.status, ControlStatus.DEFERRED)
+        self.assertEqual(self.store.get("episode:partial").payload["status"], "deferred")
+
+    def test_actual_budget_usage_is_saved_with_episode(self):
+        result = self.controller.run("costed", resolved(), inference_graph(),
+                                     budget=ResourceBudget(max_steps=1000))
+        payload = self.store.get("episode:costed").payload
+        self.assertGreater(payload["budget"]["usage"]["steps"], 0)
+        self.assertEqual(payload["budget"]["limits"]["steps"], 1000)
+        self.assertEqual(result.status, ControlStatus.EXECUTED)
+
 if __name__ == "__main__":
     unittest.main()
