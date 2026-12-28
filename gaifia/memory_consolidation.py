@@ -29,6 +29,7 @@ class ConsolidationResult:
 
 
 def _pattern(payload: dict) -> str | None:
+    """Return a canonical graph-shape digest only for internally consistent episodes."""
     if payload.get("status") != "executed":
         return None
     graph = payload.get("graph")
@@ -37,46 +38,90 @@ def _pattern(payload: dict) -> str | None:
         return None
     nodes = graph.get("nodes")
     trace = execution.get("trace")
-    if not isinstance(nodes, list) or not nodes or not isinstance(trace, list):
+    outputs = execution.get("outputs")
+    if (not isinstance(nodes, list) or not nodes
+            or not isinstance(trace, list) or len(trace) != len(nodes)
+            or not isinstance(outputs, dict)):
         return None
-    # Exclude concrete input data digests: retain only the declared operation
-    # sequence and dependency topology, never a task's private input values.
+
+    # Map concrete node IDs to stable ordinal positions. Input values and
+    # provenance are deliberately omitted; edge structure and input kinds stay.
+    positions: dict[str, int] = {}
     shape = []
-    for node in nodes:
-        if not isinstance(node, dict):
+    output_kinds = []
+    for ordinal, (node, trace_row) in enumerate(zip(nodes, trace)):
+        if not isinstance(node, dict) or not isinstance(trace_row, dict):
             return None
+        node_id = node.get("node_id")
+        operation_id = node.get("operation_id")
         inputs = node.get("inputs")
-        if not isinstance(inputs, dict):
+        if (not isinstance(node_id, str) or node_id in positions
+                or not isinstance(operation_id, str)
+                or not isinstance(inputs, dict)):
+            return None
+        if (trace_row.get("status") != "complete"
+                or trace_row.get("node_id") != node_id
+                or trace_row.get("operation_id") != operation_id):
+            return None
+        canonical_inputs = {}
+        for name, value in sorted(inputs.items()):
+            if not isinstance(name, str) or not isinstance(value, dict):
+                return None
+            ref = value.get("ref")
+            if ref is not None:
+                if ref not in positions:
+                    return None
+                canonical_inputs[name] = {"ref_ordinal": positions[ref]}
+            else:
+                kind = value.get("kind")
+                if not isinstance(kind, str) or not kind:
+                    return None
+                canonical_inputs[name] = {"kind": kind}
+        output = outputs.get(node_id)
+        if not isinstance(output, dict) or not isinstance(output.get("kind"), str):
             return None
         shape.append({
-            "operation_id": node.get("operation_id"),
-            "input_names": sorted(inputs),
-            "dependencies": sorted(
-                value["ref"] for value in inputs.values()
-                if isinstance(value, dict) and isinstance(value.get("ref"), str)
-            ),
+            "operation_id": operation_id,
+            "inputs": canonical_inputs,
+            "output_kind": output["kind"],
         })
-    if any(row.get("status") != "complete" for row in trace):
+        output_kinds.append(output["kind"])
+        positions[node_id] = ordinal
+
+    if set(outputs) != set(positions):
         return None
-    return stable_digest({"schema": 1, "operation_shape": shape})
+    # Task family is part of the grouping boundary: identical mechanics in
+    # different domains are not silently treated as the same learned procedure.
+    return stable_digest({
+        "schema": 2,
+        "task_family": payload.get("task_family"),
+        "operation_shape": shape,
+        "output_kinds": output_kinds,
+    })
 
 
 def _outcome(payload: dict) -> str:
+    graph = payload.get("graph") or {}
     execution = payload.get("execution") or {}
-    outputs = execution.get("outputs", {})
-    # Output digests are compared to detect incompatible observed results;
-    # they are not treated as semantic equivalence across different inputs.
-    return stable_digest({"status": payload.get("status"),
-                          "output_kinds": sorted(
-                              (key, value.get("kind"))
-                              for key, value in outputs.items()
-                              if isinstance(value, dict))})
+    nodes = graph.get("nodes") or []
+    outputs = execution.get("outputs") or {}
+    # Normalize by graph order, not concrete node IDs. This allows the same
+    # procedure instantiated with different local node names to be compared.
+    signature = []
+    for node in nodes:
+        if not isinstance(node, dict):
+            return stable_digest({"invalid": True})
+        output = outputs.get(node.get("node_id"))
+        if not isinstance(output, dict):
+            return stable_digest({"invalid": True})
+        signature.append(output.get("kind"))
+    return stable_digest({"status": payload.get("status"), "output_kinds": signature})
 
 
 class MemoryConsolidator:
     """Build reviewable procedure candidates from independent successful episodes."""
 
-    VERSION = "1"
+    VERSION = "2"
 
     def __init__(self, store: PersistentCognitiveStore, *,
                  min_independent_episodes: int = 3, max_scan: int = 1000):
@@ -99,7 +144,6 @@ class MemoryConsolidator:
 
         results = []
         for digest, rows in sorted(groups.items()):
-            # A source/task episode is independent only if its task_id differs.
             by_task = {row.payload.get("task_id"): row for row in rows
                        if isinstance(row.payload.get("task_id"), str)}
             independent = tuple(sorted(by_task.values(), key=lambda row: row.record_id))
@@ -113,21 +157,19 @@ class MemoryConsolidator:
                 outcomes.setdefault(_outcome(row.payload), []).append(row)
             conflicting = len(outcomes) > 1
             support = tuple(sorted(
-                row.record_id for group in outcomes.values()
-                for row in group
+                row.record_id for group in outcomes.values() for row in group
             ))
             conflict_ids = tuple(sorted(
-                row.record_id for outcome, group in outcomes.items()
-                if conflicting for row in group
-            ))
+                row.record_id for group in outcomes.values() for row in group
+            )) if conflicting else ()
             status = (ConsolidationStatus.DISPUTED if conflicting
                       else ConsolidationStatus.PROPOSED)
             record_id = "consolidation:" + digest
             existing = self.store.get(record_id)
             payload = {
-                "schema": 1, "consolidator_version": self.VERSION,
+                "schema": 2, "consolidator_version": self.VERSION,
                 "pattern_digest": digest, "status": status.value,
-                "task_family": task_family,
+                "task_family": independent[0].payload.get("task_family"),
                 "minimum_independent_episodes": self.min_independent_episodes,
                 "supporting_episode_ids": list(support),
                 "conflicting_episode_ids": list(conflict_ids),
@@ -146,8 +188,6 @@ class MemoryConsolidator:
                                           revision=self.VERSION),
                     dependencies=tuple(support)))
             else:
-                # Append a new versioned observation instead of mutating a prior
-                # candidate; this preserves the evidence trail.
                 revision = 2
                 while self.store.get(f"{record_id}:r{revision}") is not None:
                     revision += 1
