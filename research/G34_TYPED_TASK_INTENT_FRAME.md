@@ -48,3 +48,8 @@ The G34 tests cover resolved candidates, close conflicting interpretations,
 low-confidence abstention, unresolved ambiguity, evidence bounds, duplicate
 IDs and empty input. Full CI must pass before this capability is treated as
 integrated.
+
+
+## Verification result
+
+GitHub Actions run [52321888033](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52321888033) passed the complete regression: **189 tests, 0 failures**. The G34 test cases were confirmed in the job log. G19–G23 benchmark steps and the bounded G27 session experiment also completed successfully.
