@@ -221,3 +221,10 @@ The system must earn each capability through reproducible tests. A green CI run 
 
 
 Next research protocol: [G23 — deceptive sources, sparse anchors and group-aware evidence](research/G23_DECEPTIVE_SOURCES_AND_GROUP_AWARE_EVIDENCE.md).
+
+
+## G32 — Branching relational learning
+
+G32 integrates the existing connected relational body-graph inducer into the durable learning lifecycle and resumable multi-domain session. It acquires provenance-linked experience, enforces disjoint train/validation labels and entities, uses bounded graph search, rejects ambiguous minimum-size candidates, validates on held-out entities, promotes through the shared relational procedure adapter, and reopens/replays the stored procedure. The session runner now supports four episode families: arithmetic, n-ary integer expressions, linear relational chains, and branching relational graphs.
+
+G32 is a bounded symbolic capability over supplied typed facts—not natural-language understanding, raw dataset ingestion, or general intelligence. Its graph search is combinatorial and must be constrained by explicit candidate, step, and wall-time budgets. CI verification is pending for the latest commit.
