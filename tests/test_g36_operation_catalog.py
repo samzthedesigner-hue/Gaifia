@@ -1,0 +1,71 @@
+"""G36: existing relational inference engines through the common runtime."""
+import unittest
+
+from gaifia.core import Atom, ResourceBudget, Term, TermKind
+from gaifia.g35_operation_runtime import (
+    CognitiveValue, ExecutionStatus, OperationGraph, OperationNode, execute_graph,
+)
+from gaifia.operation_catalog import (
+    InferenceRequest, InferenceSummary, build_core_operation_registry,
+)
+from gaifia.reasoning import Rule
+
+
+def fixture():
+    entity = "entity"
+    a, b, c = (Term(name, type_name=entity) for name in ("a", "b", "c"))
+    x = Term("X", TermKind.VARIABLE, entity)
+    y = Term("Y", TermKind.VARIABLE, entity)
+    z = Term("Z", TermKind.VARIABLE, entity)
+    facts = (Atom("edge", (a, b)), Atom("edge", (b, c)))
+    rule = Rule("two-hop-path", Atom("path", (x, z)),
+                (Atom("edge", (x, y)), Atom("edge", (y, z))))
+    return InferenceRequest(facts, (rule,))
+
+
+class G36OperationCatalogTests(unittest.TestCase):
+    def test_g1_and_g2_run_through_shared_executor_and_agree(self):
+        request = fixture()
+        results = []
+        for operation_id in ("g1.forward_chain", "g2.semi_naive"):
+            graph = OperationGraph(operation_id, (
+                OperationNode("infer", operation_id, {
+                    "request": CognitiveValue("inference_request", request, ("episode:rel-1",))
+                }),
+            ))
+            result = execute_graph(graph, build_core_operation_registry(),
+                                   budget=ResourceBudget(max_steps=1000))
+            self.assertEqual(result.status, ExecutionStatus.COMPLETE)
+            summary = result.outputs["infer"].data
+            self.assertIsInstance(summary, InferenceSummary)
+            self.assertTrue(summary.complete)
+            self.assertIn("path", {fact.predicate for fact in summary.facts})
+            self.assertEqual(result.outputs["infer"].provenance, ("episode:rel-1",))
+            results.append(summary)
+        self.assertEqual(results[0].facts, results[1].facts)
+
+    def test_underlying_inference_consumes_the_executor_shared_budget(self):
+        graph = OperationGraph("bounded-inference", (
+            OperationNode("infer", "g1.forward_chain", {
+                "request": CognitiveValue("inference_request", fixture())
+            }),
+        ))
+        result = execute_graph(graph, build_core_operation_registry(),
+                               budget=ResourceBudget(max_steps=1))
+        self.assertEqual(result.status, ExecutionStatus.COMPLETE)
+        self.assertFalse(result.outputs["infer"].data.complete)
+        self.assertIn("budget exhausted", result.outputs["infer"].data.stop_reason)
+
+    def test_bad_request_payload_fails_closed(self):
+        graph = OperationGraph("bad-request", (
+            OperationNode("infer", "g1.forward_chain", {
+                "request": CognitiveValue("inference_request", {"not": "typed"})
+            }),
+        ))
+        result = execute_graph(graph, build_core_operation_registry())
+        self.assertEqual(result.status, ExecutionStatus.FAILED)
+        self.assertIn("InferenceRequest", result.reason)
+
+
+if __name__ == "__main__":
+    unittest.main()
