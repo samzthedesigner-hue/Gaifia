@@ -1,7 +1,7 @@
 """G27: restart-safe, bounded continuous training sessions.
 The caller supplies the same ordered episode manifest on every resume. Each
 episode commits independently; an atomic digest-checked journal records the
-next episode. This orchestrates the current G26 arithmetic learner only.
+next episode. This orchestrates the registered arithmetic, n-ary expression and relational-chain learners.
 """
 from __future__ import annotations
 from dataclasses import asdict, dataclass
@@ -34,30 +34,39 @@ class SessionProgress:
         return self.next_episode == self.total_episodes and not self.paused
 
 def _episode_data(row: LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode) -> dict:
-    if isinstance(row, LearningEpisode): domain = "arithmetic"
-    elif isinstance(row, NaryLearningEpisode): domain = "nary_integer_expression"
-    else: domain = "relational_chain"
-    data = {"domain": domain, "episode_id": row.episode_id,
-            "procedure_id": row.procedure_id,
-            "training": [asdict(x) for x in row.training],
-            "validation": [asdict(x) for x in row.validation],
-            "provenance": asdict(row.provenance),
-            "max_operators": row.max_operators, "constants": list(row.constants)}
-    if isinstance(row, NaryLearningEpisode):
-        data["max_abs_value"] = row.max_abs_value
+    if isinstance(row, LearningEpisode):
+        data = {"domain": "arithmetic", "episode_id": row.episode_id,
+                "procedure_id": row.procedure_id,
+                "training": [asdict(x) for x in row.training],
+                "validation": [asdict(x) for x in row.validation],
+                "provenance": asdict(row.provenance),
+                "max_operators": row.max_operators,
+                "constants": list(row.constants)}
+    elif isinstance(row, NaryLearningEpisode):
+        data = {"domain": "nary_integer_expression",
+                "episode_id": row.episode_id, "procedure_id": row.procedure_id,
+                "training": [asdict(x) for x in row.training],
+                "validation": [asdict(x) for x in row.validation],
+                "provenance": asdict(row.provenance),
+                "max_operators": row.max_operators,
+                "constants": list(row.constants),
+                "max_abs_value": row.max_abs_value}
     elif isinstance(row, RelationalLearningEpisode):
         adapter = RelationalRuleAdapter()
-        data.update({
-            "target_predicate": row.target_predicate,
-            "training_facts": [adapter._atom(x) for x in row.training_facts],
-            "training_positive": [adapter._atom(x) for x in row.training_positive],
-            "training_negative": [adapter._atom(x) for x in row.training_negative],
-            "validation_facts": [adapter._atom(x) for x in row.validation_facts],
-            "validation_positive": [adapter._atom(x) for x in row.validation_positive],
-            "validation_negative": [adapter._atom(x) for x in row.validation_negative],
-            "min_body_length": row.min_body_length,
-            "max_body_length": row.max_body_length,
-        })
+        data = {"domain": "relational_chain", "episode_id": row.episode_id,
+                "procedure_id": row.procedure_id,
+                "target_predicate": row.target_predicate,
+                "training_facts": [adapter._atom(x) for x in row.training_facts],
+                "training_positive": [adapter._atom(x) for x in row.training_positive],
+                "training_negative": [adapter._atom(x) for x in row.training_negative],
+                "validation_facts": [adapter._atom(x) for x in row.validation_facts],
+                "validation_positive": [adapter._atom(x) for x in row.validation_positive],
+                "validation_negative": [adapter._atom(x) for x in row.validation_negative],
+                "provenance": asdict(row.provenance),
+                "min_body_length": row.min_body_length,
+                "max_body_length": row.max_body_length}
+    else:
+        raise GaifiaError("unsupported training episode type")
     return data
 
 def _atomic_write(path: Path, raw: str) -> None:
