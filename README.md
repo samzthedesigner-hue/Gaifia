@@ -249,3 +249,8 @@ G34 adds a typed interpretation contract for speech act, task family, desired ou
 ## G35 — Unified cognitive operation runtime
 
 G35 introduces a typed, deterministic operation-graph executor. Explicitly registered trusted handlers receive typed inputs, produce typed outputs, preserve provenance, account declared resource costs, and emit replay-stable traces. Graphs stop on failure, budget exhaustion, or unauthorized effects. External effects are denied by default and require a separate explicit policy. This is the shared execution contract, not yet an autonomous planner or natural-language understanding system. See [G35 report](research/G35_UNIFIED_COGNITIVE_OPERATION_RUNTIME.md).
+
+
+## G36 — Core inference in the shared runtime
+
+G36 registers the existing G1 forward-chaining and G2 semi-naive inference engines as typed operations in the G35 runtime. Both now receive the executor's shared resource budget and return explicit completion summaries. A paired test verifies that they agree on the same relational closure and respect the common budget. This is integration of existing narrow relational reasoning, not general reasoning. See [G36 report](research/G36_CORE_INFERENCE_RUNTIME_INTEGRATION.md).
