@@ -1,7 +1,7 @@
 # G31 — Relational chain learning in the shared training session
 
 **Date:** 2026-12-28  
-**Status:** Implemented; CI verification pending.
+**Status:** Implemented; verified in GitHub Actions run 159 (171 tests, zero failures).
 
 ## Objective
 
@@ -18,6 +18,8 @@ Connect the existing bounded relational chain learner to the same persistent exp
 ## Tests
 
 Tests cover relational induction and durable replay, leakage rejection before writes, interruption recovery, and one session that learns two-input arithmetic, three-input addition and a relational grandparent-chain rule across separate invocations.
+
+Run: https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52316841452
 
 ## Boundary
 
