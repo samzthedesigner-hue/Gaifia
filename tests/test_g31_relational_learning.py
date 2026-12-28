@@ -64,6 +64,21 @@ class G31RelationalLearningTests(unittest.TestCase):
             self.assertTrue(second.complete)
             self.assertEqual(second.learned,("two-input-add","three-input-add","grandparent-chain"))
 
+    def test_held_out_entities_must_be_disjoint_before_write(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"memory.json"
+            episode=relational_episode()
+            overlapping=RelationalLearningEpisode(
+                episode.episode_id,episode.procedure_id,episode.target_predicate,
+                episode.training_facts,episode.training_positive,episode.training_negative,
+                (atom("parent","u","v"),atom("parent","v","a")),
+                episode.validation_positive,episode.validation_negative,
+                episode.provenance,episode.min_body_length,episode.max_body_length)
+            store=PersistentCognitiveStore(path)
+            with self.assertRaisesRegex(Exception,"entity sets must be disjoint"):
+                run_relational_learning_cycle(store,overlapping)
+            self.assertEqual(store.records(),())
+
     def test_relational_acquisition_recovers_after_interruption(self):
         with tempfile.TemporaryDirectory() as folder:
             sp,jp=Path(folder)/"memory.json",Path(folder)/"session.json"
