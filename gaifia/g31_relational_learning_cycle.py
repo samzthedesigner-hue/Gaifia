@@ -50,6 +50,14 @@ def run_relational_learning_cycle(store: PersistentCognitiveStore,
     sets = [set(group) for group in groups]
     if any(sets[i] & sets[j] for i in range(4) for j in range(i+1,4)):
         raise GaifiaError("training and validation labels must be disjoint")
+    train_atoms = (*episode.training_facts, *episode.training_positive,
+                   *episode.training_negative)
+    validation_atoms = (*episode.validation_facts, *episode.validation_positive,
+                         *episode.validation_negative)
+    train_entities = {term.name for atom in train_atoms for term in atom.arguments}
+    validation_entities = {term.name for atom in validation_atoms for term in atom.arguments}
+    if train_entities & validation_entities:
+        raise GaifiaError("training and validation entity sets must be disjoint")
     if not episode.target_predicate.strip():
         raise GaifiaError("target predicate must be non-empty")
     budget = budget or ResourceBudget(max_steps=1_000_000,
