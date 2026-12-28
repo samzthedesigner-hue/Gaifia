@@ -48,7 +48,6 @@ def _pattern(payload: dict) -> str | None:
     # provenance are deliberately omitted; edge structure and input kinds stay.
     positions: dict[str, int] = {}
     shape = []
-    output_kinds = []
     for ordinal, (node, trace_row) in enumerate(zip(nodes, trace)):
         if not isinstance(node, dict) or not isinstance(trace_row, dict):
             return None
@@ -83,9 +82,7 @@ def _pattern(payload: dict) -> str | None:
         shape.append({
             "operation_id": operation_id,
             "inputs": canonical_inputs,
-            "output_kind": output["kind"],
         })
-        output_kinds.append(output["kind"])
         positions[node_id] = ordinal
 
     if set(outputs) != set(positions):
@@ -96,7 +93,6 @@ def _pattern(payload: dict) -> str | None:
         "schema": 2,
         "task_family": payload.get("task_family"),
         "operation_shape": shape,
-        "output_kinds": output_kinds,
     })
 
 
