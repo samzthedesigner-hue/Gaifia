@@ -201,7 +201,7 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 - Integrated multi-component memory consolidation/revision beyond the existing persistent record store and session journal.
 - All-support proof tracking and safe fact deletion/retraction.
 - General inductive logic programming beyond the bounded linear-chain and connected-body grammars (G6–G7).
-- Cumulative resource-budget accounting across session restarts and automated unattended scheduling.
+- Measured RAM/I/O enforcement and automated unattended scheduling; cumulative step/candidate/record/wall-time budgets are now persisted by G27 across session restarts.
 - Natural-language understanding or generation.
 - Broad concept/representation discovery.
 - Programming competence, tool use, autonomous research, and specialist worker scheduling.
@@ -211,11 +211,10 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 ## Next development sequence
 
-1. Add branching relational episodes and measure transfer across relational representation families.
-3. Expand to variable-size relational structures and adversarial/noisy curricula; measure search scaling and transfer beyond synthetic families.
-3. Add cumulative budget checkpoints, store-digest binding, and session-level rollback.
-4. Tool-use competence against deterministic mock tools.
-5. Language constructions and broader representational learning only after the structured learning loop is reliable.
+1. Complete the pre-training foundations: task/intent frames, real curriculum ingestion, unified compute/control contracts, memory consolidation and permission boundaries.
+2. Expand variable-size relational structures and adversarial/noisy curricula; measure search scaling and transfer beyond synthetic families.
+3. Add cross-representation transfer, controlled language composition and tool-use competence against deterministic mock tools.
+4. Benchmark CPU/RAM/energy/latency on representative hardware and validate a bounded unattended runner.
 
 The system must earn each capability through reproducible tests. A green CI run means the implemented tests passed—not that the architecture's larger research hypothesis has been proven.
 
@@ -228,3 +227,10 @@ Next research protocol: [G23 — deceptive sources, sparse anchors and group-awa
 G32 integrates the existing connected relational body-graph inducer into the durable learning lifecycle and resumable multi-domain session. It acquires provenance-linked experience, enforces disjoint train/validation labels and entities, uses bounded graph search, rejects ambiguous minimum-size candidates, validates on held-out entities, promotes through the shared relational procedure adapter, and reopens/replays the stored procedure. The session runner now supports four episode families: arithmetic, n-ary integer expressions, linear relational chains, and branching relational graphs.
 
 G32 is a bounded symbolic capability over supplied typed facts—not natural-language understanding, raw dataset ingestion, or general intelligence. Its graph search is combinatorial and must be constrained by explicit candidate, step, and wall-time budgets. CI verification is pending for the latest commit.
+
+
+## Pre-training foundations and runtime contract
+
+The architecture-wide inventory of what must be in place before broad training is now documented in [PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md). It covers the compute substrate, experience/data ingestion, intent and task interpretation, shared representations, memory, cognitive control, learning objectives, evaluation, safety, and runtime/deployment. It explicitly separates implemented mechanisms from design-only or missing subsystems.
+
+G32 branching relational learning is verified in run 52319394591. G27 cumulative step/candidate/record/wall-time budgets are now persisted across session resumes. The latest full workflow run 52320679865 completed successfully: 174 tests passed, G19–G23 benchmarks passed, and the bounded G27 session experiment passed. This remains a narrow symbolic training prototype; the new foundations document records the blockers to broader training and interactive autonomy.
