@@ -118,9 +118,9 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G28 | N-ary compositional integer-function induction over indexed variables, with arithmetic and min/max primitives, canonicalization, held-out transfer tests and bounded search | 5 G28 tests included in passing 159-test G0–G28 regression (run 140) |
 | G29 | G28 n-ary expressions connected to shared procedure lifecycle: experience acquisition, disjoint held-out validation, durable promotion and post-restart replay | 5 G29 tests included in passing 164-test G0–G29 regression (run 145) |
 | G30 | One G27 session schedules two-input arithmetic and n-ary expression learners with shared pause/resume journal and domain-bound manifest | 3 G30 tests included in passing 167-test G0–G30 regression (run 149); multi-domain resume and interruption recovery passed |
-| G31 | Relational chain learner added to the same persistent lifecycle and resumable session; entity-disjoint held-out validation and post-restart replay | Implemented; CI verification pending |
+| G31 | Relational chain learner added to the same persistent lifecycle and resumable session; entity-disjoint held-out validation and post-restart replay | 4 G31 tests included in passing 171-test G0–G31 regression (run 159); three-adapter session and crash recovery passed |
 
-**Latest verified full regression:** GitHub Actions run [52316361673](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52316361673) passed **167 tests, 0 failures**, all G19–G23 benchmarks, and the bounded resumable-session smoke experiment.
+**Latest verified full regression:** GitHub Actions run [52316841452](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52316841452) passed **171 tests, 0 failures**, all G19–G23 benchmarks, and the bounded resumable-session smoke experiment.
 
 ## G18 experiment boundary
 
@@ -152,7 +152,7 @@ G25 adds a metadata-first eligibility gate and deterministic group-disjoint expe
 
 ## Training status
 
-Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G24 connects example acquisition, bounded candidate induction, disjoint validation, persistent promotion and post-restart replay into one narrow executable cycle. G26 repeats this narrow cycle across several arithmetic episodes in one persistent store. G27 adds a restart-safe session journal; G30/G31 schedule two-input arithmetic, n-ary integer expressions and typed relational chains through that journal. This is resumable multi-grammar symbolic training, not broad-domain learning or neural-weight training. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
+Gaifia currently runs algorithmic learning experiments (induction, generalization, abstraction and revision), not neural-weight training. These tests evaluate whether experience changes reusable competence within bounded grammars. The architecture research map defines the next training-readiness gates. G24 connects example acquisition, bounded candidate induction, disjoint validation, persistent promotion and post-restart replay into one narrow executable cycle. G26 repeats this narrow cycle across several arithmetic episodes in one persistent store. G27 adds a restart-safe session journal; G30/G31 schedule two-input arithmetic, n-ary integer expressions and typed relational chains through that journal. The relational task transfers a learned two-link rule to disjoint held-out entities. This is resumable multi-grammar symbolic training, not broad-domain learning or neural-weight training. G18 is an inquiry-safety prototype, not a full robust active-learning evaluation.
 
 ## G12 experiment boundary
 
