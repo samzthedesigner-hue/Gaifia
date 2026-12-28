@@ -101,7 +101,7 @@ class ExecutionResult:
     trace_digest: str
     reason: str = ""
 
-Handler = Callable[[Mapping[str, CognitiveValue]], CognitiveValue]
+Handler = Callable[[Mapping[str, CognitiveValue], ResourceBudget], CognitiveValue]
 
 class OperationRegistry:
     """Explicit allow-list of trusted host handlers; never loads generated code."""
@@ -194,9 +194,9 @@ def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
             return ExecutionResult(ExecutionStatus.BLOCKED, dict(outputs), rows,
                                    _trace_digest(rows), "operation effect is not authorized")
         try:
-            budget.consume_steps(spec.estimated_steps)
-            budget.consume_candidate(spec.estimated_candidates)
-            budget.consume_record(spec.estimated_records)
+            # Charge dispatch overhead here. Trusted handlers receive this same
+            # budget and must charge their actual steps/candidates/records.
+            budget.consume_steps(1)
         except BudgetExceeded as exc:
             trace.append(OperationTrace(
                 ordinal, node.node_id, spec.operation_id, spec.version,
@@ -207,7 +207,7 @@ def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
             return ExecutionResult(ExecutionStatus.DEFERRED, dict(outputs), rows,
                                    _trace_digest(rows), str(exc))
         try:
-            value = handler(resolved)
+            value = handler(resolved, budget)
             if not isinstance(value, CognitiveValue):
                 raise GaifiaError("operation handler must return CognitiveValue")
             if value.kind != spec.output_kind:
@@ -217,6 +217,16 @@ def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
                 p for source in resolved.values() for p in source.provenance))
             value = CognitiveValue(value.kind, value.data,
                                   tuple(dict.fromkeys((*lineage, *value.provenance))))
+        except BudgetExceeded as exc:
+            detail = str(exc)
+            trace.append(OperationTrace(
+                ordinal, node.node_id, spec.operation_id, spec.version,
+                ExecutionStatus.DEFERRED, spec.estimated_steps,
+                spec.estimated_candidates, spec.estimated_records,
+                input_digest, None, detail))
+            rows = tuple(trace)
+            return ExecutionResult(ExecutionStatus.DEFERRED, dict(outputs), rows,
+                                   _trace_digest(rows), detail)
         except Exception as exc:
             detail = str(exc) or type(exc).__name__
             trace.append(OperationTrace(
