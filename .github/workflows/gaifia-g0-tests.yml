@@ -1,4 +1,4 @@
-name: Gaifia G0-G26 regression tests
+name: Gaifia G0-G27 regression tests
 
 on:
   push:
@@ -21,13 +21,13 @@ jobs:
   g0-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Full deterministic regression suite covers G0 through G26, followed by paired G19, G20 and G21 benchmarks.
+    # Full deterministic regression suite covers G0 through G27, followed by paired G19, G20 and G21 benchmarks.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run deterministic G0-G26 tests
+      - name: Run deterministic G0-G27 tests
         run: python -m unittest discover -s tests -v
       - name: Run paired G19 benchmark
         run: |
@@ -47,3 +47,7 @@ jobs:
       - name: Run G23 deceptive-source benchmark
         run: |
           python -c "from dataclasses import asdict; import json; from gaifia.g23_deceptive_sources import run_g23_experiments; r=run_g23_experiments(); print(json.dumps({'summaries': [asdict(x) for x in r.summaries], 'anchor_group_links': r.anchor_group_links, 'caveat': r.caveat}, sort_keys=True))"
+
+      - name: Run bounded G27 continuous-session experiment
+        run: |
+          python -c "import tempfile; from pathlib import Path; from gaifia.core import Provenance; from gaifia.arithmetic_induction import ArithmeticExample as E; from gaifia.g26_learning_cohort import LearningEpisode as L; from gaifia.persistent_store import PersistentCognitiveStore; from gaifia.g27_training_session import run_training_session; p=Path(tempfile.mkdtemp()); rows=(L('addition','g27:add',tuple(E(*x) for x in [(2,5,7),(4,9,13),(7,3,10),(8,11,19)]),tuple(E(*x) for x in [(13,17,30),(21,34,55)]),Provenance('ci-g27','synthetic',revision='1')), L('subtraction','g27:sub',tuple(E(*x) for x in [(9,2,7),(13,4,9),(20,3,17),(31,8,23)]),tuple(E(*x) for x in [(50,19,31),(101,37,64)]),Provenance('ci-g27','synthetic',revision='1'))); s=run_training_session(PersistentCognitiveStore(p/'memory.json'),p/'session.json','ci-g27',rows,max_episodes=1); assert s.paused and s.next_episode==1; s=run_training_session(PersistentCognitiveStore(p/'memory.json'),p/'session.json','ci-g27',rows); assert s.complete and len(s.learned)==2; print(s)"
