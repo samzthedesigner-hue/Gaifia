@@ -1,5 +1,6 @@
 """G27: continuous-session recovery, determinism and safety tests."""
 import json, tempfile, unittest
+from unittest.mock import patch
 from pathlib import Path
 from gaifia.arithmetic_induction import ArithmeticExample
 from gaifia.core import GaifiaError, Provenance
@@ -64,6 +65,22 @@ class G27TrainingSessionTests(unittest.TestCase):
                                             "fixed", curriculum(), max_episodes=0)
             self.assertEqual(progress.next_episode, 0)
             self.assertTrue(progress.paused); self.assertEqual(progress.completed, ())
+
+    def test_crash_after_acquisition_can_resume_without_duplicate_experience(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sp, jp = Path(folder)/"memory.json", Path(folder)/"session.json"
+            with patch("gaifia.g24_learning_cycle.induce_arithmetic_procedures",
+                       side_effect=RuntimeError("simulated process interruption")):
+                with self.assertRaisesRegex(RuntimeError, "interruption"):
+                    run_training_session(PersistentCognitiveStore(sp), jp,
+                                         "interrupted", curriculum(), max_episodes=1)
+            recovered = run_training_session(PersistentCognitiveStore(sp), jp,
+                                             "interrupted", curriculum(), max_episodes=1)
+            self.assertEqual(recovered.next_episode, 1)
+            self.assertEqual(recovered.learned, ("addition",))
+            reopened = PersistentCognitiveStore(sp)
+            self.assertIsNotNone(reopened.get("experience:procedure:addition"))
+            self.assertIsNotNone(reopened.get("procedure:addition"))
 
     def test_completed_session_is_idempotent(self):
         with tempfile.TemporaryDirectory() as folder:
