@@ -1,7 +1,7 @@
 # G30 — Multi-domain resumable training sessions
 
 **Date:** 2026-12-28  
-**Status:** Implemented; CI verification pending.
+**Status:** Implemented; verified in GitHub Actions run 149 (167 tests, zero failures).
 
 ## Objective
 
@@ -20,6 +20,8 @@ Remove the single-domain restriction from the G27 session runner and allow one p
 - One session learns a two-input addition task, pauses, reopens the persistent store, then learns a three-input addition task.
 - A simulated interruption during n-ary learning resumes from the already acquired experience.
 - Changing the episode domain under an existing session ID is rejected.
+
+Run: https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52316361673
 
 ## Boundary
 
