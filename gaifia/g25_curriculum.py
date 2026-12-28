@@ -70,6 +70,7 @@ class Experience:
     group_id: str
     content: str
     content_fingerprint: str
+    source_locator: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
