@@ -234,3 +234,8 @@ G32 is a bounded symbolic capability over supplied typed facts—not natural-lan
 The architecture-wide inventory of what must be in place before broad training is now documented in [PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md). It covers the compute substrate, experience/data ingestion, intent and task interpretation, shared representations, memory, cognitive control, learning objectives, evaluation, safety, and runtime/deployment. It explicitly separates implemented mechanisms from design-only or missing subsystems.
 
 G32 branching relational learning is verified in run 52319394591. G27 cumulative step/candidate/record/wall-time budgets are now persisted across session resumes. The latest full workflow run 52320679865 completed successfully: 174 tests passed, G19–G23 benchmarks passed, and the bounded G27 session experiment passed. This remains a narrow symbolic training prototype; the new foundations document records the blockers to broader training and interactive autonomy.
+
+
+## G33 — Bounded curriculum stream intake
+
+G33 extends G25's metadata-only gate with a bounded JSONL stream adapter. It verifies the approved raw-stream SHA-256, enforces line/total-byte limits, requires per-record safety review and personal-data clearance, validates a strict record schema, quarantines malformed records, rejects duplicate IDs/content, and preserves source locators. Accepted records still require deterministic group-disjoint splitting and a domain-specific learner; ingestion alone is not learning. See [G33 stream intake](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md) for the broader data-pipeline contract. CI verification is pending.
