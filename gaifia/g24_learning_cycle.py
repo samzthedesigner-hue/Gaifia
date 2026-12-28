@@ -70,25 +70,36 @@ def run_arithmetic_learning_cycle(
         max_steps=1_000_000, max_candidates=10_000, max_records=10_000
     )
     experience_id = f"experience:{procedure_id}"
-    if store.get(experience_id) is not None:
-        raise GaifiaError(f"experience already exists: {experience_id}")
+    expected_payload = {
+        "schema": 1,
+        "domain": "arithmetic",
+        "training": [{"x": e.x, "y": e.y, "output": e.output}
+                     for e in training],
+        "validation": [{"x": e.x, "y": e.y, "output": e.output}
+                       for e in validation],
+        "split_policy": "disjoint_input_pairs",
+    }
+    existing_experience = store.get(experience_id)
+    if existing_experience is not None:
+        # A process may stop after durable acquisition but before promotion.
+        # Resume only when the persisted source experience is byte-for-byte
+        # equivalent in meaning and provenance; never overwrite changed input.
+        if (existing_experience.kind != "learning_experience"
+                or existing_experience.payload != expected_payload
+                or existing_experience.provenance != provenance):
+            raise GaifiaError(
+                f"existing experience does not match resume input: {experience_id}"
+            )
+    else:
+        budget.consume_record()
+        store.add(CognitiveRecord(
+            record_id=experience_id,
+            kind="learning_experience",
+            payload=expected_payload,
+            provenance=provenance,
+        ))
 
     stages = ["experience_acquired"]
-    budget.consume_record()
-    store.add(CognitiveRecord(
-        record_id=experience_id,
-        kind="learning_experience",
-        payload={
-            "schema": 1,
-            "domain": "arithmetic",
-            "training": [{"x": e.x, "y": e.y, "output": e.output}
-                         for e in training],
-            "validation": [{"x": e.x, "y": e.y, "output": e.output}
-                           for e in validation],
-            "split_policy": "disjoint_input_pairs",
-        },
-        provenance=provenance,
-    ))
 
     stages.append("candidate_induction")
     induced = induce_arithmetic_procedures(
