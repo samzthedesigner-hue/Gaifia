@@ -17,7 +17,7 @@ class G28NaryInductionTests(unittest.TestCase):
 
     def test_minimum_and_maximum_are_learned_as_compositions(self):
         cases = [
-            ([(8,3,11),(4,9,2),(17,6,12),(0,-3,7),(21,19,24)], min),
+            ([(8,3,11),(2,9,4),(17,6,12),(0,7,-3),(21,19,24)], min),
             ([(8,3,11),(4,9,2),(17,6,12),(0,-3,7),(21,19,24)], max),
         ]
         for values, fn in cases:
