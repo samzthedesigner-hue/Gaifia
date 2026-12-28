@@ -15,4 +15,4 @@ G33 closes one concrete pre-training gap between G25 metadata assessment and the
 This is an ingestion adapter, not a dataset discovery/download service, privacy detector, semantic parser, or learner. The safety flags are review attestations, not automatic PII detection. The stream hash proves byte identity, not legality, quality, truth or usefulness. Imported text is not learned competence.
 
 ## Verification
-The G0-G33 CI run is pending.
+GitHub Actions run 52321057991 completed successfully: 181 tests passed, 0 failed; G19–G23 benchmark steps and the bounded G27 session experiment also passed.
