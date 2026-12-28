@@ -71,6 +71,27 @@ def render_nary(expr: NExpr) -> str:
 def _count(expr):
     return 0 if expr.op in {"var", "const"} else 1 + _count(expr.left) + _count(expr.right)
 
+def _canonical_key(expr):
+    if expr.op in {"var", "const"}:
+        return (expr.op, expr.value)
+    left, right = _canonical_key(expr.left), _canonical_key(expr.right)
+    if expr.op in {"+", "*", "min", "max"}:
+        parts = []
+        for child in (expr.left, expr.right):
+            if child.op == expr.op:
+                # Flatten associative/commutative operations so alternate
+                # parenthesizations do not create false ambiguity.
+                parts.extend(_flatten_keys(child, expr.op))
+            else:
+                parts.append(_canonical_key(child))
+        return (expr.op, tuple(sorted(parts, key=repr)))
+    return (expr.op, left, right)
+
+def _flatten_keys(expr, operator):
+    if expr.op == operator:
+        return _flatten_keys(expr.left, operator) + _flatten_keys(expr.right, operator)
+    return [_canonical_key(expr)]
+
 def evaluate_nary(expr: NExpr, inputs: Sequence[int], *,
                   max_abs_value: int = 1_000_000,
                   budget: ResourceBudget | None = None, depth: int = 0) -> int:
@@ -97,15 +118,23 @@ def _build(arity: int, max_operators: int, constants: tuple[int, ...]):
     terminals.update(NExpr("const", c) for c in constants)
     by_count = {0: terminals}
     for count in range(1, max_operators+1):
-        current = set()
+        current = {}
         for lc in range(count):
             rc = count-1-lc
             for left, right, op in product(by_count[lc], by_count[rc], BINARY):
                 if op in {"+", "*", "min", "max"} and render_nary(left) > render_nary(right):
                     continue
-                current.add(NExpr(op, left=left, right=right))
-        by_count[count] = current
-    return tuple(sorted((e for group in by_count.values() for e in group),
+                candidate = NExpr(op, left=left, right=right)
+                key = _canonical_key(candidate)
+                previous = current.get(key)
+                if previous is None or render_nary(candidate) < render_nary(previous):
+                    current[key] = candidate
+        by_count[count] = set(current.values())
+    unique = {}
+    for group in by_count.values():
+        for expr in group:
+            unique.setdefault(_canonical_key(expr), expr)
+    return tuple(sorted(unique.values(),
                         key=lambda e: (_count(e), render_nary(e))))
 
 def induce_nary_procedure(examples: Iterable[NaryExample], *,
