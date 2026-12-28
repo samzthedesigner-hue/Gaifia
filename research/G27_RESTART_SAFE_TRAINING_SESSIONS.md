@@ -32,6 +32,6 @@ Run: https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52314851824
 
 ## Boundaries and remaining work
 
-G27 is a restart-safe session orchestrator over the existing fixed arithmetic grammar. It is not a new learning algorithm, neural-weight trainer, broad-domain curriculum engine, language learner, or general intelligence. It does not yet persist cumulative resource-budget usage, automatically discover/download datasets, schedule unattended indefinite runs, or measure CPU/RAM on low-end phones. The session manifest must be supplied again unchanged on resume.
+G27/G30 is a restart-safe session orchestrator over the two-input arithmetic and n-ary integer-expression adapters. It is not a new learning algorithm, neural-weight trainer, broad-domain curriculum engine, language learner, or general intelligence. It does not yet persist cumulative resource-budget usage, automatically discover/download datasets, schedule unattended indefinite runs, or measure CPU/RAM on low-end phones. The session manifest must be supplied again unchanged on resume.
 
-The next critical work is expanding the experience representation and learning mechanism beyond predeclared arithmetic expressions, then evaluating genuinely new domains with held-out transfer and adverse evidence. A green CI run verifies the bounded implementation only.
+The next critical work is adding genuinely distinct representation families (starting with relational learning) to the same session protocol, then evaluating transfer between them. A green CI run verifies the bounded implementation only.
