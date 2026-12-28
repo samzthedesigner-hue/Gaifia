@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G29); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G30); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-28  
 **Initial interface target:** Text  
@@ -44,6 +44,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G27 restart-safe bounded training sessions](research/G27_RESTART_SAFE_TRAINING_SESSIONS.md)
 - [G28 n-ary compositional induction](research/G28_NARY_COMPOSITIONAL_INDUCTION.md)
 - [G29 n-ary learning lifecycle](research/G29_NARY_LEARNING_LIFECYCLE.md)
+- [G30 multi-domain resumable training](research/G30_MULTI_DOMAIN_RESUMABLE_TRAINING.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
 - [Research summary](research/RESEARCH_SUMMARY.md)
@@ -113,7 +114,8 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G25 | Metadata-first curriculum intake, conservative provenance/licence gates, duplicate corpus rejection and deterministic group-disjoint experience split | 11 G25 tests included in passing 144-test G0–G25 regression |
 | G26 | Multi-episode cohort runner: three separate arithmetic tasks, disjoint held-out transfer, shared persistent store, restart recovery and failure isolation | 4 G26 tests included in passing 148-test G0–G26 regression (run 125) |
 | G27 | Restart-safe bounded session runner with manifest integrity, atomic cursor journal, pause/resume, crash recovery after acquisition, and idempotent completion | 6 G27 tests included in passing 154-test G0–G27 regression (run 131); bounded two-episode CI session passed |
-| G29 | G28 n-ary expressions connected to shared procedure lifecycle: experience acquisition, disjoint held-out validation, durable promotion and post-restart replay | Implemented; CI verification pending |
+| G29 | G28 n-ary expressions connected to shared procedure lifecycle: experience acquisition, disjoint held-out validation, durable promotion and post-restart replay | 5 G29 tests included in passing 164-test G0–G29 regression (run 145) |
+| G30 | One G27 session schedules two-input arithmetic and n-ary expression learners with shared pause/resume journal and domain-bound manifest | Implemented; CI verification pending |
 | G28 | N-ary compositional integer-function induction over indexed variables, with arithmetic and min/max primitives, canonicalization, held-out transfer tests and bounded search | 5 G28 tests included in passing 159-test G0–G28 regression (run 140) |
 
 **Latest verified full regression:** GitHub Actions run [52314851824](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52314851824) passed **154 tests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 continuous-session smoke experiment.
