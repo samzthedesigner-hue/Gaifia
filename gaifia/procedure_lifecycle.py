@@ -92,6 +92,71 @@ class ArithmeticExpressionAdapter:
                         max_abs_value=maximum)
 
 
+class NaryExpressionAdapter:
+    """G28 indexed-variable expression grammar adapter."""
+    domain = "nary_integer_expression"
+    grammar_version = 1
+
+    @staticmethod
+    def encode(expression) -> dict:
+        if expression.op in {"var", "const"}:
+            return {"op": expression.op, "value": expression.value}
+        return {"op": expression.op,
+                "left": NaryExpressionAdapter.encode(expression.left),
+                "right": NaryExpressionAdapter.encode(expression.right)}
+
+    @staticmethod
+    def decode(payload: object):
+        from .g28_nary_induction import NExpr
+        if not isinstance(payload, dict) or not isinstance(payload.get("op"), str):
+            raise GaifiaError("malformed n-ary expression payload")
+        op = payload["op"]
+        if op in {"var", "const"}:
+            if set(payload) != {"op", "value"}:
+                raise GaifiaError("malformed n-ary terminal payload")
+            return NExpr(op, payload["value"])
+        if set(payload) != {"op", "left", "right"}:
+            raise GaifiaError("malformed n-ary operation payload")
+        return NExpr(op, left=NaryExpressionAdapter.decode(payload["left"]),
+                     right=NaryExpressionAdapter.decode(payload["right"]))
+
+    def validate(self, payload: object, evidence: dict[str, Any],
+                 budget: ResourceBudget) -> Validation:
+        from .g28_nary_induction import evaluate_nary
+        expression = self.decode(payload)
+        examples = evidence.get("validation_examples")
+        maximum = evidence.get("max_abs_value", 1_000_000)
+        if not isinstance(examples, list) or not examples:
+            raise GaifiaError("n-ary held-out validation examples are required")
+        if not isinstance(maximum, int) or isinstance(maximum, bool) or maximum < 0:
+            raise GaifiaError("invalid n-ary evaluator limit")
+        checked = 0
+        for item in examples:
+            if not isinstance(item, dict) or set(item) != {"inputs", "output"}:
+                raise GaifiaError("malformed n-ary validation example")
+            if not isinstance(item["inputs"], list):
+                raise GaifiaError("n-ary validation inputs must be a list")
+            budget.consume_steps()
+            predicted = evaluate_nary(expression, tuple(item["inputs"]),
+                                       max_abs_value=maximum, budget=budget)
+            checked += 1
+            if predicted != item["output"]:
+                return Validation(False, {"checked": checked},
+                                  "held-out n-ary validation failed")
+        return Validation(True, {"checked": checked},
+                          "held-out n-ary validation passed")
+
+    def execute(self, payload: object, inputs: dict[str, Any],
+                budget: ResourceBudget) -> int:
+        from .g28_nary_induction import evaluate_nary
+        if not isinstance(inputs, dict) or not isinstance(inputs.get("inputs"), list):
+            raise GaifiaError("n-ary execution requires an inputs list")
+        maximum = inputs.get("max_abs_value", 1_000_000)
+        budget.consume_steps()
+        return evaluate_nary(self.decode(payload), tuple(inputs["inputs"]),
+                             max_abs_value=maximum, budget=budget)
+
+
 class RelationalRuleAdapter:
     domain = "relational_horn"
     grammar_version = 1
@@ -231,6 +296,6 @@ def execute_procedure(store: PersistentCognitiveStore, record_id: str,
 
 
 __all__ = [
-    "ArithmeticExpressionAdapter", "ProcedureRegistry", "RelationalRuleAdapter", "Validation",
+    "ArithmeticExpressionAdapter", "NaryExpressionAdapter", "ProcedureRegistry", "RelationalRuleAdapter", "Validation",
     "execute_procedure", "promote_procedure",
 ]
