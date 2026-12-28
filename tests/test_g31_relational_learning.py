@@ -3,6 +3,10 @@ import tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 from gaifia.core import Atom, Provenance, Term, TermKind
+from gaifia.arithmetic_induction import ArithmeticExample
+from gaifia.g26_learning_cohort import LearningEpisode
+from gaifia.g28_nary_induction import NaryExample
+from gaifia.g29_nary_learning_cycle import NaryLearningEpisode
 from gaifia.g31_relational_learning_cycle import RelationalLearningEpisode, run_relational_learning_cycle
 from gaifia.g27_training_session import run_training_session
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -40,10 +44,17 @@ class G31RelationalLearningTests(unittest.TestCase):
             self.assertIsNotNone(reopened.get("experience:g31:grandparent"))
 
     def test_one_session_runs_all_three_representation_adapters(self):
-        from tests.test_g30_multi_domain_session import arithmetic_episode, nary_episode
+        arithmetic = LearningEpisode("two-input-add","g31:two-add",
+            tuple(ArithmeticExample(*x) for x in [(2,5,7),(4,9,13),(7,3,10),(8,11,19)]),
+            tuple(ArithmeticExample(*x) for x in [(13,17,30),(21,34,55)]),
+            Provenance("g31-fixture","synthetic",revision="1"),max_operators=1)
+        nary = NaryLearningEpisode("three-input-add","g31:three-add",
+            tuple(NaryExample(x,sum(x)) for x in [(1,2,4),(3,5,8),(7,11,13),(2,17,19),(23,29,31)]),
+            tuple(NaryExample(x,sum(x)) for x in [(101,203,307),(-5,12,44),(0,0,0)]),
+            Provenance("g31-fixture","synthetic",revision="1"))
         with tempfile.TemporaryDirectory() as folder:
             sp,jp=Path(folder)/"memory.json",Path(folder)/"session.json"
-            episodes=(arithmetic_episode(),nary_episode(),relational_episode())
+            episodes=(arithmetic,nary,relational_episode())
             first=run_training_session(PersistentCognitiveStore(sp),jp,
                 "three-adapter",episodes,max_episodes=2)
             self.assertTrue(first.paused)
