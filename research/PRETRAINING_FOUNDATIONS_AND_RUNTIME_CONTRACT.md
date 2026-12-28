@@ -228,8 +228,8 @@ It may train the current bounded symbolic learners and test the shared lifecycle
 | Subsystem | Current status | Before broad training? |
 |---|---|---|
 | Typed compute/inference primitives | Implemented in narrow symbolic forms; no unified operation graph/interpreter | Yes: unify contracts and measure |
-| Resource budgets | Per-operation and G27 cumulative restart-persistent accounting now implemented; RAM/I/O limits and hardware profiling remain | Yes: add measured memory guard and session tests |
-| Input/data ingestion | G25 metadata gate and deterministic group split; no real catalogue discovery, streaming decoder, format adapters or corpus pipeline | Yes |
+| Resource budgets | Per-operation and G27 cumulative restart-persistent step/candidate/record/wall-time accounting implemented; RAM/I/O limits and hardware profiling remain | Yes: add measured memory guard and session tests |
+| Input/data ingestion | G25 metadata gate/group split plus G33 bounded hash-verified JSONL stream adapter; no catalogue discovery, general format decoders, semantic segmentation or full corpus pipeline | Yes |
 | Task/intent understanding | Architecture specified; no implemented natural-language task parser or multi-turn goal frame | Yes for any natural-language interface; not for a structured training-only run |
 | Language/meaning | No broad parser or semantic grounding | Yes before language training; not a prerequisite for symbolic curriculum |
 | Representation management | Multiple bounded relational/arithmetic representations; no general cross-view mapping/selection service | Yes before claiming cross-domain transfer |
@@ -268,3 +268,8 @@ Workstreams can proceed in parallel, but integration and verification follow dep
 - What mechanisms prevent self-modification from weakening validators or safety boundaries?
 
 These are active research questions, not solved design details. The system must test competing mechanisms rather than declare a preferred theory correct in advance.
+
+
+## 8. Current implementation evidence
+
+As of 2026-12-28, G32 branching relational learning and G27 cumulative restart-persistent budgets are implemented. G33 adds bounded, hash-verified JSONL experience intake. GitHub Actions run 52321057991 passed 181 tests with zero failures; G19–G23 benchmark steps and the bounded G27 session experiment also passed. These results validate the current narrow mechanisms and ingestion contract only. They do not validate a natural-language intention parser, general curriculum discovery, broad semantic parsing, a unified cognitive controller, or general intelligence.
