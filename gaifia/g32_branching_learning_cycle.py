@@ -86,10 +86,28 @@ def run_branching_relational_learning_cycle(store: PersistentCognitiveStore,
     # Prefer the smallest body; reject ties rather than choosing by incidental enumeration order.
     shortest=min(len(x.rule.body) for x in accepted)
     simplest=[x for x in accepted if len(x.rule.body)==shortest]
-    if len(simplest)!=1:
+    # Collapse alpha-equivalent rules (different variable names/body enumeration)
+    # before applying the ambiguity policy. Head argument order anchors X0/X1;
+    # remaining variables are assigned by a deterministic body traversal.
+    def signature(candidate):
+        rule=candidate.rule
+        names={rule.head.arguments[0].name:0,rule.head.arguments[1].name:1}
+        body=[]
+        for atom in sorted(rule.body,key=lambda a:(a.predicate,
+                tuple((names.get(t.name,99),t.type_name) for t in a.arguments))):
+            args=[]
+            for term in atom.arguments:
+                if term.name not in names: names[term.name]=len(names)
+                args.append((names[term.name],term.type_name))
+            body.append((atom.predicate,tuple(args)))
+        return (rule.head.predicate,tuple(body))
+    unique={}
+    for candidate in simplest:
+        unique.setdefault(signature(candidate),candidate)
+    if len(unique)!=1:
         return BranchingRelationalLearningResult(experience_id,None,"not_learned",
           tuple(stages+["candidate_rejected"]),len(induced.candidates),"ambiguous minimum-size branching rules")
-    rule=simplest[0].rule
+    rule=next(iter(unique.values())).rule
     evidence={"validation_facts":[adapter._atom(a) for a in episode.validation_facts],
       "positive_examples":[adapter._atom(a) for a in episode.validation_positive],
       "negative_examples":[adapter._atom(a) for a in episode.validation_negative]}
