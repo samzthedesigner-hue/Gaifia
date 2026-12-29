@@ -15,7 +15,7 @@ from typing import Iterable
 from .concept_discovery import ConceptObservation
 from .core import BudgetExceeded, GaifiaError, ResourceBudget, stable_digest
 from .experience_representation import ExperienceEpisode
-from .nonlocal_event_dependencies import EventDependency, _has_dependency if False else EventDependency
+from .nonlocal_event_dependencies import EventDependency
 from .nonlocal_event_dependencies import _mine
 from .representation_evaluation import (
     SealedRepresentationEvaluation, evaluate_representation_with_sealed_test,
