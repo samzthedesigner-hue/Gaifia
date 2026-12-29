@@ -299,3 +299,8 @@ the bounded, restartable G27 session experiment also successful. The run is
 ## G43 — Evidence-tested analogical relational transfer
 
 G43 takes a structural concept proposal from G42 and tests whether a source-domain rule can be projected into a distinct target domain. It maps source predicates and concrete variable types through G42's abstract role mapping, then evaluates the projected rule independently against caller-designated target cases using the bounded G1 inference engine. Positive and negative cases are both required; false positives, false negatives, and budget-incomplete runs are reported explicitly. Target labels cannot be supplied as inference facts. The result validates only the supplied cases: their independence, provenance, representativeness and label quality remain the caller's responsibility. G43 does not automatically promote or rewrite persistent knowledge. See [G43 report](research/G43_EVIDENCE_TESTED_ANALOGICAL_TRANSFER.md). Eight tests cover projection, transfer outcomes, label leakage, source alignment, context isolation and budget exhaustion.
+
+
+## Latest G0–G43 verification — 2026-12-29
+
+The complete G0–G43 regression passed on code commit `4beb4526e83ee9773edff78974d39c2fd0efc4fc`: **280 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 benchmarks and bounded G27 restartable-session experiment also passed. [GitHub Actions run 52494367144](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52494367144).
