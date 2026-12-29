@@ -1,6 +1,6 @@
 "G42 cross-domain relational concept alignment tests."
 import unittest
-from gaifia.core import Atom, ResourceBudget, Term
+from gaifia.core import Atom, ResourceBudget, Term, TermKind
 from gaifia.reasoning import Rule
 from gaifia.concept_alignment import discover_shared_relational_concept
 
@@ -61,9 +61,9 @@ class G42ConceptAlignmentTests(unittest.TestCase):
         self.assertFalse(result.discovered)
 
     def test_constants_rejected(self):
-        x,y,z = (Term("X",kind="variable",type_name="a"),
-                 Term("Y",kind="variable",type_name="b"),
-                 Term("Z",kind="variable",type_name="c"))
+        x,y,z = (Term("X",kind=TermKind.VARIABLE,type_name="a"),
+                 Term("Y",kind=TermKind.VARIABLE,type_name="b"),
+                 Term("Z",kind=TermKind.VARIABLE,type_name="c"))
         bad = Rule("bad",Atom("target",(x,z),"a"),
                    (Atom("left",(x,y),"a"),Atom("right",(y,Term("fixed",type_name="c")),"a")))
         good = Rule("good",Atom("target2",(x,z),"b"),
