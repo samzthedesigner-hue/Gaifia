@@ -13,7 +13,7 @@ def episode(task, *, status="executed", output_kind="integer"):
             "left": {"kind": "integer", "data_digest": "private-a"},
             "right": {"kind": "integer", "data_digest": "private-b"}}}
     ]}
-    execution = {"trace": [{"status": "complete", "node_id": f"node-{task}", "operation_id": "math.add"}],
+    execution = {"trace": [{"status": "complete", "node_id": f"node-{task}", "operation_id": "math.add", "operation_version": "1"}],
                  "outputs": {f"node-{task}": {"kind": output_kind, "data_digest": task}}}
     return CognitiveRecord(
         record_id=f"episode:{task}", kind="cognitive_episode",
@@ -120,7 +120,7 @@ def test_trace_must_match_actual_graph_nodes(tmp_path):
     payload["execution"] = dict(payload["execution"])
     payload["execution"]["trace"] = [{
         "status": "complete", "node_id": "some-other-node",
-        "operation_id": "math.add",
+        "operation_id": "math.add", "operation_version": "1",
     }]
     store.add(CognitiveRecord(
         record_id="episode:malformed", kind="cognitive_episode",
@@ -134,6 +134,23 @@ def test_task_families_are_not_mixed(tmp_path):
         row = episode(task)
         payload = dict(row.payload)
         payload["task_family"] = "arithmetic" if task != "c" else "logic"
+        store.add(CognitiveRecord(
+            record_id=row.record_id, kind=row.kind, payload=payload,
+            provenance=row.provenance))
+    results = MemoryConsolidator(store).consolidate()
+    assert len(results) == 2
+    assert all(x.status is ConsolidationStatus.INSUFFICIENT_EVIDENCE for x in results)
+
+
+
+def test_operation_versions_are_not_collapsed_into_one_pattern(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "memory.json")
+    for task in ("a", "b", "c"):
+        row = episode(task)
+        payload = dict(row.payload)
+        payload["execution"] = dict(payload["execution"])
+        payload["execution"]["trace"] = [dict(payload["execution"]["trace"][0])]
+        payload["execution"]["trace"][0]["operation_version"] = "2" if task == "c" else "1"
         store.add(CognitiveRecord(
             record_id=row.record_id, kind=row.kind, payload=payload,
             provenance=row.provenance))
