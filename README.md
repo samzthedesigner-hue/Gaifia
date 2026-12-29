@@ -387,9 +387,9 @@ The full deterministic regression workflow passed on commit `2af3271febf63711a17
 G51 discovers bounded relationships between ordered, non-adjacent event endpoints. Candidate patterns preserve actor-identity repetition, action-identity repetition and exact intervening-event distance while abstracting literal symbols. The vocabulary is mined from training episodes only, frozen for all partitions, and evaluated through G46's validation-selected, sealed-final-test protocol. Multiple structural explanations compete; insufficient support and resource exhaustion cause abstention. These are temporal correlations, not causal claims. See [G51 report](research/G51_NONLOCAL_EVENT_DEPENDENCY_DISCOVERY.md).
 
 
-## Latest G0–G52 verification — 2026-12-29
+## Latest G0–G53 verification — 2026-12-29
 
-The complete deterministic G0–G52 regression passed on commit `2ab6da579be50212a18085a8a8caa47bc1ebc8e8`: **334 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52510839886](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52510839886). This verifies the implemented tests and bounded experiments, not general intelligence.
+The complete deterministic G0–G53 regression passed on commit `2ab6da579be50212a18085a8a8caa47bc1ebc8e8`: **334 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52510839886](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52510839886). This verifies the implemented tests and bounded experiments, not general intelligence.
 
 
 ## G52 — Competing explanations and evidence-based rejection
@@ -397,6 +397,11 @@ The complete deterministic G0–G52 regression passed on commit `2ab6da579be5021
 G52 creates explicit competing presence/absence explanations from G51's training-only non-local event relations. It records true/false positive and negative episode IDs, rejects candidates that exceed a configurable training-contradiction threshold, compares survivors on validation, and evaluates one frozen selection on G46's sealed final test. Rejected alternatives and their counterevidence remain inspectable. This is supervised structural hypothesis comparison, not causal discovery or semantic understanding. See [G52 report](research/G52_COMPETING_EXPLANATIONS_AND_REJECTION.md).
 
 
-## Latest G0–G52 verification — 2026-12-29
+## Latest G0–G53 verification — 2026-12-29
 
-The complete deterministic G0–G52 regression passed on commit `adfffa19a81e2d145606699aad7aba7383addd9c`: **341 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52512160719](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52512160719). This verifies the implemented tests and bounded experiments, not general intelligence.
+The complete deterministic G0–G53 regression passed on commit `adfffa19a81e2d145606699aad7aba7383addd9c`: **341 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52512160719](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52512160719). This verifies the implemented tests and bounded experiments, not general intelligence.
+
+
+## G53 — Intervention-paired counterfactual sensitivity
+
+G53 evaluates explicitly randomized matched control/treatment event pairs. It mines non-local structural relations from training arms only, tests whether frozen relations change between intervention arms, and checks whether those changes predict observed outcome changes. Training/validation selection and sealed final-test evaluation use G46. It records pair-level counterevidence and abstains when coverage or budgets are insufficient. Randomization is caller-attested; the result is intervention sensitivity, not proof of causal mediation or a causal mechanism. See [G53 report](research/G53_INTERVENTION_PAIRED_COUNTERFACTUAL_SENSITIVITY.md).
