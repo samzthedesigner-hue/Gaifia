@@ -21,7 +21,7 @@ jobs:
   g0-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Full deterministic regression suite covers implemented tests through G40, followed by paired evidence benchmarks.
+    # Full deterministic regression suite covers implemented tests through G41, followed by paired evidence benchmarks.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
