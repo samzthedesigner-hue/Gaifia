@@ -26,9 +26,14 @@ provenance, or establish that the selected representation is meaningful
 outside the supplied task. Held-out identity disjointness is enforced, but
 independence and representativeness remain caller responsibilities.
 
-G45 does not modify persistent semantic memory or automatically promote a
-representation. It returns a reviewable proposal and evidence record in the
-result object only. It is not yet an integrated autonomous concept learner.
+G45 can persist a completed candidate as a `representation_candidate` record
+through `persist_representation_proposal`. The record retains the derived
+feature definitions, hypothesis conditions, entity IDs, train/held-out
+digests, task family and source provenance. Repeated identical proposals are
+idempotent. The record explicitly sets promotion and execution to
+`not_authorized`; persistence is not semantic-memory promotion and does not
+make the representation executable. It is not yet an integrated autonomous
+concept learner.
 
 ## Next research gate
 Expand representation families beyond pairwise relations, then test
