@@ -86,7 +86,10 @@ def discover_shared_relational_concept(
         PredicateRole(i + 1, len(atom.arguments), False)
         for i, atom in enumerate(first.body)
     )
-    variable_count = len({item[1] for item in signatures[0][1]})
+    variable_ids = {item[1] for item in signatures[0][1]}
+    for _, terms in signatures[0][2]:
+        variable_ids.update(item[1] for item in terms)
+    variable_count = len(variable_ids)
     alignments = tuple(DomainAlignment(
         domain, rule.rule_id, rule.head.predicate,
         tuple(atom.predicate for atom in rule.body), types
