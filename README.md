@@ -137,7 +137,7 @@ This remains a research hypothesis. The current prototypes establish narrow stru
 | G36 | G1 forward chaining and G2 semi-naive inference registered as operations; paired closure parity and shared-budget tests | Included in passing 216-test regression |
 | G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling, idempotent replay, actual logical resource accounting and partial-result deferral | Included in passing 265-test G0–G41 regression |
 | G38 | Append-only persistent working-memory workspace with goals, dependencies, assumptions, intermediate results, open questions, revision checks and closure validation | Included in passing 265-test G0–G41 regression |
-| G39 | Evidence-gated procedure-pattern proposals from repeated successful episodes; canonicalizes graph order and node IDs, validates trace/graph consistency, separates task families and operation versions, and compares output types for conflicts | 14 G39 tests including real G37 controller-episode integration; included in passing 265-test regression |
+| G39 | Evidence-gated procedure-pattern proposals from repeated successful episodes; canonicalizes graph order and node IDs, validates trace/graph consistency, separates task families and operation versions, and compares output types for conflicts | 13 G39 tests including real G37 controller-episode integration; included in passing 265-test regression |
 | G40 | Bounded deterministic selection and failure-triggered revision among caller-supplied typed G35 plans; persistent strategy observations remain audit-only | 10 G40 tests; included in passing 265-test G0–G41 regression |
 | G41 | Discovers explicit categorical/boolean feature conditions and numeric thresholds from structured contrastive examples; requires disjoint held-out verification and exposes rejected hypotheses | 10 G41 tests; included in passing 265-test regression |
 
@@ -278,3 +278,12 @@ G36 registers the existing G1 forward-chaining and G2 semi-naive inference engin
 
 
 | G40 | Bounded deterministic selection and failure-triggered revision among caller-supplied typed G35 plans; persistent strategy observations remain audit-only | 10 G40 tests; full CI verification pending |
+
+
+## Latest regression verification — 2026-12-29
+
+The G0–G41 GitHub Actions workflow passed on commit
+[6fd688fc1ba65ef8f85fb4a35edb363ee1179bbc](https://github.com/samzthedesigner-hue/Gaifia/commit/6fd688fc1ba65ef8f85fb4a35edb363ee1179bbc):
+**265 tests passed, 3 subtests passed**, with the G19–G23 benchmark steps and
+the bounded, restartable G27 session experiment also successful. The run is
+[52481598977](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52481598977).
