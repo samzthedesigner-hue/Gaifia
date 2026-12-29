@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G40); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G41); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-28  
 **Initial interface target:** Text  
@@ -20,7 +20,7 @@ Capabilities may develop through the interaction of:
 - integrated memory consolidation, correction, and controlled forgetting;
 - construction and validation of new procedures.
 
-This remains a research hypothesis. The current prototypes establish only narrow structured reasoning and relational rule induction.
+This remains a research hypothesis. The current prototypes establish narrow structured reasoning, relational rule induction, typed operation control, and bounded structured feature discrimination; they do not establish general concept understanding or natural-language acquisition.
 
 ## Non-goals
 
@@ -55,6 +55,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 - [G38 persistent cognitive workspace](research/G38_PERSISTENT_COGNITIVE_WORKSPACE.md)
 - [G39 evidence-gated memory consolidation](research/G39_EVIDENCE_GATED_MEMORY_CONSOLIDATION.md)
 - [G40 deterministic adaptive planning](research/G40_ADAPTIVE_PLANNING.md)
+- [G41 contrastive concept-dimension discovery](research/G41_CONTRASTIVE_CONCEPT_DIMENSION_DISCOVERY.md)
 - [Pre-training foundations and runtime contract](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
@@ -138,6 +139,7 @@ This remains a research hypothesis. The current prototypes establish only narrow
 | G38 | Append-only persistent working-memory workspace with goals, dependencies, assumptions, intermediate results, open questions, revision checks and closure validation | Included in passing G0–G40 regression |
 | G39 | Evidence-gated procedure-pattern proposals from repeated successful episodes; v2 canonicalizes graph order, validates trace/graph consistency, normalizes node IDs, and separates task families | 12 G39 tests; included in passing 253-test pytest regression |
 | G40 | Bounded deterministic selection and failure-triggered revision among caller-supplied typed G35 plans; persistent strategy observations remain audit-only | 10 G40 tests; included in passing G0–G40 regression |
+| G41 | Discovers explicit categorical/boolean feature conditions and numeric thresholds from structured contrastive examples; requires disjoint held-out verification and exposes rejected hypotheses | 10 G41 tests; full regression pending |
 
 **Latest verified full regression:** GitHub Actions run [52332866383](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52332866383) passed **253 pytest tests plus 3 subtests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session experiment at code commit `3553d05d3178624fb5831076f64a08ed4ac6eb46`. Pytest discovery is now used so both pytest-style and unittest-style tests execute; this exposed and fixed a G39 output-type grouping defect that the previous unittest-only workflow had missed. G35 remains the canonical operation runtime; G37 connects it to intent gating and persistent episodic memory.
 
