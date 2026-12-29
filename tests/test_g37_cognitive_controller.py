@@ -13,6 +13,7 @@ from gaifia.g35_operation_runtime import (
 )
 from gaifia.operation_catalog import InferenceRequest, build_core_operation_registry
 from gaifia.cognitive_controller import CognitiveController, ControlStatus
+from gaifia.memory_consolidation import ConsolidationStatus, MemoryConsolidator
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.reasoning import Rule
 
@@ -145,6 +146,18 @@ class CognitiveControllerTests(unittest.TestCase):
         self.assertFalse(result.execution.outputs["infer"].data.complete)
         self.assertEqual(result.status, ControlStatus.DEFERRED)
         self.assertEqual(self.store.get("episode:partial").payload["status"], "deferred")
+
+    def test_g39_consolidates_actual_controller_episode_records(self):
+        for task_id in ("episode-a", "episode-b", "episode-c"):
+            result = self.controller.run(task_id, resolved(), inference_graph(),
+                                         budget=ResourceBudget(max_steps=1000))
+            self.assertEqual(result.status, ControlStatus.EXECUTED)
+        results = MemoryConsolidator(self.store).consolidate()
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].status, ConsolidationStatus.PROPOSED)
+        candidate = self.store.get(results[0].record_id)
+        self.assertEqual(len(candidate.dependencies), 3)
+        self.assertEqual(candidate.payload["promotion"], "not_authorized")
 
     def test_actual_budget_usage_is_saved_with_episode(self):
         result = self.controller.run("costed", resolved(), inference_graph(),
