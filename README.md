@@ -2,7 +2,7 @@
 
 **Status:** Early executable cognitive prototypes (G0–G41); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
-**Current build date:** 2026-12-28  
+**Current build date:** 2026-12-29  
 **Initial interface target:** Text  
 **Core constraints:** CPU-first; no pretrained model weights, Transformer/BERT/attention network, Mamba, neural MoE, or external LLM required for core cognition.
 
@@ -135,11 +135,11 @@ This remains a research hypothesis. The current prototypes establish narrow stru
 | G34 | Typed task-intent candidate frame with evidence spans, confidence basis, ambiguity handling, abstention and strict separation from execution permission | Included in the 216-test full regression; not a natural-language parser |
 | G35 | Typed deterministic operation runtime with lineage, explicit effects, pure-by-default execution, shared budgets and replay-stable traces | Included in passing 216-test regression |
 | G36 | G1 forward chaining and G2 semi-naive inference registered as operations; paired closure parity and shared-budget tests | Included in passing 216-test regression |
-| G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling, idempotent replay, actual logical resource accounting and partial-result deferral | Included in passing G0–G40 regression |
-| G38 | Append-only persistent working-memory workspace with goals, dependencies, assumptions, intermediate results, open questions, revision checks and closure validation | Included in passing G0–G40 regression |
-| G39 | Evidence-gated procedure-pattern proposals from repeated successful episodes; v2 canonicalizes graph order, validates trace/graph consistency, normalizes node IDs, and separates task families | 12 G39 tests; included in passing 253-test pytest regression |
-| G40 | Bounded deterministic selection and failure-triggered revision among caller-supplied typed G35 plans; persistent strategy observations remain audit-only | 10 G40 tests; included in passing G0–G40 regression |
-| G41 | Discovers explicit categorical/boolean feature conditions and numeric thresholds from structured contrastive examples; requires disjoint held-out verification and exposes rejected hypotheses | 10 G41 tests; full regression pending |
+| G37 | Deterministic intent-gated controller connects G34, G35/G36 and persistent episodic memory; safe abstention, action blocking, episode journaling, idempotent replay, actual logical resource accounting and partial-result deferral | Included in passing 265-test G0–G41 regression |
+| G38 | Append-only persistent working-memory workspace with goals, dependencies, assumptions, intermediate results, open questions, revision checks and closure validation | Included in passing 265-test G0–G41 regression |
+| G39 | Evidence-gated procedure-pattern proposals from repeated successful episodes; canonicalizes graph order and node IDs, validates trace/graph consistency, separates task families and operation versions, and compares output types for conflicts | 14 G39 tests including real G37 controller-episode integration; included in passing 265-test regression |
+| G40 | Bounded deterministic selection and failure-triggered revision among caller-supplied typed G35 plans; persistent strategy observations remain audit-only | 10 G40 tests; included in passing 265-test G0–G41 regression |
+| G41 | Discovers explicit categorical/boolean feature conditions and numeric thresholds from structured contrastive examples; requires disjoint held-out verification and exposes rejected hypotheses | 10 G41 tests; included in passing 265-test regression |
 
 **Latest verified full regression:** GitHub Actions run [52332866383](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52332866383) passed **253 pytest tests plus 3 subtests, 0 failures**, all G19–G23 benchmarks, and the bounded G27 resumable-session experiment at code commit `3553d05d3178624fb5831076f64a08ed4ac6eb46`. Pytest discovery is now used so both pytest-style and unittest-style tests execute; this exposed and fixed a G39 output-type grouping defect that the previous unittest-only workflow had missed. G35 remains the canonical operation runtime; G37 connects it to intent gating and persistent episodic memory.
 
