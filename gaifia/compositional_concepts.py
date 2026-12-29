@@ -84,7 +84,6 @@ def discover_compositional_concepts(
     train, test = tuple(training), tuple(heldout)
     _validate_partition(train, test)
     active_budget = budget or ResourceBudget()
-    atoms = tuple(sorted(_conditions(train, active_budget), key=_condition_key))
     accepted: list[CompositionalConceptHypothesis] = []
     rejected: list[CompositionalConceptHypothesis] = []
     accepted_keys: set[tuple] = set()
@@ -92,6 +91,7 @@ def discover_compositional_concepts(
     train_digest, test_digest = stable_digest(train), stable_digest(test)
 
     try:
+        atoms = tuple(sorted(_conditions(train, active_budget), key=_condition_key))
         for size in range(1, min(max_terms, len(atoms)) + 1):
             for chosen in combinations(atoms, size):
                 key = tuple(_condition_key(item) for item in chosen)
