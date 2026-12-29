@@ -198,10 +198,17 @@ def compare_competing_explanations(
         )
         selected = None
         if evaluation.complete and evaluation.condition is not None:
-            selected = next((item for item in survivors
-                             if item.feature_name == evaluation.condition.feature
-                             and evaluation.condition.operator == "eq"
-                             and evaluation.condition.value is True), None)
+            matched = next((item for item in survivors
+                            if item.feature_name == evaluation.condition.feature
+                            and evaluation.condition.operator == "eq"
+                            and type(evaluation.condition.value) is bool), None)
+            if matched is not None:
+                # G41 may express the same classifier as feature == False.
+                # Resolve that complement to the explicitly represented
+                # opposite-polarity explanation instead of silently abstaining.
+                selected = (matched if evaluation.condition.value
+                            else Explanation(matched.dependency,
+                                             not matched.expected_present))
 
         records = []
         for item, train_ev, score, rejected, reason in evidence_rows:
