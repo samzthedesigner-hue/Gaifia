@@ -74,8 +74,7 @@ class G49TemporalRolePatternTests(unittest.TestCase):
         self.assertIn("budget exhausted", result.stop_reason)
 
     def test_invalid_pattern_order_is_rejected(self):
-        with self.assertRaises(GaifiaError):
-            canonical_role_pattern(("a", "b"))  # valid
+        self.assertEqual(canonical_role_pattern(("a", "b")).roles, (0, 1))
         from gaifia.temporal_role_patterns import TemporalRolePattern
         with self.assertRaises(GaifiaError):
             TemporalRolePattern((0, 2, 1))
