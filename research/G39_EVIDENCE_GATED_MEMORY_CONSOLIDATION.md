@@ -59,3 +59,9 @@ knowledge.
 - Output-kind comparison is normalized by graph order after grouping, so mismatches become disputed evidence.
 - Existing single-success, independence threshold, conflict, failure/defer,
   duplicate-task, filtering, append-only review and limit tests remain.
+
+
+The G39 regression suite now also exercises consolidation on actual G37
+controller-generated episode records (not only hand-built fixture payloads)
+and verifies that different operation versions do not collapse into one
+procedure pattern.
