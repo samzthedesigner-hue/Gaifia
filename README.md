@@ -331,3 +331,8 @@ The full regression workflow passed on code commit `f4b4d6c580890239d6037cd56694
 ## Latest G0–G45 verification — 2026-12-29
 
 The complete regression workflow passed on code commit `03ae3e2057a300d916c20fb812ffdcc3862f2913`: **297 tests passed, 3 subtests passed, 0 failures**. The G19–G23 evidence benchmarks and bounded G27 restartable-session experiment also passed. [GitHub Actions run 52495668647](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52495668647). The current main branch includes subsequent documentation-only updates.
+
+
+## G46 — Sealed final evaluation for constructed representations
+
+G46 separates representation selection from final performance reporting. G45 receives only training and validation partitions: training supplies candidate construction and validation selects the representation and one deterministic hypothesis. A third, globally identity-disjoint final-test partition is then evaluated once against that frozen hypothesis. False positives, false negatives, accuracy and partition digests are reported; final-test failures never trigger reselection. This closes an evaluation-protocol weakness where repeatedly selecting on a "held-out" set can turn it into validation data. The caller remains responsible for genuine provenance, independence and representativeness; digests and ID checks cannot prove those properties. G46 still operates on supplied structured features and is not raw-language understanding or semantic memory promotion. See [G46 report](research/G46_SEALED_REPRESENTATION_EVALUATION.md).
