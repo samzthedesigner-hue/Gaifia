@@ -318,3 +318,11 @@ The full regression workflow passed on commit `861be991048089a2e6218e2c01dd07cc1
 ## G45 — Autonomous representation construction
 
 G45 constructs pairwise equality relations between same-typed features and ordering relations between numeric features, then compares the original and derived representation spaces using G41 on disjoint held-out entities. Only a completed representation with at least one held-out-exact hypothesis can be selected. A completed candidate can be persisted as a reviewable `representation_candidate` record with provenance and evidence digests; promotion and execution remain explicitly unauthorized. This is a bounded structured-feature experiment, not raw-language understanding or unrestricted operator invention. See [G45 report](research/G45_AUTONOMOUS_REPRESENTATION_CONSTRUCTION.md).
+
+## G45 — Bounded representation construction and evaluation
+
+G45 constructs explicit pairwise relational features (categorical equality and numeric order) from supplied structured observations, compares the original and derived views using G41, and selects only a completed representation whose candidate concept generalizes exactly to the supplied disjoint held-out entities. A selected result can be persisted as a reviewable `representation_candidate` with provenance and evidence digests; promotion and execution remain unauthorized. The mechanism uses a bounded, inspectable operator grammar rather than arbitrary code generation. It does not parse raw language, discover features from unstructured data, infer causality, or establish broad semantic understanding. See [G45 research report](research/G45_BOUNDED_REPRESENTATION_CONSTRUCTION.md).
+
+## Latest G0–G45 verification — 2026-12-29
+
+The full regression workflow passed on code commit `f4b4d6c580890239d6037cd566947f60b2fe4d89`: **295 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restartable-session experiment also passed. [GitHub Actions run 52495531785](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52495531785).
