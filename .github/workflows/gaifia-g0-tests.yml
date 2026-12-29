@@ -1,4 +1,4 @@
-name: Gaifia G0-G42 regression tests
+name: Gaifia G0-G43 regression tests
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
   g0-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Full deterministic regression suite covers implemented tests through G41, followed by paired evidence benchmarks.
+    # Full deterministic regression suite covers implemented tests through G43, followed by paired evidence benchmarks.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
       - name: Install test dependencies
         run: python -m pip install --disable-pip-version-check pytest
-      - name: Run deterministic G0-G42 tests
+      - name: Run deterministic G0-G43 tests
         run: python -m pytest -q
       - name: Run paired G19 benchmark
         run: |
