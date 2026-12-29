@@ -304,3 +304,11 @@ G43 takes a structural concept proposal from G42 and tests whether a source-doma
 ## Latest G0–G43 verification — 2026-12-29
 
 The complete G0–G43 regression passed on code commit `4beb4526e83ee9773edff78974d39c2fd0efc4fc`: **280 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 benchmarks and bounded G27 restartable-session experiment also passed. [GitHub Actions run 52494367144](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52494367144).
+
+## G44 — Compositional concept construction
+
+G44 extends G41's single-feature concept discovery by composing multiple typed feature conditions into bounded conjunctions. It enumerates candidate conjunctions deterministically, checks exact separation on training entities, then tests each surviving candidate against a disjoint held-out entity set. False positives and false negatives are retained for rejected hypotheses; search-budget and output-limit exhaustion are reported as incomplete. Redundant supersets of already accepted simpler conjunctions are skipped. Results are proposals only: G44 does not extract features from raw language, establish feature semantics or causality, validate the caller's labels/provenance, or promote concepts into active memory. See [G44 report](research/G44_COMPOSITIONAL_CONCEPT_CONSTRUCTION.md).
+
+## Latest G0–G44 verification — 2026-12-29
+
+The full regression workflow passed on commit `861be991048089a2e6218e2c01dd07cc14dcddb5`: **288 tests passed, 3 subtests passed, 0 failures**. The G19–G23 evidence benchmarks and bounded G27 restartable-session experiment also passed. [GitHub Actions run 52494935813](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52494935813).
