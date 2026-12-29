@@ -30,14 +30,14 @@ class G45RepresentationConstructionTests(unittest.TestCase):
 
     def test_numeric_order_relation_is_constructed(self):
         train = (
-            ConceptObservation("t1", True, {"a": 1, "b": 4}),
-            ConceptObservation("t2", True, {"a": 2, "b": 8}),
-            ConceptObservation("t3", False, {"a": 5, "b": 2}),
-            ConceptObservation("t4", False, {"a": 9, "b": 1}),
+            ConceptObservation("t1", True, {"a": 1, "b": 5}),
+            ConceptObservation("t2", True, {"a": 6, "b": 10}),
+            ConceptObservation("t3", False, {"a": 4, "b": 2}),
+            ConceptObservation("t4", False, {"a": 9, "b": 7}),
         )
         heldout = (
-            ConceptObservation("h1", True, {"a": 3, "b": 7}),
-            ConceptObservation("h2", False, {"a": 8, "b": 2}),
+            ConceptObservation("h1", True, {"a": 3, "b": 6}),
+            ConceptObservation("h2", False, {"a": 8, "b": 5}),
         )
         result = construct_and_evaluate_representations(train, heldout)
         self.assertTrue(result.complete, result.stop_reason)
