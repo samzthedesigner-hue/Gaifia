@@ -387,6 +387,11 @@ The full deterministic regression workflow passed on commit `2af3271febf63711a17
 G51 discovers bounded relationships between ordered, non-adjacent event endpoints. Candidate patterns preserve actor-identity repetition, action-identity repetition and exact intervening-event distance while abstracting literal symbols. The vocabulary is mined from training episodes only, frozen for all partitions, and evaluated through G46's validation-selected, sealed-final-test protocol. Multiple structural explanations compete; insufficient support and resource exhaustion cause abstention. These are temporal correlations, not causal claims. See [G51 report](research/G51_NONLOCAL_EVENT_DEPENDENCY_DISCOVERY.md).
 
 
-## Latest G0–G51 verification — 2026-12-29
+## Latest G0–G52 verification — 2026-12-29
 
-The complete deterministic G0–G51 regression passed on commit `2ab6da579be50212a18085a8a8caa47bc1ebc8e8`: **334 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52510839886](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52510839886). This verifies the implemented tests and bounded experiments, not general intelligence.
+The complete deterministic G0–G52 regression passed on commit `2ab6da579be50212a18085a8a8caa47bc1ebc8e8`: **334 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52510839886](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52510839886). This verifies the implemented tests and bounded experiments, not general intelligence.
+
+
+## G52 — Competing explanations and evidence-based rejection
+
+G52 creates explicit competing presence/absence explanations from G51's training-only non-local event relations. It records true/false positive and negative episode IDs, rejects candidates that exceed a configurable training-contradiction threshold, compares survivors on validation, and evaluates one frozen selection on G46's sealed final test. Rejected alternatives and their counterevidence remain inspectable. This is supervised structural hypothesis comparison, not causal discovery or semantic understanding. See [G52 report](research/G52_COMPETING_EXPLANATIONS_AND_REJECTION.md).
