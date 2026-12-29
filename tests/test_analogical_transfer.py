@@ -51,11 +51,11 @@ class G43AnalogicalTransferTests(unittest.TestCase):
                 Atom("routes_to", (Term("r1", type_name="router"),
                                    Term("s1", type_name="service")), "network"),
             ), True),
-            TransferExample("positive-control", (
+            TransferExample("negative", (
                 fact("connected_to", "d2", "r2"),
-                Atom("routes_to", (Term("r2", type_name="router"),
+                Atom("routes_to", (Term("r3", type_name="router"),
                                    Term("s2", type_name="service")), "network"),
-            ), True),
+            ), False),
         )
         result = validate_analogical_transfer(
             alignment, source, source_domain_id="people",
@@ -73,11 +73,11 @@ class G43AnalogicalTransferTests(unittest.TestCase):
                 Atom("routes_to", (Term("r1", type_name="router"),
                                    Term("s1", type_name="service")), "network"),
             ), False),
-            TransferExample("negative", (
+            TransferExample("positive-control", (
                 fact("connected_to", "d2", "r2"),
-                Atom("routes_to", (Term("r3", type_name="router"),
+                Atom("routes_to", (Term("r2", type_name="router"),
                                    Term("s2", type_name="service")), "network"),
-            ), False),
+            ), True),
         )
         result = validate_analogical_transfer(
             alignment, source, source_domain_id="people",
@@ -85,6 +85,7 @@ class G43AnalogicalTransferTests(unittest.TestCase):
         )
         self.assertFalse(result.validated)
         self.assertEqual(result.false_positive_ids, ("mislabelled",))
+        self.assertEqual(result.false_negative_ids, ())
 
     def test_requires_both_target_classes(self):
         alignment, source = make_alignment()
