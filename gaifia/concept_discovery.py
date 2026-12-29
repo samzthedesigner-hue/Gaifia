@@ -49,14 +49,13 @@ class FeatureCondition:
         if self.feature not in observation.features:
             return False
         actual = observation.features[self.feature]
-        if type(actual) is not type(self.value):
-            return False
         if self.operator == "eq":
-            return actual == self.value
-        if self.operator == "ge":
-            return actual >= self.value
-        if self.operator == "lt":
-            return actual < self.value
+            return type(actual) is type(self.value) and actual == self.value
+        if self.operator in {"ge", "lt"}:
+            if (type(actual) not in (int, float)
+                    or type(self.value) not in (int, float)):
+                return False
+            return actual >= self.value if self.operator == "ge" else actual < self.value
         raise GaifiaError(f"unsupported feature operator: {self.operator}")
 
 
@@ -183,9 +182,9 @@ def discover_concept_dimensions(
                 rejected.append(hypothesis)
             if len(accepted) + len(rejected) >= max_hypotheses:
                 return ConceptDiscoveryResult(
-                    True, tuple(accepted), tuple(rejected), examined,
+                    False, tuple(accepted), tuple(rejected), examined,
                     active_budget.steps_used,
-                    "hypothesis output limit reached")
+                    "hypothesis output limit reached before search completion")
     except BudgetExceeded as exc:
         return ConceptDiscoveryResult(
             False, tuple(accepted), tuple(rejected), examined,
