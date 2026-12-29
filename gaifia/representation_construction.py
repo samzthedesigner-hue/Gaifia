@@ -170,8 +170,10 @@ def _select(evaluations: list[RepresentationEvaluation]) -> str | None:
         return None
     eligible.sort(key=lambda item: (
         item.complexity,
-        min(len(hypothesis.condition.feature) for hypothesis in
-            item.discovery.hypotheses),
+        min(len(hypothesis.condition.feature)
+            + len(hypothesis.condition.operator)
+            + len(repr(hypothesis.condition.value))
+            for hypothesis in item.discovery.hypotheses),
         item.representation_id,
     ))
     return eligible[0].representation_id
