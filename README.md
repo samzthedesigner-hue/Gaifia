@@ -385,3 +385,8 @@ The full deterministic regression workflow passed on commit `2af3271febf63711a17
 ## G51 — Non-local event-dependency discovery
 
 G51 discovers bounded relationships between ordered, non-adjacent event endpoints. Candidate patterns preserve actor-identity repetition, action-identity repetition and exact intervening-event distance while abstracting literal symbols. The vocabulary is mined from training episodes only, frozen for all partitions, and evaluated through G46's validation-selected, sealed-final-test protocol. Multiple structural explanations compete; insufficient support and resource exhaustion cause abstention. These are temporal correlations, not causal claims. See [G51 report](research/G51_NONLOCAL_EVENT_DEPENDENCY_DISCOVERY.md).
+
+
+## Latest G0–G51 verification — 2026-12-29
+
+The complete deterministic G0–G51 regression passed on commit `2ab6da579be50212a18085a8a8caa47bc1ebc8e8`: **334 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52510839886](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52510839886). This verifies the implemented tests and bounded experiments, not general intelligence.
