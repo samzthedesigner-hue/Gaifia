@@ -280,6 +280,10 @@ G36 registers the existing G1 forward-chaining and G2 semi-naive inference engin
 | G40 | Bounded deterministic selection and failure-triggered revision among caller-supplied typed G35 plans; persistent strategy observations remain audit-only | 10 G40 tests; full CI verification pending |
 
 
+## G42 — Cross-domain relational concept alignment
+
+G42 compares typed relational rules from distinct domains by canonical variable-role topology. It preserves head/body arities, ordered body positions, variable sharing, and within-domain type-equivalence patterns while abstracting away predicate names, variable names, context labels, and concrete type names. Matching structures produce a reviewable structural-concept proposal with each domain's original predicate mapping. Constants and body-order permutations are deliberately unsupported. This is structural analogy discovery, not proof of semantic equivalence or successful transfer; no rules or memory are rewritten. See [G42 report](research/G42_CROSS_DOMAIN_RELATIONAL_CONCEPT_ALIGNMENT.md). Seven G42 tests were added; full G0–G42 CI is running.
+
 ## Latest regression verification — 2026-12-29
 
 The G0–G41 GitHub Actions workflow passed on commit
