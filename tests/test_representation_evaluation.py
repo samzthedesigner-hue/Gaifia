@@ -50,7 +50,7 @@ class G46SealedEvaluationTests(unittest.TestCase):
 
     def test_rejects_overlap_between_any_partitions(self):
         train, validation, test = self._partitions()
-        duplicate = ConceptObservation("va1", True, {"left": "z", "right": "z"})
+        duplicate = ConceptObservation("tr1", True, {"left": "z", "right": "z"})
         with self.assertRaises(GaifiaError):
             evaluate_representation_with_sealed_test(train, (duplicate, validation[1]), test)
 
