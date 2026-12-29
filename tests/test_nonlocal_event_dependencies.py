@@ -4,7 +4,7 @@ import unittest
 from gaifia.core import GaifiaError, ResourceBudget
 from gaifia.experience_representation import ExperienceEpisode, ExperienceEvent
 from gaifia.nonlocal_event_dependencies import (
-    EventDependency, discover_nonlocal_event_dependencies,
+    EventDependency, discover_nonlocal_event_dependencies, _represent,
 )
 
 
@@ -67,16 +67,18 @@ class G51NonlocalDependencyTests(unittest.TestCase):
     def test_deleted_intervening_event_is_not_misreported_as_same_gap(self):
         dep = EventDependency(True, False, 1)
         row = episode("single-gap", True, (("a", "x"), ("b", "y"), ("a", "z")))
+        second = episode("second-gap", True, (("c", "p"), ("d", "q"), ("c", "r")))
         shortened = episode("short", True, (("a", "x"), ("a", "z")))
         result = discover_nonlocal_event_dependencies(
-            (row, episode("negative", False, (("p", "q"), ("r", "s"), ("t", "u")))),
+            (row, second, episode("negative", False, (("p", "q"), ("r", "s"), ("t", "u")))),
             (episode("v1", True, (("m", "n"), ("o", "p"), ("m", "q"))),
              episode("v2", False, (("a", "b"), ("c", "d"), ("e", "f")))),
             (episode("t1", True, (("r", "s"), ("t", "u"), ("r", "v"))),
              episode("t2", False, (("a", "b"), ("c", "d"), ("e", "f")))),
         )
         self.assertIn(dep, result.dependencies)
-        self.assertEqual(len(shortened.events), 2)
+        feature = next(iter(_represent((shortened,), (dep,))[0].features.values()))
+        self.assertFalse(feature)
 
     def test_training_only_mining_and_partition_disjointness(self):
         train, valid, test = self.partitions()
