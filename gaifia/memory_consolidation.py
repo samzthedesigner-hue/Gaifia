@@ -36,6 +36,9 @@ def _pattern(payload: dict) -> str | None:
     execution = payload.get("execution")
     if not isinstance(graph, dict) or not isinstance(execution, dict):
         return None
+    task_family = payload.get("task_family")
+    if not isinstance(task_family, str) or not task_family.strip():
+        return None
     nodes = graph.get("nodes")
     trace = execution.get("trace")
     outputs = execution.get("outputs")
@@ -58,9 +61,12 @@ def _pattern(payload: dict) -> str | None:
                 or not isinstance(operation_id, str)
                 or not isinstance(inputs, dict)):
             return None
+        operation_version = trace_row.get("operation_version")
         if (trace_row.get("status") != "complete"
                 or trace_row.get("node_id") != node_id
-                or trace_row.get("operation_id") != operation_id):
+                or trace_row.get("operation_id") != operation_id
+                or not isinstance(operation_version, str)
+                or not operation_version.strip()):
             return None
         canonical_inputs = {}
         for name, value in sorted(inputs.items()):
@@ -81,6 +87,7 @@ def _pattern(payload: dict) -> str | None:
             return None
         shape.append({
             "operation_id": operation_id,
+            "operation_version": operation_version,
             "inputs": canonical_inputs,
         })
         positions[node_id] = ordinal
@@ -91,7 +98,7 @@ def _pattern(payload: dict) -> str | None:
     # different domains are not silently treated as the same learned procedure.
     return stable_digest({
         "schema": 2,
-        "task_family": payload.get("task_family"),
+        "task_family": task_family,
         "operation_shape": shape,
     })
 
