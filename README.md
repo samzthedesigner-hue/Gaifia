@@ -405,3 +405,8 @@ The complete deterministic G0–G53 regression passed on commit `adfffa19a81e2d1
 ## G53 — Intervention-paired counterfactual sensitivity
 
 G53 evaluates explicitly randomized matched control/treatment event pairs. It mines non-local structural relations from training arms only, tests whether frozen relations change between intervention arms, and checks whether those changes predict observed outcome changes. Training/validation selection and sealed final-test evaluation use G46. It records pair-level counterevidence and abstains when coverage or budgets are insufficient. Randomization is caller-attested; the result is intervention sensitivity, not proof of causal mediation or a causal mechanism. See [G53 report](research/G53_INTERVENTION_PAIRED_COUNTERFACTUAL_SENSITIVITY.md).
+
+
+## Latest G0–G53 verification — 2026-12-29
+
+The complete deterministic G0–G53 regression passed on tested commit `3d458ad948d9cfd5de0a44f8157d82651ad5fc9d`: **349 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52512839226](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52512839226). This verifies the implemented tests and bounded experiments, not general intelligence or causal identification.
