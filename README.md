@@ -395,3 +395,8 @@ The complete deterministic G0–G52 regression passed on commit `2ab6da579be5021
 ## G52 — Competing explanations and evidence-based rejection
 
 G52 creates explicit competing presence/absence explanations from G51's training-only non-local event relations. It records true/false positive and negative episode IDs, rejects candidates that exceed a configurable training-contradiction threshold, compares survivors on validation, and evaluates one frozen selection on G46's sealed final test. Rejected alternatives and their counterevidence remain inspectable. This is supervised structural hypothesis comparison, not causal discovery or semantic understanding. See [G52 report](research/G52_COMPETING_EXPLANATIONS_AND_REJECTION.md).
+
+
+## Latest G0–G52 verification — 2026-12-29
+
+The complete deterministic G0–G52 regression passed on commit `adfffa19a81e2d145606699aad7aba7383addd9c`: **341 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52512160719](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52512160719). This verifies the implemented tests and bounded experiments, not general intelligence.
