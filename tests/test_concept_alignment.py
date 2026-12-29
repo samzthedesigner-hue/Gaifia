@@ -5,7 +5,7 @@ from gaifia.reasoning import Rule
 from gaifia.concept_alignment import discover_shared_relational_concept
 
 def rule(rule_id, head, body, types, context):
-    variables = {name: Term(name, type_name=types[i])
+    variables = {name: Term(name, kind=TermKind.VARIABLE, type_name=types[i])
                  for i, name in enumerate(("X", "Y", "Z"))}
     return Rule(rule_id, Atom(head, (variables["X"], variables["Z"]), context),
         tuple(Atom(name, tuple(variables[v] for v in args), context)
@@ -65,7 +65,8 @@ class G42ConceptAlignmentTests(unittest.TestCase):
                  Term("Y",kind=TermKind.VARIABLE,type_name="b"),
                  Term("Z",kind=TermKind.VARIABLE,type_name="c"))
         bad = Rule("bad",Atom("target",(x,z),"a"),
-                   (Atom("left",(x,y),"a"),Atom("right",(y,Term("fixed",type_name="c")),"a")))
+                   (Atom("left",(x,y),"a"),Atom("right",(y,z),"a"),
+                    Atom("fixed_fact",(Term("fixed",type_name="c"),),"a")))
         good = Rule("good",Atom("target2",(x,z),"b"),
                     (Atom("left2",(x,y),"b"),Atom("right2",(y,z),"b")))
         with self.assertRaises(ValueError):
