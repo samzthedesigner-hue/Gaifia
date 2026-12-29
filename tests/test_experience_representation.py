@@ -59,7 +59,7 @@ class G47ExperienceRepresentationTests(unittest.TestCase):
 
     def test_rejects_episode_identity_overlap(self):
         train, validation, test = self._partitions()
-        duplicate = ExperienceEpisode("va1", True, (
+        duplicate = ExperienceEpisode("tr1", True, (
             ExperienceEvent("duplicate:event", 0, "person", "x"),
         ))
         with self.assertRaises(GaifiaError):
