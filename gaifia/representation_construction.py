@@ -13,7 +13,11 @@ from typing import Iterable
 from .concept_discovery import (
     ConceptDiscoveryResult, ConceptObservation, discover_concept_dimensions,
 )
-from .core import BudgetExceeded, GaifiaError, ResourceBudget, stable_digest
+from .core import (
+    BudgetExceeded, CognitiveRecord, GaifiaError, Provenance, ResourceBudget,
+    stable_digest,
+)
+from .persistent_store import PersistentCognitiveStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,7 +177,70 @@ def _select(evaluations: list[RepresentationEvaluation]) -> str | None:
     return eligible[0].representation_id
 
 
+def persist_representation_proposal(
+    result: RepresentationConstructionResult,
+    store: PersistentCognitiveStore,
+    *,
+    source_id: str,
+    task_family: str,
+) -> str:
+    """Persist a completed, held-out-tested proposal without promoting it."""
+    if not source_id.strip() or not task_family.strip():
+        raise GaifiaError("proposal provenance requires source_id and task_family")
+    selected = result.selected
+    if not result.complete or selected is None:
+        raise GaifiaError("only complete evidence-tested representations can be proposed")
+    hypotheses = selected.discovery.hypotheses
+    if not hypotheses:
+        raise GaifiaError("selected representation has no successful hypotheses")
+    payload = {
+        "schema": 1,
+        "task_family": task_family,
+        "representation_id": selected.representation_id,
+        "derived_features": [
+            {
+                "name": item.name,
+                "left_feature": item.left_feature,
+                "operator": item.operator,
+                "right_feature": item.right_feature,
+            } for item in selected.derived_features
+        ],
+        "hypotheses": [
+            {
+                "condition": {
+                    "feature": item.condition.feature,
+                    "operator": item.condition.operator,
+                    "value": item.condition.value,
+                },
+                "training_positive_ids": list(item.training_positive_ids),
+                "training_negative_ids": list(item.training_negative_ids),
+                "heldout_positive_ids": list(item.heldout_positive_ids),
+                "heldout_negative_ids": list(item.heldout_negative_ids),
+                "training_digest": item.training_digest,
+                "heldout_digest": item.heldout_digest,
+            } for item in hypotheses
+        ],
+        "evidence": "disjoint held-out examples; caller attests provenance",
+        "promotion": "not_authorized",
+        "execution": "not_authorized",
+    }
+    digest = stable_digest(payload)
+    record_id = "representation:g45:" + digest
+    existing = store.get(record_id)
+    if existing is not None:
+        return record_id
+    store.add(CognitiveRecord(
+        record_id=record_id,
+        kind="representation_candidate",
+        payload=payload,
+        provenance=Provenance(source_id, "g45_representation_construction",
+                              revision="1"),
+    ))
+    return record_id
+
+
 __all__ = [
     "DerivedFeature", "RepresentationConstructionResult",
     "RepresentationEvaluation", "construct_and_evaluate_representations",
+    "persist_representation_proposal",
 ]
