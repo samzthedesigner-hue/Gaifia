@@ -282,9 +282,12 @@ G36 registers the existing G1 forward-chaining and G2 semi-naive inference engin
 
 ## G42 — Cross-domain relational concept alignment
 
-G42 compares typed relational rules from distinct domains by canonical variable-role topology. It preserves head/body arities, ordered body positions, variable sharing, and within-domain type-equivalence patterns while abstracting away predicate names, variable names, context labels, and concrete type names. Matching structures produce a reviewable structural-concept proposal with each domain's original predicate mapping. Constants and body-order permutations are deliberately unsupported. This is structural analogy discovery, not proof of semantic equivalence or successful transfer; no rules or memory are rewritten. See [G42 report](research/G42_CROSS_DOMAIN_RELATIONAL_CONCEPT_ALIGNMENT.md). Seven G42 tests were added; full G0–G42 CI is running.
+G42 compares typed relational rules from distinct domains by canonical variable-role topology. It preserves head/body arities, ordered body positions, variable sharing, and within-domain type-equivalence patterns while abstracting away predicate names, variable names, context labels, and concrete type names. Matching structures produce a reviewable structural-concept proposal with each domain's original predicate mapping. Constants and body-order permutations are deliberately unsupported. This is structural analogy discovery, not proof of semantic equivalence or successful transfer; no rules or memory are rewritten. See [G42 report](research/G42_CROSS_DOMAIN_RELATIONAL_CONCEPT_ALIGNMENT.md). Seven G42 tests were added. The full G0–G42 regression workflow passed: 272 tests and 3 subtests, with G19–G23 benchmarks and the bounded G27 session experiment also successful. See [run 52482115229](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52482115229).
 
 ## Latest regression verification — 2026-12-29
+
+The G0–G42 workflow passed on tested commit `3eb4c62d352a37fa9c79f159e926cdb43d6959a4`: **272 tests passed, 3 subtests passed**. G19–G23 benchmark steps and the bounded G27 restartable session experiment passed. [GitHub Actions run 52482115229](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52482115229).
+
 
 The G0–G41 GitHub Actions workflow passed on commit
 [6fd688fc1ba65ef8f85fb4a35edb363ee1179bbc](https://github.com/samzthedesigner-hue/Gaifia/commit/6fd688fc1ba65ef8f85fb4a35edb363ee1179bbc):
