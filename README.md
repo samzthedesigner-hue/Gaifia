@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G41); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G45); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-29  
 **Initial interface target:** Text  
@@ -56,6 +56,7 @@ This remains a research hypothesis. The current prototypes establish narrow stru
 - [G39 evidence-gated memory consolidation](research/G39_EVIDENCE_GATED_MEMORY_CONSOLIDATION.md)
 - [G40 deterministic adaptive planning](research/G40_ADAPTIVE_PLANNING.md)
 - [G41 contrastive concept-dimension discovery](research/G41_CONTRASTIVE_CONCEPT_DIMENSION_DISCOVERY.md)
+- [G45 autonomous representation construction](research/G45_AUTONOMOUS_REPRESENTATION_CONSTRUCTION.md)
 - [Pre-training foundations and runtime contract](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
@@ -312,3 +313,8 @@ G44 extends G41's single-feature concept discovery by composing multiple typed f
 ## Latest G0–G44 verification — 2026-12-29
 
 The full regression workflow passed on commit `861be991048089a2e6218e2c01dd07cc14dcddb5`: **288 tests passed, 3 subtests passed, 0 failures**. The G19–G23 evidence benchmarks and bounded G27 restartable-session experiment also passed. [GitHub Actions run 52494935813](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52494935813).
+
+
+## G45 — Autonomous representation construction
+
+G45 constructs pairwise equality relations between same-typed features and ordering relations between numeric features, then compares the original and derived representation spaces using G41 on disjoint held-out entities. Only a completed representation with at least one held-out-exact hypothesis can be selected. A completed candidate can be persisted as a reviewable `representation_candidate` record with provenance and evidence digests; promotion and execution remain explicitly unauthorized. This is a bounded structured-feature experiment, not raw-language understanding or unrestricted operator invention. See [G45 report](research/G45_AUTONOMOUS_REPRESENTATION_CONSTRUCTION.md).
