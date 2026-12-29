@@ -95,7 +95,7 @@ class G50EventStructureTests(unittest.TestCase):
             episode("t1", True, (("i", "m"), ("j", "n"))),
             episode("t2", False, (("k", "o"), ("l", "p"))),
         )
-        result = discover_compositional_event_structures(train, validation, test)
+        result = discover_compositional_event_structures(train, validation, test, min_support=3)
         self.assertFalse(result.complete)
         self.assertIsNone(result.evaluation)
         self.assertIn("no recurring", result.stop_reason)
