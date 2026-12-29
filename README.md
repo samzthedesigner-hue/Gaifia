@@ -341,3 +341,8 @@ G46 separates representation selection from final performance reporting. G45 rec
 ## Latest G0–G46 verification — 2026-12-29
 
 The full deterministic regression workflow passed on code commit `772c7a33015d73f262e4c1134151fe6872f85ce9`: **302 tests passed, 3 subtests passed, 0 failures**. The G19–G23 evidence benchmarks and bounded G27 restartable-session experiment also passed. [GitHub Actions run 52497275590](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52497275590).
+
+
+## G47 — Experience-to-representation construction
+
+G47 accepts ordered event episodes and derives fixed, task-neutral structural descriptors from the traces: event/actor/action counts, repetition, transitions, duration and simple ordering/identity properties. The same deterministic transformation is applied to training, validation and sealed final-test episodes; G46 controls representation selection and one-time final evaluation. Episode identities must be globally disjoint, event IDs unique within episodes, timestamps strictly increasing, and computation is budgeted. Action and actor tokens are treated as opaque symbols. This is a step beyond caller-supplied scalar feature tables, but the event schema, descriptor grammar and labels are still supplied/designated by humans. It does not infer event meaning, goals, causal structure or language, and does not promote discoveries into semantic memory. See [G47 report](research/G47_EXPERIENCE_TO_REPRESENTATION_CONSTRUCTION.md).
