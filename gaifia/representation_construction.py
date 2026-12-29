@@ -85,10 +85,10 @@ def _derive_features(names: tuple[str, ...], train: tuple[ConceptObservation, ..
             budget.consume_candidate()
             budget.consume_steps()
             digest = stable_digest((left_name, operator, right_name))[:12]
-            derived.append(DerivedFeature(
-                f"g45_relation_{digest}", left_name, operator, right_name))
             if len(derived) >= max_features:
                 raise BudgetExceeded("derived representation feature limit reached")
+            derived.append(DerivedFeature(
+                f"g45_relation_{digest}", left_name, operator, right_name))
     return tuple(derived)
 
 
