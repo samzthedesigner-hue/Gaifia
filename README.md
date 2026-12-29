@@ -294,3 +294,8 @@ The G0–G41 GitHub Actions workflow passed on commit
 **265 tests passed, 3 subtests passed**, with the G19–G23 benchmark steps and
 the bounded, restartable G27 session experiment also successful. The run is
 [52481598977](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52481598977).
+
+
+## G43 — Evidence-tested analogical relational transfer
+
+G43 takes a structural concept proposal from G42 and tests whether a source-domain rule can be projected into a distinct target domain. It maps source predicates and concrete variable types through G42's abstract role mapping, then evaluates the projected rule independently against caller-designated target cases using the bounded G1 inference engine. Positive and negative cases are both required; false positives, false negatives, and budget-incomplete runs are reported explicitly. Target labels cannot be supplied as inference facts. The result validates only the supplied cases: their independence, provenance, representativeness and label quality remain the caller's responsibility. G43 does not automatically promote or rewrite persistent knowledge. See [G43 report](research/G43_EVIDENCE_TESTED_ANALOGICAL_TRANSFER.md). Eight tests cover projection, transfer outcomes, label leakage, source alignment, context isolation and budget exhaustion.
