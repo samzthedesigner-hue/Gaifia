@@ -380,3 +380,8 @@ G50 composes actor continuity, action identity/repetition and temporal order int
 ## G0–G50 verification — 2026-12-29
 
 The full deterministic regression workflow passed on commit `2af3271febf63711a170ebb7f0344c4fd38c1aba`, including the G50 event-structure tests and the existing paired benchmarks and bounded G27 restart/resume experiment. [GitHub Actions run 52510136934](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52510136934). This confirms implementation tests, not general intelligence.
+
+
+## G51 — Non-local event-dependency discovery
+
+G51 discovers bounded relationships between ordered, non-adjacent event endpoints. Candidate patterns preserve actor-identity repetition, action-identity repetition and exact intervening-event distance while abstracting literal symbols. The vocabulary is mined from training episodes only, frozen for all partitions, and evaluated through G46's validation-selected, sealed-final-test protocol. Multiple structural explanations compete; insufficient support and resource exhaustion cause abstention. These are temporal correlations, not causal claims. See [G51 report](research/G51_NONLOCAL_EVENT_DEPENDENCY_DISCOVERY.md).
