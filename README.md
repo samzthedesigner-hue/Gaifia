@@ -375,3 +375,8 @@ The full deterministic regression workflow passed on commit `742dd7ab1d56aa9fe7a
 ## G50 — Compositional event-structure discovery
 
 G50 composes actor continuity, action identity/repetition and temporal order into canonical event-window structures. Actor and action symbols are independently renamed to local roles, allowing structurally equivalent experiences to match across different vocabularies. Mining is training-only, resource-bounded and evaluated with G46's sealed final-test protocol. It abstains when no recurring pattern is found. This is a fixed grammar over structured event records, not semantic understanding or causal reasoning. See [G50 report](research/G50_COMPOSITIONAL_EVENT_STRUCTURE_DISCOVERY.md).
+
+
+## G0–G50 verification — 2026-12-29
+
+The full deterministic regression workflow passed on commit `2af3271febf63711a170ebb7f0344c4fd38c1aba`, including the G50 event-structure tests and the existing paired benchmarks and bounded G27 restart/resume experiment. [GitHub Actions run 52510136934](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52510136934). This confirms implementation tests, not general intelligence.
