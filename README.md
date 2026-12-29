@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G49); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G50); not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-29  
 **Initial interface target:** Text  
@@ -62,6 +62,7 @@ This remains a research hypothesis. The current prototypes establish narrow stru
 - [G47 experience-to-representation construction](research/G47_EXPERIENCE_TO_REPRESENTATION_CONSTRUCTION.md)
 - [G48 label-blind temporal motif induction](research/G48_LABEL_BLIND_TEMPORAL_MOTIF_INDUCTION.md)
 - [G49 symbol-invariant temporal role-pattern induction](research/G49_SYMBOL_INVARIANT_TEMPORAL_ROLE_PATTERNS.md)
+- [G50 compositional event-structure discovery](research/G50_COMPOSITIONAL_EVENT_STRUCTURE_DISCOVERY.md)
 - [Pre-training foundations and runtime contract](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
@@ -369,3 +370,8 @@ G49 canonicalizes each temporal window by first-occurrence identity, so renamed 
 ## Latest G0–G49 verification — 2026-12-29
 
 The full deterministic regression workflow passed on commit `742dd7ab1d56aa9fe7a1f7b8715c322465e73e95`. The G19–G23 benchmark steps and bounded G27 restart/resume experiment also completed successfully. [GitHub Actions run 52509421031](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52509421031). This verifies the implemented tests and bounded experiments only; it does not prove general intelligence or the desired learning architecture.
+
+
+## G50 — Compositional event-structure discovery
+
+G50 composes actor continuity, action identity/repetition and temporal order into canonical event-window structures. Actor and action symbols are independently renamed to local roles, allowing structurally equivalent experiences to match across different vocabularies. Mining is training-only, resource-bounded and evaluated with G46's sealed final-test protocol. It abstains when no recurring pattern is found. This is a fixed grammar over structured event records, not semantic understanding or causal reasoning. See [G50 report](research/G50_COMPOSITIONAL_EVENT_STRUCTURE_DISCOVERY.md).
