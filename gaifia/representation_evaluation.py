@@ -102,7 +102,20 @@ def evaluate_representation_with_sealed_test(
     positives = tuple(row.entity_id for row in test if row.label)
     negatives = tuple(row.entity_id for row in test if not row.label)
     for row in test:
-        predicted = chosen.matches(row)
+        # Apply the selected representation's exact construction to final
+        # observations; never refit or derive new operators from test labels.
+        if selected.derived_features:
+            from .concept_discovery import ConceptObservation
+            final_row = ConceptObservation(
+                row.entity_id, row.label,
+                {**row.features, **{
+                    feature.name: feature.evaluate(row)
+                    for feature in selected.derived_features
+                }},
+            )
+        else:
+            final_row = row
+        predicted = chosen.matches(final_row)
         if predicted == row.label:
             correct += 1
         elif predicted:
