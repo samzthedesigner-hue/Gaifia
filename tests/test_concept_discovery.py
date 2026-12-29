@@ -42,6 +42,35 @@ class G41ConceptDiscoveryTests(unittest.TestCase):
             and x.condition.operator == "ge"
             and x.heldout_exact for x in result.hypotheses))
 
+    def test_integer_features_support_numeric_thresholds(self):
+        train = (
+            ConceptObservation("a", True, {"score": 8}),
+            ConceptObservation("b", True, {"score": 10}),
+            ConceptObservation("c", False, {"score": 1}),
+            ConceptObservation("d", False, {"score": 4}),
+        )
+        heldout = (
+            ConceptObservation("e", True, {"score": 9}),
+            ConceptObservation("f", False, {"score": 2}),
+        )
+        result = discover_concept_dimensions(train, heldout)
+        self.assertTrue(any(x.condition.feature == "score"
+                            and x.condition.operator == "ge"
+                            for x in result.hypotheses))
+
+    def test_hypothesis_output_limit_is_reported_as_incomplete(self):
+        train = (
+            ConceptObservation("a", True, {"x": "a", "y": "a"}),
+            ConceptObservation("b", False, {"x": "b", "y": "b"}),
+        )
+        heldout = (
+            ConceptObservation("c", True, {"x": "a", "y": "a"}),
+            ConceptObservation("d", False, {"x": "b", "y": "b"}),
+        )
+        result = discover_concept_dimensions(train, heldout, max_hypotheses=1)
+        self.assertFalse(result.complete)
+        self.assertIn("output limit", result.stop_reason)
+
     def test_training_fit_that_fails_heldout_is_rejected(self):
         train = (
             ConceptObservation("a", True, {"colour": "red"}),
