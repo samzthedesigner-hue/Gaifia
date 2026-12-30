@@ -1,5 +1,7 @@
 """Tests for the first-training launch contract and safe checkpoint resume."""
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +55,23 @@ class TrainingLaunchTests(unittest.TestCase):
             self.assertEqual(len(second["learned"]), 3)
             metrics = (state / "training-metrics.jsonl").read_text().splitlines()
             self.assertEqual(len(metrics), 2)
+
+    def test_cli_enforces_memory_ceiling_without_advancing_training(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = Path("curriculum/first_training_pilot.json").resolve()
+            state = root / "state"
+            completed = subprocess.run(
+                [sys.executable, "-m", "gaifia.training_launch",
+                 "--manifest", str(manifest), "--state-dir", str(state),
+                 "--max-episodes", "0", "--max-memory-mb", "2048"],
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+            report = json.loads((state / "latest-training-report.json").read_text())
+            self.assertTrue(report["paused"])
+            self.assertEqual(report["next_episode"], 0)
+            self.assertEqual(report["resource_metrics"]["memory_limit_mb"], 2048)
 
     def test_checkpoint_refuses_changed_source_revision(self):
         with tempfile.TemporaryDirectory() as temp:
