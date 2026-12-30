@@ -20,8 +20,8 @@ concurrency:
 
 jobs:
   training-pilot:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-slim
+    timeout-minutes: 15
     steps:
       - name: Checkout exact training revision
         uses: actions/checkout@v4
