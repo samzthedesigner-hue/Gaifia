@@ -44,7 +44,7 @@ class TrainingLaunchTests(unittest.TestCase):
             first = run_launch(manifest, state, max_episodes=1, code_revision="test-sha")
             self.assertTrue(first["paused"])
             self.assertEqual(first["next_episode"], 1)
-            self.assertEqual(len(first["memory_sha256"]), 64)
+            self.assertEqual(len(first["memory_sha256"]), 64)\n            self.assertIn("process_cpu_seconds", first["resource_metrics"])\n            self.assertIn("peak_rss_bytes", first["resource_metrics"])
             second = run_launch(manifest, state, max_episodes=2, code_revision="test-sha")
             self.assertTrue(second["complete"])
             self.assertEqual(second["next_episode"], 3)
