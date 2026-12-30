@@ -115,7 +115,7 @@ def run_launch(
         "session_id": manifest.get("session_id", DEFAULT_SESSION_ID),
         "manifest_sha256": manifest_digest,
         "code_revision": revision,
-        "python_version": platform.python_version(),
+        "python_version": ".".join(platform.python_version_tuple()[:2]),
     }
     if lock_path.exists():
         try:
