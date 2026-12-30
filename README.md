@@ -1,8 +1,8 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G50); not yet an integrated AI assistant.  
+**Status:** Early executable cognitive prototypes (G0–G53); first bounded training pilot prepared, not yet an integrated AI assistant.  
 **Research baseline:** 2026-12-26  
-**Current build date:** 2026-12-29  
+**Current build date:** 2026-12-30  
 **Initial interface target:** Text  
 **Core constraints:** CPU-first; no pretrained model weights, Transformer/BERT/attention network, Mamba, neural MoE, or external LLM required for core cognition.
 
@@ -30,6 +30,10 @@ This remains a research hypothesis. The current prototypes establish narrow stru
 - No equating stored facts/documents with understanding.
 - No human-level or frontier-model claims without reproducible evidence.
 - No separate coding brain; programming is intended as a competence of the same shared cognitive architecture.
+
+## First bounded training launch
+
+The first reproducible training pilot is prepared in [research/FIRST_TRAINING_PILOT.md](research/FIRST_TRAINING_PILOT.md). It uses a provenance- and license-declared synthetic arithmetic curriculum, the existing G24 learner and G27 restart-safe session runner, a frozen manifest/code revision lock, bounded CPU budgets, persistent cognitive state, append-only metrics, and GitHub Actions checkpoint artifacts. Run it manually with explicit confirmation; start with one episode and resume with the same revision. This validates a narrow training pipeline only, not general intelligence or natural-language learning.
 
 ## Research documents
 - [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
