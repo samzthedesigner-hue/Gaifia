@@ -55,15 +55,8 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          python -m gaifia.training_launch \
-            --manifest curriculum/first_training_pilot.json \
-            --state-dir .gaifia-training-state \
-            --max-episodes "${{ inputs.max_episodes }}" \
-            --max-steps 500000 \
-            --max-candidates 10000 \
-            --max-records 10000 \
-            --max-wall-seconds 240 \\\n            --max-memory-mb 2048
+        run: >-
+          python -m gaifia.training_launch --manifest curriculum/first_training_pilot.json --state-dir .gaifia-training-state --max-episodes "${{ inputs.max_episodes }}" --max-steps 500000 --max-candidates 10000 --max-records 10000 --max-wall-seconds 240 --max-memory-mb 2048
       - name: Save checkpoint for the next manual invocation
         if: always()
         uses: actions/cache/save@v4
