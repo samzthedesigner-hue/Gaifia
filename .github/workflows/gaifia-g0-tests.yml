@@ -10,6 +10,8 @@ on:
       - ".github/workflows/gaifia-first-training-pilot.yml"
       - "requirements-test.txt"
       - "curriculum/**"
+  schedule:
+    - cron: "7 1 * * *"
   pull_request:
     paths:
       - "gaifia/**"
@@ -18,7 +20,6 @@ on:
       - ".github/workflows/gaifia-first-training-pilot.yml"
       - "requirements-test.txt"
       - "curriculum/**"
-  workflow_dispatch:
 
 permissions:
   contents: read
