@@ -58,9 +58,9 @@ jobs:
           --max-candidates 10000
           --max-records 10000
           --max-wall-seconds 240
-          --max-memory-mb 2048
+          --max-memory-mb 384
       - name: Save checkpoint for the next run of this exact revision
-        if: always()
+        if: always() && hashFiles('.gaifia-training-state/**') != ''
         uses: actions/cache/save@v4
         with:
           path: .gaifia-training-state
