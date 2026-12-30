@@ -414,3 +414,8 @@ G53 evaluates explicitly randomized matched control/treatment event pairs. It mi
 ## Latest G0–G53 verification — 2026-12-29
 
 The complete deterministic G0–G53 regression passed on tested commit `3d458ad948d9cfd5de0a44f8157d82651ad5fc9d`: **349 tests passed, 3 subtests passed, 0 failures**. The paired G19–G23 evidence benchmarks and bounded G27 restart/resume experiment also passed. [GitHub Actions run 52512839226](https://github.com/samzthedesigner-hue/Gaifia/actions/runs/52512839226). This verifies the implemented tests and bounded experiments, not general intelligence or causal identification.
+
+
+## F2 — First controlled compositional language slice
+
+Added `gaifia/language_frontend.py` and `tests/test_language_frontend.py`. The bounded parser handles relational propositions, scoped negation, wh/yes-no questions, explicit request constructions and two-clause conditionals; it preserves token/evidence offsets and abstains outside its grammar. Parsed interpretations feed the existing G34 contract and never grant execution permission. This is a measured bootstrapping slice, **not** general-English understanding, a learned lexicon, full grammar, dialogue tracking or calibrated confidence. See [F2 controlled language slice](research/F2_CONTROLLED_LANGUAGE_SLICE.md). CI verification is pending.
