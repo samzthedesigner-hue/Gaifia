@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   g0-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     # Full deterministic regression suite covers implemented tests through G53, followed by paired evidence benchmarks.
     steps:
