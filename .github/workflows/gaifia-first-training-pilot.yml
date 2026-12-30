@@ -63,7 +63,7 @@ jobs:
             --max-steps 500000 \
             --max-candidates 10000 \
             --max-records 10000 \
-            --max-wall-seconds 240
+            --max-wall-seconds 240 \\\n            --max-memory-mb 2048
       - name: Save checkpoint for the next manual invocation
         if: always()
         uses: actions/cache/save@v4
