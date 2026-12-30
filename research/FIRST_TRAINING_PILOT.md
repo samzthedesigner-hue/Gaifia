@@ -10,7 +10,7 @@ The pilot deliberately uses repository-authored synthetic examples. It does not 
 
 ## Reproducibility and integrity
 
-- Python 3.12 and the exact test dependency are pinned in `requirements-test.txt`.
+- Python 3.12 and all test dependencies are pinned in `requirements-test.txt`.
 - The curriculum is a versioned JSON manifest with explicit source, provenance, and CC0-1.0 license metadata.
 - A canonical manifest digest, source revision, and Python version are frozen in `launch-lock.json`.
 - Resume refuses a changed manifest, code revision, interpreter version, or corrupted G27 session journal.
