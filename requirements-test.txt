@@ -1,0 +1,2 @@
+# Exact test dependency for the reproducible Python 3.12 CI environment.
+pytest==8.3.5
