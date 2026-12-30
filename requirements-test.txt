@@ -1,2 +1,5 @@
-# Exact test dependency for the reproducible Python 3.12 CI environment.
+# Exact Python 3.12 test dependency lock (including pytest's runtime dependencies).
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
 pytest==8.3.5
