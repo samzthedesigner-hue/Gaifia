@@ -240,7 +240,8 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
 
     # Imperatives are recognized only at sentence start and only from an
     # explicit action lexicon. Quoted text never reaches this branch.
-    if tokens[0].normalized in _ACTIONS and len(tokens) > 1:
+    if (tokens[0].normalized in _ACTIONS and len(tokens) > 1
+            and not any(t.normalized in {"and", "or", "but"} for t in tokens[1:])):
         action = tokens[0].normalized
         target = _phrase(tokens[1:])
         meaning = Meaning("imperative", SpeechAct.REQUEST, _ACTIONS[action],
