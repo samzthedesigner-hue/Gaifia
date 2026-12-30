@@ -15,7 +15,7 @@ The pilot deliberately uses repository-authored synthetic examples. It does not 
 - A canonical manifest digest, source revision, and Python version are frozen in `launch-lock.json`.
 - Resume refuses a changed manifest, code revision, interpreter version, or corrupted G27 session journal.
 - The persistent cognitive store and session journal are separate atomic, digest-checked files.
-- Each invocation is bounded by an episode count, steps, candidates, records, and wall-clock budget.
+- Each invocation is bounded by an episode count, steps, candidates, records, wall-clock budget, and a 2 GiB process address-space ceiling on the Linux runner. CPU time and peak resident memory are recorded.
 - An append-only JSONL metrics journal and a per-run report record outcomes and checkpoint digests.
 - A workflow artifact preserves the state and report for inspection. GitHub Actions cache is used only as a convenience for restoring the latest checkpoint; it is not the sole durable record.
 
