@@ -14,6 +14,12 @@ import os
 from pathlib import Path
 import platform
 import tempfile
+import time
+import sys
+try:
+    import resource
+except ImportError:  # pragma: no cover - non-POSIX local environments
+    resource = None
 from typing import Any
 
 from .arithmetic_induction import ArithmeticExample
@@ -102,9 +108,13 @@ def run_launch(
     code_revision: str | None = None,
     run_id: str | None = None,
     run_attempt: str | None = None,
+    max_memory_mb: int = 2048,
 ) -> dict[str, Any]:
     if max_episodes < 0 or min(max_steps, max_candidates, max_records) < 0 or max_wall_seconds < 0:
         raise GaifiaError("training budgets cannot be negative")
+    if max_memory_mb < 256:
+        raise GaifiaError("memory limit must be at least 256 MiB")
+    cpu_started = time.process_time()
     manifest, episodes, manifest_digest = load_manifest(manifest_path)
     state = Path(state_dir)
     state.mkdir(parents=True, exist_ok=True)
@@ -141,6 +151,10 @@ def run_launch(
     memory_raw = memory_path.read_bytes() if memory_path.exists() else b""
     journal_raw = journal_path.read_bytes() if journal_path.exists() else b""
     timestamp = datetime.now(timezone.utc).isoformat()
+    peak_rss_bytes = None
+    if resource is not None:
+        peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak_rss_bytes = int(peak_rss * (1024 if sys.platform.startswith("linux") else 1))
     result = {
         "schema": SCHEMA,
         "timestamp_utc": timestamp,
@@ -161,6 +175,11 @@ def run_launch(
         "cognitive_record_count": len(store.records()),
         "memory_sha256": hashlib.sha256(memory_raw).hexdigest(),
         "session_journal_sha256": hashlib.sha256(journal_raw).hexdigest(),
+        "resource_metrics": {
+            "process_cpu_seconds": round(time.process_time() - cpu_started, 6),
+            "peak_rss_bytes": peak_rss_bytes,
+            "memory_limit_mb": max_memory_mb,
+        },
         "budget": {
             "max_steps": max_steps, "max_candidates": max_candidates,
             "max_records": max_records, "max_wall_seconds": max_wall_seconds,
@@ -179,6 +198,17 @@ def run_launch(
     return result
 
 
+def _apply_memory_limit(max_memory_mb: int) -> None:
+    if max_memory_mb < 256:
+        raise GaifiaError("memory limit must be at least 256 MiB")
+    if resource is None:
+        raise GaifiaError("this training launcher requires POSIX resource limits")
+    requested = max_memory_mb * 1024 * 1024
+    _, hard = resource.getrlimit(resource.RLIMIT_AS)
+    target = requested if hard == resource.RLIM_INFINITY else min(requested, hard)
+    resource.setrlimit(resource.RLIMIT_AS, (target, target))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", default="curriculum/first_training_pilot.json")
@@ -188,12 +218,15 @@ def main() -> int:
     parser.add_argument("--max-candidates", type=int, default=10_000)
     parser.add_argument("--max-records", type=int, default=10_000)
     parser.add_argument("--max-wall-seconds", type=float, default=240.0)
+    parser.add_argument("--max-memory-mb", type=int, default=2048)
     args = parser.parse_args()
     try:
+        _apply_memory_limit(args.max_memory_mb)
         result = run_launch(
             args.manifest, args.state_dir, max_episodes=args.max_episodes,
             max_steps=args.max_steps, max_candidates=args.max_candidates,
             max_records=args.max_records, max_wall_seconds=args.max_wall_seconds,
+            max_memory_mb=args.max_memory_mb,
         )
     except GaifiaError as exc:
         print(json.dumps({"status": "blocked", "reason": str(exc)}, sort_keys=True))
