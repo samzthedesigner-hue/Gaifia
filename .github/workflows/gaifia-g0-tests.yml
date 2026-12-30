@@ -15,6 +15,9 @@ on:
       - "gaifia/**"
       - "tests/**"
       - ".github/workflows/gaifia-g0-tests.yml"
+      - ".github/workflows/gaifia-first-training-pilot.yml"
+      - "requirements-test.txt"
+      - "curriculum/**"
   workflow_dispatch:
 
 permissions:
