@@ -47,6 +47,11 @@ object PythonBridge {
         return Python.getModule("phone_training").callAttr("review_and_stage_dataset",
             filePath,statePath,datasetId,domain,creator,licenseUrl,quality,provenance,reviewed).toString()
     }
+    fun consumeStaged(context: Context, statePath: String, datasetId: String, localFilename: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("consume_staged_dataset",
+            statePath,datasetId,localFilename).toString()
+    }
     fun export(context: Context, statePath: String, planPath: String, outputPath: String): String {
         start(context)
         return Python.getModule("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath).toString()
