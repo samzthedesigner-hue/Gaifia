@@ -396,8 +396,33 @@ class PhoneCognitiveCoordinator:
         inquiry_ids=[]
         rejected=[]
         language_parsed=False
+        critic_proposal=next((x for x in result["proposals"] if x.worker_id=="95-critic"),None)
+        critic_body=critic_proposal.result if critic_proposal is not None else None
+        critic_payload=critic_body.get("payload",{}) if isinstance(critic_body,Mapping) else {}
+        critic_verified=bool(critic_proposal is not None
+            and critic_proposal.status=="proposed"
+            and critic_proposal.evidence_refs==(source_ref,)
+            and not critic_proposal.unresolved
+            and isinstance(critic_body,Mapping)
+            and critic_body.get("kind")=="critic_audit"
+            and isinstance(critic_payload,Mapping)
+            and critic_payload.get("status")=="verified")
         for proposal in result["proposals"]:
             body=proposal.result
+            if proposal.worker_id=="95-critic":
+                if critic_verified:
+                    record_id="phone-critic-audit:"+hashlib.sha256(
+                        (dataset_id+"|"+experience_id).encode()).hexdigest()
+                    if self.store.get(record_id) is None:
+                        self.store.add(CognitiveRecord(record_id,"critic_audit",dict(critic_payload),
+                            Provenance(dataset_id,"phone_critic",self.VERSION,source_locator)))
+                    accepted.append(record_id)
+                else:
+                    rejected.append({"worker":proposal.worker_id,"reason":"critic verification failed"})
+                continue
+            if not critic_verified:
+                rejected.append({"worker":proposal.worker_id,"reason":"no verified critic approval; proposal not committed"})
+                continue
             if proposal.status!="proposed" or not isinstance(body,Mapping):
                 rejected.append({"worker":proposal.worker_id,"reason":proposal.status})
                 continue
@@ -430,7 +455,8 @@ class PhoneCognitiveCoordinator:
             if proposal.unresolved:
                 rejected.append({"worker":proposal.worker_id,"reason":"unresolved proposal"})
                 continue
-            if kind not in ("source_observation","language_observation","programming_structure_observation","lexical_observation"):
+            if kind not in ("source_observation","language_observation","programming_structure_observation",
+                    "lexical_observation","reasoning_snapshot","memory_context"):
                 rejected.append({"worker":proposal.worker_id,"reason":"proposal kind is not promotable"})
                 continue
             if not isinstance(payload,dict):
@@ -466,6 +492,8 @@ class PhoneCognitiveCoordinator:
             "cognitive_workspace":{"task_id":workspace_result.task_id,
                 "revision":workspace_result.revision,"status":workspace_result.status,
                 "open_questions":list(workspace_result.open_questions)},
+            "critic_verification":{"status":"verified" if critic_verified else "rejected",
+                "proposal_digest":critic_proposal.digest if critic_proposal is not None else None},
             "durable_state_mutated_by_workers":False,"controller_committed":True}
         if self.store.get(audit_id) is None:
             self.store.add(CognitiveRecord(audit_id,"coordinator_audit",audit_payload,
