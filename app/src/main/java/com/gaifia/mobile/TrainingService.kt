@@ -175,7 +175,7 @@ class TrainingService : Service() {
             copyAssets("gaifia",File(runtime,"gaifia")); copyAssets("tests",File(runtime,"tests"))
             val plan=File(filesDir,"phone_full_training.json")
             if(!plan.exists()) assets.open("phone_full_training.json").use { input -> plan.outputStream().use { input.copyTo(it) } }
-            val output=File(filesDir,"Gaifia-Final.gaifia")
+            val output=File(filesDir,"DUSCA-350M-PENDING-TRIAL.gaifia")
             val result=PythonBridge.export(this,state.absolutePath,plan.absolutePath,output.absolutePath,runtime.absolutePath)
             persistStatus("Final Gaifia package: $result")
         }.onFailure { persistStatus("Final package creation failed: ${it.message}") }
@@ -239,7 +239,7 @@ class TrainingService : Service() {
         val stop = PendingIntent.getService(this, 2, Intent(this,TrainingService::class.java).setAction(ACTION_STOP), flags)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
         return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("GAIFIA — On-device training").setContentText(text).setContentIntent(open)
+            .setContentTitle("DUSCA — On-device training").setContentText(text).setContentIntent(open)
             .addAction(android.R.drawable.ic_media_pause,"Pause",pause)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop)
             .setOnlyAlertOnce(true).setOngoing(true).build()
