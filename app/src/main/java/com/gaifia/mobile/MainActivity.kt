@@ -109,8 +109,8 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = result }
             }.start()
         })
-        content.addView(button("QUALIFY G0-G6 DEVELOPMENTAL GATES") {
-            status.text = "Running stage-specific acceptance suites on this phone. G4-G6 remain blocked until their full-scope criteria are implemented."
+        content.addView(button("QUALIFY ALL G0-G6 + G35-G53 GATES") {
+            status.text = "Running the full on-device acceptance suites for G0-G6 and every developmental stage G35-G53. No cloud training is used."
             Thread {
                 val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
                 val result = runCatching {
@@ -271,7 +271,7 @@ class MainActivity : Activity() {
         })
         content.addView(section("TRAINING RULES"))
         content.addView(TextView(this).apply {
-            text = "Gaifia executes its Python cognitive engines locally. Dataset discovery is not ingestion. Every source requires licence, provenance, schema, quality, privacy and leakage review. Only registered learning adapters can train. Unsupported domains remain incomplete. No pretrained weights, external LLM core, cloud trainer or generated-code execution."
+            text = "Gaifia executes its Python cognitive engines locally. Hugging Face discovery queries dataset metadata across all 26 curriculum domains and caches cards/manifests only; dataset files and model weights are never downloaded by discovery. Dataset discovery is not ingestion. Every source requires licence, provenance, schema, quality, privacy and leakage review. Only registered learning adapters can train. Unsupported domains remain incomplete. No pretrained weights, external LLM core, cloud trainer or generated-code execution."
             textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,8,0,20)
         })
         scroll.addView(content)
