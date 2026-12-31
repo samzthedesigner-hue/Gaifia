@@ -99,6 +99,15 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = result }
             }.start()
         })
+        content.addView(button("QUALIFY G0-G6 DEVELOPMENTAL GATES") {
+            status.text = "Running stage-specific acceptance suites on this phone. G4-G6 remain blocked until their full-scope criteria are implemented."
+            Thread {
+                val result = runCatching {
+                    PythonBridge.qualifyGates(this, java.io.File(filesDir,"gaifia-state").absolutePath)
+                }.getOrElse { "Gate qualification failed: ${it.message}" }
+                runOnUiThread { status.text = result }
+            }.start()
+        })
         content.addView(button("RUN FULL COGNITIVE ENGINE REGRESSION") {
             status.text = "Running the bundled Gaifia engine tests locally. This may take several minutes…"
             Thread {
