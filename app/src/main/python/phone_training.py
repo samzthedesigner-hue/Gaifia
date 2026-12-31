@@ -350,7 +350,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "runtime_source_sha256":hashes,
             "curriculum_session_id":plan["session_id"],
             "episodes_in_manifest":len(plan.get("episodes",[])),
-            "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 acceptance gate and held-out evaluations to pass."
+            "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 and G35-G53 acceptance gate, held-out evaluations, and complete implementation evidence to pass."
         }
         z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
     return json.dumps({"path":str(out),"session_complete":session_complete,
