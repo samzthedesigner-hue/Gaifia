@@ -170,7 +170,7 @@ def run_engine_regression():
 
 def dacs_status(state_dir):
     from gaifia.dacs import DemandActivatedSubsystems
-    manager=DemandActivatedSubsystems(Path(state_dir)/"resources",
+    manager=DemandActivatedSubsystems(Path(state_dir),
         warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
     return json.dumps(manager.stats(),sort_keys=True)
 
