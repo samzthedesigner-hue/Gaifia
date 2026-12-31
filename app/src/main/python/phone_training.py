@@ -875,8 +875,15 @@ def consume_staged_dataset(state_dir,dataset_id,local_filename):
             row=json.loads(raw.decode('utf-8'))
             content=row['content']; domain=row['domain']
             if not isinstance(content,str): raise ValueError('content must be text')
+            interpretation_content=content
+            try:
+                structured=json.loads(content)
+                if isinstance(structured,dict) and structured.get('task_type')=='language_construction':
+                    interpretation_content=str(structured.get('text',''))
+            except (TypeError,ValueError):
+                pass
             result=controller.ingest(dataset_id=dataset_id,domain=domain,
-                experience_id=str(row['experience_id']),content=content,
+                experience_id=str(row['experience_id']),content=interpretation_content,
                 source_locator=str(row.get('source_locator') or row['experience_id']),
                 revision=str(source_meta.get('revision','unknown')),
                 source_kind=str(source_meta.get('origin','huggingface_dataset')),budget=budget)
