@@ -769,9 +769,9 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
     def write_row(stream,value,already_json=False):
         nonlocal count,total_bytes
         if already_json:
-            encoded=(value+'\\n').encode('utf-8')
+            encoded=(value+'\n').encode('utf-8')
         else:
-            encoded=(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\\n').encode('utf-8')
+            encoded=(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n').encode('utf-8')
         if len(encoded)>1_000_000:
             raise ValueError('a dataset record exceeds the 1 MiB per-record limit')
         total_bytes+=len(encoded)
@@ -786,14 +786,14 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
         with source.open('r',encoding='utf-8-sig',newline='') as input_stream, temporary.open('w',encoding='utf-8',newline='') as output_stream:
             if source_format=='jsonl':
                 for index,line in enumerate(input_stream,1):
-                    row=line.rstrip('\\r\\n')
+                    row=line.rstrip('\r\n')
                     if not row.strip(): continue
                     try: json.loads(row)
                     except json.JSONDecodeError as exc:
                         raise ValueError('selected JSONL contains an invalid JSON line '+str(index)) from exc
                     write_row(output_stream,row,already_json=True)
             elif source_format in ('csv','tsv'):
-                reader=csv.DictReader(input_stream,delimiter=',' if source_format=='csv' else '\\t')
+                reader=csv.DictReader(input_stream,delimiter=',' if source_format=='csv' else '\t')
                 if not reader.fieldnames or any(not str(name or '').strip() for name in reader.fieldnames):
                     raise ValueError('CSV/TSV dataset requires non-empty column headers')
                 if len(set(reader.fieldnames))!=len(reader.fieldnames):
@@ -805,7 +805,7 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
                     write_row(output_stream,{str(key):value for key,value in row.items()})
             else:
                 for line in input_stream:
-                    row=line.rstrip('\\r\\n')
+                    row=line.rstrip('\r\n')
                     if row.strip():
                         write_row(output_stream,{'text':row})
             output_stream.flush()
