@@ -92,7 +92,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(115,167,255))
         })
         content.addView(TextView(this).apply {
-            text = "One cognitive state • One learning system • Demand-activated workers\n350M nominal design target — intelligence is not parameter-count dependent"
+            text = "One cognitive state • One learning system • Demand-activated workers\n350M provisional CCU capacity target — not neural weights; intelligence is not parameter-count dependent"
             textSize = 13f; setTextColor(Color.LTGRAY); setPadding(0,12,0,18)
         })
         status = TextView(this).apply {
