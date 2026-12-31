@@ -19,6 +19,10 @@ def test_language_specialist_proposes_and_controller_commits_to_shared_state():
         kinds={row.kind for row in records}
         assert "source_observation" in kinds
         assert "language_observation" in kinds
+        assert "learning_route" in kinds
+        assert "reasoning_snapshot" in kinds
+        assert "memory_context" in kinds
+        assert "critic_audit" in kinds
         audit=next(row for row in records if row.kind=="coordinator_audit")
         assert audit.payload["durable_state_mutated_by_workers"] is False
         assert audit.payload["controller_committed"] is True
