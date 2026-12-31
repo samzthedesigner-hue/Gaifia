@@ -28,13 +28,13 @@ object PythonBridge {
         start(context)
         return Python.getModule("phone_training").callAttr("consolidate", statePath).toString()
     }
-    fun runRegression(context: Context, statePath: String): String {
+    fun runRegression(context: Context, statePath: String, runtimeSourcePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("run_engine_regression", statePath).toString()
+        return Python.getModule("phone_training").callAttr("run_engine_regression", statePath, runtimeSourcePath).toString()
     }
-    fun qualifyGates(context: Context, statePath: String): String {
+    fun qualifyGates(context: Context, statePath: String, runtimeSourcePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("qualify_blueprint_gates", statePath).toString()
+        return Python.getModule("phone_training").callAttr("qualify_blueprint_gates", statePath, runtimeSourcePath).toString()
     }
     fun dacsStatus(context: Context, statePath: String): String {
         start(context)
