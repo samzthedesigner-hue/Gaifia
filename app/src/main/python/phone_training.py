@@ -110,6 +110,41 @@ def advance_training(plan_path,state_dir,max_episodes=1):
     _write_json(state/"latest-training-report.json",report)
     return json.dumps(report,sort_keys=True)
 
+def advance_full_training(plan_path,state_dir,max_episodes=1):
+    """Advance the durable phone curriculum, then every registered staged dataset."""
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    lifecycle=state/'full-training-lifecycle.json'
+    prior=json.loads(lifecycle.read_text(encoding='utf-8')) if lifecycle.exists() else {}
+    if prior.get('final_evaluations_run'): return json.dumps(prior,sort_keys=True)
+    plan_report=json.loads(advance_training(plan_path,state_dir,max_episodes))
+    if not plan_report.get('complete',False):
+        result={**plan_report,'phase':'core_curriculum','lifecycle_status':'training'}
+        _write_json(lifecycle,result); return json.dumps(result,sort_keys=True)
+    manager=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    staged=sorted((x for x in manager.catalogue.values() if x.resource_id.startswith('staged:') and x.status=='active'),key=lambda x:x.resource_id)
+    for descriptor in staged:
+        parts=descriptor.resource_id.split(':',2)
+        if len(parts)!=3: continue
+        _,dataset_id,filename=parts
+        report=json.loads(train_staged_dataset(state_dir,dataset_id,filename,max_episodes))
+        if report.get('status')=='paused_or_in_progress':
+            result={**report,'phase':'user_datasets','lifecycle_status':'training'}
+            _write_json(lifecycle,result); return json.dumps(result,sort_keys=True)
+        if report.get('status')=='no_trainable_records': _append_jsonl(state/'dataset-training-rejections.jsonl',report)
+    consolidation=json.loads(consolidate(state_dir))
+    regression=json.loads(run_engine_regression(state_dir))
+    gates=json.loads(qualify_blueprint_gates(state_dir,Path(__file__).resolve().parent))
+    all_passed=regression.get('status')=='passed' and gates.get('all_gates_passed') is True
+    result={'phase':'final_evaluation','lifecycle_status':'qualified_complete' if all_passed else 'implementation_incomplete',
+        'core_curriculum_complete':True,'registered_datasets_processed':len(staged),
+        'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
+        'final_evaluations_run':True,'fully_qualified_final_ai':all_passed,
+        'remaining_gates':[k for k,v in gates.get('gates',{}).items() if v.get('status')!='passed'],
+        'execution':'on_device_only'}
+    _write_json(lifecycle,result)
+    return json.dumps(result,sort_keys=True)
+
+
 def teach_controlled_text(text,state_dir,source_id="human-teaching"):
     store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
     parsed=parse_controlled_utterance(text)
