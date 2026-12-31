@@ -453,6 +453,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     arithmetic_groups={}
     nary_groups={}
     relational_episodes=[]
+    relational_task_ids=set()
     rejected=[]
     for line_no,raw in enumerate(dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
             max_records=5000,max_line_bytes=1_000_000),1):
@@ -476,6 +477,9 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                     raise ValueError("n-ary row needs inputs[] and output")
                 nary_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type in ("relational_chain","relational_branching"):
+                if task_id in relational_task_ids:
+                    raise ValueError("relational task_id must identify exactly one complete episode")
+                relational_task_ids.add(task_id)
                 common=dict(episode_id=task_id,
                     procedure_id="dataset:"+hashlib.sha256((dataset_id+"|"+task_id).encode()).hexdigest(),
                     target_predicate=str(obj["target_predicate"]),
