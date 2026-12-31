@@ -85,6 +85,7 @@ def write_tokenized_seed(seed_path: str | Path, output_path: str | Path) -> dict
             json.dump(result, stream, sort_keys=True, indent=2, ensure_ascii=False)
             stream.write("\n")
             stream.flush()
+            os.fsync(stream.fileno())
         Path(temporary).replace(destination)
     except Exception:
         try:
