@@ -315,7 +315,7 @@ class MainActivity : Activity() {
         val token = tokenStore.read()
         status.text = "Inspecting dataset metadata and immutable revision…"
         Thread {
-            val result = runCatching { HuggingFaceClient.inspect(id,token,java.io.File(filesDir,"hf-metadata-cache")) }
+            val result = runCatching { HuggingFaceClient.inspect(id,token,java.io.File(filesDir,"gaifia-state/hf-metadata-cache")) }
                 .getOrElse { "Dataset inspection failed: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
@@ -325,7 +325,7 @@ class MainActivity : Activity() {
         val token = tokenStore.read()
         status.text = "Searching Hugging Face metadata…"
         Thread {
-            val result = runCatching { HuggingFaceClient.search(query, token, java.io.File(filesDir,"hf-metadata-cache")) }
+            val result = runCatching { HuggingFaceClient.search(query, token, java.io.File(filesDir,"gaifia-state/hf-metadata-cache")) }
                 .getOrElse { "Dataset discovery failed: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
@@ -335,7 +335,7 @@ class MainActivity : Activity() {
         status.text="Querying Hugging Face dataset metadata across all configured domains. No payloads are downloaded…"
         Thread {
             val result=runCatching {
-                HuggingFaceClient.searchAllDomains(token,java.io.File(filesDir,"hf-metadata-cache"))
+                HuggingFaceClient.searchAllDomains(token,java.io.File(filesDir,"gaifia-state/hf-metadata-cache"))
             }.getOrElse { "Cross-domain metadata discovery failed: "+it.message }
             runOnUiThread { status.text=result }
         }.start()
