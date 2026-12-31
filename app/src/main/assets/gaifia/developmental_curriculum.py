@@ -420,16 +420,21 @@ def _run_user_event_curriculum(store: PersistentCognitiveStore):
     rows=[]
     for (dataset_id,task_id),train,valid,test in curricula:
         budget=lambda:ResourceBudget(max_steps=200000,max_candidates=200000,max_records=50000)
-        results={
-            "G47":construct_experience_representations(train,valid,test,budget=budget()),
-            "G48":discover_temporal_motifs(train,valid,test,budget=budget()),
-            "G49":discover_temporal_role_patterns(train,valid,test,budget=budget()),
-            "G50":discover_compositional_event_structures(train,valid,test,budget=budget()),
-            "G51":discover_nonlocal_event_dependencies(train,valid,test,budget=budget()),
-            "G52":compare_competing_explanations(train,valid,test,budget=budget()),
+        calls={
+            "G47":lambda:construct_experience_representations(train,valid,test,budget=budget()),
+            "G48":lambda:discover_temporal_motifs(train,valid,test,budget=budget()),
+            "G49":lambda:discover_temporal_role_patterns(train,valid,test,budget=budget()),
+            "G50":lambda:discover_compositional_event_structures(train,valid,test,budget=budget()),
+            "G51":lambda:discover_nonlocal_event_dependencies(train,valid,test,budget=budget()),
+            "G52":lambda:compare_competing_explanations(train,valid,test,budget=budget()),
         }
-        statuses={stage:("passed" if result.complete and result.evaluation is not None else "incomplete")
-                  for stage,result in results.items()}
+        results={}
+        for stage,call in calls.items():
+            try: results[stage]=call()
+            except Exception as exc: results[stage]={"error":type(exc).__name__,"detail":str(exc)}
+        statuses={stage:("passed" if getattr(result,"complete",False)
+            and getattr(result,"evaluation",None) is not None else "incomplete")
+            for stage,result in results.items()}
         summary={stage:{"status":statuses[stage],"digest":stable_digest(_plain(result))}
                  for stage,result in results.items()}
         payload={"dataset_id":dataset_id,"task_id":task_id,"stages":summary,
