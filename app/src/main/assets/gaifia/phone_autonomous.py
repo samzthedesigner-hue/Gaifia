@@ -433,14 +433,14 @@ class PhoneCognitiveCoordinator:
         if domain in ("programming","software_engineering","computer_science","engineering",
                       "mathematics","formal_sciences"):
             operations.append("analyze_source")
-        dataset_prefix="staged:"+dataset_id+":"
-        eligible=[x for x in sorted(self.dacs.catalogue.values(),key=lambda x:x.resource_id)
-            if x.status=="active" and x.scope in {"global",domain}
-            and x.resource_id.startswith(dataset_prefix)]
+        # DACS performs metadata-only routing for this task's own dataset
+        # partition. Payloads remain cold until the delegated worker asks for
+        # its bounded JSONL page.
+        eligible=list(self.dacs.select_for_task(dataset_id,domain,limit=2))
         if eligible:
             offset=int(task_id[-8:],16)%len(eligible)
             eligible=eligible[offset:]+eligible[:offset]
-        resource_ids=tuple(x.resource_id for x in eligible[:2])
+        resource_ids=tuple(x.resource_id for x in eligible)
         envelope=TaskEnvelope(task_id=task_id,
             goal="interpret one untrusted source observation and propose evidence-linked records",
             domain=domain,context_refs=(source_ref,),allowed_operations=tuple(operations),
