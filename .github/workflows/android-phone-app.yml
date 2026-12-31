@@ -1,10 +1,5 @@
 name: Gaifia Android phone application
 on:
-  push:
-    branches: [main, phone-full-training]
-    paths: ['app/**','gaifia/**','build.gradle','settings.gradle','gradle.properties','.github/workflows/android-phone-app.yml']
-  pull_request:
-    paths: ['app/**','gaifia/**','build.gradle','settings.gradle','gradle.properties']
   workflow_dispatch:
 permissions:
   contents: read
