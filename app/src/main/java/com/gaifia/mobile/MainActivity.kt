@@ -452,7 +452,7 @@ class MainActivity : Activity() {
                 outputStream().use { output -> input.copyTo(output) }
             }
         }.absolutePath
-        val out = java.io.File(cacheDir,"DUSCA-350M-PENDING-TRIAL.gaifia").absolutePath
+        val out = java.io.File(cacheDir,"DUSCA-PENDING-TRIAL-350M.gaifia").absolutePath
         Thread {
             val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
             val result = runCatching {
@@ -464,7 +464,7 @@ class MainActivity : Activity() {
                 pendingExport = out
                 val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE); type = "application/vnd.gaifia.cognitive-package+zip"
-                    putExtra(Intent.EXTRA_TITLE,"DUSCA-350M-PENDING-TRIAL.gaifia")
+                    putExtra(Intent.EXTRA_TITLE,"DUSCA-PENDING-TRIAL-350M.gaifia")
                 }
                 startActivityForResult(picker,7303)
             }
