@@ -90,6 +90,14 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = result }
             }.start()
         })
+        content.addView(button("RUN FULL COGNITIVE ENGINE REGRESSION") {
+            status.text = "Running the bundled Gaifia engine tests locally. This may take several minutes…"
+            Thread {
+                val result = runCatching { PythonBridge.runRegression(this) }
+                    .getOrElse { "Regression failed to start: ${it.message}" }
+                runOnUiThread { status.text = result }
+            }.start()
+        })
         content.addView(button("EXPORT COGNITIVE PACKAGE") { exportPackage() })
 
         content.addView(section("HUMAN TEACHING"))
