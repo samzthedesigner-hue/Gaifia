@@ -283,14 +283,14 @@ class PhoneCognitiveCoordinator:
         if workspace_state.status=="active":
             intermediate=Intermediate("worker-proposals:"+task_id,"specialist_proposals",
                 {"proposal_digests":[x.digest for x in result["proposals"]],
-                 "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids},
+                 "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids,
+                 "unresolved":list(unresolved_questions)},
                 "phone_cognitive_coordinator",(source_ref,))
             workspace_result=self.workspace.update(workspace_task_id,
                 expected_revision=workspace_state.revision,intermediates=(intermediate,),
-                open_questions=unresolved_questions)
-            if not unresolved_questions:
-                workspace_result=self.workspace.close(workspace_task_id,
-                    expected_revision=workspace_result.revision)
+                open_questions=())
+            workspace_result=self.workspace.close(workspace_task_id,
+                expected_revision=workspace_result.revision)
         audit_payload={"coordinator_version":self.VERSION,"task_id":task_id,
             "worker_proposals":[{"worker":x.worker_id,"digest":x.digest,"status":x.status} for x in result["proposals"]],
             "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids,"rejected":rejected,
