@@ -77,10 +77,15 @@ class TrainingService : Service() {
             }
             broadcast("Gaifia runtime initialised on this phone. Training compute is local.")
             val cycleDeadline = SystemClock.elapsedRealtime() + 40L * 60L * 1000L
-            var previous = -1
             var safetyPaused = false
             var lifecycleFinished = false
             while (!pauseRequested.get() && SystemClock.elapsedRealtime() < cycleDeadline) {
+                val scheduleEnabled=getSharedPreferences("gaifia_training",MODE_PRIVATE).getBoolean("schedule_enabled",false)
+                if (scheduleEnabled && !TrainingScheduler.isWithinWindow(this)) {
+                    broadcast("Configured daily training window has ended. Saving the current checkpoint.")
+                    safetyPaused=true
+                    break
+                }
                 val deviceHold = deviceSafetyHold()
                 if (deviceHold != null) {
                     broadcast("Training paused safely: $deviceHold. The durable checkpoint is retained.")
@@ -119,11 +124,10 @@ class TrainingService : Service() {
                 }
                 if (deferred > 0 || invalid > 0 ||
                     (externalDatasetId != null && report.optString("status") == "no_trainable_records") ||
-                    next <= previous) {
+                    false) {
                     broadcast("Training paused safely at the current checkpoint. Review the training report.")
                     break
                 }
-                previous = next
             }
             if (pauseRequested.get()) broadcast(if (stopRequested.get())
                 "Training stopped by request. Checkpoints and dataset queue are preserved."
