@@ -128,6 +128,7 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
         _write_json(lifecycle,result); return json.dumps(result,sort_keys=True)
     manager=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
     staged=sorted((x for x in manager.catalogue.values() if x.resource_id.startswith('staged:') and x.status=='active'),key=lambda x:x.resource_id)
+    untrainable_datasets=[]
     for descriptor in staged:
         parts=descriptor.resource_id.split(':',2)
         if len(parts)!=3: continue
@@ -136,13 +137,16 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
         if report.get('status')=='paused_or_in_progress':
             result={**report,'phase':'user_datasets','lifecycle_status':'training'}
             _write_json(lifecycle,result); return json.dumps(result,sort_keys=True)
-        if report.get('status')=='no_trainable_records': _append_jsonl(state/'dataset-training-rejections.jsonl',report)
+        if report.get('status')=='no_trainable_records':
+            untrainable_datasets.append(dataset_id)
+            _append_jsonl(state/'dataset-training-rejections.jsonl',report)
     consolidation=json.loads(consolidate(state_dir))
     regression=json.loads(run_engine_regression(state_dir,runtime_source_dir))
     gates=json.loads(qualify_blueprint_gates(state_dir,runtime_source_dir))
-    all_passed=regression.get('status')=='passed' and gates.get('all_gates_passed') is True
+    all_passed=regression.get('status')=='passed' and gates.get('all_gates_passed') is True and not untrainable_datasets
     result={'phase':'final_evaluation','lifecycle_status':'qualified_complete' if all_passed else 'implementation_incomplete',
         'core_curriculum_complete':True,'registered_datasets_processed':len(staged),
+        'datasets_without_registered_learners':untrainable_datasets,
         'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
         'final_evaluations_run':True,'runtime_fingerprint':runtime_fingerprint,'fully_qualified_final_ai':all_passed,
         'remaining_gates':[k for k,v in gates.get('gates',{}).items() if v.get('status')!='passed'],
