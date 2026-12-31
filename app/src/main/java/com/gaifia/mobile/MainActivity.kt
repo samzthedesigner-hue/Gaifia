@@ -200,6 +200,10 @@ class MainActivity : Activity() {
         content.addView(button("VALIDATE WITH G25/G33 AND STAGE — DO NOT TRAIN") { reviewAndStageDataset() })
         content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
         content.addView(button("START / RESUME TRAINING FROM STAGED DATASET") { startExternalTraining() })
+        content.addView(TextView(this).apply {
+            text = "Registered dataset training schemas (JSONL row fields): arithmetic = task_type, task_id, x, y, output; nary_integer_expression = task_type, task_id, inputs[], output; relational_chain / relational_branching = task_type, task_id, target_predicate, training_facts, training_positive, training_negative, validation_facts, validation_positive, validation_negative. Keep group_id meaningful to prevent train/validation leakage. Unsupported rows are rejected or retained as observations; they are never silently counted as learning."
+            textSize = 11f; setTextColor(Color.LTGRAY); setPadding(0,8,0,16)
+        })
         content.addView(section("TRAINING RULES"))
         content.addView(TextView(this).apply {
             text = "Gaifia executes its Python cognitive engines locally. Dataset discovery is not ingestion. Every source requires licence, provenance, schema, quality, privacy and leakage review. Only registered learning adapters can train. Unsupported domains remain incomplete. No pretrained weights, external LLM core, cloud trainer or generated-code execution."
