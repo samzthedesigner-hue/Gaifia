@@ -102,8 +102,10 @@ class MainActivity : Activity() {
         content.addView(button("QUALIFY G0-G6 DEVELOPMENTAL GATES") {
             status.text = "Running stage-specific acceptance suites on this phone. G4-G6 remain blocked until their full-scope criteria are implemented."
             Thread {
+                val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
                 val result = runCatching {
-                    PythonBridge.qualifyGates(this, java.io.File(filesDir,"gaifia-state").absolutePath)
+                    copyRuntimeAssets(runtimeSource)
+                    PythonBridge.qualifyGates(this, java.io.File(filesDir,"gaifia-state").absolutePath, runtimeSource.absolutePath)
                 }.getOrElse { "Gate qualification failed: ${it.message}" }
                 runOnUiThread { status.text = result }
             }.start()
@@ -111,7 +113,11 @@ class MainActivity : Activity() {
         content.addView(button("RUN FULL COGNITIVE ENGINE REGRESSION") {
             status.text = "Running the bundled Gaifia engine tests locally. This may take several minutes…"
             Thread {
-                val result = runCatching { PythonBridge.runRegression(this, java.io.File(filesDir,"gaifia-state").absolutePath) }
+                val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
+                val result = runCatching {
+                    copyRuntimeAssets(runtimeSource)
+                    PythonBridge.runRegression(this, java.io.File(filesDir,"gaifia-state").absolutePath, runtimeSource.absolutePath)
+                }
                     .getOrElse { "Regression failed to start: ${it.message}" }
                 runOnUiThread { status.text = result }
             }.start()
