@@ -237,7 +237,7 @@ class DemandActivatedSubsystems:
         with path.open("rb") as source:
             if cursor:
                 source.seek(cursor-1)
-                if source.read(1)!=b"\\n":
+                if source.read(1)!=b"\n":
                     raise GaifiaError("DACS page cursor is not at a record boundary")
             source.seek(cursor)
             rows=[]; used=0; next_cursor=cursor
@@ -246,10 +246,11 @@ class DemandActivatedSubsystems:
                 if not line: break
                 if len(line)>max_line_bytes: raise GaifiaError("DACS JSONL line limit exceeded")
                 if used+len(line)>max_page_bytes:
-                    source.seek(next_cursor)
+                    if not rows:
+                        raise GaifiaError("one JSONL record exceeds the DACS page byte budget")
                     break
                 used+=len(line); next_cursor+=len(line)
-                if not line.endswith(b"\\n") and next_cursor<stat.st_size:
+                if not line.endswith(b"\n") and next_cursor<stat.st_size:
                     raise GaifiaError("DACS encountered a truncated JSONL record")
                 if line.strip():
                     try: rows.append(json.loads(line.decode("utf-8")))
