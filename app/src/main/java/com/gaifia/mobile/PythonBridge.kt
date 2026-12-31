@@ -48,6 +48,10 @@ object PythonBridge {
         start(context)
         return Python.getModule("phone_training").callAttr("qualify_blueprint_gates", statePath, runtimeSourcePath).toString()
     }
+    fun listStagedDatasets(context: Context, statePath: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("list_staged_datasets",statePath).toString()
+    }
     fun dacsStatus(context: Context, statePath: String): String {
         start(context)
         return Python.getModule("phone_training").callAttr("dacs_status", statePath).toString()
