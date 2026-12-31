@@ -237,7 +237,8 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
                 "domain":item.domain,"group_id":item.group_id,"content":item.content,
                 "content_fingerprint":item.content_fingerprint,"source_locator":item.source_locator},
                 sort_keys=True,ensure_ascii=False)+"\\n")
-    staged_hash=hashlib.sha256(target.read_bytes()).hexdigest()
+    with target.open("rb") as staged_stream:
+        staged_hash=hashlib.file_digest(staged_stream,"sha256").hexdigest()
     staged_id="staged:"+dataset_id
     dacs.register(ResourceDescriptor(staged_id,str(target.resolve().relative_to(state.resolve())),
         metadata.version,staged_hash,target.stat().st_size,"application/jsonl",domain))
