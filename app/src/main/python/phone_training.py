@@ -130,7 +130,7 @@ def consolidate(state_dir):
     return json.dumps({"candidates":[{"digest":x.pattern_digest,"status":x.status.value,
         "support":list(x.supporting_episode_ids),"conflicts":list(x.conflicting_episode_ids)} for x in rows]},sort_keys=True)
 
-def export_cognitive_package(state_dir,output_path,plan_path):
+def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=None):
     """Export a verifiable checkpoint with the exact executable cognitive runtime.
 
     A checkpoint is not labelled a fully qualified AI unless the complete
@@ -152,7 +152,7 @@ def export_cognitive_package(state_dir,output_path,plan_path):
     regression=json.loads(regression_path.read_text(encoding="utf-8")) if regression_path.exists() else {}
     gate_path=state/"gate-qualification.json"
     gates=json.loads(gate_path.read_text(encoding="utf-8")) if gate_path.exists() else {}
-    runtime_root=Path(__file__).resolve().parent
+    runtime_root=Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent
     source_files=[runtime_root/"phone_training.py"]
     source_files.extend(sorted((runtime_root/"gaifia").glob("*.py")))
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
