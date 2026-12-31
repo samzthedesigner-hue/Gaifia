@@ -115,12 +115,12 @@ class TrainingService : Service() {
                 persistStatus(progressText)
                 broadcast(progressText)
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, notification("DUSCA training $next/$total"))
+                manager.notify(NOTIFICATION_ID, notification("ADUSC training $next/$total"))
                 if (done) {
                     lifecycleFinished = true
                     val remaining = report.optJSONArray("remaining_gates")
                     val message = if (lifecycleStatus == "qualified_complete")
-                        "DUSCA training and all blueprint qualification gates passed. Final package is being prepared."
+                        "ADUSC training and all blueprint qualification gates passed. Final package is being prepared."
                     else "Training data processing finished, but implementation/qualification is incomplete. Remaining gates: $remaining"
                     persistStatus(message); broadcast(message)
                     if (lifecycleStatus == "qualified_complete") createFinalPackage(state)
@@ -184,9 +184,9 @@ class TrainingService : Service() {
             copyAssets("gaifia",File(runtime,"gaifia")); copyAssets("tests",File(runtime,"tests"))
             val plan=File(filesDir,"phone_full_training.json")
             ensurePlan(plan)
-            val output=File(filesDir,"DUSCA-PENDING-TRIAL-350M.gaifia")
+            val output=File(filesDir,"ADUSC-PENDING-TRIAL-350M.gaifia")
             val result=PythonBridge.export(this,state.absolutePath,plan.absolutePath,output.absolutePath,runtime.absolutePath)
-            persistStatus("Final DUSCA package: $result")
+            persistStatus("Final ADUSC package: $result")
         }.onFailure { persistStatus("Final package creation failed: ${it.message}") }
     }
 
@@ -247,7 +247,7 @@ class TrainingService : Service() {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(CHANNEL, "DUSCA local training",
+            val channel = NotificationChannel(CHANNEL, "ADUSC local training",
                 NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Persistent status for on-device AI training"
                 setShowBadge(false)
@@ -263,7 +263,7 @@ class TrainingService : Service() {
         val stop = PendingIntent.getService(this, 2, Intent(this,TrainingService::class.java).setAction(ACTION_STOP), flags)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
         return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("DUSCA — On-device training").setContentText(text).setContentIntent(open)
+            .setContentTitle("ADUSC — On-device training").setContentText(text).setContentIntent(open)
             .addAction(android.R.drawable.ic_media_pause,"Pause",pause)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop)
             .setOnlyAlertOnce(true).setOngoing(true).build()
