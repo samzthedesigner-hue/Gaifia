@@ -55,7 +55,7 @@ object TrainingScheduler {
     }
 
     internal fun scheduleWatchdog(context: Context) {
-        val request=OneTimeWorkRequestBuilder<TrainingWindowWorker>().setInitialDelay(45L,TimeUnit.MINUTES).addTag(WATCHDOG).build()
+        val request=OneTimeWorkRequestBuilder<TrainingWindowWorker>().setInitialDelay(60L,TimeUnit.MINUTES).addTag(WATCHDOG).build()
         WorkManager.getInstance(context).enqueueUniqueWork(WATCHDOG,ExistingWorkPolicy.REPLACE,request)
     }
 
