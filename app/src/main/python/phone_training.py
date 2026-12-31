@@ -130,16 +130,44 @@ def consolidate(state_dir):
         "support":list(x.supporting_episode_ids),"conflicts":list(x.conflicting_episode_ids)} for x in rows]},sort_keys=True)
 
 def export_cognitive_package(state_dir,output_path,plan_path):
+    """Package runtime source, validated cognitive state and provenance manifests."""
+    from importlib.resources import files as package_files
     state=Path(state_dir); out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
-    names=["cognitive-state.json","training-session.json","training-metrics.jsonl","latest-training-report.json"]
+    names=["cognitive-state.json","training-session.json","training-metrics.jsonl",
+           "latest-training-report.json","catalogue.json"]
+    runtime_hashes={}
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for name in names:
             p=state/name
             if p.exists(): z.write(p,"cognitive-state/"+name)
+        staged=state/"datasets"/"staged"
+        if staged.exists():
+            for p in sorted(staged.rglob("*")):
+                if p.is_file(): z.write(p,"datasets/staged/"+p.relative_to(staged).as_posix())
         z.write(plan_path,"curriculum/phone_full_training.json")
-        z.writestr("package-manifest.json",json.dumps({"schema":1,"project":"Gaifia",
-            "format":"portable-cognitive-state","includes_runtime":False,
-            "note":"Runtime source is distributed separately in the Android application."},sort_keys=True,indent=2))
+        package=package_files("gaifia")
+        for item in sorted(package.iterdir(),key=lambda x:x.name):
+            if item.is_file() and item.name.endswith(".py"):
+                raw=item.read_bytes()
+                name="runtime/gaifia/"+item.name
+                z.writestr(name,raw)
+                runtime_hashes[name]=hashlib.sha256(raw).hexdigest()
+        bridge=Path(__file__)
+        if bridge.is_file():
+            raw=bridge.read_bytes()
+            z.writestr("runtime/phone_training.py",raw)
+            runtime_hashes["runtime/phone_training.py"]=hashlib.sha256(raw).hexdigest()
+        latest=state/"latest-training-report.json"
+        report=json.loads(latest.read_text(encoding="utf-8")) if latest.exists() else {}
+        package_manifest={"schema":2,"project":"Gaifia","format":"portable-cognitive-runtime-and-state",
+            "runtime_source_included":True,"python_interpreter_included":False,
+            "target_runtime":"Gaifia Android application with embedded Python 3.11",
+            "training_complete":bool(report.get("complete",False)),
+            "passed_blueprint_gates":[],"episode_progress":{"completed":len(report.get("completed",[])),
+                "total":report.get("total_episodes",0)},
+            "runtime_sha256":runtime_hashes,
+            "warning":"Episode completion is not equivalent to G0-G6 gate passage. Review the gate evaluation report before calling the system fully trained."}
+        z.writestr("package-manifest.json",json.dumps(package_manifest,sort_keys=True,indent=2))
     return str(out)
 
 def _write_json(path,value):
