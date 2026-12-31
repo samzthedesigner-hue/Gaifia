@@ -248,7 +248,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
             "dataset_id":dataset_id,"rows_read":record_count,"bytes":byte_count},sort_keys=True)
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
-    source_id="download:"+dataset_id
+    source_id="download:"+dataset_id+":"+source_file.name
     relative=str(source_file.resolve().relative_to(state.resolve()))
     dacs.register(ResourceDescriptor(source_id,relative,metadata.version,fingerprint,
         byte_count,"application/jsonl",domain))
@@ -258,7 +258,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         max_records=5000,max_line_bytes=1_000_000,max_total_bytes=50*1024*1024)
     stage=state/"datasets"/"staged"
     stage.mkdir(parents=True,exist_ok=True)
-    target=stage/(hashlib.sha256(dataset_id.encode()).hexdigest()[:16]+".jsonl")
+    target=stage/(hashlib.sha256((dataset_id+"|"+source_file.name+"|"+metadata.version).encode()).hexdigest()[:16]+".jsonl")
     with target.open("w",encoding="utf-8") as stream_out:
         for item in intake.experiences:
             stream_out.write(json.dumps({"experience_id":item.experience_id,"dataset_id":item.dataset_id,
@@ -267,7 +267,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
                 sort_keys=True,ensure_ascii=False)+"\\n")
     with target.open("rb") as staged_stream:
         staged_hash=hashlib.file_digest(staged_stream,"sha256").hexdigest()
-    staged_id="staged:"+dataset_id
+    staged_id="staged:"+dataset_id+":"+source_file.name
     dacs.register(ResourceDescriptor(staged_id,str(target.resolve().relative_to(state.resolve())),
         metadata.version,staged_hash,target.stat().st_size,"application/jsonl",domain))
     _write_json(target.with_suffix(".metadata.json"),{
