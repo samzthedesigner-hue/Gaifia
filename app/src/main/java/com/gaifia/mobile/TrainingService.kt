@@ -72,16 +72,20 @@ class TrainingService : Service() {
                 }
             }
             broadcast("Gaifia runtime initialised on this phone. Training compute is local.")
+            val cycleDeadline = SystemClock.elapsedRealtime() + 40L * 60L * 1000L
             var previous = -1
-            while (!pauseRequested.get()) {
+            var safetyPaused = false
+            var lifecycleFinished = false
+            while (!pauseRequested.get() && SystemClock.elapsedRealtime() < cycleDeadline) {
                 val deviceHold = deviceSafetyHold()
                 if (deviceHold != null) {
-                    broadcast("Training paused safely: $deviceHold. Resume when device conditions recover.")
+                    broadcast("Training paused safely: $deviceHold. The durable checkpoint is retained.")
+                    safetyPaused = true
                     break
                 }
                 val raw = if (externalDatasetId != null && externalFilename != null)
                     PythonBridge.trainStaged(this,state.absolutePath,externalDatasetId,externalFilename)
-                else PythonBridge.advance(this,plan.absolutePath,state.absolutePath)
+                else PythonBridge.advanceFull(this,plan.absolutePath,state.absolutePath)
                 val report = JSONObject(raw)
                 val next = report.optInt("next_episode", 0)
                 val total = report.optInt("total_episodes", 0)
