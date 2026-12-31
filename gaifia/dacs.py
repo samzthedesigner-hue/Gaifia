@@ -199,7 +199,8 @@ class DemandActivatedSubsystems:
 
     def load_page(self, resource_id: str, *, cursor: int = 0,
                   page_records: int = 128, max_page_bytes: int = 1_000_000,
-                  max_line_bytes: int = 256_000, scope: str | None = None):
+                  max_line_bytes: int = 256_000, scope: str | None = None,
+                  expected_version: str | None = None):
         """Read one deterministic JSONL page without loading/caching the payload.
 
         The returned cursor is the byte offset immediately after the last
@@ -209,10 +210,16 @@ class DemandActivatedSubsystems:
         descriptor=self.catalogue.get(resource_id)
         if descriptor is None: raise GaifiaError("resource is not in metadata catalogue")
         if descriptor.status!="active": raise GaifiaError("resource is not active")
+        if expected_version is not None and descriptor.version!=expected_version:
+            raise GaifiaError("resource version mismatch")
         if not descriptor.resource_type.endswith("jsonl"):
             raise GaifiaError("load_page requires a JSONL resource")
-        if cursor < 0 or page_records < 1 or max_page_bytes < 1 or max_line_bytes < 1:
+        if (isinstance(cursor,bool) or not isinstance(cursor,int) or cursor<0
+                or isinstance(page_records,bool) or not isinstance(page_records,int) or page_records<1
+                or isinstance(max_page_bytes,bool) or not isinstance(max_page_bytes,int) or max_page_bytes<1
+                or isinstance(max_line_bytes,bool) or not isinstance(max_line_bytes,int) or max_line_bytes<1):
             raise GaifiaError("invalid DACS page limits or cursor")
+        max_page_bytes=min(max_page_bytes,self.hot_limit_bytes)
         if scope is not None and descriptor.scope not in {"global",scope}:
             raise GaifiaError("resource scope mismatch")
         for dependency in descriptor.dependencies:
@@ -256,6 +263,17 @@ class DemandActivatedSubsystems:
                     try: rows.append(json.loads(line.decode("utf-8")))
                     except (UnicodeDecodeError,json.JSONDecodeError) as exc:
                         raise GaifiaError("DACS JSONL record is invalid") from exc
+            if used>self.hot_limit_bytes:
+                raise GaifiaError("DACS page exceeds shared hot-residency budget")
+            if self.task_id is not None and used:
+                page_key=resource_id+"#page:"+str(cursor)
+                prior=self.hot.pop(page_key,None)
+                if prior: self.hot_bytes-=prior[1]
+                while self.hot and self.hot_bytes+used>self.hot_limit_bytes:
+                    key=next(iter(self.hot))
+                    _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
+                self.hot[page_key]=(rows,used,descriptor.sha256)
+                self.hot_bytes+=used
             return {"resource_id":resource_id,"version":descriptor.version,
                     "records":rows,"cursor":cursor,"next_cursor":next_cursor,
                     "complete":next_cursor>=stat.st_size,"records_read":len(rows),
