@@ -22,6 +22,7 @@ from .persistent_store import PersistentCognitiveStore
 from .dacs import DemandActivatedSubsystems
 from .cognitive_controller import CognitiveController
 from .operation_catalog import build_core_operation_registry
+from .cognitive_workspace import CognitiveWorkspace, Intermediate
 from .specialist_workers import (
     SequentialSpecialistCoordinator, SpecialistRegistry, TaskEnvelope, WorkerSpec,
 )
@@ -139,6 +140,7 @@ class PhoneCognitiveCoordinator:
     def __init__(self, store: PersistentCognitiveStore):
         self.store=store
         self.controller=CognitiveController(store,build_core_operation_registry())
+        self.workspace=CognitiveWorkspace(store)
         self.dacs=DemandActivatedSubsystems(store.path.parent,
             warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
         self.cursor_path=store.path.parent/"dacs-cursors.json"
@@ -189,6 +191,7 @@ class PhoneCognitiveCoordinator:
         prior_audit=self.store.get(audit_id)
         if prior_audit is not None:
             payload=prior_audit.payload
+            self._commit_dacs_cursors(task_id,payload.get("dacs_pages",{}))
             return {"status":"replayed","accepted_record_ids":payload.get("accepted_record_ids",[]),
                 "inquiry_candidate_ids":payload.get("inquiry_candidate_ids",[]),
                 "rejected":payload.get("rejected",[]),"worker_count":len(payload.get("worker_proposals",[])),
@@ -198,6 +201,11 @@ class PhoneCognitiveCoordinator:
         parsed_task=parse_controlled_utterance(content)
         controller_result=self.controller.run("phone-ingest:"+task_id,parsed_task.intent,
             graph=None,budget=ResourceBudget(max_steps=1000,max_candidates=100))
+        workspace_task_id="phone-workspace:"+task_id
+        workspace_state=self.workspace.current(workspace_task_id)
+        if workspace_state is None:
+            workspace_state=self.workspace.create(workspace_task_id,
+                "Interpret and validate source evidence for "+domain)
         operations=["capture_evidence","generate_inquiry","profile_lexicon"]
         if domain not in ("programming","software_engineering","computer_science"):
             operations.append("parse_language")
@@ -269,12 +277,29 @@ class PhoneCognitiveCoordinator:
                     Provenance(dataset_id,source_kind,revision,source_locator)))
             accepted.append(record_id)
             if kind=="language_observation": language_parsed=True
+        unresolved_questions=tuple(sorted({question for proposal in result["proposals"]
+            for question in proposal.unresolved}))
+        workspace_result=workspace_state
+        if workspace_state.status=="active":
+            intermediate=Intermediate("worker-proposals:"+task_id,"specialist_proposals",
+                {"proposal_digests":[x.digest for x in result["proposals"]],
+                 "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids},
+                "phone_cognitive_coordinator",(source_ref,))
+            workspace_result=self.workspace.update(workspace_task_id,
+                expected_revision=workspace_state.revision,intermediates=(intermediate,),
+                open_questions=unresolved_questions)
+            if not unresolved_questions:
+                workspace_result=self.workspace.close(workspace_task_id,
+                    expected_revision=workspace_result.revision)
         audit_payload={"coordinator_version":self.VERSION,"task_id":task_id,
             "worker_proposals":[{"worker":x.worker_id,"digest":x.digest,"status":x.status} for x in result["proposals"]],
             "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids,"rejected":rejected,
-            "shared_budget":result.get("shared_budget",{}),
+            "shared_budget":result.get("shared_budget",{}),"dacs_pages":result.get("dacs_pages",{}),
             "cognitive_controller":{"status":controller_result.status.value,
                 "memory_record_id":controller_result.memory_record_id,"reason":controller_result.reason},
+            "cognitive_workspace":{"task_id":workspace_result.task_id,
+                "revision":workspace_result.revision,"status":workspace_result.status,
+                "open_questions":list(workspace_result.open_questions)},
             "durable_state_mutated_by_workers":False,"controller_committed":True}
         if self.store.get(audit_id) is None:
             self.store.add(CognitiveRecord(audit_id,"coordinator_audit",audit_payload,
