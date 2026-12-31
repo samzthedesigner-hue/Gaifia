@@ -2,9 +2,16 @@ package com.gaifia.mobile
 
 import android.content.Context
 import com.chaquo.python.Python
+import com.chaquo.python.PyObject
 import com.chaquo.python.android.AndroidPlatform
 
 object PythonBridge {
+    private fun module(name: String): PyObject {
+        val python = Python.getInstance()
+        val method = python.javaClass.getMethod("getModule", String::class.java)
+        return method.invoke(python, name) as PyObject
+    }
+
     @Synchronized fun start(context: Context) {
         if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
     }
