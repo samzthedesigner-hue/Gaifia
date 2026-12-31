@@ -1,4 +1,4 @@
-name: Gaifia manual lifecycle validation
+name: Gaifia phone-only training policy guard
 
 on:
   workflow_dispatch:
@@ -6,62 +6,19 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: gaifia-automatic-training-pilot
-  cancel-in-progress: false
-
 jobs:
-  training-pilot:
-    runs-on: ubuntu-slim
-    timeout-minutes: 15
+  verify-phone-only-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
     steps:
-      - name: Checkout exact training revision
+      - name: Checkout exact source revision
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: requirements-test.txt
-      - name: Install pinned test dependency
-        run: python -m pip install --disable-pip-version-check -r requirements-test.txt
-      - name: Verify complete regression suite before training
-        run: python -m pytest -q
-      - name: Restore checkpoint for this exact source revision
-        uses: actions/cache/restore@v4
-        with:
-          path: .gaifia-training-state
-          key: gaifia-first-pilot-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            gaifia-first-pilot-${{ github.sha }}-
-      - name: Run bounded automatic training invocation
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
-        run: >-
-          python -m gaifia.training_launch
-          --manifest curriculum/first_training_pilot.json
-          --state-dir .gaifia-training-state
-          --max-episodes 3
-          --max-steps 500000
-          --max-candidates 10000
-          --max-records 10000
-          --max-wall-seconds 240
-          --max-memory-mb 384
-      - name: Save checkpoint for the next run of this exact revision
-        if: always() && hashFiles('.gaifia-training-state/**') != ''
-        uses: actions/cache/save@v4
-        with:
-          path: .gaifia-training-state
-          key: gaifia-first-pilot-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Preserve immutable training evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gaifia-automatic-training-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .gaifia-training-state/
-          if-no-files-found: warn
-          retention-days: 90
+      - name: Verify that training is delegated to the Android device
+        shell: bash
+        run: |
+          grep -q "android_local_device_only" app/src/main/python/gaifia/developmental_curriculum.py
+          grep -q "android_local_process" app/src/main/python/phone_training.py
+          test -s app/src/main/java/com/gaifia/mobile/TrainingService.kt
+          echo "Policy verified: this workflow performs no training and downloads no datasets or model weights."
