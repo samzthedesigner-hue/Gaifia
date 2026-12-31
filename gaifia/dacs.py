@@ -7,7 +7,7 @@ demand. Eviction never deletes the cold copy.
 from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass
-import hashlib, json, os, tempfile
+import copy, hashlib, json, os, tempfile
 from pathlib import Path
 from typing import Any
 from .core import GaifiaError
@@ -141,7 +141,7 @@ class DemandActivatedSubsystems:
         if descriptor.byte_size > self.warm_limit_bytes:
             raise GaifiaError("resource exceeds in-memory residency limit; use stream_lines")
         if resource_id in self.hot:
-            return self.hot[resource_id][0]
+            return copy.deepcopy(self.hot[resource_id][0])
         if resource_id in self.warm:
             value,size,digest=self.warm.pop(resource_id)
             self.warm[resource_id]=(value,size,digest)
@@ -154,7 +154,7 @@ class DemandActivatedSubsystems:
                 key=next(iter(self.hot))
                 _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
             self.hot[resource_id]=(value,size,digest); self.hot_bytes+=size
-        return value
+        return copy.deepcopy(value)
 
 
     def stream_lines(self, resource_id: str, *, max_bytes: int,
@@ -275,7 +275,7 @@ class DemandActivatedSubsystems:
                 self.hot[page_key]=(rows,used,descriptor.sha256)
                 self.hot_bytes+=used
             return {"resource_id":resource_id,"version":descriptor.version,
-                    "records":rows,"cursor":cursor,"next_cursor":next_cursor,
+                    "records":copy.deepcopy(rows),"cursor":cursor,"next_cursor":next_cursor,
                     "complete":next_cursor>=stat.st_size,"records_read":len(rows),
                     "bytes_read":used,"sha256":descriptor.sha256}
 
