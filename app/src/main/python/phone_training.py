@@ -204,11 +204,11 @@ def _append_jsonl(path,value):
         f.write(json.dumps(value,sort_keys=True,allow_nan=False)+"\n")
         f.flush(); os.fsync(f.fileno())
 
-def run_engine_regression(state_dir=None):
+def run_engine_regression(state_dir=None,runtime_source_dir=None):
     """Run the repository's executable cognitive regression suite on-device."""
     import pytest
     from pathlib import Path
-    test_root = Path(__file__).resolve().parent / "tests"
+    test_root = (Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent) / "tests"
     if not test_root.is_dir():
         return json.dumps({"status":"unavailable","reason":"bundled engine tests are missing"})
     started = time.monotonic()
@@ -223,7 +223,7 @@ def run_engine_regression(state_dir=None):
     return json.dumps(result,sort_keys=True)
 
 
-def qualify_blueprint_gates(state_dir):
+def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
     """Run stage-specific tests and record conservative G0-G6 qualification.
 
     G4-G6 remain partial until the missing broad-language, general procedure
@@ -231,7 +231,7 @@ def qualify_blueprint_gates(state_dir):
     A green unit-test subset cannot silently promote a research stage to pass.
     """
     import pytest
-    root=Path(__file__).resolve().parent/"tests"
+    root=(Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent)/"tests"
     groups={
         "G0":["test_g0_substrate.py","test_g15_persistent_store.py"],
         "G1":["test_g1_reasoning.py","test_g2_incremental.py","test_g3_induction.py"],
