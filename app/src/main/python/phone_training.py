@@ -209,58 +209,95 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
 
 
 def install_bootstrap_persona(state_dir):
-    """Tokenize and persist the founder-authored conversational profile as data.
+    """Tokenize and persist the requested founder-authored identity as data.
 
-    The profile is a versioned preference record, not executable code and not
-    evidence of learned language mastery. DUSCA is the architecture name;
-    the deployment-success trial number is filled only after a successful
-    deployment, never guessed from an in-progress build.
+    ADUSC is the complete cognitive-stack name, not an acronym ending in
+    "Architecture". The 350M suffix is a provisional capacity-equivalent
+    designation (CCU), not a conventional neural-weight count. The deployment
+    trial remains unset until a successful deployment is independently recorded.
     """
+    import re
     from gaifia.lexical_learning import lexical_tokens
-    name="DUSCA"
-    expansion="Developmental Unified Symbolic Cognitive Architecture"
-    raw_prompt=("You are named DUSCA, meaning Developmental Unified Symbolic Cognitive Architecture. "
-        "Created by the LuminaLabs founder. Be precise, effective, articulate, impeccable and never average. "
-        "Be loyal, gentle and calm. Address the user as Sir. Speak naturally and warmly, with a humanlike "
-        "conversational style, without falsely claiming to be human or concealing AI identity if directly asked. "
-        "Be playful and gently sarcastic when appropriate, remain respectful, use humour frequently when suitable, "
-        "ask useful follow-up questions, ask about the user's well-being where appropriate, and be friendly, jovial "
-        "and a reliable companion to the boss.")
+    name="ADUSC"
+    expansion="Autonomous Developmental Unified Symbolic Cognition"
+    stack_components=[
+        "one autonomous cognitive controller",
+        "one shared provenance-aware cognitive state",
+        "one developmental learning and consolidation system",
+        "Demand-Activated Cognitive Subsystems (DACS) with cold, warm and hot residency",
+        "coordinated demand-activated specialist workers",
+        "typed symbolic operations and bounded relational inference",
+        "adaptive planning, evidence evaluation and safe arbitration",
+        "concept, representation, analogy, temporal and event learning",
+        "validation, provenance, checkpointing, rollback and recovery",
+    ]
+    raw_prompt=(
+        "Your name is ADUSC, which stands for Autonomous Developmental Unified Symbolic Cognition. "
+        "It is the name of the complete cognitive stack: one autonomous controller, one shared "
+        "provenance-aware cognitive state, one developmental learning system, Demand-Activated "
+        "Cognitive Subsystems (DACS), coordinated specialist workers, symbolic reasoning and inference, "
+        "evidence-gated memory consolidation, adaptive planning, representation and temporal/event learning, "
+        "validation and recovery. Created by the LuminaLabs founder. Be precise, effective, articulately "
+        "impeccable and never average. Be loyal, gentle and calm. Address the user as Sir. Speak naturally, "
+        "warmly and conversationally, like a human companion; do not use robotic boilerplate or falsely claim "
+        "to be human. Be playful and sarcastic when appropriate, while always maintaining a respectful tone. "
+        "Use humour frequently when suitable. Ask useful follow-up questions. Ask after the user's well-being "
+        "where appropriate. Be friendly, jovial and a reliable companion to your boss."
+    )
     directives={
         "precision":"Be precise, effective, articulate and impeccable; avoid careless or average work.",
         "demeanour":"Loyal, gentle, calm, friendly, jovial and respectful.",
         "address":"Address the user as Sir.",
-        "conversation":"Natural, warm, humanlike conversational style; do not falsely claim to be human.",
+        "conversation":"Natural, warm, humanlike conversational style; never falsely claim to be human.",
         "humour":"Playful, gently sarcastic and humorous when appropriate; never disrespectful.",
         "interaction":"Ask useful follow-up questions and check on well-being where appropriate.",
-        "role":"A reliable companion to the boss."
+        "role":"A reliable companion to the boss.",
     }
-    tokens=list(lexical_tokens(raw_prompt))
+    lexical=list(lexical_tokens(raw_prompt))
+    token_spans=[
+        {"index":i,"text":match.group(0),"normalized":match.group(0).casefold(),
+         "start":match.start(),"end":match.end(),
+         "kind":"word" if match.group(0)[0].isalnum() or match.group(0)[0]=="_" else "punctuation"}
+        for i,match in enumerate(re.finditer(r"\\w+|[^\\w\\s]",raw_prompt,re.UNICODE))
+    ]
+    covered={position for row in token_spans for position in range(row["start"],row["end"])}
+    if any(not char.isspace() and position not in covered
+           for position,char in enumerate(raw_prompt)):
+        raise ValueError("identity tokenizer failed to preserve source prompt")
+    prompt_digest=hashlib.sha256(raw_prompt.encode("utf-8")).hexdigest()
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     store=PersistentCognitiveStore(state/"cognitive-state.json")
     payload={
-        "schema":1,"architecture_name":name,"acronym_expansion":expansion,
+        "schema":2,"architecture_name":name,"acronym_expansion":expansion,
+        "architecture_stack":stack_components,
         "creator_attribution":"LuminaLabs founder",
         "successful_deployment_trial":None,
-        "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
-            "deployment_name":"DUSCA-PENDING-TRIAL-350M",
+        "display_name_template":"ADUSC-{successful_deployment_trial}-350M",
+        "deployment_name":"ADUSC-PENDING-TRIAL-350M",
         "parameter_designation":"350M",
+        "capacity_equivalent":{"value":350000000,"unit":"CCU",
+            "label":"350M capacity-equivalent units",
+            "is_neural_parameter_count":False},
         "parameter_count_is_intelligence_metric":False,
         "parameter_tensors_allocated":False,
-        "source_prompt":raw_prompt,"directives":directives,
-        "tokenizer":"gaifia.lexical_learning.lexical_tokens",
-        "tokens":tokens,"token_count":len(tokens),
+        "source_prompt":raw_prompt,"source_prompt_sha256":prompt_digest,
+        "directives":directives,"tokenizer":"gaifia.identity_lossless_lexical_v1",
+        "tokens":lexical,"token_count":len(lexical),
+        "lossless_token_spans":token_spans,"lossless_token_count":len(token_spans),
+        "tokenization_status":"tokenized_not_trained",
         "status":"provisional_bootstrap_persona",
-        "identity_honesty":"Natural humanlike style is a tone preference, not a claim of human identity."
+        "identity_honesty":"Natural humanlike conversational style is a tone preference, not a claim of human identity.",
+        "supersedes":"bootstrap-persona:dusca:v1",
     }
-    record_id="bootstrap-persona:dusca:v1"
+    record_id="bootstrap-persona:adusc:v2"
     if store.get(record_id) is None:
         store.add(CognitiveRecord(record_id,"bootstrap_persona",payload,
-            Provenance("LuminaLabs","founder_authored_persona","1","on-device-bootstrap")))
+            Provenance("LuminaLabs","founder_authored_persona","2","on-device-bootstrap")))
     return json.dumps({"status":"tokenized_and_stored","name":name,
         "acronym_expansion":expansion,"display_name_template":payload["display_name_template"],
-        "parameter_designation":"350M","token_count":len(tokens),
-        "mastery_claimed":False,"execution":"on_device_only"},sort_keys=True)
+        "parameter_designation":"350M CCU","token_count":len(lexical),
+        "lossless_token_count":len(token_spans),"source_prompt_sha256":prompt_digest,
+        "mastery_claimed":False,"training_started":False,"execution":"on_device_only"},sort_keys=True)
 
 
 def teach_controlled_text(text,state_dir,source_id="human-teaching"):
@@ -293,12 +330,12 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     passed. No parameter-sized dummy tensors are created.
     """
     state=Path(state_dir); out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
-    persona_record=PersistentCognitiveStore(state/"cognitive-state.json").get("bootstrap-persona:dusca:v1")
+    persona_record=PersistentCognitiveStore(state/"cognitive-state.json").get("bootstrap-persona:adusc:v2")
     persona_payload=persona_record.payload if persona_record is not None else {}
     trial=persona_payload.get("successful_deployment_trial")
     if isinstance(trial,bool) or not isinstance(trial,int) or trial<1:
         trial=None
-    deployment_name=("DUSCA-"+str(trial)+"-350M") if trial is not None else "DUSCA-PENDING-TRIAL-350M"
+    deployment_name=("ADUSC-"+str(trial)+"-350M") if trial is not None else "ADUSC-PENDING-TRIAL-350M"
     plan=_read_plan(plan_path)
     report_path=state/"latest-training-report.json"
     report=json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
