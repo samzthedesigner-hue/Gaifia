@@ -54,7 +54,7 @@ def _episode_data(row: LearningEpisode | NaryLearningEpisode | RelationalLearnin
                 "max_abs_value": row.max_abs_value}
     elif isinstance(row, RelationalLearningEpisode):
         adapter = RelationalRuleAdapter()
-        data = {"domain": "relational_chain", "episode_id": row.episode_id,
+        data = {"domain": row.domain, "episode_id": row.episode_id,
                 "procedure_id": row.procedure_id,
                 "target_predicate": row.target_predicate,
                 "training_facts": [adapter._atom(x) for x in row.training_facts],
@@ -68,7 +68,7 @@ def _episode_data(row: LearningEpisode | NaryLearningEpisode | RelationalLearnin
                 "max_body_length": row.max_body_length}
     elif isinstance(row, BranchingRelationalLearningEpisode):
         adapter = RelationalRuleAdapter()
-        data = {"domain": "relational_branching", "episode_id": row.episode_id,
+        data = {"domain": row.domain, "episode_id": row.episode_id,
                 "procedure_id": row.procedure_id, "target_predicate": row.target_predicate,
                 "training_facts": [adapter._atom(x) for x in row.training_facts],
                 "training_positive": [adapter._atom(x) for x in row.training_positive],
