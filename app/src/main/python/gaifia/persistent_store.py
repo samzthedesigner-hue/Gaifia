@@ -1,8 +1,8 @@
-"""G15: atomic, integrity-checked persistence for cognitive records.
+"""G15: bounded, integrity-checked snapshot plus append-only cognitive journal.
 
-This is a small persistence boundary, not a complete memory/consolidation system.
-Writes are staged in a fresh store and become visible only after an atomic file
-replacement succeeds. Snapshots are content-digested and can be restored.
+The journal makes record commits incremental and fsynced; periodic snapshots are
+atomic, content-digested and recoverable after interrupted writes. This is a
+bounded persistence substrate, not a claim of complete memory mastery.
 """
 from __future__ import annotations
 
