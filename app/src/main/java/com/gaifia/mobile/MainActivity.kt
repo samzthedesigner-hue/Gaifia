@@ -176,6 +176,9 @@ class MainActivity : Activity() {
         content.addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
         content.addView(button("START NOW (WITHIN THE SAVED TIME WINDOW)") { startScheduledTrainingNow() })
         content.addView(button("STOP ALL TRAINING AND SCHEDULING") { stopAllTraining() })
+        content.addView(button("SAVE RECOVERY CHECKPOINT NOW") { saveRecoveryCheckpointNow() })
+        content.addView(button("VERIFY / RESTORE LAST CHECKPOINT") { recoverLastCheckpoint() })
+        content.addView(button("VIEW TRAINING NOTIFICATION HISTORY") { showTrainingHistory() })
 
         content.addView(section("SETTINGS — ADD YOUR OWN DATASETS"))
         customDatasetNameInput = metadataField("Dataset name")
@@ -405,6 +408,29 @@ class MainActivity : Activity() {
             runOnUiThread { status.text = result }
         }.start()
     }
+    private fun saveRecoveryCheckpointNow() {
+        status.text="Creating a hash-verified recovery archive…"
+        Thread {
+            val result=runCatching { PythonBridge.saveCheckpoint(this,java.io.File(filesDir,"gaifia-state").absolutePath) }
+                .getOrElse { "Checkpoint save failed: ${it.message}" }
+            runOnUiThread { status.text=result }
+        }.start()
+    }
+
+    private fun recoverLastCheckpoint() {
+        status.text="Verifying latest recovery archive and primary state…"
+        Thread {
+            val result=runCatching { PythonBridge.recoverCheckpoint(this,java.io.File(filesDir,"gaifia-state").absolutePath) }
+                .getOrElse { "Checkpoint recovery failed: ${it.message}" }
+            runOnUiThread { status.text=result }
+        }.start()
+    }
+
+    private fun showTrainingHistory() {
+        val history=java.io.File(filesDir,"gaifia-state/training-notifications.jsonl")
+        status.text=if(history.isFile) history.readLines().takeLast(100).joinToString("\\n") else "No training notifications have been recorded yet."
+    }
+
     private fun showLocalDatasetQueue() {
         status.text="Reading local dataset queue and provenance records…"
         Thread {
