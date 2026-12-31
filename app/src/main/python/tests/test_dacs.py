@@ -146,7 +146,7 @@ def test_dacs_task_selection_is_metadata_only_and_dataset_scoped(tmp_path):
 
 
 def test_dacs_hot_residency_uses_lru_eviction(tmp_path):
-    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4096,hot_limit_bytes=64)
+    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4096,hot_limit_bytes=80)
     rows=[]
     for rid in ("a","b","c"):
         rows.append(descriptor(tmp_path,rid,rid+".json",{"v":rid}))
