@@ -16,6 +16,7 @@ from .core import CognitiveRecord, Provenance, ResourceBudget, stable_digest
 from .g25_curriculum import DOMAINS
 from .language_frontend import parse_controlled_utterance, ParseStatus
 from .language_learning import parse_with_learned_constructions
+from .lexical_learning import lexical_profile
 from .programming_analysis import analyze_python_source
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import (
@@ -86,6 +87,16 @@ def _programming_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: R
     }
 
 
+def _lexical_worker(task:TaskEnvelope,shared:Mapping[str,Any],budget:ResourceBudget):
+    budget.consume_steps()
+    profile=lexical_profile(str(shared['content']),shared['store'])
+    if not profile['known_token_count']:
+        return {'status':'abstained','result':None,'evidence_refs':list(task.context_refs),
+            'assumptions':[],'unresolved':['no learned lexical evidence matched'],'proposed_changes':[]}
+    return {'status':'proposed','result':{'kind':'lexical_observation','payload':profile},
+        'evidence_refs':list(task.context_refs),'assumptions':[],
+        'unresolved':[],'proposed_changes':[]}
+
 def _inquiry_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
     budget.consume_steps()
     content=str(shared["content"])
@@ -116,6 +127,7 @@ class PhoneCognitiveCoordinator:
             ("parse_language",),_language_worker))
         self.registry.register(WorkerSpec("20-programming",("programming","software_engineering"),
             ("analyze_source",),_programming_worker))
+        self.registry.register(WorkerSpec("30-lexical",DOMAINS,("profile_lexicon",),_lexical_worker))
         self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
 
     def ingest(self, *, dataset_id:str, domain:str, experience_id:str, content:str,
@@ -128,7 +140,7 @@ class PhoneCognitiveCoordinator:
             raise ValueError("source identity and content are required")
         source_ref=dataset_id+":"+source_locator
         task_id="ingest:"+hashlib.sha256((dataset_id+"|"+experience_id).encode()).hexdigest()
-        operations=["capture_evidence","generate_inquiry"]
+        operations=["capture_evidence","generate_inquiry","profile_lexicon"]
         if domain in ("languages","humanities","social_sciences","natural_sciences"):
             operations.append("parse_language")
         if domain in ("programming","software_engineering"):
@@ -179,7 +191,7 @@ class PhoneCognitiveCoordinator:
             if proposal.unresolved:
                 rejected.append({"worker":proposal.worker_id,"reason":"unresolved proposal"})
                 continue
-            if kind not in ("source_observation","language_observation","programming_structure_observation"):
+            if kind not in ("source_observation","language_observation","programming_structure_observation","lexical_observation"):
                 rejected.append({"worker":proposal.worker_id,"reason":"proposal kind is not promotable"})
                 continue
             if not isinstance(payload,dict):
