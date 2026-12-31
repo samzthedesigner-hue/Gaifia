@@ -261,3 +261,13 @@ def test_adusc_bootstrap_name_covers_full_stack_and_tokenizes_requested_prompt_l
     assert "human companion" in source
     assert "well-being" in source
     assert payload["tokenization_status"]=="tokenized_not_trained"
+
+
+def test_runtime_inspection_reports_adusc_stack_without_neural_weight_claims():
+    from phone_training import inspect_runtime
+    runtime=json.loads(inspect_runtime())
+    assert runtime["architecture_name"]=="ADUSC"
+    assert runtime["architecture_acronym_expansion"]=="Autonomous Developmental Unified Symbolic Cognition"
+    assert runtime["neural_weights"] is False
+    assert runtime["parameter_count_is_intelligence_metric"] is False
+    assert runtime["nominal_parameter_target"]==350000000
