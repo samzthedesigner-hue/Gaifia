@@ -108,6 +108,7 @@ def advance_training(plan_path,state_dir,max_episodes=1):
                           max_records=100000,max_wall_seconds=120.0)
     cpu=time.process_time()
     if not tracemalloc.is_tracing(): tracemalloc.start()
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
     progress=run_training_session(store,state/"training-session.json",plan["session_id"],episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
     current,peak=tracemalloc.get_traced_memory()
@@ -429,9 +430,9 @@ def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
     scope_complete={"G0":True,"G1":True,"G2":True,"G3":True,
         "G4":False,"G5":False,"G6":False}
     reasons={
-        "Group-disjoint lexical corpus acquisition and annotated compositional construction learning are implemented; broad compositional English grammar, semantics and discourse transfer remain incomplete.",
-        "G5":"Validated arithmetic/relational and allowlisted trace-sequence induction exist; generalized multi-step code procedure discovery and full meta-procedure mastery remain incomplete.",
-        "G6":"Inquiry, representation and worker components have tests; full autonomous integration, arbitration and end-to-end scoped autonomy remain incomplete."
+        "G4":"Controlled language parsing and construction learning are implemented; broad open-domain compositional English semantics and discourse transfer still require full evidence.",
+        "G5":"Validated arithmetic/relational and allowlisted trace-sequence induction exist; generalized multi-step code procedure discovery and full meta-procedure mastery still require evidence.",
+        "G6":"Inquiry, representation and worker components exist; integrated autonomous arbitration and end-to-end scoped autonomy still require full evidence."
     }
     gates={}
     for gate,files in groups.items():
