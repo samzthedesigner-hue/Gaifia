@@ -8,6 +8,19 @@
 
 The nominal design target is **350,000,000 parameters**. This is metadata, not an intelligence metric or a requirement to allocate a 350M-element neural tensor. The selected symbolic cognitive architecture does not use pretrained neural weights. Progress is measured by validated learning, reasoning/proof quality, abstraction, held-out transfer, procedural mastery, memory reliability, inquiry quality and resource efficiency.
 
+
+## Full phone training lifecycle controls
+
+The app settings now include a local dataset admission workflow. The user can paste plain text, paste JSONL, or select a local file through Android's document picker. Imports are copied into app-private storage, capped at 50 MiB, normalized to provenance-bearing JSONL, hashed, checked through G25/G33 and registered in DACS. Rights holder, allowlisted licence ID, HTTPS licence URL, quality score, provenance and explicit safety review are required. Imports are not uploaded. Plain text is preserved as observations; it is not claimed as trained competence unless a registered learner accepts its structure. The settings page exposes the staged dataset queue.
+
+The full lifecycle runner advances the approved core curriculum and then each registered staged dataset, one bounded episode at a time. Each dataset has an independent resumable journal. Once all registered learners have completed, the phone runs the full regression suite, the G0-G6 gate suites, consolidation and held-out qualification, then records a terminal lifecycle report. Unsupported datasets and incomplete gates prevent final-AI qualification. Adding a new dataset invalidates the terminal lifecycle report and reopens the queue.
+
+Training schedule settings use local device time. The configured daily window repeats 40 minutes of active training followed by 20 minutes of recovery. Equal start and stop times represent a 24-hour window. WorkManager persists the next background job and a 45-minute watchdog; the dedicated special-use foreground service performs the actual local cognitive work and posts a persistent notification with pause/stop actions. The service is bounded by the configured window and by thermal, RAM and battery safety holds. A user Stop action cancels both scheduled and watchdog work.
+
+The cognitive store and G27 journals commit independently at episode boundaries. A recovery archive is written on service exit, with a SHA-256 manifest, atomic replacement, retained recent archives and safe restore of corrupt/missing primary state. The latest status and notification history are persisted locally and shown when the app reopens.
+
+The export format is a ZIP-based `.gaifia` cognitive package. It contains validated learned cognitive state, procedures/representations in the shared store, source datasets and provenance, checkpoints, curriculum, test/gate evidence, runtime source, hashes and a capability manifest. This architecture has no neural-weight tensor checkpoint: the package stores the learned symbolic cognitive state rather than invented 350M neural weights. Final-AI status is withheld until the full lifecycle, regression and every G0-G6 gate pass.
+
 ## Runtime decision
 
 The app uses a native Kotlin Android shell and embeds the repository's Python cognitive package with Chaquopy. This avoids reimplementing the existing G0–G39 research engines in a second language and keeps the same symbolic algorithms on the phone. The APK targets arm64-v8a only and bundles the Gaifia Python source package plus the existing engine regression suite.
