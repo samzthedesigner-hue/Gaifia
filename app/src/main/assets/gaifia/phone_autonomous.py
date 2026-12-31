@@ -148,9 +148,13 @@ class PhoneCognitiveCoordinator:
         self.committed_tasks=set(cursor_state.get("committed_tasks",[]))
         self.registry=SpecialistRegistry()
         self.registry.register(WorkerSpec("00-evidence",DOMAINS,("capture_evidence",),_evidence_worker))
-        self.registry.register(WorkerSpec("10-language",("languages","humanities","social_sciences","natural_sciences"),
+        self.registry.register(WorkerSpec("10-language",(
+            "languages","linguistics","humanities","history","geography","social_sciences",
+            "economics","psychology","education","natural_sciences","physics","chemistry",
+            "biology","earth_sciences","health_knowledge","medicine","creative_arts","arts_literature"),
             ("parse_language",),_language_worker))
-        self.registry.register(WorkerSpec("20-programming",("programming","software_engineering"),
+        self.registry.register(WorkerSpec("20-programming",(
+            "programming","software_engineering","computer_science","engineering","mathematics"),
             ("analyze_source",),_programming_worker))
         self.registry.register(WorkerSpec("30-lexical",DOMAINS,("profile_lexicon",),_lexical_worker))
         self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
