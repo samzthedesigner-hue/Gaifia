@@ -679,9 +679,9 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
 def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     """Train only through registered, typed adapters over DACS-verified staged data.
 
-    Supported source rows include annotated language constructions, explicit
-    arithmetic/n-ary examples, and complete chain/branching relational episodes.
-    Raw text remains provisional observation; imported code is never executed.
+    Supported source rows include plain-text lexical corpora, annotated language
+    constructions, safe allowlisted procedure traces, arithmetic/n-ary examples,
+    and complete chain/branching relational episodes. Imported code is never executed.
     """
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
