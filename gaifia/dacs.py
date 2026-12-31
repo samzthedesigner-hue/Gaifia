@@ -219,7 +219,7 @@ class DemandActivatedSubsystems:
                 or isinstance(max_page_bytes,bool) or not isinstance(max_page_bytes,int) or max_page_bytes<1
                 or isinstance(max_line_bytes,bool) or not isinstance(max_line_bytes,int) or max_line_bytes<1):
             raise GaifiaError("invalid DACS page limits or cursor")
-        max_page_bytes=min(max_page_bytes,self.hot_limit_bytes)
+        max_page_bytes=min(max_page_bytes,4*1024*1024)
         if scope is not None and descriptor.scope not in {"global",scope}:
             raise GaifiaError("resource scope mismatch")
         for dependency in descriptor.dependencies:
@@ -279,10 +279,8 @@ class DemandActivatedSubsystems:
                     try: rows.append(json.loads(line.decode("utf-8")))
                     except (UnicodeDecodeError,json.JSONDecodeError) as exc:
                         raise GaifiaError("DACS JSONL record is invalid") from exc
-            if used>self.hot_limit_bytes:
-                raise GaifiaError("DACS page exceeds shared hot-residency budget")
             self._warm_put(page_key,rows,used,descriptor.sha256)
-            if self.task_id is not None and used:
+            if self.task_id is not None and used and used<=self.hot_limit_bytes:
                 while self.hot and self.hot_bytes+used>self.hot_limit_bytes:
                     key=next(iter(self.hot))
                     _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
