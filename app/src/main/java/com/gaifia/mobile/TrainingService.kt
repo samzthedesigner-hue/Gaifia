@@ -25,6 +25,7 @@ class TrainingService : Service() {
         const val ACTION_STATUS = "com.gaifia.mobile.TRAINING_STATUS"
         private const val CHANNEL = "gaifia_training"
         private const val NOTIFICATION_ID = 7301
+        private const val REST_NOTIFICATION_ID = 7303
     }
     private val pauseRequested = AtomicBoolean(false)
     private val stopRequested = AtomicBoolean(false)
@@ -34,6 +35,7 @@ class TrainingService : Service() {
     override fun onCreate() { super.onCreate(); createChannel() }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        NotificationManagerCompat.from(this).cancel(REST_NOTIFICATION_ID)
         if (intent?.action == ACTION_PAUSE || intent?.action == ACTION_STOP) {
             if (intent.action == ACTION_STOP) stopRequested.set(true)
             getSharedPreferences("gaifia_training",MODE_PRIVATE).edit().putBoolean("schedule_enabled",false).apply()
@@ -75,6 +77,7 @@ class TrainingService : Service() {
             val cycleDeadline = SystemClock.elapsedRealtime() + 40L * 60L * 1000L
             var safetyPaused = false
             var lifecycleFinished = false
+            var recoveryScheduled = false
             while (!pauseRequested.get() && SystemClock.elapsedRealtime() < cycleDeadline) {
                 val scheduleEnabled=getSharedPreferences("gaifia_training",MODE_PRIVATE).getBoolean("schedule_enabled",false)
                 if (scheduleEnabled && !TrainingScheduler.isWithinWindow(this)) {
@@ -125,7 +128,10 @@ class TrainingService : Service() {
                 val message=if (safetyPaused) "Device recovery pause saved; scheduler will retry after a rest interval."
                     else "40-minute training block complete. Starting the 20-minute recovery interval."
                 persistStatus(message); broadcast(message)
-                TrainingScheduler.scheduleAfterRest(this)
+                if(getSharedPreferences("gaifia_training",MODE_PRIVATE).getBoolean("schedule_enabled",false)) {
+                    TrainingScheduler.scheduleAfterRest(this)
+                    recoveryScheduled=true
+                }
             }
         } catch (e: Exception) {
             broadcast("Training stopped safely: ${e.javaClass.simpleName}: ${e.message}")
@@ -134,6 +140,11 @@ class TrainingService : Service() {
                 val checkpoint=PythonBridge.saveCheckpoint(this,File(filesDir,"gaifia-state").absolutePath)
                 persistStatus("Recovery checkpoint: $checkpoint")
             }
+            if(recoveryScheduled && !pauseRequested.get() && !stopRequested.get() && !lifecycleFinished) {
+                val message=if(TrainingScheduler.isWithinWindow(this)) "Resting for 20 minutes. The next 40-minute training block is queued."
+                    else "Outside the configured training window. The next daily start is queued."
+                NotificationManagerCompat.from(this).notify(REST_NOTIFICATION_ID,notification(message))
+            } else NotificationManagerCompat.from(this).cancel(REST_NOTIFICATION_ID)
             try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
             wakeLock = null
             workerRunning = false
