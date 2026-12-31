@@ -219,6 +219,7 @@ class MainActivity : Activity() {
         }
         content.addView(customDatasetReviewCheck,matchWrap())
         content.addView(button("ADD DATASET TO GAIFIA TRAINING LIBRARY") { addCustomDataset() })
+        content.addView(button("VIEW LOCAL DATASET TRAINING QUEUE") { showLocalDatasetQueue() })
 
 
         content.addView(section("HUMAN TEACHING"))
@@ -402,6 +403,14 @@ class MainActivity : Activity() {
             val result = runCatching { HuggingFaceClient.search(query, token) }
                 .getOrElse { "Dataset discovery failed: ${it.message}" }
             runOnUiThread { status.text = result }
+        }.start()
+    }
+    private fun showLocalDatasetQueue() {
+        status.text="Reading local dataset queue and provenance records…"
+        Thread {
+            val result=runCatching { PythonBridge.listStagedDatasets(this,java.io.File(filesDir,"gaifia-state").absolutePath) }
+                .getOrElse { "Dataset queue unavailable: ${it.message}" }
+            runOnUiThread { status.text=result }
         }.start()
     }
     private fun chooseCustomDatasetFile() {
