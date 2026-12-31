@@ -254,6 +254,7 @@ class MainActivity : Activity() {
             status.text = "Token encrypted with Android Keystore. It is not logged or committed."
         })
         content.addView(button("DISCOVER DATASETS") { searchDatasets() })
+        content.addView(button("DISCOVER ALL DOMAINS & CACHE METADATA — NO DOWNLOADS") { discoverAllDatasets() })
         datasetIdInput = EditText(this).apply {
             hint = "Dataset ID from results (owner/name)"
             setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
@@ -399,6 +400,17 @@ class MainActivity : Activity() {
         Thread {
             val result = runCatching { HuggingFaceClient.search(query, token) }
                 .getOrElse { "Dataset discovery failed: ${it.message}" }
+            runOnUiThread { status.text = result }
+        }.start()
+    }
+    private fun discoverAllDatasets() {
+        val token = tokenStore.read()
+        val cache = java.io.File(filesDir,"gaifia-state/huggingface/dataset-metadata-cache.json")
+        status.text = "Querying all 26 curriculum domains. Metadata only; no datasets or model weights will be downloaded…"
+        Thread {
+            val result = runCatching {
+                HuggingFaceClient.discoverAllDomains(token,cache)
+            }.getOrElse { "All-domain dataset discovery failed: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
     }
