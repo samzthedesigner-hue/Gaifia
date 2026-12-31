@@ -86,3 +86,30 @@ def test_valid_newer_cognitive_store_is_not_rolled_back_to_old_checkpoint(tmp_pa
     assert result['restored'] is False
     current=PersistentCognitiveStore(state/'cognitive-state.json')
     assert current.get('second') is not None
+
+
+def test_user_jsonl_language_dataset_learns_group_disjoint_construction(tmp_path):
+    state=tmp_path/'state'; state.mkdir()
+    source=tmp_path/'language.jsonl'
+    examples=[
+        ('e1','g1','Birds eat seeds.',{'subject':[0,5],'relation':[6,9],'object':[10,15]}),
+        ('e2','g2','Plants absorb sunlight.',{'subject':[0,6],'relation':[7,13],'object':[14,22]}),
+        ('e3','g3','Children read books.',{'subject':[0,8],'relation':[9,13],'object':[14,19]}),
+        ('e4','g4','Robots move objects.',{'subject':[0,6],'relation':[7,11],'object':[12,19]}),
+    ]
+    rows=[]
+    for eid,group,text,spans in examples:
+        rows.append(json.dumps({'task_type':'language_construction','task_id':'simple-transitive',
+            'text':text,'spans':spans,'speech_act':'statement','polarity':True,
+            'experience_id':eid,'group_id':group},sort_keys=True))
+    source.write_text('\\n'.join(rows)+'\\n',encoding='utf-8')
+    result=json.loads(add_user_dataset(str(source),str(state),'language corpus','languages',
+        'User supplied','CC0-1.0','https://creativecommons.org/publicdomain/zero/1.0/',
+        0.95,'Annotated language construction examples; rights and safety reviewed',True,'jsonl'))
+    assert result['status']=='eligible_staged_not_learned'
+    report=json.loads(train_staged_dataset(str(state),result['dataset_id'],
+        result['staged_resource_id'].split(':',2)[2]))
+    assert report['status']=='complete',report
+    assert 'simple-transitive' in report['learned']
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    assert any(row.kind=='language_construction' for row in store.records())
