@@ -415,6 +415,23 @@ def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
     _write_json(Path(state_dir)/"gate-qualification.json",result)
     return json.dumps(result,sort_keys=True)
 
+def list_staged_datasets(state_dir):
+    manager=DemandActivatedSubsystems(Path(state_dir),warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    rows=[]
+    for item in sorted(manager.catalogue.values(),key=lambda x:x.resource_id):
+        if not item.resource_id.startswith('staged:'): continue
+        meta_path=(Path(state_dir)/item.relative_path).with_suffix('.metadata.json')
+        metadata={}
+        if meta_path.is_file():
+            try: metadata=json.loads(meta_path.read_text(encoding='utf-8'))
+            except (OSError,ValueError): metadata={'metadata_status':'invalid'}
+        rows.append({'resource_id':item.resource_id,'dataset_id':metadata.get('dataset_id'),
+            'revision':item.version,'bytes':item.byte_size,'sha256':item.sha256,
+            'accepted_records':metadata.get('accepted_records'),'status':metadata.get('status','unknown'),
+            'license':metadata.get('license'),'relative_path':item.relative_path})
+    return json.dumps({'count':len(rows),'datasets':rows,'execution':'local_only'},sort_keys=True)
+
+
 def dacs_status(state_dir):
     from gaifia.dacs import DemandActivatedSubsystems
     manager=DemandActivatedSubsystems(Path(state_dir),
