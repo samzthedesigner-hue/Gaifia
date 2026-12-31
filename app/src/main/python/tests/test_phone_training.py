@@ -166,3 +166,34 @@ def test_plain_text_dataset_learns_lexical_distributions_with_heldout_transfer(t
     store=PersistentCognitiveStore(state/'cognitive-state.json')
     profile=lexical_profile('Teachers read seeds',store)
     assert profile['known_token_count']==3
+
+
+def test_user_csv_dataset_is_stream_normalized_as_structured_records(tmp_path):
+    state=tmp_path/'state'; state.mkdir()
+    source=tmp_path/'arithmetic.csv'
+    source.write_text(
+        "task_type,task_id,x,y,output"+chr(10)+
+        "arithmetic,add-v1,2,3,5"+chr(10)+
+        "arithmetic,add-v1,4,5,9"+chr(10),encoding='utf-8')
+    result=json.loads(add_user_dataset(str(source),str(state),'csv arithmetic','mathematics',
+        'User supplied','CC0-1.0','https://creativecommons.org/publicdomain/zero/1.0/',
+        0.9,'CSV arithmetic examples; rights and safety reviewed',True,'csv'))
+    assert result['status']=='eligible_staged_not_learned'
+    staged=state/'datasets'/'staged'
+    staged_file=next(staged.glob('*.jsonl'))
+    first=json.loads(staged_file.read_text(encoding='utf-8').splitlines()[0])
+    assert json.loads(first['content'])['task_type']=='arithmetic'
+    assert result['accepted_records']==2
+
+
+def test_user_tsv_dataset_is_stream_normalized_as_structured_records(tmp_path):
+    state=tmp_path/'state'; state.mkdir()
+    source=tmp_path/'facts.tsv'
+    source.write_text(
+        "task_type"+chr(9)+"task_id"+chr(9)+"predicate"+chr(10)+
+        "knowledge_fact"+chr(9)+"facts-v1"+chr(9)+"contains"+chr(10),encoding='utf-8')
+    result=json.loads(add_user_dataset(str(source),str(state),'tsv facts','natural_sciences',
+        'User supplied','CC0-1.0','https://creativecommons.org/publicdomain/zero/1.0/',
+        0.9,'TSV knowledge facts; rights and safety reviewed',True,'tsv'))
+    assert result['status']=='eligible_staged_not_learned'
+    assert result['accepted_records']==1
