@@ -452,7 +452,6 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     if source_meta is None:
         raise ValueError("staged dataset provenance metadata is missing")
     revision=str(source_meta.get("revision","unknown"))
-    provenance_base=Provenance(dataset_id,"huggingface_dataset",revision,local_filename)
     arithmetic_groups={}
     nary_groups={}
     relational_episodes=[]
@@ -556,8 +555,8 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
     store=PersistentCognitiveStore(state/"cognitive-state.json")
-    budget=ResourceBudget(max_steps=20_000_000,max_depth=128,max_candidates=500_000,
-        max_records=100_000,max_wall_seconds=240.0)
+    budget=ResourceBudget(max_steps=100_000_000,max_depth=128,max_candidates=2_000_000,
+        max_records=100_000,max_wall_seconds=7200.0)
     progress=run_training_session(store,journal,session_id,episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
     result={"status":"complete" if progress.complete else "paused_or_in_progress",
