@@ -19,8 +19,9 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = '17' }
-    // Duplicate the exact source tree as read-only APK assets for portable export.
-    sourceSets { main { assets.srcDir('src/main/python') } }
+    // Duplicate runtime Python modules as read-only APK assets for portable export.
+    // Keep the canonical Android test fixtures in src/main/assets/tests only.
+    sourceSets { main { assets.srcDir(fileTree('src/main/python') { exclude 'tests/**' }) } }
     buildTypes {
         debug { applicationIdSuffix '.debug' }
         release { minifyEnabled false }
