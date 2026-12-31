@@ -159,10 +159,10 @@ def _run_g37(store):
     from .cognitive_controller import CognitiveController
     from .operation_catalog import build_core_operation_registry
     from .language_frontend import parse_controlled_utterance
-    resolution=parse_controlled_utterance("water contains hydrogen")
+    parsed=parse_controlled_utterance("water contains hydrogen")
     result=CognitiveController(store,build_core_operation_registry()).run(
-        "g37-bootstrap-episode",resolution,graph=None,budget=ResourceBudget(max_steps=100))
-    return store.get(result.record_id) is not None, result
+        "g37-bootstrap-episode",parsed.intent,graph=None,budget=ResourceBudget(max_steps=100))
+    return result.memory_record_id is not None and store.get(result.memory_record_id) is not None, result
 
 
 def _run_g38(store):
@@ -170,6 +170,8 @@ def _run_g38(store):
     workspace=CognitiveWorkspace(store)
     task_id="g38-developmental-workspace"
     current=workspace.current(task_id)
+    if current is not None and current.status=="closed":
+        return True,current
     if current is None:
         current=workspace.create(task_id,"Build and validate a shared cognitive workspace")
     updated=workspace.update(task_id,expected_revision=current.revision,
