@@ -84,3 +84,32 @@ def test_dacs_load_page_rejects_non_boundary_cursor_and_bad_jsonl(tmp_path):
         len(raw),"application/jsonl","math"))
     with pytest.raises(GaifiaError):
         d.load_page("pages",cursor=2,scope="math")
+
+
+def test_dacs_returns_isolated_json_values_from_warm_and_hot_cache(tmp_path):
+    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=1024,hot_limit_bytes=512)
+    item=descriptor(tmp_path,"mutable","mutable.json",{"facts":[1,2]})
+    d.register(item)
+    first=d.load("mutable")
+    first["facts"].append(3)
+    second=d.load("mutable")
+    assert second=={"facts":[1,2]}
+    d.begin_task("isolated-task")
+    hot=d.load("mutable")
+    hot["facts"].append(4)
+    assert d.load("mutable")=={"facts":[1,2]}
+    d.end_task()
+
+
+def test_dacs_page_records_are_isolated_from_hot_page_cache(tmp_path):
+    raw=b'{"row":1}\\n{"row":2}\\n'
+    (tmp_path/"pages.jsonl").write_bytes(raw)
+    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=8,hot_limit_bytes=128)
+    d.register(ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
+        len(raw),"application/jsonl","math"))
+    d.begin_task("page-isolation")
+    page=d.load_page("pages",page_records=2,max_page_bytes=128,scope="math")
+    page["records"][0]["row"]=99
+    again=d.load_page("pages",page_records=2,max_page_bytes=128,scope="math")
+    assert again["records"]==[{"row":1},{"row":2}]
+    d.end_task()
