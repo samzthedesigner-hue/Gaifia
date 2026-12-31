@@ -249,14 +249,14 @@ class DemandActivatedSubsystems:
             return copy.deepcopy(cached[0])
         cached=self.warm.pop(page_key,None)
         if cached is not None:
-            rows,size,digest=cached
+            page_value,size,digest=cached
             self.warm[page_key]=cached
             if self.task_id is not None and size<=self.hot_limit_bytes:
                 while self.hot and self.hot_bytes+size>self.hot_limit_bytes:
                     key=next(iter(self.hot))
                     _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
-                self.hot[page_key]=(rows,size,digest); self.hot_bytes+=size
-            return copy.deepcopy(rows)
+                self.hot[page_key]=(page_value,size,digest); self.hot_bytes+=size
+            return copy.deepcopy(page_value)
         with path.open("rb") as source:
             if cursor:
                 source.seek(cursor-1)
