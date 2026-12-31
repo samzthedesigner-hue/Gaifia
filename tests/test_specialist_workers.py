@@ -31,7 +31,7 @@ def test_worker_is_not_called_without_explicit_operation_permission():
 def test_specialist_demand_loads_jsonl_page_from_dacs(tmp_path):
     raw=b'{"fact":"one"}\\n{"fact":"two"}\\n'
     (tmp_path/"facts.jsonl").write_bytes(raw)
-    dacs=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4,hot_limit_bytes=2)
+    dacs=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4,hot_limit_bytes=128)
     dacs.register(ResourceDescriptor("facts","facts.jsonl","v1",
         hashlib.sha256(raw).hexdigest(),len(raw),"application/jsonl","math"))
     seen=[]
