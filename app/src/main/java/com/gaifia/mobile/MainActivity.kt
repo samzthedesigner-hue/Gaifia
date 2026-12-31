@@ -294,7 +294,7 @@ class MainActivity : Activity() {
         content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
         content.addView(button("START / RESUME FULL TRAINING QUEUE") { startTraining() })
         content.addView(TextView(this).apply {
-            text = "Registered dataset training schemas (JSONL row fields): arithmetic = task_type, task_id, x, y, output; nary_integer_expression = task_type, task_id, inputs[], output; relational_chain / relational_branching = task_type, task_id, target_predicate, training_facts, training_positive, training_negative, validation_facts, validation_positive, validation_negative. Keep group_id meaningful to prevent train/validation leakage. Unsupported rows are rejected or retained as observations; they are never silently counted as learning."
+            text = "Registered dataset training schemas (JSONL): arithmetic = task_type, task_id, x, y, output; nary_integer_expression = task_type, task_id, inputs[], output; relational_chain / relational_branching = task_type, task_id, target_predicate plus disjoint training/validation facts and labels; language_construction = task_type, task_id, text, spans {subject:[start,end], relation:[start,end], object:[start,end]}, speech_act, polarity. Language construction tasks need at least four examples and group-disjoint held-out transfer. Keep outer group_id meaningful. Plain pasted prose is safely stored as observations, not falsely counted as language mastery. Unsupported rows are never silently counted as learning."
             textSize = 11f; setTextColor(Color.LTGRAY); setPadding(0,8,0,16)
         })
         content.addView(section("TRAINING RULES"))
