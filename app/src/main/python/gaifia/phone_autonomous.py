@@ -25,6 +25,15 @@ from .specialist_workers import (
 )
 
 
+def _dacs_summary(shared: Mapping[str, Any]) -> dict:
+    resources=shared.get("__dacs_resources__",{})
+    return {"resource_ids":sorted(resources),
+        "records_available":sum(len(value.get("records",())) for value in resources.values()
+            if isinstance(value,dict)),
+        "page_digests":{key:value.get("sha256") for key,value in resources.items()
+            if isinstance(value,dict)}}
+
+
 def _evidence_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
     budget.consume_steps()
     content=str(shared["content"])
@@ -34,6 +43,7 @@ def _evidence_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Reso
             "dataset_id":shared["dataset_id"],"domain":task.domain,
             "content_sha256":hashlib.sha256(content.encode("utf-8")).hexdigest(),
             "source_locator":shared["source_locator"],
+            "dacs_context":_dacs_summary(shared),
         }},
         "evidence_refs":list(task.context_refs),
         "assumptions":[],
@@ -51,7 +61,8 @@ def _language_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Reso
             "construction":meaning["construction_id"],"speech_act":meaning["speech_act"],
             "subject":meaning["slots"]["subject"],"relation":meaning["slots"]["relation"],
             "object":meaning["slots"]["object"],"polarity":meaning["polarity"],
-            "source_text":str(shared["content"]),"learner":"validated_learned_construction"}},
+            "source_text":str(shared["content"]),"learner":"validated_learned_construction",
+            "dacs_context":_dacs_summary(shared)}},
             "evidence_refs":list(task.context_refs),"assumptions":[],"unresolved":[],"proposed_changes":[]}
     parsed=parse_controlled_utterance(str(shared["content"]))
     if parsed.status is not ParseStatus.PARSED or parsed.meaning is None:
@@ -65,6 +76,7 @@ def _language_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Reso
             "task_family":meaning.task_family.value,"subject":meaning.subject,
             "relation":meaning.relation,"object":meaning.object,
             "polarity":meaning.polarity,"source_text":str(shared["content"]),
+            "dacs_context":_dacs_summary(shared),
         }},
         "evidence_refs":list(task.context_refs),"assumptions":[],
         "unresolved":[],"proposed_changes":[],
@@ -82,6 +94,7 @@ def _programming_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: R
             "class_count":analysis.class_count,"call_count":analysis.call_count,
             "loop_count":analysis.loop_count,"conditional_count":analysis.conditional_count,
             "typed_relational_facts":list(analysis.facts),
+            "dacs_context":_dacs_summary(shared),
         }},
         "evidence_refs":list(task.context_refs),"assumptions":[],
         "unresolved":[],"proposed_changes":[],
@@ -94,7 +107,7 @@ def _lexical_worker(task:TaskEnvelope,shared:Mapping[str,Any],budget:ResourceBud
     if not profile['known_token_count']:
         return {'status':'abstained','result':None,'evidence_refs':list(task.context_refs),
             'assumptions':[],'unresolved':['no learned lexical evidence matched'],'proposed_changes':[]}
-    return {'status':'proposed','result':{'kind':'lexical_observation','payload':profile},
+    return {'status':'proposed','result':{'kind':'lexical_observation','payload':{**profile,'dacs_context':_dacs_summary(shared)}},
         'evidence_refs':list(task.context_refs),'assumptions':[],
         'unresolved':[],'proposed_changes':[]}
 
@@ -108,6 +121,7 @@ def _inquiry_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Resou
             "question":"Which validated concept, relation or procedure does this observation support?",
             "trigger":"new_observation_requires_interpretation",
             "observation_digest":hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            "dacs_context":_dacs_summary(shared),
         }},
         "evidence_refs":list(task.context_refs),"assumptions":[],
         "unresolved":["question is a candidate and has not been answered"],
