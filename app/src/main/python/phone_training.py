@@ -253,6 +253,74 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
         "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
 
+def save_recovery_checkpoint(state_dir,keep=5):
+    """Create an atomic, hash-manifested recovery archive of durable learning state."""
+    import tempfile
+    state=Path(state_dir); root=state/'checkpoints'; root.mkdir(parents=True,exist_ok=True)
+    selected=[]
+    for name in ('cognitive-state.json','training-session.json','training-metrics.jsonl','catalogue.json',
+                 'full-training-lifecycle.json','latest-training-report.json','latest-external-training-report.json',
+                 'gate-qualification.json','latest-regression-report.json','training-notifications.jsonl'):
+        item=state/name
+        if item.is_file(): selected.append(item)
+    for folder in ('external-sessions','datasets'):
+        base=state/folder
+        if base.exists(): selected.extend(x for x in base.rglob('*') if x.is_file())
+    if not selected: return json.dumps({'status':'empty','checkpoint_count':0})
+    checkpoint_id=str(time.time_ns())
+    target=root/('checkpoint-'+checkpoint_id+'.zip')
+    fd,tmp=tempfile.mkstemp(prefix='.checkpoint-',suffix='.tmp',dir=str(root)); os.close(fd)
+    manifest={}
+    try:
+        with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=3) as archive:
+            for item in sorted(selected):
+                rel=item.relative_to(state).as_posix(); raw=item.read_bytes()
+                manifest[rel]=hashlib.sha256(raw).hexdigest()
+                archive.writestr(rel,raw)
+            archive.writestr('checkpoint-manifest.json',json.dumps({'schema':1,'checkpoint_id':checkpoint_id,'files':manifest},sort_keys=True))
+        os.replace(tmp,target)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)
+    _write_json(root/'latest-checkpoint.json',{'checkpoint_id':checkpoint_id,'filename':target.name,'sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'file_count':len(manifest)})
+    archives=sorted(root.glob('checkpoint-*.zip'),key=lambda x:x.stat().st_mtime,reverse=True)
+    for old in archives[max(1,int(keep)):]: old.unlink(missing_ok=True)
+    return json.dumps({'status':'saved','checkpoint_id':checkpoint_id,'file_count':len(manifest),'bytes':target.stat().st_size,'path':str(target)},sort_keys=True)
+
+def recover_latest_checkpoint(state_dir):
+    """Restore the newest verified checkpoint only when primary state is missing/corrupt."""
+    import tempfile
+    state=Path(state_dir); root=state/'checkpoints'; pointer=root/'latest-checkpoint.json'
+    if not pointer.is_file(): return json.dumps({'status':'no_checkpoint','restored':False})
+    info=json.loads(pointer.read_text(encoding='utf-8')); archive_path=root/info['filename']
+    raw=archive_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=info.get('sha256'): raise ValueError('latest recovery archive hash mismatch')
+    with zipfile.ZipFile(archive_path,'r') as archive:
+        manifest=json.loads(archive.read('checkpoint-manifest.json').decode('utf-8'))
+        files=manifest.get('files',{})
+        needs_restore=False
+        for rel,digest in files.items():
+            if rel not in ('cognitive-state.json','training-session.json'): continue
+            target=state/rel
+            try: valid=target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest()==digest
+            except OSError: valid=False
+            if not valid: needs_restore=True
+        if not needs_restore: return json.dumps({'status':'current_state_valid','restored':False,'checkpoint_id':info['checkpoint_id']},sort_keys=True)
+        for rel,digest in files.items():
+            if rel.startswith('/') or '..' in Path(rel).parts: raise ValueError('unsafe checkpoint member path')
+            payload=archive.read(rel)
+            if hashlib.sha256(payload).hexdigest()!=digest: raise ValueError('checkpoint member digest mismatch: '+rel)
+            target=(state/rel).resolve()
+            if state.resolve() not in target.parents: raise ValueError('checkpoint member escapes state directory')
+            target.parent.mkdir(parents=True,exist_ok=True)
+            fd,tmp=tempfile.mkstemp(prefix='.restore-',dir=str(target.parent))
+            try:
+                with os.fdopen(fd,'wb') as stream: stream.write(payload);stream.flush();os.fsync(stream.fileno())
+                os.replace(tmp,target)
+            finally:
+                if os.path.exists(tmp): os.unlink(tmp)
+    return json.dumps({'status':'restored','restored':True,'checkpoint_id':info['checkpoint_id']},sort_keys=True)
+
+
 def _write_json(path,value):
     path.parent.mkdir(parents=True,exist_ok=True)
     tmp=path.with_suffix(path.suffix+".tmp")
