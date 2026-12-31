@@ -159,9 +159,24 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     hashes={}
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl",
-                     "latest-training-report.json","latest-regression-report.json","gate-qualification.json"):
+                     "latest-training-report.json","latest-external-training-report.json",
+                     "latest-regression-report.json","gate-qualification.json","catalogue.json"):
             p=state/name
             if p.exists(): z.write(p,"cognitive-state/"+name)
+        external_root=state/"external-sessions"
+        external_session_count=0
+        if external_root.exists():
+            for p in sorted(external_root.rglob("*")):
+                if p.is_file():
+                    z.write(p,"external-sessions/"+p.relative_to(external_root).as_posix())
+                    external_session_count+=1
+        dataset_root=state/"datasets"
+        dataset_file_count=0
+        if dataset_root.exists():
+            for p in sorted(dataset_root.rglob("*")):
+                if p.is_file():
+                    z.write(p,"datasets/"+p.relative_to(dataset_root).as_posix())
+                    dataset_file_count+=1
         z.write(plan_path,"curriculum/phone_full_training.json")
         for source in source_files:
             if source.is_file():
@@ -177,6 +192,9 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "architecture":"resource-bounded developmental symbolic cognitive system",
             "training_location":"android_local_device_only",
             "session_complete":session_complete,
+            "external_session_files_included":external_session_count,
+            "dataset_files_included":dataset_file_count,
+            "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
             "blueprint_gate_status":gates.get("gates",{}),
             "fully_qualified_final_ai":bool(session_complete and regression.get("status")=="passed"
