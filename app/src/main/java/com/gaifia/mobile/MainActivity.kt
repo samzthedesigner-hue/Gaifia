@@ -51,11 +51,13 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         tokenStore = SecureTokenStore(this)
         buildUi()
+        val savedStatus=getSharedPreferences("gaifia_training",MODE_PRIVATE).getString("last_status",null)
+        if(savedStatus!=null) status.text=savedStatus
         PythonBridge.start(this)
         Thread {
             val result = runCatching { PythonBridge.inspect(this) }
                 .getOrElse { "Runtime inspection failed: ${it.message}" }
-            runOnUiThread { status.text = result }
+            runOnUiThread { if(savedStatus==null) status.text=result }
         }.start()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
