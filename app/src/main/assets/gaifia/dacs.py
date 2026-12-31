@@ -342,6 +342,8 @@ class DemandActivatedSubsystems:
         for candidate in candidates:
             if len(selected) >= max_resources:
                 break
+            if candidate.resource_id in closure:
+                continue
             try:
                 candidate_closure = self._dependency_closure(candidate.resource_id)
             except GaifiaError:
