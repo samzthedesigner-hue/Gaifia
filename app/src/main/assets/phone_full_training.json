@@ -1,14 +1,14 @@
 {
-  "schema": 1,
-  "session_id": "gaifia-phone-full-training-v1",
+  "schema": 2,
+  "session_id": "dusca-phone-full-training-v2",
   "status": "approved",
-  "title": "Gaifia on-device developmental training curriculum",
+  "title": "DUSCA on-device developmental training curriculum",
   "source": {
     "source_id": "gaifia-authored-phone-curriculum",
     "source_kind": "synthetic_generated",
     "revision": "1",
     "license": "CC0-1.0",
-    "provenance_note": "Synthetic exercises authored for local runtime verification. External data requires independent licence, provenance, quality, privacy and leakage review."
+    "provenance_note": "The 16 authored episodes are seed exemplars only, not the full curriculum. Full progression is driven by reviewed user datasets, resumable typed learners, G35-G53 stage work and held-out evaluation. External dataset payloads are not downloaded."
   },
   "gates": [
     {
@@ -45,12 +45,107 @@
       "id": "G6",
       "name": "Autonomous inquiry and representation development",
       "objective": "Inquiry, specialist coordination, representation evaluation and monitored autonomy"
+    },
+    {
+      "id": "G35",
+      "name": "Typed operation runtime",
+      "objective": "Validated operation graph execution with shared budgets, effects and deterministic replay"
+    },
+    {
+      "id": "G36",
+      "name": "Core operation catalogue",
+      "objective": "Typed trusted operations registered with permissions and cost contracts"
+    },
+    {
+      "id": "G37",
+      "name": "Cognitive executive controller",
+      "objective": "Durable intent resolution, task control and replay-safe episode commits"
+    },
+    {
+      "id": "G38",
+      "name": "Shared cognitive workspace",
+      "objective": "Revisioned task-scoped working memory with preserved intermediate state"
+    },
+    {
+      "id": "G39",
+      "name": "Progressive memory consolidation",
+      "objective": "Evidence-gated promotion, provenance and rollback"
+    },
+    {
+      "id": "G40",
+      "name": "Adaptive planning",
+      "objective": "Budget-aware plan selection and rejection of unsafe effects"
+    },
+    {
+      "id": "G41",
+      "name": "Concept discovery",
+      "objective": "Candidate concept dimensions validated on disjoint examples"
+    },
+    {
+      "id": "G42",
+      "name": "Cross-domain concept alignment",
+      "objective": "Relational structure alignment with type and provenance preservation"
+    },
+    {
+      "id": "G43",
+      "name": "Analogical transfer",
+      "objective": "Projected rules pass positive and negative target-domain validation"
+    },
+    {
+      "id": "G44",
+      "name": "Compositional concepts",
+      "objective": "Bounded composition with held-out validation"
+    },
+    {
+      "id": "G45",
+      "name": "Representation construction",
+      "objective": "Candidate representations constructed from evidence"
+    },
+    {
+      "id": "G46",
+      "name": "Representation evaluation",
+      "objective": "Validation selection and sealed final-test evaluation"
+    },
+    {
+      "id": "G47",
+      "name": "Experience representation",
+      "objective": "Event experiences converted into validated structural representations"
+    },
+    {
+      "id": "G48",
+      "name": "Temporal motif discovery",
+      "objective": "Label-blind temporal motifs transfer across held-out episodes"
+    },
+    {
+      "id": "G49",
+      "name": "Temporal role patterns",
+      "objective": "Role-pattern invariance under symbol renaming"
+    },
+    {
+      "id": "G50",
+      "name": "Compositional event structures",
+      "objective": "Actor/action structure and event ordering preserved under transfer"
+    },
+    {
+      "id": "G51",
+      "name": "Nonlocal event dependencies",
+      "objective": "Long-range event dependencies validated on held-out episodes"
+    },
+    {
+      "id": "G52",
+      "name": "Competing explanations",
+      "objective": "Alternative explanations compared with counterevidence and sealed tests"
+    },
+    {
+      "id": "G53",
+      "name": "Intervention sensitivity",
+      "objective": "Randomized control/treated pairs evaluated across disjoint partitions"
     }
   ],
   "training_tracks": [
     {
       "id": "mathematics",
-      "status": "active_adapter",
+      "status": "active_adapter_seed_plus_user_data",
       "patterns": [
         "worked_examples",
         "contrastive_examples",
@@ -63,7 +158,7 @@
     },
     {
       "id": "relational_reasoning",
-      "status": "active_adapter",
+      "status": "active_typed_chain_branch_and_proof_adapters",
       "patterns": [
         "typed_facts",
         "positive_negative_examples",
@@ -75,7 +170,7 @@
     },
     {
       "id": "language",
-      "status": "limited_existing_frontend",
+      "status": "limited_controlled_grammar_and_lexical_construction_learning",
       "patterns": [
         "lexical_roles",
         "controlled_constructions",
@@ -88,7 +183,7 @@
     },
     {
       "id": "programming",
-      "status": "relational_foundation_only",
+      "status": "static_python_AST_analysis_plus_safe_allowlisted_procedure_traces_no_code_execution",
       "patterns": [
         "syntax",
         "semantics",
@@ -104,7 +199,7 @@
     },
     {
       "id": "natural_sciences",
-      "status": "relational_foundation_only",
+      "status": "typed_proposition_and_event_adapters_user_data_required",
       "patterns": [
         "observation_hypothesis",
         "causal_models",
@@ -117,7 +212,7 @@
     },
     {
       "id": "humanities_social_sciences",
-      "status": "relational_foundation_only",
+      "status": "typed_proposition_temporal_source_and_competing_explanation_adapters",
       "patterns": [
         "source_provenance",
         "temporal_context",
@@ -128,7 +223,7 @@
     },
     {
       "id": "cross_domain_transfer",
-      "status": "adapter_required",
+      "status": "integrated_concept_alignment_analogical_and_representation_stages",
       "patterns": [
         "structural_alignment",
         "analogy",
@@ -3123,7 +3218,7 @@
         "replay after restart",
         "evidence-gated consolidation"
       ],
-      "status": "partially_wired"
+      "status": "integrated_persistent_state_checkpoint_and_consolidation"
     },
     {
       "id": "P4-mathematics",
@@ -3171,7 +3266,7 @@
         "property-style tests",
         "sandboxed validation"
       ],
-      "status": "relational_foundation_only"
+      "status": "static_AST_and_safe_allowlisted_trace_adapters"
     },
     {
       "id": "P7-science",
@@ -3186,7 +3281,7 @@
         "uncertainty",
         "source quality"
       ],
-      "status": "relational_foundation_only"
+      "status": "typed_proposition_event_and_provenance_adapters"
     },
     {
       "id": "P8-humanities",
@@ -3201,7 +3296,7 @@
         "competing explanations",
         "context and exceptions"
       ],
-      "status": "relational_foundation_only"
+      "status": "typed_proposition_event_and_provenance_adapters"
     },
     {
       "id": "P9-procedure",
@@ -3218,7 +3313,7 @@
         "versioned promotion",
         "rollback"
       ],
-      "status": "partial_engine_coverage"
+      "status": "safe_trace_induction_replay_and_rollback"
     },
     {
       "id": "P10-autonomy",
@@ -3233,7 +3328,7 @@
         "representation preservation/loss analysis",
         "scoped autonomy"
       ],
-      "status": "research_engines_need_integration"
+      "status": "integrated_phone_controller_workspace_DACS_and_specialists"
     },
     {
       "id": "P11-final",
@@ -3247,6 +3342,38 @@
         "capability manifest"
       ],
       "status": "blocked_until_gates_pass"
+    },
+    {
+      "id": "P12-G35-G53",
+      "title": "Integrated developmental cognitive stages",
+      "patterns": [
+        "G35-G53 ordered stage activities",
+        "disjoint training/validation/final-test",
+        "user event and randomized intervention curricula",
+        "persistent stage results and rollback"
+      ],
+      "status": "active_on_device"
+    },
+    {
+      "id": "P13-huggingface-metadata",
+      "title": "Cross-domain dataset discovery and cache",
+      "patterns": [
+        "query all registered domains",
+        "cache dataset cards/revisions/licences/file manifests",
+        "no dataset payload or model-weight downloads"
+      ],
+      "status": "metadata_only"
+    },
+    {
+      "id": "P14-persona-bootstrap",
+      "title": "DUSCA identity and conversational profile",
+      "patterns": [
+        "architecture acronym identity",
+        "tokenize founder-authored style data",
+        "persist provisional persona record",
+        "assign deployment trial number only after successful deployment"
+      ],
+      "status": "provisional_bootstrap"
     }
   ],
   "design_targets": {
@@ -3265,5 +3392,81 @@
     "neural_parameter_tensor_allocated": false,
     "architecture": "resource-bounded developmental symbolic cognitive system",
     "note": "350M is a nominal design target only. Gaifia does not allocate 350M dummy weights or use parameter count as a proxy for intelligence."
+  },
+  "domain_registry": [
+    "programming",
+    "software_engineering",
+    "computer_science",
+    "engineering",
+    "mathematics",
+    "formal_sciences",
+    "physics",
+    "chemistry",
+    "biology",
+    "earth_sciences",
+    "natural_sciences",
+    "languages",
+    "linguistics",
+    "humanities",
+    "history",
+    "geography",
+    "social_sciences",
+    "economics",
+    "health_knowledge",
+    "medicine",
+    "psychology",
+    "education",
+    "practical_skills",
+    "creative_skills",
+    "creative_arts",
+    "arts_literature"
+  ],
+  "huggingface_discovery": {
+    "mode": "metadata_only",
+    "domains": [
+      "programming",
+      "software_engineering",
+      "computer_science",
+      "engineering",
+      "mathematics",
+      "formal_sciences",
+      "physics",
+      "chemistry",
+      "biology",
+      "earth_sciences",
+      "natural_sciences",
+      "languages",
+      "linguistics",
+      "humanities",
+      "history",
+      "geography",
+      "social_sciences",
+      "economics",
+      "health_knowledge",
+      "medicine",
+      "psychology",
+      "education",
+      "practical_skills",
+      "creative_skills",
+      "creative_arts",
+      "arts_literature"
+    ],
+    "cache": "on_device_persistent",
+    "cache_ttl_hours": 24,
+    "download_dataset_payloads": false,
+    "download_model_weights": false,
+    "license_review_required_before_manual_import": true
+  },
+  "seed_exemplars": {
+    "count": 16,
+    "role": "bootstrap curriculum only",
+    "is_full_curriculum": false
+  },
+  "curriculum_execution": {
+    "mode": "dynamic_dataset_queue_plus_ordered_G35_G53",
+    "compute_location": "android_phone_only",
+    "dataset_queue": "user-added reviewed datasets",
+    "ai_assisted_training": "disabled_pending_future_authorization",
+    "checkpoint_policy": "commit cognitive records before cursor advancement"
   }
 }
