@@ -59,6 +59,22 @@ One JSON object contains a complete labelled episode:
 
 Atoms use the same typed shape as Gaifia's cognitive records: `{"predicate":"located_in","arguments":[{"name":"city_a","type_name":"city"},{"name":"state_a","type_name":"state"}]}`. Train and validation entities must be disjoint. Labelled positive/negative groups must be disjoint. The branching adapter additionally checks target-predicate leakage and connected rule structure.
 
+### Learned language construction
+
+Raw prose is ingested as a provenance-linked observation and is not automatically labelled as language mastery. For trainable language examples, use the registered `language_construction` JSONL adapter with explicit character offsets:
+
+```json
+{
+  "task_type":"language_construction",
+  "task_id":"simple-transitive-v1",
+  "text":"Birds eat seeds.",
+  "spans":{"subject":[0,5],"relation":[6,9],"object":[10,15]},
+  "speech_act":"statement",
+  "polarity":true
+}
+```
+
+Rows with the same task ID form one construction. At least four examples are required, and the outer `group_id` values must support a group-disjoint training/validation split. Training examples must share one slot template; the held-out example must match the template and the semantic labels. Only then is a versioned provisional construction stored. Later input can be parsed against the learned template; multiple matching constructions cause an ambiguity result rather than a guess. This is a bounded construction learner, not a claim of complete English fluency.
 ## Safety and scope
 
 - Only these registered task types are consumed by the staged-data learner today.
