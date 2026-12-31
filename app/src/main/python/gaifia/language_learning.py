@@ -136,10 +136,14 @@ def parse_with_learned_constructions(text:str,store:PersistentCognitiveStore)->d
     if not isinstance(text,str) or not text.strip():
         return {"status":"abstained","reason":"empty input"}
     matches=[]
+    seen_constructions=set()
     for record in store.records():
         if record.kind!="language_construction" or record.status.value!="active":
             continue
         payload=record.payload
+        identity=(payload.get("construction_id"),payload.get("template"))
+        if identity in seen_constructions: continue
+        seen_constructions.add(identity)
         template=payload.get("template")
         if not isinstance(template,str) or payload.get("heldout_transfer_passed") is not True:
             continue
