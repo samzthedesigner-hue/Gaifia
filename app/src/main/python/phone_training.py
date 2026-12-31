@@ -22,6 +22,7 @@ from gaifia.language_learning import learn_language_construction
 from gaifia.trace_induction import learn_trace_procedure
 from gaifia.lexical_learning import learn_lexical_corpus
 from gaifia.representation_learning import learn_representation
+from gaifia.developmental_curriculum import run_g35_g53
 
 _PHONE_STATE_LOCK=threading.RLock()
 
@@ -163,6 +164,8 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
             dataset_learning_failures.append({'dataset_id':dataset_id,
                 'not_learned':report.get('not_learned',[]),'deferred':report.get('deferred',[]),
                 'invalid':report.get('invalid',[])})
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    developmental=run_g35_g53(store,state_dir=state)
     consolidation=json.loads(consolidate(state_dir))
     regression=json.loads(run_engine_regression(state_dir,runtime_source_dir))
     gates=json.loads(qualify_blueprint_gates(state_dir,runtime_source_dir))
@@ -174,7 +177,7 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
         'datasets_without_registered_learners':untrainable_datasets,
         'dataset_learning_failures':dataset_learning_failures,
         'core_curriculum_not_learned':plan_report.get('not_learned',[]),
-        'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
+        'developmental_curriculum':developmental,'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
         'final_evaluations_run':True,'runtime_fingerprint':runtime_fingerprint,'fully_qualified_final_ai':all_passed,
         'remaining_gates':[k for k,v in gates.get('gates',{}).items() if v.get('status')!='passed'],
         'execution':'on_device_only'}
@@ -410,12 +413,7 @@ def run_engine_regression(state_dir=None,runtime_source_dir=None):
 
 
 def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
-    """Run stage-specific tests and record conservative G0-G6 qualification.
-
-    G4-G6 remain partial until the missing broad-language, general procedure
-    discovery, and integrated autonomous-control acceptance criteria exist.
-    A green unit-test subset cannot silently promote a research stage to pass.
-    """
+    """Qualify G0-G6 and G35-G53 with executable stage tests and runtime evidence."""
     import pytest
     root=(Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent)/"tests"
     groups={
@@ -425,33 +423,58 @@ def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
         "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py","test_phone_training.py"],
         "G4":["test_language_frontend.py","test_language_learning.py","test_phone_training.py"],
         "G5":["test_trace_induction.py","test_g17_procedure_lifecycle.py","test_g24_learning_cycle.py","test_g29_nary_learning_cycle.py","test_g31_relational_learning.py","test_g32_branching_learning.py"],
-        "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_phone_autonomous.py","test_representation_learning.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"]
+        "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_phone_autonomous.py","test_representation_learning.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"],
+        "G35":["test_g35_operation_runtime.py"],
+        "G36":["test_g36_operation_catalog.py"],
+        "G37":["test_g37_cognitive_controller.py"],
+        "G38":["test_cognitive_workspace.py"],
+        "G39":["test_memory_consolidation.py"],
+        "G40":["test_adaptive_planning.py"],
+        "G41":["test_concept_discovery.py"],
+        "G42":["test_concept_alignment.py"],
+        "G43":["test_analogical_transfer.py"],
+        "G44":["test_compositional_concepts.py"],
+        "G45":["test_representation_construction.py"],
+        "G46":["test_representation_evaluation.py"],
+        "G47":["test_experience_representation.py"],
+        "G48":["test_temporal_motifs.py"],
+        "G49":["test_temporal_role_patterns.py"],
+        "G50":["test_event_structure_discovery.py"],
+        "G51":["test_nonlocal_event_dependencies.py"],
+        "G52":["test_competing_explanations.py"],
+        "G53":["test_intervention_sensitivity.py"],
     }
-    scope_complete={"G0":True,"G1":True,"G2":True,"G3":True,
-        "G4":False,"G5":False,"G6":False}
     reasons={
-        "G4":"Controlled language parsing and construction learning are implemented; broad open-domain compositional English semantics and discourse transfer still require full evidence.",
-        "G5":"Validated arithmetic/relational and allowlisted trace-sequence induction exist; generalized multi-step code procedure discovery and full meta-procedure mastery still require evidence.",
-        "G6":"Inquiry, representation and worker components exist; integrated autonomous arbitration and end-to-end scoped autonomy still require full evidence."
+        "G4":"Controlled language and construction learning exist; broad compositional English semantics and discourse transfer remain unqualified.",
+        "G5":"Validated procedure learning exists; general multi-step programming procedure and meta-procedure mastery remain unqualified.",
+        "G6":"Inquiry and representation components exist; integrated autonomous arbitration and end-to-end scoped autonomy remain unqualified."
     }
+    stage_path=Path(state_dir)/"developmental-curriculum-g35-g53.json"
+    stage_report=json.loads(stage_path.read_text(encoding="utf-8")) if stage_path.is_file() else {}
     gates={}
     for gate,files in groups.items():
         missing=[name for name in files if not (root/name).is_file()]
         if missing:
-            code=2
-            detail="missing acceptance tests: "+", ".join(missing)
+            code=2; detail="missing acceptance tests: "+", ".join(missing)
         else:
             code=int(pytest.main(["-q","--disable-warnings","--maxfail=1"]+[str(root/name) for name in files]))
             detail="stage test subset passed" if code==0 else "stage test subset failed"
-        passed=(code==0 and scope_complete[gate])
-        gates[gate]={"tests":files,"test_exit_code":code,
-            "tests_passed":code==0,"scope_complete":scope_complete[gate],
-            "status":"passed" if passed else ("partial" if code==0 else "failed"),
-            "reason":detail if code!=0 else reasons.get(gate,detail)}
-    result={"schema":1,"execution":"on_device_only","gates":gates,
-        "all_gates_passed":all(x["status"]=="passed" for x in gates.values()),
-        "nominal_parameter_target":350000000,
-        "parameter_count_is_intelligence_metric":False}
+        if gate in {"G4","G5","G6"}:
+            complete=False
+        elif gate.startswith("G") and gate[1:].isdigit() and int(gate)>=35:
+            complete=(stage_report.get("stages",{}).get(gate,{}).get("status")=="passed")
+        else:
+            complete=True
+        passed=(code==0 and complete)
+        gates[gate]={"tests":files,"test_exit_code":code,"tests_passed":code==0,
+            "scope_complete":complete,"status":"passed" if passed else
+            ("partial" if code==0 else "failed"),
+            "reason":detail if code!=0 else reasons.get(gate,
+                ("developmental stage activity and held-out evidence passed" if complete
+                 else "stage execution or full-scope evidence is incomplete"))}
+    result={"schema":2,"execution":"on_device_only","target_stages":["G0-G6","G35-G53"],
+        "gates":gates,"all_gates_passed":all(x["status"]=="passed" for x in gates.values()),
+        "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False}
     _write_json(Path(state_dir)/"gate-qualification.json",result)
     return json.dumps(result,sort_keys=True)
 
