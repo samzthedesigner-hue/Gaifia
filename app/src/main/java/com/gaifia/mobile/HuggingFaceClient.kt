@@ -44,6 +44,160 @@ object HuggingFaceClient {
         return if(out.isEmpty()) "No matching dataset repositories." else out.toString()
     }
 
+
+    /**
+     * Query all domains represented by the Gaifia curriculum catalogue.
+     * Only Hub API metadata is requested and cached; no dataset files, rows,
+     * model weights, or repository payloads are downloaded by this method.
+     */
+    fun discoverAllDomains(token: String?, cacheFile: File): String {
+        val domains = listOf(
+            "mathematics", "programming", "computer science", "software engineering",
+            "documentation", "language", "lexical semantics", "general knowledge",
+            "history", "geography", "knowledge graph", "commonsense", "causal reasoning",
+            "narrative", "biology", "chemistry", "physics", "science", "medicine",
+            "economics", "climate", "earth science", "space", "weather",
+            "user curated knowledge", "social sciences"
+        )
+        val ttlMillis = 7L * 24L * 60L * 60L * 1000L
+        val now = System.currentTimeMillis()
+        val previous = runCatching {
+            if (cacheFile.isFile) JSONObject(cacheFile.readText()) else JSONObject()
+        }.getOrElse { JSONObject() }
+        val previousDomains = previous.optJSONObject("domains") ?: JSONObject()
+        val executor = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val futures = domains.map { domain ->
+            executor.submit<Pair<String, JSONObject>> {
+                val old = previousDomains.optJSONObject(domain)
+                val age = now - (old?.optLong("cachedAt", 0L) ?: 0L)
+                if (old != null && age in 0..ttlMillis) {
+                    Pair(domain, JSONObject(old.toString()).put("cacheStatus", "fresh_cache"))
+                } else {
+                    try {
+                        val encoded = Uri.encode(domain)
+                        val rows = JSONArray(request(
+                            "https://huggingface.co/api/datasets?search=$encoded&limit=8&full=true", token
+                        ))
+                        val items = JSONArray()
+                        for (i in 0 until rows.length()) {
+                            val row = rows.optJSONObject(i) ?: continue
+                            val card = row.optJSONObject("cardData")
+                            val tags = row.optJSONArray("tags") ?: JSONArray()
+                            val compactTags = JSONArray()
+                            for (j in 0 until minOf(tags.length(), 20)) {
+                                compactTags.put(tags.optString(j))
+                            }
+                            items.put(JSONObject()
+                                .put("id", row.optString("id"))
+                                .put("license", card?.optString("license", "not declared") ?: "not declared")
+                                .put("downloads", row.optLong("downloads", 0L))
+                                .put("likes", row.optLong("likes", 0L))
+                                .put("lastModified", row.optString("lastModified"))
+                                .put("gated", row.opt("gated")?.toString() ?: "unknown")
+                                .put("private", row.optBoolean("private", false))
+                                .put("tags", compactTags))
+                        }
+                        Pair(domain, JSONObject()
+                            .put("query", domain)
+                            .put("cachedAt", now)
+                            .put("cacheStatus", "refreshed")
+                            .put("items", items))
+                    } catch (error: Exception) {
+                        val fallback = if (old != null) JSONObject(old.toString()) else JSONObject()
+                        fallback.put("query", domain)
+                            .put("cacheStatus", if (old != null) "stale_cache" else "unavailable")
+                            .put("error", error.message ?: "metadata request failed")
+                        Pair(domain, fallback)
+                    }
+                }
+            }
+        }
+        val domainResults = JSONObject()
+        var refreshed = 0
+        var reused = 0
+        var failures = 0
+        try {
+            for (future in futures) {
+                val (domain, entry) = try {
+                    future.get()
+                } catch (error: Exception) {
+                    failures++
+                    Pair("request-error", JSONObject()
+                        .put("cacheStatus", "unavailable")
+                        .put("error", error.message ?: "metadata request failed"))
+                }
+                domainResults.put(domain, entry)
+                when (entry.optString("cacheStatus")) {
+                    "refreshed" -> refreshed++
+                    "fresh_cache", "stale_cache" -> reused++
+                    else -> failures++
+                }
+            }
+        } finally {
+            executor.shutdownNow()
+        }
+
+        val unique = linkedMapOf<String, JSONObject>()
+        for (domain in domains) {
+            val entry = domainResults.optJSONObject(domain) ?: continue
+            val items = entry.optJSONArray("items") ?: continue
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: continue
+                val id = item.optString("id")
+                if (id.isBlank()) continue
+                val existing = unique[id] ?: JSONObject(item.toString()).also { row ->
+                    row.put("domains", JSONArray())
+                    unique[id] = row
+                }
+                val matchedDomains = existing.optJSONArray("domains") ?: JSONArray()
+                if ((0 until matchedDomains.length()).none { matchedDomains.optString(it) == domain }) {
+                    matchedDomains.put(domain)
+                }
+                existing.put("domains", matchedDomains)
+            }
+        }
+
+        val cache = JSONObject()
+            .put("schema", 1)
+            .put("updatedAt", now)
+            .put("metadataOnly", true)
+            .put("datasetFilesDownloaded", false)
+            .put("modelWeightsDownloaded", false)
+            .put("domains", domainResults)
+        cacheFile.parentFile?.mkdirs()
+        val temporary = File(cacheFile.parentFile, cacheFile.name + ".tmp")
+        temporary.writeText(cache.toString())
+        if (cacheFile.exists() && !cacheFile.delete()) {
+            temporary.delete()
+            throw IllegalStateException("Could not replace the previous metadata cache.")
+        }
+        if (!temporary.renameTo(cacheFile)) {
+            temporary.delete()
+            throw IllegalStateException("Could not finalize the metadata cache.")
+        }
+
+        val out = StringBuilder()
+        out.append("Hugging Face metadata discovery finished.\n")
+        out.append("Domains queried: ").append(domains.size).append("\n")
+        out.append("Unique dataset repositories: ").append(unique.size).append("\n")
+        out.append("Freshly queried: ").append(refreshed)
+            .append(" | cache reused: ").append(reused)
+            .append(" | unavailable: ").append(failures).append("\n")
+        out.append("Metadata cache: ").append(cacheFile.absolutePath).append("\n")
+        out.append("No dataset files, dataset rows, or model weights were downloaded.\n\n")
+        for (domain in domains) {
+            val entry = domainResults.optJSONObject(domain) ?: continue
+            val count = entry.optJSONArray("items")?.length() ?: 0
+            out.append(domain).append(": ").append(count)
+                .append(" repositories (").append(entry.optString("cacheStatus")).append(")")
+            if (entry.has("error")) out.append(" — ").append(entry.optString("error"))
+            out.append("\n")
+        }
+        out.append("\nUnique dataset IDs:\n")
+        unique.keys.sorted().forEach { out.append("• ").append(it).append("\n") }
+        return out.toString()
+    }
+
     fun inspect(datasetId: String, token: String?): String {
         val info=datasetInfo(datasetId,token)
         val siblings=info.optJSONArray("siblings") ?: JSONArray()
