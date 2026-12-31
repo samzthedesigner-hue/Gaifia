@@ -13,6 +13,8 @@ from gaifia.g32_branching_learning_cycle import BranchingRelationalLearningEpiso
 from gaifia.g27_training_session import run_training_session
 from gaifia.memory_consolidation import MemoryConsolidator
 from gaifia.language_frontend import parse_controlled_utterance, ParseStatus
+from gaifia.g25_curriculum import DatasetMetadata, assess_dataset, IntakeStatus
+from gaifia.g33_stream_intake import read_jsonl_experiences
 
 def _read_plan(path):
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -177,3 +179,52 @@ def inspect_training_plan(plan_path):
         "phases":plan.get("phases",[]),"training_tracks":plan.get("training_tracks",[]),
         "executable_episode_count":len(plan.get("episodes",[])),
         "episode_domains":sorted(set(x["domain"] for x in plan.get("episodes",[])))},sort_keys=True)
+
+def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,license_url,
+                             quality_score,provenance_note,human_review_confirmed):
+    """Metadata-first G25/G33 gate. Eligible rows are staged, never auto-trained."""
+    source_file=Path(file_path)
+    if not source_file.is_file(): raise ValueError("downloaded dataset file not found")
+    raw=source_file.read_bytes()
+    digest=hashlib.sha256(raw).hexdigest()
+    sidecar=source_file.with_name(source_file.name+".metadata.json")
+    details=json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else {}
+    license_raw=str(details.get("license","")).lower().strip()
+    license_map={"cc0-1.0":"CC0-1.0","cc-by-4.0":"CC-BY-4.0","cc-by-3.0":"CC-BY-3.0",
+        "cc-by-sa-4.0":"CC-BY-SA-4.0","mit":"MIT","apache-2.0":"Apache-2.0",
+        "bsd-2-clause":"BSD-2-Clause","bsd-3-clause":"BSD-3-Clause","isc":"ISC",
+        "0bsd":"0BSD","unlicense":"Unlicense"}
+    license_id=license_map.get(license_raw,license_raw)
+    lines=raw.splitlines(keepends=True)
+    metadata=DatasetMetadata(
+        dataset_id=dataset_id,title=source_file.name,domain=domain,
+        source_url="https://huggingface.co/datasets/"+dataset_id,
+        creator=creator,license_id=license_id,license_url=license_url,
+        version=str(details.get("revision","unknown")),
+        provenance_note=provenance_note,quality_score=float(quality_score),
+        record_count=sum(1 for x in lines if x.strip()),
+        content_fingerprint=digest,safety_reviewed=bool(human_review_confirmed),
+        contains_personal_data=not bool(human_review_confirmed),
+        known_benchmark_contamination=False,executable_payloads=False)
+    decision=assess_dataset(metadata)
+    if decision.status is not IntakeStatus.ELIGIBLE:
+        return json.dumps({"status":decision.status.value,"reasons":list(decision.reasons),
+            "dataset_id":dataset_id,"rows_read":len(lines),"bytes":len(raw)},sort_keys=True)
+    intake=read_jsonl_experiences(metadata,lines,expected_stream_sha256=digest,
+        max_records=20000,max_line_bytes=1000000,max_total_bytes=50*1024*1024)
+    stage=Path(state_dir)/"datasets"/"staged"
+    stage.mkdir(parents=True,exist_ok=True)
+    target=stage/(hashlib.sha256(dataset_id.encode()).hexdigest()[:16]+".jsonl")
+    with target.open("w",encoding="utf-8") as stream:
+        for item in intake.experiences:
+            stream.write(json.dumps({"experience_id":item.experience_id,"dataset_id":item.dataset_id,
+                "domain":item.domain,"group_id":item.group_id,"content":item.content,
+                "content_fingerprint":item.content_fingerprint,"source_locator":item.source_locator},
+                sort_keys=True,ensure_ascii=False)+"\\n")
+    _write_json(target.with_suffix(".metadata.json"),{
+        "dataset_id":dataset_id,"revision":metadata.version,"license":metadata.license_id,
+        "source_url":metadata.source_url,"source_sha256":digest,"accepted_records":len(intake.experiences),
+        "rejected_records":len(intake.rejected),"status":"eligible_staged_not_learned"})
+    return json.dumps({"status":"eligible_staged_not_learned","accepted_records":len(intake.experiences),
+        "rejected_records":len(intake.rejected),"bytes":intake.bytes_read,
+        "staged_path":str(target),"message":"Validated experiences are staged only. No learner adapter has consumed them yet."},sort_keys=True)
