@@ -113,3 +113,15 @@ def test_dacs_page_records_are_isolated_from_hot_page_cache(tmp_path):
     again=d.load_page("pages",page_records=2,max_page_bytes=128,scope="math")
     assert again["records"]==[{"row":1},{"row":2}]
     d.end_task()
+
+def test_dacs_page_warm_cache_hit_preserves_cursor_metadata(tmp_path):
+    raw=b'{"row":1}\\n{"row":2}\\n'
+    (tmp_path/"pages.jsonl").write_bytes(raw)
+    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=1024,hot_limit_bytes=1024)
+    d.register(ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
+        len(raw),"application/jsonl","math"))
+    first=d.load_page("pages",page_records=1,scope="math")
+    cached=d.load_page("pages",page_records=1,scope="math")
+    assert isinstance(cached,dict)
+    assert cached["next_cursor"]==first["next_cursor"]
+    assert cached["records"]==first["records"]
