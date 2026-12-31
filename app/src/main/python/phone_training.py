@@ -560,7 +560,7 @@ def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
         "G4":["test_language_frontend.py","test_language_learning.py","test_phone_training.py"],
         "G5":["test_trace_induction.py","test_g17_procedure_lifecycle.py","test_g24_learning_cycle.py","test_g29_nary_learning_cycle.py","test_g31_relational_learning.py","test_g32_branching_learning.py"],
         "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_phone_autonomous.py","test_representation_learning.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"],
-        "G35":["test_g35_operation_runtime.py"],
+        "G35":["test_g35_operation_runtime.py","test_developmental_curriculum.py"],
         "G36":["test_g36_operation_catalog.py"],
         "G37":["test_g37_cognitive_controller.py"],
         "G38":["test_cognitive_workspace.py"],
