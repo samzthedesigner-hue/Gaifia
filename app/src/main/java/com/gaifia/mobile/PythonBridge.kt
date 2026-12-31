@@ -28,9 +28,9 @@ object PythonBridge {
         start(context)
         return Python.getModule("phone_training").callAttr("consolidate", statePath).toString()
     }
-    fun runRegression(context: Context): String {
+    fun runRegression(context: Context, statePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("run_engine_regression").toString()
+        return Python.getModule("phone_training").callAttr("run_engine_regression", statePath).toString()
     }
     fun dacsStatus(context: Context, statePath: String): String {
         start(context)
