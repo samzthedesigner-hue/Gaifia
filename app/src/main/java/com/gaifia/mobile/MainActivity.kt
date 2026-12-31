@@ -491,7 +491,7 @@ class MainActivity : Activity() {
         TrainingScheduler.configure(this)
         status.text=if(trainingScheduleEnabled.isChecked) "Training schedule saved: 40 minutes training, 20 minutes rest, repeating inside your daily window." else "Automatic schedule disabled. Manual training remains available."
     }
-    private fun startScheduledTrainingNow() { saveTrainingSchedule(); TrainingScheduler.startNow(this) }
+    private fun startScheduledTrainingNow() { trainingScheduleEnabled.isChecked=true; saveTrainingSchedule(); TrainingScheduler.startNow(this) }
     private fun stopAllTraining() { trainingScheduleEnabled.isChecked=false; getSharedPreferences("gaifia_training",MODE_PRIVATE).edit().putBoolean("schedule_enabled",false).apply(); TrainingScheduler.cancel(this); startService(Intent(this,TrainingService::class.java).setAction(TrainingService.ACTION_STOP)); status.text="Training stop requested. Checkpoint recovery is retained; automatic scheduling is disabled." }
 
     private fun exportPackage() {
