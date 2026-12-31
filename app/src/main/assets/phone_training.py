@@ -166,6 +166,16 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
                 'invalid':report.get('invalid',[])})
     store=PersistentCognitiveStore(state/'cognitive-state.json')
     developmental=run_g35_g53(store,state_dir=state)
+    validated_event_datasets=set()
+    for curriculum in developmental.get("user_event_curricula",[]):
+        if curriculum.get("stages") and all(x.get("status")=="passed" for x in curriculum["stages"].values()):
+            validated_event_datasets.add(curriculum.get("dataset_id"))
+    for failure in dataset_learning_failures:
+        if failure.get("dataset_id") in validated_event_datasets:
+            failure["not_learned"]=[x for x in failure.get("not_learned",[])
+                if not x.startswith("event_episode_observations_pending_G47_G53")]
+    dataset_learning_failures=[x for x in dataset_learning_failures
+        if x.get("not_learned") or x.get("deferred") or x.get("invalid")]
     persona=json.loads(install_bootstrap_persona(state_dir))
     consolidation=json.loads(consolidate(state_dir))
     regression=json.loads(run_engine_regression(state_dir,runtime_source_dir))
@@ -792,9 +802,13 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     procedure_groups={}
     text_groups={}
     representation_groups={}
+    proposition_groups={}
+    programming_groups={}
+    experience_episode_groups={}
     relational_episodes=[]
     relational_task_ids=set()
     rejected=[]
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
     for line_no,raw in enumerate(dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
             max_records=5000,max_line_bytes=1_000_000),1):
         try:
@@ -842,6 +856,23 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 if not isinstance(obj.get("features"),dict) or type(obj.get("label")) is not bool or not obj.get("entity_id"):
                     raise ValueError("representation_examples needs entity_id, boolean label and features object")
                 representation_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="python_source":
+                source_text=obj.get("source",obj.get("code"))
+                if not isinstance(source_text,str) or not source_text.strip():
+                    raise ValueError("python_source needs source or code text")
+                programming_groups.setdefault(task_id,[]).append((exp,source_text))
+            elif task_type in ("proposition","knowledge_fact"):
+                if not isinstance(obj.get("predicate"),str) or not isinstance(obj.get("arguments"),list):
+                    raise ValueError("proposition needs predicate and arguments[]")
+                if type(obj.get("polarity",True)) is not bool:
+                    raise ValueError("proposition polarity must be boolean")
+                proposition_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type in ("experience_episode","event_episode"):
+                if type(obj.get("label")) is not bool or not isinstance(obj.get("events"),list):
+                    raise ValueError("experience_episode needs a boolean label and events[]")
+                if obj.get("partition") not in ("training","validation","final_test"):
+                    raise ValueError("experience_episode partition must be training, validation or final_test")
+                experience_episode_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type=="procedure_trace":
                 if not isinstance(obj.get("input"),dict) or not isinstance(obj.get("steps"),list) or "expected_output" not in obj:
                     raise ValueError("procedure_trace needs input, steps and expected_output")
@@ -875,6 +906,105 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 rejected.append(f"{line_no}:no_registered_adapter_for_task_type")
         except Exception as exc:
             rejected.append(f"{line_no}:{type(exc).__name__}:{exc}")
+
+    proposition_observations=[]
+    for task_id,items in sorted(proposition_groups.items()):
+        for experience,obj in items:
+            arguments=[]
+            for value in obj["arguments"]:
+                if isinstance(value,str):
+                    arguments.append({"name":value,"kind":"constant",
+                        "type_name":str(obj.get("argument_type","entity"))})
+                elif isinstance(value,dict):
+                    arguments.append({"name":str(value["name"]),
+                        "kind":str(value.get("kind","constant")),
+                        "type_name":str(value.get("type_name","entity"))})
+                else:
+                    raise ValueError("proposition arguments must be strings or typed term objects")
+            atom=Atom(str(obj["predicate"]),tuple(_term(x) for x in arguments),
+                str(obj.get("context",experience.domain or "default")))
+            payload={"task_id":task_id,"domain":experience.domain,
+                "predicate":atom.predicate,"arguments":[{"name":x.name,"kind":x.kind.value,
+                    "type_name":x.type_name} for x in atom.arguments],
+                "context":atom.context,"polarity":obj.get("polarity",True),
+                "confidence":float(obj.get("confidence",0.5)),
+                "belief_state":"OBSERVED","group_id":experience.group_id,
+                "dataset_id":dataset_id}
+            rid="proposition-observation:"+hashlib.sha256(
+                (dataset_id+"|"+experience.experience_id).encode()).hexdigest()
+            if store.get(rid) is None:
+                store.add(CognitiveRecord(rid,"proposition_observation",payload,
+                    Provenance(dataset_id,str(source_meta.get("origin","user_or_dataset_source")),
+                        revision,str(experience.source_locator or experience.experience_id))))
+            proposition_observations.append(rid)
+
+    programming_observations=[]
+    for task_id,items in sorted(programming_groups.items()):
+        for experience,source_text in items:
+            try:
+                analysis=analyze_python_source(source_text)
+                payload={"task_id":task_id,"domain":experience.domain,
+                    "language":analysis.language,"source_sha256":analysis.source_sha256,
+                    "node_count":analysis.node_count,"function_count":analysis.function_count,
+                    "class_count":analysis.class_count,"call_count":analysis.call_count,
+                    "loop_count":analysis.loop_count,"conditional_count":analysis.conditional_count,
+                    "typed_relational_facts":list(analysis.facts),
+                    "group_id":experience.group_id,"dataset_id":dataset_id,
+                    "execution_performed":False,"status":"provisional_static_analysis"}
+                rid="program-structure:"+analysis.source_sha256
+                if store.get(rid) is None:
+                    store.add(CognitiveRecord(rid,"program_structure_observation",payload,
+                        Provenance(dataset_id,str(source_meta.get("origin","user_or_dataset_source")),
+                            revision,str(experience.source_locator or experience.experience_id))))
+                programming_observations.append(rid)
+            except Exception as exc:
+                rejected.append(task_id+":python_source_rejected:"+type(exc).__name__+":"+str(exc))
+
+    event_observations=[]
+    for task_id,items in sorted(experience_episode_groups.items()):
+        from gaifia.experience_representation import ExperienceEpisode,ExperienceEvent
+        seen_episode_ids=set()
+        partition_labels={"training":set(),"validation":set(),"final_test":set()}
+        staged_rows=[]
+        for experience,obj in items:
+            episode_id=str(obj.get("episode_id",experience.experience_id))
+            if episode_id in seen_episode_ids:
+                rejected.append(task_id+":duplicate_experience_episode:"+episode_id)
+                continue
+            seen_episode_ids.add(episode_id)
+            events=[]
+            try:
+                for index,event in enumerate(obj["events"]):
+                    if not isinstance(event,dict): raise ValueError("event must be an object")
+                    occurred_at=event.get("occurred_at",index)
+                    if isinstance(occurred_at,bool) or not isinstance(occurred_at,(int,float)):
+                        raise ValueError("event occurred_at must be numeric")
+                    events.append(ExperienceEvent(str(event.get("event_id",episode_id+":e"+str(index))),
+                        float(occurred_at),str(event["actor"]),str(event["action"])))
+                episode=ExperienceEpisode(episode_id,obj["label"],tuple(events))
+                partition=str(obj["partition"])
+                partition_labels[partition].add(episode.label)
+                staged_rows.append((experience,obj,episode))
+            except Exception as exc:
+                rejected.append(task_id+":experience_episode_rejected:"+type(exc).__name__+":"+str(exc))
+        for experience,obj,episode in staged_rows:
+            payload={"task_id":task_id,"episode_id":episode.episode_id,
+                "partition":str(obj["partition"]),"label":episode.label,
+                "events":[{"event_id":event.event_id,"occurred_at":event.occurred_at,
+                    "actor":event.actor,"action":event.action} for event in episode.events],
+                "domain":experience.domain,"group_id":experience.group_id,
+                "dataset_id":dataset_id,"status":"validated_event_observation"}
+            rid="experience-episode:"+hashlib.sha256(
+                (dataset_id+"|"+task_id+"|"+episode.episode_id).encode()).hexdigest()
+            if store.get(rid) is None:
+                store.add(CognitiveRecord(rid,"experience_episode",payload,
+                    Provenance(dataset_id,str(source_meta.get("origin","user_or_dataset_source")),
+                        revision,str(experience.source_locator or experience.experience_id))))
+            event_observations.append(rid)
+        if not all(partition_labels[name] for name in ("training","validation","final_test")):
+            rejected.append(task_id+":experience_episode_requires_training_validation_and_final_test_partitions")
+        elif any(len(partition_labels[name])<2 for name in ("training","validation","final_test")):
+            rejected.append(task_id+":each_experience_partition_requires_positive_and_negative_labels")
 
     episodes=list(relational_episodes)
     split_reports=[]
@@ -916,7 +1046,6 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id),
             max_operators=2))
 
-    store=PersistentCognitiveStore(state/"cognitive-state.json")
     language_learned=[]
     language_not_learned=[]
     language_reports=[]
@@ -971,11 +1100,13 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         representation_reports.append({"task_id":task_id,**result})
         if result.get("status")=="learned": representation_learned.append(task_id)
         else: representation_not_learned.append(task_id)
-    if not episodes and not language_learned and not procedure_learned and not lexical_learned and not representation_learned:
+    if not episodes and not language_learned and not procedure_learned and not lexical_learned and not representation_learned and not proposition_observations and not programming_observations and not event_observations:
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
             "rejected":rejected,"language_reports":language_reports,
             "supported_task_types":["arithmetic","nary_integer_expression","relational_chain",
-                "relational_branching","language_construction","procedure_trace","plain_text_corpus","representation_examples"],
+                "relational_branching","language_construction","procedure_trace","plain_text_corpus",
+                "representation_examples","proposition","knowledge_fact","python_source",
+                "experience_episode","event_episode"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
@@ -998,6 +1129,12 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         learned=list(language_learned)+list(procedure_learned)+list(lexical_learned)+list(representation_learned)
         not_learned=list(language_not_learned)+list(procedure_not_learned)+list(lexical_not_learned)+list(representation_not_learned)
         deferred=[]; invalid=[]; paused=False
+    if proposition_observations:
+        not_learned.append("proposition_observations_pending_reasoning_and_independent_validation")
+    if programming_observations:
+        not_learned.append("programming_static_analysis_is_not_procedure_mastery")
+    if event_observations:
+        not_learned.append("event_episode_observations_pending_G47_G53_dataset_transfer")
     result={"status":"complete" if complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
         "episodes_total":total_episodes,"next_episode":next_episode,
@@ -1009,6 +1146,9 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         "induced_procedures":procedure_reports,
         "lexical_corpora":lexical_reports,
         "representations":representation_reports,
+        "proposition_observations":len(proposition_observations),
+        "programming_static_analyses":len(programming_observations),
+        "experience_episode_observations":len(event_observations),
         "rejected":rejected,"execution":"on_device_only",
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
