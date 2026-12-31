@@ -1,0 +1,433 @@
+{
+  "schema": 1,
+  "catalogue_id": "gaifia-external-learning-sources-v1",
+  "reviewed_at": "2026-12-31",
+  "status": "discovery_catalogue_not_import_approval",
+  "acquisition_policy": {
+    "default_mode": "metadata_then_bounded_sample_then_reviewed_stream",
+    "full_downloads": false,
+    "require_revision_pin": true,
+    "require_licence_evidence": true,
+    "require_provenance_per_record": true,
+    "keep_benchmark_test_splits_sealed": true,
+    "raw_corpora_in_git": false,
+    "target_runtime": "phone_cpu_first_bounded_memory",
+    "existing_trainer_scope": "arithmetic_and_nary_symbolic_integer_domains_only"
+  },
+  "sources": [
+    {
+      "id": "openai/gsm8k",
+      "provider": "huggingface",
+      "domain": [
+        "mathematics",
+        "language"
+      ],
+      "targets": [
+        "multi_step_word_problem_decomposition",
+        "arithmetic_reasoning"
+      ],
+      "declared_license": "MIT",
+      "license_evidence": "https://huggingface.co/datasets/openai/gsm8k",
+      "access": "streaming",
+      "priority": 1,
+      "status": "metadata_sample_review",
+      "split_policy": "train_only; validation/test sealed",
+      "notes": "8.5K grade-school multi-step problems; convert into structured experiences only after independent answer checks."
+    },
+    {
+      "id": "nvidia/OpenMathInstruct-1",
+      "provider": "huggingface",
+      "domain": [
+        "mathematics"
+      ],
+      "targets": [
+        "problem_solution_structure",
+        "algebraic_reasoning"
+      ],
+      "declared_license": "verify_at_pinned_revision",
+      "license_evidence": "https://huggingface.co/datasets/nvidia/OpenMathInstruct-1",
+      "access": "streaming",
+      "priority": 4,
+      "status": "hold",
+      "notes": "Large generated corpus; verify upstream source terms and generated-solution correctness; not suitable as first phone batch."
+    },
+    {
+      "id": "Muennighoff/mbpp",
+      "provider": "huggingface",
+      "domain": [
+        "programming",
+        "language",
+        "logic"
+      ],
+      "targets": [
+        "program_specification",
+        "algorithmic_procedure",
+        "test_driven_revision"
+      ],
+      "declared_license": "CC-BY-4.0",
+      "license_evidence": "https://huggingface.co/datasets/Muennighoff/mbpp",
+      "access": "streaming",
+      "priority": 1,
+      "status": "metadata_sample_review",
+      "split_policy": "train-only; official evaluation split sealed",
+      "notes": "About 974 small Python tasks with solutions and tests; preserve attribution; execute only in a sandbox."
+    },
+    {
+      "id": "bigcode/the-stack-v2",
+      "provider": "huggingface",
+      "domain": [
+        "programming"
+      ],
+      "targets": [
+        "source_code_structure",
+        "multi_language_syntax",
+        "repository_context"
+      ],
+      "declared_license": "per_file_original_license",
+      "license_evidence": "https://huggingface.co/datasets/bigcode/the-stack-v2",
+      "access": "metadata_only_until_per_file_clearance",
+      "priority": 5,
+      "status": "restricted_metadata_only",
+      "notes": "Full dataset contains Software Heritage identifiers; each retrieved file must pass original licence and policy checks."
+    },
+    {
+      "id": "softwareheritage/archive",
+      "provider": "software_heritage",
+      "domain": [
+        "programming"
+      ],
+      "targets": [
+        "source_history",
+        "repository_provenance"
+      ],
+      "declared_license": "per_repository_and_file",
+      "license_evidence": "https://www.softwareheritage.org/",
+      "access": "identifier_based_selective",
+      "priority": 5,
+      "status": "restricted_metadata_only",
+      "notes": "Use SWHIDs and original source licences; do not bulk mirror."
+    },
+    {
+      "id": "ffatty/plaintext-wikipedia-full-english",
+      "provider": "huggingface",
+      "domain": [
+        "language",
+        "general_knowledge",
+        "history",
+        "geography"
+      ],
+      "targets": [
+        "definitions",
+        "expository_language",
+        "entity_descriptions"
+      ],
+      "declared_license": "CC-BY-SA-4.0",
+      "license_evidence": "https://huggingface.co/datasets/ffatty/plaintext-wikipedia-full-english",
+      "access": "bounded_stream",
+      "priority": 3,
+      "status": "sharealike_review",
+      "notes": "Attribution and share-alike obligations; sample narrowly; no unrestricted redistribution."
+    },
+    {
+      "id": "wordnet-3.0",
+      "provider": "princeton_wordnet",
+      "domain": [
+        "language",
+        "lexical_semantics"
+      ],
+      "targets": [
+        "word_senses",
+        "synonyms",
+        "hypernyms",
+        "meronyms"
+      ],
+      "declared_license": "Princeton WordNet licence",
+      "license_evidence": "https://wordnet.princeton.edu/license-and-commercial-use",
+      "access": "small_structured_download",
+      "priority": 1,
+      "status": "licence_notice_review",
+      "notes": "Structured lexical relations; retain required notices and attribution."
+    },
+    {
+      "id": "wikidata",
+      "provider": "wikimedia",
+      "domain": [
+        "knowledge_graph",
+        "history",
+        "geography",
+        "science"
+      ],
+      "targets": [
+        "entities",
+        "typed_relations",
+        "temporal_facts"
+      ],
+      "declared_license": "CC0-1.0 for structured data",
+      "license_evidence": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "access": "SPARQL_bounded_queries_or_filtered_dump",
+      "priority": 1,
+      "status": "metadata_sample_review",
+      "notes": "Use structured data only; media may have separate licences; record statement references and qualifiers."
+    },
+    {
+      "id": "allenai/cosmos_qa",
+      "provider": "huggingface",
+      "domain": [
+        "narrative",
+        "commonsense",
+        "causal_reasoning"
+      ],
+      "targets": [
+        "event_context",
+        "likely_causes_effects",
+        "implicit_reasoning"
+      ],
+      "declared_license": "CC-BY-4.0",
+      "license_evidence": "https://huggingface.co/datasets/allenai/cosmos_qa",
+      "access": "bounded_stream",
+      "priority": 2,
+      "status": "metadata_sample_review",
+      "split_policy": "train-only; validation/test sealed",
+      "notes": "Labels are fallible annotations; preserve narrative context and evaluate explanations against alternatives."
+    },
+    {
+      "id": "allenai/sciq",
+      "provider": "huggingface",
+      "domain": [
+        "science",
+        "biology",
+        "chemistry",
+        "physics"
+      ],
+      "targets": [
+        "scientific_concepts",
+        "evidence_linking",
+        "question_answering"
+      ],
+      "declared_license": "CC-BY-NC-3.0",
+      "license_evidence": "https://huggingface.co/datasets/allenai/sciq",
+      "access": "bounded_stream_only_if_compatible",
+      "priority": 3,
+      "status": "hold_noncommercial_restriction",
+      "notes": "Non-commercial restriction; do not use until intended-use compatibility is explicitly established."
+    },
+    {
+      "id": "openstax",
+      "provider": "openstax",
+      "domain": [
+        "biology",
+        "chemistry",
+        "physics",
+        "mathematics"
+      ],
+      "targets": [
+        "textbook_concepts",
+        "mechanisms",
+        "definitions",
+        "worked_examples"
+      ],
+      "declared_license": "generally CC-BY-4.0 with book-specific exceptions",
+      "license_evidence": "https://openstax.org/",
+      "access": "chapter_section_selective",
+      "priority": 2,
+      "status": "book_level_licence_review",
+      "notes": "Inspect each book front matter and third-party content notices."
+    },
+    {
+      "id": "pubmed-central-oa",
+      "provider": "ncbi",
+      "domain": [
+        "biology",
+        "medicine",
+        "science"
+      ],
+      "targets": [
+        "scientific_explanations",
+        "evidence_and_claims"
+      ],
+      "declared_license": "per_article",
+      "license_evidence": "https://pmc.ncbi.nlm.nih.gov/tools/openftlist/",
+      "access": "select_article_xml",
+      "priority": 4,
+      "status": "per_article_licence_review",
+      "notes": "Open-access availability is not a blanket reuse licence; include only compatible article licences."
+    },
+    {
+      "id": "arxiv",
+      "provider": "arxiv",
+      "domain": [
+        "physics",
+        "mathematics",
+        "computer_science"
+      ],
+      "targets": [
+        "scientific_hypotheses",
+        "formal_explanations",
+        "technical_concepts"
+      ],
+      "declared_license": "per_submission",
+      "license_evidence": "https://arxiv.org/",
+      "access": "metadata_then_selective_fulltext",
+      "priority": 4,
+      "status": "per_paper_licence_review",
+      "notes": "Submission does not imply unrestricted reuse; inspect the paper's selected licence."
+    },
+    {
+      "id": "world-bank-open-data",
+      "provider": "world_bank",
+      "domain": [
+        "economics",
+        "geography",
+        "history"
+      ],
+      "targets": [
+        "indicators",
+        "time_series",
+        "comparisons"
+      ],
+      "declared_license": "dataset_specific_commonly_CC-BY-4.0",
+      "license_evidence": "https://data.worldbank.org/",
+      "access": "api_filtered_tables",
+      "priority": 3,
+      "status": "dataset_terms_review",
+      "notes": "Preserve indicator definitions, units, geography and observation dates."
+    },
+    {
+      "id": "nasa-open-data",
+      "provider": "nasa",
+      "domain": [
+        "earth_science",
+        "space",
+        "physics"
+      ],
+      "targets": [
+        "observations",
+        "measurements",
+        "scientific_data"
+      ],
+      "declared_license": "product_specific_public_access_with_exceptions",
+      "license_evidence": "https://data.nasa.gov/",
+      "access": "metadata_then_small_products",
+      "priority": 4,
+      "status": "product_terms_review",
+      "notes": "Check third-party material, export restrictions and required attribution."
+    },
+    {
+      "id": "noaa-open-data",
+      "provider": "noaa",
+      "domain": [
+        "weather",
+        "climate",
+        "earth_science"
+      ],
+      "targets": [
+        "observations",
+        "time_series",
+        "causal_hypothesis_testing"
+      ],
+      "declared_license": "product_specific",
+      "license_evidence": "https://www.noaa.gov/information-technology/open-data-dissemination",
+      "access": "api_filtered_tables",
+      "priority": 4,
+      "status": "product_terms_review",
+      "notes": "Start with compact tabular observations and preserve units/station metadata."
+    },
+    {
+      "id": "project-gutenberg",
+      "provider": "project_gutenberg",
+      "domain": [
+        "language",
+        "narrative",
+        "history"
+      ],
+      "targets": [
+        "long_form_language",
+        "event_sequences",
+        "discourse"
+      ],
+      "declared_license": "per_work_jurisdiction_specific",
+      "license_evidence": "https://www.gutenberg.org/",
+      "access": "selected_work_only",
+      "priority": 5,
+      "status": "rights_review",
+      "notes": "Verify public-domain status in intended jurisdiction and observe Project Gutenberg terms/trademark conditions."
+    },
+    {
+      "id": "github-licensed-repositories",
+      "provider": "github",
+      "domain": [
+        "programming",
+        "documentation",
+        "software_engineering"
+      ],
+      "targets": [
+        "code_structure",
+        "algorithms",
+        "tests",
+        "debugging"
+      ],
+      "declared_license": "per_repository_and_file",
+      "license_evidence": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository",
+      "access": "search_then_selective_file_fetch",
+      "priority": 2,
+      "status": "per_repository_review",
+      "notes": "Public visibility is not a licence; inspect licence file and exclude secrets, PII, malware, generated/vendor files."
+    },
+    {
+      "id": "codevault-authorised-export",
+      "provider": "codevault",
+      "domain": [
+        "programming",
+        "documentation",
+        "user_curated_knowledge"
+      ],
+      "targets": [
+        "source_examples",
+        "code_relationships",
+        "project_specific_context"
+      ],
+      "declared_license": "per_record_original_rights",
+      "license_evidence": "user_controlled_database_metadata",
+      "access": "authorised_read_only_export_only",
+      "priority": 2,
+      "status": "requires_explicit_connection_and_scope",
+      "notes": "No direct database access assumed. Preserve original record IDs and never export private data without explicit authorisation."
+    }
+  ],
+  "future_provider_contract": {
+    "required_fields": [
+      "provider",
+      "source_id",
+      "canonical_url",
+      "owner",
+      "revision",
+      "retrieved_at",
+      "license",
+      "license_evidence",
+      "usage_decision",
+      "file_path",
+      "format",
+      "sha256",
+      "bytes",
+      "split",
+      "schema_version",
+      "domain_tags",
+      "learning_targets",
+      "sampling_seed",
+      "cursor",
+      "quality_report",
+      "safety_review",
+      "privacy_review",
+      "group_key"
+    ],
+    "require_manual_review_for": [
+      "missing_license",
+      "conflicting_terms",
+      "noncommercial_restriction",
+      "per_file_license",
+      "personal_data_risk",
+      "unknown_provenance"
+    ],
+    "output_contract": "versioned JSONL compatible with the G33 bounded stream intake only after a domain adapter and schema validator exist"
+  }
+}
