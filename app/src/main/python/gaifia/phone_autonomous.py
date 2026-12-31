@@ -106,7 +106,7 @@ def _inquiry_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Resou
 class PhoneCognitiveCoordinator:
     """One shared-state coordinator with deterministic, demand-activated workers."""
 
-    VERSION="1"
+    VERSION="2"
 
     def __init__(self, store: PersistentCognitiveStore):
         self.store=store
