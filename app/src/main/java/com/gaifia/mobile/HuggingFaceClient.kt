@@ -182,12 +182,16 @@ object HuggingFaceClient {
             "Dataset ID must be owner/name."
         }
         val key="dataset-card:"+datasetId.lowercase()
-        val cached=cached(cacheDir,key,false)
-        val info=if(cached!=null) cached.optJSONObject("payload")!! else {
-            val url="https://huggingface.co/api/datasets/"+datasetId.split("/")
-                .joinToString("/") { Uri.encode(it) }
-            val body=request(url,token)
-            saveCache(cacheDir,key,body).getJSONObject("payload")
+        val fresh=cached(cacheDir,key,false)
+        val info=if(fresh!=null) fresh.optJSONObject("payload")!! else {
+            try {
+                val url="https://huggingface.co/api/datasets/"+datasetId.split("/")
+                    .joinToString("/") { Uri.encode(it) }
+                val body=request(url,token)
+                saveCache(cacheDir,key,body).getJSONObject("payload")
+            } catch(error:Exception) {
+                cached(cacheDir,key,true)?.optJSONObject("payload") ?: throw error
+            }
         }
         val siblings=info.optJSONArray("siblings") ?: JSONArray()
         val out=StringBuilder("Dataset: ").append(info.optString("id",datasetId))
