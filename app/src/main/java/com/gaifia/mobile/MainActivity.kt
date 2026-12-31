@@ -402,6 +402,62 @@ class MainActivity : Activity() {
             runOnUiThread { status.text = result }
         }.start()
     }
+    private fun chooseCustomDatasetFile() {
+        val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type="*/*"; putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("text/plain","application/json","application/x-ndjson")) }
+        startActivityForResult(intent,7404)
+    }
+
+    private fun addCustomDataset() {
+        val name=customDatasetNameInput.text.toString().trim()
+        val domain=customDatasetDomainInput.text.toString().trim()
+        val creator=customDatasetCreatorInput.text.toString().trim()
+        val license=customDatasetLicenseInput.text.toString().trim()
+        val licenseUrl=customDatasetLicenseUrlInput.text.toString().trim()
+        val quality=customDatasetQualityInput.text.toString().toDoubleOrNull() ?: 0.0
+        val provenance=customDatasetProvenanceInput.text.toString().trim()
+        val reviewed=customDatasetReviewCheck.isChecked
+        val choice=customDatasetFormatGroup.checkedRadioButtonId
+        if(name.isBlank() || domain.isBlank() || creator.isBlank() || license.isBlank() || licenseUrl.isBlank() || provenance.isBlank() || !reviewed) { status.text="Complete dataset identity, rights, licence, provenance and safety review first."; return }
+        val safe=name.lowercase().replace(Regex("[^a-z0-9]+"),"-").trim('-').take(48)
+        if(safe.isBlank()){status.text="Dataset name must contain letters or numbers.";return}
+        val sourceFormat=if(choice==7402) "jsonl" else "text"
+        val sourceFile=if(choice==7403) selectedCustomDatasetFile else null
+        if(choice==7403 && sourceFile==null){status.text="Choose a dataset file first.";return}
+        if(choice!=7403 && customDatasetTextInput.text.isNullOrBlank()){status.text="Paste dataset content first.";return}
+        val importFile=java.io.File(filesDir,"user_dataset_imports/$safe.input")
+        status.text="Adding dataset to the local training library. Nothing is uploaded."
+        Thread {
+            val result=runCatching {
+                importFile.parentFile?.mkdirs()
+                if(sourceFile!=null) sourceFile.inputStream().use { input -> importFile.outputStream().use { output -> input.copyTo(output) } }
+                else importFile.writeText(customDatasetTextInput.text.toString(),Charsets.UTF_8)
+                val format=if(sourceFile!=null && sourceFile.extension.equals("jsonl",true)) "jsonl" else sourceFormat
+                val raw=PythonBridge.addUserDataset(this,importFile.absolutePath,java.io.File(filesDir,"gaifia-state").absolutePath,name,domain,creator,license,licenseUrl,quality,provenance,reviewed,format)
+                org.json.JSONObject(raw)
+            }
+            runOnUiThread {
+                if(result.isFailure){status.text="Dataset add failed: ${result.exceptionOrNull()?.message}";return@runOnUiThread}
+                val report=result.getOrThrow(); status.text=report.toString(2)
+                if(report.optString("status")=="eligible_staged_not_learned"){
+                    datasetIdInput.setText("user/$safe"); datasetFileInput.setText("$safe.jsonl")
+                    customDatasetTextInput.text.clear(); selectedCustomDatasetFile=null
+                    customDatasetFileLabel.text="No dataset file selected"
+                }
+            }
+        }.start()
+    }
+
+    private fun saveTrainingSchedule() {
+        val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
+        prefs.edit().putBoolean("schedule_enabled",trainingScheduleEnabled.isChecked)
+            .putInt("start_hour",trainingStartPicker.hour).putInt("start_minute",trainingStartPicker.minute)
+            .putInt("stop_hour",trainingStopPicker.hour).putInt("stop_minute",trainingStopPicker.minute).apply()
+        TrainingScheduler.configure(this)
+        status.text=if(trainingScheduleEnabled.isChecked) "Training schedule saved: 40 minutes training, 20 minutes rest, repeating inside your daily window." else "Automatic schedule disabled. Manual training remains available."
+    }
+    private fun startScheduledTrainingNow() { saveTrainingSchedule(); TrainingScheduler.startNow(this) }
+    private fun stopAllTraining() { TrainingScheduler.cancel(this); startService(Intent(this,TrainingService::class.java).setAction(TrainingService.ACTION_STOP)); status.text="Training stop requested. Checkpoint recovery is retained; automatic scheduling is disabled." }
+
     private fun exportPackage() {
         val state = java.io.File(filesDir,"gaifia-state").absolutePath
         val plan = java.io.File(filesDir,"phone_full_training.json").apply {
