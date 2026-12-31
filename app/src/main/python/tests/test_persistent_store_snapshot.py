@@ -17,6 +17,7 @@ def test_first_append_compacts_to_a_valid_snapshot_and_reopens(tmp_path):
     store=PersistentCognitiveStore(path)
     store.add(_record("first", 1))
     assert path.is_file()
+    assert path.with_suffix(".json.journal").stat().st_size==0
     envelope=json.loads(path.read_text(encoding="utf-8"))
     assert envelope["digest"]==stable_digest(envelope["records"])
     assert envelope["journal_digest"]==stable_digest({
