@@ -105,7 +105,7 @@ object TrainingScheduler {
         val builder=if(Build.VERSION.SDK_INT>=26) Notification.Builder(context,CHANNEL)
             else Notification.Builder(context)
         val notification=builder.setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("GAIFIA — Training scheduler")
+            .setContentTitle("DUSCA — Training scheduler")
             .setContentText("Resuming your scheduled on-device training cycle")
             .setOngoing(true).build()
         val serviceType=if(Build.VERSION.SDK_INT>=29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
