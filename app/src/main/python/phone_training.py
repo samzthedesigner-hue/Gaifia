@@ -140,10 +140,10 @@ def export_cognitive_package(state_dir,output_path,plan_path):
         for name in names:
             p=state/name
             if p.exists(): z.write(p,"cognitive-state/"+name)
-        staged=state/"datasets"/"staged"
-        if staged.exists():
-            for p in sorted(staged.rglob("*")):
-                if p.is_file(): z.write(p,"datasets/staged/"+p.relative_to(staged).as_posix())
+        datasets=state/"datasets"
+        if datasets.exists():
+            for p in sorted(datasets.rglob("*")):
+                if p.is_file(): z.write(p,"datasets/"+p.relative_to(datasets).as_posix())
         z.write(plan_path,"curriculum/phone_full_training.json")
         package=package_files("gaifia")
         for item in sorted(package.iterdir(),key=lambda x:x.name):
