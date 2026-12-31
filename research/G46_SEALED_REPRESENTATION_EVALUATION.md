@@ -1,5 +1,7 @@
 # G46 — Sealed final evaluation for constructed representations
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Motivation
 
 G45 constructs candidate feature representations and selects among them using a disjoint held-out partition. Once that partition influences representation or hypothesis selection, it is validation evidence; it must not also be presented as an untouched final test. Repeatedly choosing among candidates against the same "held-out" set leaks evaluation information into selection.
