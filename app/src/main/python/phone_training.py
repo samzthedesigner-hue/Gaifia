@@ -862,10 +862,21 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                     raise ValueError("python_source needs source or code text")
                 programming_groups.setdefault(task_id,[]).append((exp,source_text))
             elif task_type in ("proposition","knowledge_fact"):
-                if not isinstance(obj.get("predicate"),str) or not isinstance(obj.get("arguments"),list):
-                    raise ValueError("proposition needs predicate and arguments[]")
+                if not isinstance(obj.get("predicate"),str) or not obj.get("predicate").strip() or not isinstance(obj.get("arguments"),list):
+                    raise ValueError("proposition needs a predicate and arguments[]")
                 if type(obj.get("polarity",True)) is not bool:
                     raise ValueError("proposition polarity must be boolean")
+                confidence=obj.get("confidence",0.5)
+                if isinstance(confidence,bool) or not isinstance(confidence,(int,float)) or not 0.0<=float(confidence)<=1.0:
+                    raise ValueError("proposition confidence must be between 0 and 1")
+                for argument in obj["arguments"]:
+                    if isinstance(argument,str):
+                        if not argument.strip(): raise ValueError("proposition argument cannot be empty")
+                    elif isinstance(argument,dict):
+                        if not str(argument.get("name","")).strip() or str(argument.get("kind","constant"))!="constant" or not str(argument.get("type_name","entity")).strip():
+                            raise ValueError("proposition arguments must be non-empty typed constants")
+                    else:
+                        raise ValueError("proposition arguments must be strings or typed constants")
                 proposition_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type in ("experience_episode","event_episode"):
                 if type(obj.get("label")) is not bool or not isinstance(obj.get("events"),list):
