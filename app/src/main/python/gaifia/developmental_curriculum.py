@@ -242,27 +242,37 @@ def _run_g39(store):
             store.add(record)
     consolidator=MemoryConsolidator(store,min_independent_episodes=3)
     first=consolidator.consolidate(task_family="g39_consolidation_acceptance")
-    proposed=next((row for row in first if row.status is ConsolidationStatus.PROPOSED),None)
-    if proposed is None or proposed.record_id is None:
+    initial=next((row for row in first
+        if row.status in (ConsolidationStatus.PROPOSED,ConsolidationStatus.DISPUTED)),None)
+    if initial is None or initial.record_id is None:
         return False,{"phase":"independent_evidence","results":_plain(first),
-            "reason":"three independent matching episodes did not produce a reviewable proposal"}
-    proposal=store.get(proposed.record_id)
-    if proposal is None or proposal.payload.get("promotion")!="not_authorized" or proposal.payload.get("execution")!="not_authorized":
-        return False,{"phase":"promotion_safety","reason":"consolidation proposal was missing or over-authorized"}
+            "reason":"three independent matching episodes did not produce a consolidation record"}
+    proposal=store.get(initial.record_id)
+    if (proposal is None or proposal.payload.get("status")!=ConsolidationStatus.PROPOSED.value
+            or proposal.payload.get("promotion")!="not_authorized"
+            or proposal.payload.get("execution")!="not_authorized"):
+        return False,{"phase":"promotion_safety",
+            "reason":"the original three-episode proposal was missing or over-authorized"}
     # A fourth structurally identical but outcome-conflicting episode must
     # change the review state to disputed, never execute or silently promote.
     conflict=episode("g39-independent-conflict","text")
     if store.get(conflict.record_id) is None:
         store.add(conflict)
     second=consolidator.consolidate(task_family="g39_consolidation_acceptance")
-    disputed=next((row for row in second if row.pattern_digest==proposed.pattern_digest),None)
-    disputed_record=store.get(proposed.record_id+":r2")
+    disputed=next((row for row in second
+        if row.pattern_digest==initial.pattern_digest),None)
+    reviews=[row for row in store.records()
+        if row.kind=="consolidation_review"
+        and row.payload.get("pattern_digest")==initial.pattern_digest
+        and row.payload.get("status")==ConsolidationStatus.DISPUTED.value]
+    disputed_record=reviews[-1] if reviews else None
     passed=(disputed is not None and disputed.status is ConsolidationStatus.DISPUTED
         and disputed_record is not None
         and disputed_record.payload.get("promotion")=="not_authorized"
         and disputed_record.payload.get("execution")=="not_authorized")
-    return passed,{"independent_successes":len(proposed.supporting_episode_ids),
-        "initial_status":proposed.status.value,"conflict_status":disputed.status.value if disputed else "missing",
+    return passed,{"independent_successes":len(proposal.payload.get("supporting_episode_ids",())),
+        "initial_proposal_status":proposal.payload.get("status"),
+        "conflict_status":disputed.status.value if disputed else "missing",
         "proposal_promotion":proposal.payload.get("promotion"),
         "conflict_promotion":disputed_record.payload.get("promotion") if disputed_record else None,
         "conflict_execution":disputed_record.payload.get("execution") if disputed_record else None}
