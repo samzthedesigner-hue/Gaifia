@@ -46,3 +46,43 @@ def test_unregistered_dataset_rows_are_not_claimed_as_training(tmp_path):
     result=json.loads(train_staged_dataset(str(state),dataset,filename,1))
     assert result["status"]=="no_trainable_records"
     assert "no_registered_adapter_for_task_type" in result["rejected"][0]
+
+
+def test_user_pasted_text_is_staged_as_observation_without_false_competence_claim(tmp_path):
+    state=tmp_path/'state'; state.mkdir()
+    source=tmp_path/'pasted.txt'
+    source.write_text('Water contains hydrogen.\\nThe Earth orbits the Sun.\\n',encoding='utf-8')
+    result=json.loads(add_user_dataset(str(source),str(state),'my science notes','natural_sciences',
+        'User supplied','CC0-1.0','https://creativecommons.org/publicdomain/zero/1.0/',
+        0.9,'User supplied text; rights and safety checked',True,'text'))
+    assert result['status']=='eligible_staged_not_learned'
+    assert result['accepted_records']==2
+    trained=json.loads(train_staged_dataset(str(state),result['dataset_id'],
+        result['staged_resource_id'].split(':',2)[2]))
+    assert trained['status']=='no_trainable_records'
+    assert 'observations only' in trained['message'].lower()
+
+def test_recovery_restores_corrupt_cognitive_store_from_verified_archive(tmp_path):
+    state=tmp_path/'state'; state.mkdir()
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    store.add(CognitiveRecord('known-fact','proposition',{'value':'preserve'},
+        Provenance('test','human',revision='1')))
+    saved=json.loads(save_recovery_checkpoint(str(state)))
+    assert saved['status']=='saved'
+    (state/'cognitive-state.json').write_text('{broken',encoding='utf-8')
+    recovered=json.loads(recover_latest_checkpoint(str(state)))
+    assert recovered['restored'] is True
+    restored=PersistentCognitiveStore(state/'cognitive-state.json')
+    assert restored.get('known-fact') is not None
+
+def test_valid_newer_cognitive_store_is_not_rolled_back_to_old_checkpoint(tmp_path):
+    state=tmp_path/'state'; state.mkdir()
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    store.add(CognitiveRecord('first','proposition',{'value':1},Provenance('test','human',revision='1')))
+    save_recovery_checkpoint(str(state))
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    store.add(CognitiveRecord('second','proposition',{'value':2},Provenance('test','human',revision='1')))
+    result=json.loads(recover_latest_checkpoint(str(state)))
+    assert result['restored'] is False
+    current=PersistentCognitiveStore(state/'cognitive-state.json')
+    assert current.get('second') is not None
