@@ -258,7 +258,7 @@ def install_bootstrap_persona(state_dir):
         {"index":i,"text":match.group(0),"normalized":match.group(0).casefold(),
          "start":match.start(),"end":match.end(),
          "kind":"word" if match.group(0)[0].isalnum() or match.group(0)[0]=="_" else "punctuation"}
-        for i,match in enumerate(re.finditer(r"\\w+|[^\\w\\s]",raw_prompt,re.UNICODE))
+        for i,match in enumerate(re.finditer(r"\w+|[^\w\s]",raw_prompt,re.UNICODE))
     ]
     covered={position for row in token_spans for position in range(row["start"],row["end"])}
     if any(not char.isspace() and position not in covered
