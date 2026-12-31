@@ -121,7 +121,15 @@ class TrainingService : Service() {
                 }
                 previous = next
             }
-            if (pauseRequested.get()) broadcast("Training paused at a durable episode boundary.")
+            if (pauseRequested.get()) broadcast(if (stopRequested.get())
+                "Training stopped by request. Checkpoints and dataset queue are preserved."
+                else "Training paused at a durable episode boundary.")
+            else if (!lifecycleFinished && !stopRequested.get()) {
+                val message=if (safetyPaused) "Device recovery pause saved; scheduler will retry after a rest interval."
+                    else "40-minute training block complete. Starting the 20-minute recovery interval."
+                persistStatus(message); broadcast(message)
+                TrainingScheduler.scheduleAfterRest(this)
+            }
         } catch (e: Exception) {
             broadcast("Training stopped safely: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
@@ -138,6 +146,38 @@ class TrainingService : Service() {
      * Severe thermal state, Android low-memory pressure, or low battery while
      * unplugged pauses at the already-durable episode boundary.
      */
+    private fun persistStatus(message: String) {
+        getSharedPreferences("gaifia_training",MODE_PRIVATE).edit().putString("last_status",message)
+            .putLong("last_status_time",System.currentTimeMillis()).apply()
+        runCatching {
+            File(filesDir,"gaifia-state").apply { mkdirs() }.resolve("training-notifications.jsonl").appendText(
+                org.json.JSONObject().put("time_ms",System.currentTimeMillis()).put("message",message).toString()+"\n")
+        }
+    }
+
+    private fun createFinalPackage(state: File) {
+        runCatching {
+            val runtime=File(filesDir,"gaifia-runtime-source").apply { mkdirs() }
+            assets.open("phone_training.py").use { input -> File(runtime,"phone_training.py").outputStream().use { input.copyTo(it) } }
+            copyAssets("gaifia",File(runtime,"gaifia")); copyAssets("tests",File(runtime,"tests"))
+            val plan=File(filesDir,"phone_full_training.json")
+            if(!plan.exists()) assets.open("phone_full_training.json").use { input -> plan.outputStream().use { input.copyTo(it) } }
+            val output=File(filesDir,"Gaifia-Final.gaifia")
+            val result=PythonBridge.export(this,state.absolutePath,plan.absolutePath,output.absolutePath,runtime.absolutePath)
+            persistStatus("Final Gaifia package: $result")
+        }.onFailure { persistStatus("Final package creation failed: ${it.message}") }
+    }
+
+    private fun copyAssets(path:String,target:File) {
+        target.mkdirs()
+        for(name in assets.list(path) ?: emptyArray()) {
+            val child="$path/$name"
+            val nested=assets.list(child) ?: emptyArray()
+            val out=File(target,name)
+            if(nested.isNotEmpty()) copyAssets(child,out)
+            else assets.open(child).use { input -> out.outputStream().use { input.copyTo(it) } }
+        }
+    }
     private fun deviceSafetyHold(): String? {
         val power = getSystemService(POWER_SERVICE) as PowerManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
