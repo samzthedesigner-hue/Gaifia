@@ -13,7 +13,7 @@ from gaifia.g32_branching_learning_cycle import BranchingRelationalLearningEpiso
 from gaifia.g27_training_session import run_training_session
 from gaifia.memory_consolidation import MemoryConsolidator
 from gaifia.language_frontend import parse_controlled_utterance, ParseStatus
-from gaifia.g25_curriculum import DatasetMetadata, assess_dataset, IntakeStatus
+from gaifia.g25_curriculum import DatasetMetadata, Experience, assess_dataset, IntakeStatus, split_experiences, fingerprint_text
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.programming_analysis import analyze_python_source
@@ -425,6 +425,146 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         "g33_rejected":len(intake.rejected),"bytes":intake.bytes_read,
         "staged_resource_id":staged_id,"dacs":dacs.stats(),
         "message":"Normalized and validated experiences are staged only. They have not yet been consumed by a domain learner."},sort_keys=True)
+
+
+def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
+    """Train only through registered, typed adapters over DACS-verified staged data.
+
+    Supported source rows are explicit arithmetic/n-ary examples grouped by
+    task_id, or complete chain/branching relational episodes with their own
+    disjoint train/validation evidence. Arbitrary text/code is never executed
+    or silently treated as training.
+    """
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    resource_id="staged:"+dataset_id+":"+local_filename
+    source_meta=None
+    for meta_path in (state/"datasets"/"staged").glob("*.metadata.json"):
+        try:
+            candidate=json.loads(meta_path.read_text(encoding="utf-8"))
+            if candidate.get("dataset_id")==dataset_id:
+                source_meta=candidate; break
+        except (OSError,ValueError):
+            continue
+    if source_meta is None:
+        raise ValueError("staged dataset provenance metadata is missing")
+    revision=str(source_meta.get("revision","unknown"))
+    provenance_base=Provenance(dataset_id,"huggingface_dataset",revision,local_filename)
+    arithmetic_groups={}
+    nary_groups={}
+    relational_episodes=[]
+    rejected=[]
+    for line_no,raw in enumerate(dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
+            max_records=5000,max_line_bytes=1_000_000),1):
+        try:
+            row=json.loads(raw.decode("utf-8"))
+            content=row.get("content")
+            if not isinstance(content,str): raise ValueError("content must be text")
+            obj=json.loads(content)
+            if not isinstance(obj,dict): raise ValueError("structured learning row must be a JSON object")
+            task_type=str(obj.get("task_type",""))
+            task_id=str(obj.get("task_id",row.get("experience_id",""))).strip()
+            if not task_id: raise ValueError("task_id is required")
+            group_id=str(row.get("group_id",row["experience_id"]))
+            exp=Experience(str(row["experience_id"]),dataset_id,str(row.get("domain","")),
+                group_id,content,str(row["content_fingerprint"]),row.get("source_locator"))
+            if task_type=="arithmetic":
+                if not {"x","y","output"}.issubset(obj): raise ValueError("arithmetic row needs x, y and output")
+                arithmetic_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="nary_integer_expression":
+                if not isinstance(obj.get("inputs"),list) or "output" not in obj:
+                    raise ValueError("n-ary row needs inputs[] and output")
+                nary_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type in ("relational_chain","relational_branching"):
+                common=dict(episode_id=task_id,
+                    procedure_id="dataset:"+hashlib.sha256((dataset_id+"|"+task_id).encode()).hexdigest(),
+                    target_predicate=str(obj["target_predicate"]),
+                    training_facts=tuple(_atom(x) for x in obj["training_facts"]),
+                    training_positive=tuple(_atom(x) for x in obj["training_positive"]),
+                    training_negative=tuple(_atom(x) for x in obj["training_negative"]),
+                    validation_facts=tuple(_atom(x) for x in obj["validation_facts"]),
+                    validation_positive=tuple(_atom(x) for x in obj["validation_positive"]),
+                    validation_negative=tuple(_atom(x) for x in obj["validation_negative"]),
+                    provenance=Provenance(dataset_id,"huggingface_dataset",revision,
+                        str(row.get("source_locator") or row["experience_id"])),
+                    domain=str(row.get("domain","relational_reasoning")))
+                if task_type=="relational_branching":
+                    relational_episodes.append(BranchingRelationalLearningEpisode(
+                        **common,body_length=int(obj.get("body_length",3)),
+                        max_variables=int(obj.get("max_variables",3))))
+                else:
+                    relational_episodes.append(RelationalLearningEpisode(
+                        **common,min_body_length=int(obj.get("min_body_length",2)),
+                        max_body_length=int(obj.get("max_body_length",3))))
+            else:
+                rejected.append(f"{line_no}:no_registered_adapter_for_task_type")
+        except Exception as exc:
+            rejected.append(f"{line_no}:{type(exc).__name__}:{exc}")
+
+    episodes=list(relational_episodes)
+    split_reports=[]
+    for task_id,items in sorted(arithmetic_groups.items()):
+        if len(items)<4:
+            rejected.append(task_id+":arithmetic_task_requires_at_least_four_grouped_examples")
+            continue
+        split=split_experiences((x[0] for x in items),validation_fraction=0.25,max_records=5000)
+        by_id={x[0].experience_id:x[1] for x in items}
+        train=tuple(ArithmeticExample(int(by_id[x.experience_id]["x"]),
+            int(by_id[x.experience_id]["y"]),int(by_id[x.experience_id]["output"])) for x in split.training)
+        valid=tuple(ArithmeticExample(int(by_id[x.experience_id]["x"]),
+            int(by_id[x.experience_id]["y"]),int(by_id[x.experience_id]["output"])) for x in split.validation)
+        if not train or not valid:
+            rejected.append(task_id+":group_disjoint_split_did_not_produce_both_partitions")
+            continue
+        pid="dataset:"+hashlib.sha256((dataset_id+"|"+task_id).encode()).hexdigest()
+        episodes.append(LearningEpisode(task_id,pid,train,valid,
+            Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
+            max_operators=1))
+        split_reports.append({"task_id":task_id,"training_examples":len(train),
+            "validation_examples":len(valid),"rejected":list(split.rejected)})
+
+    for task_id,items in sorted(nary_groups.items()):
+        if len(items)<4:
+            rejected.append(task_id+":nary_task_requires_at_least_four_grouped_examples")
+            continue
+        split=split_experiences((x[0] for x in items),validation_fraction=0.25,max_records=5000)
+        by_id={x[0].experience_id:x[1] for x in items}
+        train=tuple(NaryExample(tuple(int(v) for v in by_id[x.experience_id]["inputs"]),
+            int(by_id[x.experience_id]["output"])) for x in split.training)
+        valid=tuple(NaryExample(tuple(int(v) for v in by_id[x.experience_id]["inputs"]),
+            int(by_id[x.experience_id]["output"])) for x in split.validation)
+        if not train or not valid:
+            rejected.append(task_id+":group_disjoint_split_did_not_produce_both_partitions")
+            continue
+        pid="dataset:"+hashlib.sha256((dataset_id+"|"+task_id).encode()).hexdigest()
+        episodes.append(NaryLearningEpisode(task_id,pid,train,valid,
+            Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
+            max_operators=2))
+
+    if not episodes:
+        return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
+            "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
+            "relational_chain","relational_branching"],
+            "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
+    session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
+    journal=state/"external-sessions"/(session_id+".json")
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    budget=ResourceBudget(max_steps=20_000_000,max_depth=128,max_candidates=500_000,
+        max_records=100_000,max_wall_seconds=240.0)
+    progress=run_training_session(store,journal,session_id,episodes,
+        max_episodes=max_episodes,budget_per_episode=budget)
+    result={"status":"complete" if progress.complete else "paused_or_in_progress",
+        "session_id":session_id,"dataset_id":dataset_id,
+        "episodes_total":progress.total_episodes,"next_episode":progress.next_episode,
+        "completed":list(progress.completed),"learned":list(progress.learned),
+        "not_learned":list(progress.not_learned),"deferred":list(progress.deferred),
+        "invalid":list(progress.invalid),"paused":progress.paused,
+        "cognitive_records":len(store.records()),"split_reports":split_reports,
+        "rejected":rejected,"execution":"on_device_only",
+        "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
+    _write_json(state/"latest-external-training-report.json",result)
+    _append_jsonl(state/"training-metrics.jsonl",result)
+    return json.dumps(result,sort_keys=True)
 
 def consume_staged_dataset(state_dir,dataset_id,local_filename):
     """Interpret reviewed staged rows into provenance-linked observations.
