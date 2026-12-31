@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Early executable cognitive prototypes (G0–G53); first bounded training pilot prepared, not yet an integrated AI assistant.  
+**Status:** Executable bounded cognitive prototypes through G53; DACS v2 and a unified G35–G40 runtime integration are implemented, with full regression verification pending for the latest integration commit. This remains a research system, not yet a general-purpose AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-30  
 **Initial interface target:** Text  
@@ -8,7 +8,7 @@
 
 Gaifia investigates whether a compact, non-neural computational architecture can progressively acquire language, concepts, knowledge, reasoning procedures, and new problem-solving capabilities on ordinary consumer hardware.
 
-Teaching and file ingestion are acquisition channels, not intelligence by themselves. Acquired information must be interpreted, structured, connected, tested, and used in new situations. Planned sources include curated public datasets (initially discoverable through Hugging Face), human teaching, Gaifia's own experience, and optional AI-generated teaching material. External AI assistance is optional and non-authoritative.
+Teaching and file ingestion are acquisition channels, not intelligence by themselves. Acquired information must be interpreted, structured, connected, tested, and used in new situations. Sources include curated public datasets discoverable through Hugging Face metadata, human teaching and Gaifia's own experience. AI-assisted training is deliberately deferred and is not part of this implementation pass.
 
 ## Core research hypothesis
 
@@ -39,7 +39,7 @@ The first reproducible training pilot is prepared in [research/FIRST_TRAINING_PI
 
 The `phone-full-training` branch adds a native Android application for local training on an arm64 phone. It embeds the existing Gaifia Python cognitive engines; the training service runs on the device and persists cognitive state/checkpoints in app-private storage. GitHub Actions only builds the APK and does not train Gaifia. See [research/ANDROID_ON_DEVICE_TRAINING.md](research/ANDROID_ON_DEVICE_TRAINING.md).
 
-The phone curriculum runs 16 synthetic held-out episodes across arithmetic, n-ary mathematics and typed relational patterns labelled for programming, physics, biology, history, geography, economics, law, environmental science and social science. The same relational learner is reused across these domains; these are structural exercises, not complete domain understanding. The app also supports Hugging Face metadata inspection, immutable-revision JSONL download, human-reviewed G25/G33 normalization, DACS streaming, structured arithmetic/n-ary/relational dataset training, safe Python AST observations, controlled-language teaching, checkpointed consolidation, G0-G6 gate evidence and full local regression. Broad compositional language, programming semantics, causal science, general procedure invention and autonomous integration remain incomplete until their full adapters and held-out acceptance criteria pass.
+The phone curriculum runs 16 synthetic held-out episodes across arithmetic, n-ary mathematics and typed relational patterns labelled for programming, physics, biology, history, geography, economics, law, environmental science and social science. The same relational learner is reused across these domains; these are structural exercises, not complete domain understanding. The app also supports Hugging Face metadata inspection and metadata-only discovery across all 26 catalogue domains, with a seven-day on-device metadata cache; the all-domain discovery action does not download dataset files or model weights. Existing separately gated acquisition features remain explicit opt-in paths. DACS streaming, structured arithmetic/n-ary/relational dataset training, safe Python AST observations, controlled-language teaching, checkpointed consolidation, G0-G6 gate evidence and full local regression remain available. Broad compositional language, programming semantics, causal science, general procedure invention and autonomous integration remain incomplete until their full adapters and held-out acceptance criteria pass.
 
 ## Research documents
 - [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
@@ -234,18 +234,21 @@ G3 searches a deliberately limited grammar of two-link compositions between type
 
 - Contrastive evidence acquisition and durable candidate revision/promotion; G12 evaluates supplied labels but does not autonomously acquire them.
 
-## Not implemented yet
+## Remaining implementation gaps
 
-- Integrated multi-component memory consolidation/revision beyond the existing persistent record store and session journal.
-- All-support proof tracking and safe fact deletion/retraction.
-- General inductive logic programming beyond the bounded linear-chain and connected-body grammars (G6–G7).
-- Measured RAM/I/O enforcement and automated unattended scheduling; cumulative step/candidate/record/wall-time budgets are now persisted by G27 across session restarts.
-- Natural-language understanding or generation.
-- Broad concept/representation discovery.
-- Programming competence, tool use, autonomous research, and specialist worker scheduling.
-- External dataset discovery/streaming and verified provenance/licence pipeline; G25 currently provides a local metadata gate only.
-- Long-running curriculum training and device/resource benchmarks.
-- Integrated user-facing agent.
+- Full truth-maintenance and belief revision across all supports, including safe fact deletion/retraction and conflict propagation.
+- OS-enforced RAM, disk-I/O, file-descriptor and cancellation limits. DACS enforces logical payload/cache budgets, but those are not a substitute for measured OS-level memory and I/O enforcement.
+- General natural-language understanding and generation. The current front end is a bounded controlled-language slice and must abstain outside its grammar.
+- Broad semantic concept understanding. G41-G53 are bounded, typed and structured representation/event-learning experiments, not unrestricted concept acquisition.
+- Mature programming competence, general tool-use authorization, autonomous research and production specialist scheduling. Specialist workers currently return proposals; the central controller retains commit authority.
+- Full external dataset ingestion and learning across all sources. Hugging Face discovery now queries metadata across the 26 catalogue domains and caches metadata only; each source still needs licence, provenance, safety, privacy and schema review before any sample is acquired or ingested.
+- Full-device CPU/RAM/energy/latency benchmarks for DACS and low-resource deployments.
+- AI-assisted training. This is intentionally deferred; no AI teacher or AI-assisted training run is launched by this work.
+- A fully integrated user-facing assistant with robust open-domain conversation and broad competence.
+
+DACS v2 now provides metadata-only resource selection, dependency-aware lazy loading, cold/warm/hot residency, bounded JSONL streaming, access auditing and task-scoped release. `UnifiedCognitiveRuntime` coordinates DACS, G40 plan selection, G37 execution/episodic memory, G38 working memory, G39 consolidation and optional proposal-only specialists under a shared budget. Adaptive learned routing and speculative prefetch remain gated on measured evidence.
+
+The identity bootstrap seed is stored at [curriculum/identity_bootstrap.json](curriculum/identity_bootstrap.json), with its tokenized form at [curriculum/identity_bootstrap.tokens.json](curriculum/identity_bootstrap.tokens.json). The proposed stack acronym is **ADUSC — Autonomous Developmental Unified Symbolic Cognition**. Its runtime name template remains `ADUSC-{SUCCESSFUL_DEPLOYMENT_TRIAL}-350M`; the trial number is intentionally unassigned until a successful deployment exists, and 350M is a provisional CCU capacity-equivalent target, not neural-network weights. Tokenization is preparation only; training has not started.
 
 ## Next development sequence
 
