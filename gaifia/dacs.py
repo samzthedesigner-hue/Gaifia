@@ -170,6 +170,8 @@ class DemandActivatedSubsystems:
             raise GaifiaError("stream limits must be positive")
         if descriptor.byte_size>max_bytes:
             raise GaifiaError("resource exceeds the declared streaming byte budget")
+        for dependency in descriptor.dependencies:
+            self.load(dependency,scope=scope)
         if scope is not None and descriptor.scope not in {"global",scope}:
             raise GaifiaError("resource scope mismatch")
         path=(self.root/descriptor.relative_path).resolve()
