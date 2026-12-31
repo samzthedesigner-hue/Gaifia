@@ -17,6 +17,8 @@ from .core import (Atom, CognitiveRecord, Provenance, ResourceBudget,
 from .persistent_store import PersistentCognitiveStore
 
 
+STAGE_REVISION = "g35-g53-phone-curriculum-v3"
+
 STAGE_MODULES = {
     "G35": ("g35_operation_runtime",),
     "G36": ("operation_catalog",),
@@ -506,7 +508,8 @@ def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
     results={}
     def commit(stage,passed,result):
         summary=_plain(result)
-        payload={"stage":stage,"status":"passed" if passed else "incomplete",
+        payload={"stage":stage,"curriculum_revision":STAGE_REVISION,
+                 "status":"passed" if passed else "incomplete",
                  "acceptance":STAGE_ACCEPTANCE[stage],"result":summary,
                  "result_digest":stable_digest(summary),"promotion":"provisional_only"}
         rid="developmental-stage:"+stage
@@ -518,6 +521,18 @@ def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
             store.add(CognitiveRecord(rid+":"+payload["result_digest"][:12],
                 "developmental_stage_revision",payload,record.provenance))
         results[stage]={"status":payload["status"],"digest":payload["result_digest"]}
+    def already_passed(stage):
+        for record in store.records():
+            if record.kind not in ("developmental_stage_result","developmental_stage_revision"):
+                continue
+            payload=record.payload
+            if (payload.get("stage")==stage and payload.get("curriculum_revision")==STAGE_REVISION
+                    and payload.get("status")=="passed"):
+                results[stage]={"status":"passed","digest":payload.get("result_digest","reused"),
+                    "reused_checkpoint":True}
+                return True
+        return False
+
     simple=[
         ("G35",lambda:_run_g35()),
         ("G36",lambda:_run_g36()),
@@ -531,34 +546,38 @@ def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
         ("G44",lambda:_run_g44()),
     ]
     for stage,fn in simple:
+        if already_passed(stage): continue
         try:
             passed,result=fn()
             commit(stage,bool(passed),result)
         except Exception as exc:
             commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
-    try:
-        g45,g46,results_45_46=_run_g45_g46()
-        commit("G45",g45,results_45_46[0]); commit("G46",g46,results_45_46[1])
-    except Exception as exc:
-        commit("G45",False,{"error":type(exc).__name__,"detail":str(exc)})
-        commit("G46",False,{"error":type(exc).__name__,"detail":str(exc)})
-    try:
-        r47,r48,r49,r50=_run_g47_g50()
-        commit("G47",r47.complete and r47.evaluation is not None,r47)
-        commit("G48",r48.complete and r48.evaluation is not None,r48)
-        commit("G49",r49.complete and r49.evaluation is not None,r49)
-        commit("G50",r50.complete and r50.evaluation is not None,r50)
-    except Exception as exc:
-        for stage in ("G47","G48","G49","G50"):
-            commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
-    try:
-        r51,r52,r53=_run_g51_g52_g53()
-        commit("G51",r51.complete and r51.evaluation is not None,r51)
-        commit("G52",r52.complete and r52.evaluation is not None,r52)
-        commit("G53",r53.complete and r53.evaluation is not None,r53)
-    except Exception as exc:
-        for stage in ("G51","G52","G53"):
-            commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
+    if not (already_passed("G45") and already_passed("G46")):
+        try:
+            g45,g46,results_45_46=_run_g45_g46()
+            commit("G45",g45,results_45_46[0]); commit("G46",g46,results_45_46[1])
+        except Exception as exc:
+            commit("G45",False,{"error":type(exc).__name__,"detail":str(exc)})
+            commit("G46",False,{"error":type(exc).__name__,"detail":str(exc)})
+    if not all(already_passed(stage) for stage in ("G47","G48","G49","G50")):
+        try:
+            r47,r48,r49,r50=_run_g47_g50()
+            commit("G47",r47.complete and r47.evaluation is not None,r47)
+            commit("G48",r48.complete and r48.evaluation is not None,r48)
+            commit("G49",r49.complete and r49.evaluation is not None,r49)
+            commit("G50",r50.complete and r50.evaluation is not None,r50)
+        except Exception as exc:
+            for stage in ("G47","G48","G49","G50"):
+                commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
+    if not all(already_passed(stage) for stage in ("G51","G52","G53")):
+        try:
+            r51,r52,r53=_run_g51_g52_g53()
+            commit("G51",r51.complete and r51.evaluation is not None,r51)
+            commit("G52",r52.complete and r52.evaluation is not None,r52)
+            commit("G53",r53.complete and r53.evaluation is not None,r53)
+        except Exception as exc:
+            for stage in ("G51","G52","G53"):
+                commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
     user_event_results,user_event_rejections=_run_user_event_curriculum(store)
     user_intervention_results,user_intervention_rejections=_run_user_intervention_curriculum(store)
     passed=all(row["status"]=="passed" for row in results.values()) and len(results)==19
