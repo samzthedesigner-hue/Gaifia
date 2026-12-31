@@ -878,14 +878,14 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         progress=run_training_session(store,journal,session_id,episodes,
             max_episodes=max_episodes,budget_per_episode=budget)
         complete=progress.complete
-        next_episode=progress.next_episode
-        total_episodes=progress.total_episodes
-        completed=list(progress.completed)
+        next_episode=progress.next_episode+len(language_learned)+len(procedure_learned)+len(lexical_learned)
+        total_episodes=progress.total_episodes+len(language_groups)+len(procedure_groups)+len(text_groups)
+        completed=list(progress.completed)+language_learned+procedure_learned+lexical_learned
         learned=list(progress.learned)+language_learned+procedure_learned+lexical_learned
         not_learned=list(progress.not_learned)+language_not_learned+procedure_not_learned+lexical_not_learned
         deferred=list(progress.deferred); invalid=list(progress.invalid); paused=progress.paused
     else:
-        complete=True; next_episode=len(language_learned); total_episodes=len(language_groups)+len(procedure_groups)+len(text_groups)
+        complete=True; next_episode=len(language_learned)+len(procedure_learned)+len(lexical_learned); total_episodes=len(language_groups)+len(procedure_groups)+len(text_groups)
         completed=list(language_learned)+list(procedure_learned)+list(lexical_learned)
         learned=list(language_learned)+list(procedure_learned)+list(lexical_learned)
         not_learned=list(language_not_learned)+list(procedure_not_learned)+list(lexical_not_learned)
