@@ -29,6 +29,7 @@ object HuggingFaceClient {
         "earth_sciences" to "earth science",
         "natural_sciences" to "natural sciences",
         "computer_science" to "computer science",
+        "software_engineering" to "software engineering",
         "programming" to "programming code",
         "engineering" to "engineering",
         "languages" to "language learning",
