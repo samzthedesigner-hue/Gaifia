@@ -38,7 +38,11 @@ class TrainingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         NotificationManagerCompat.from(this).cancel(REST_NOTIFICATION_ID)
         if (intent?.action == ACTION_PAUSE || intent?.action == ACTION_STOP) {
-            if (intent.action == ACTION_STOP) stopRequested.set(true)
+            if (intent.action == ACTION_STOP) {
+                stopRequested.set(true)
+                getSharedPreferences("gaifia_training",MODE_PRIVATE).edit()
+                    .remove("cycle_started_wall_ms").remove("cycle_deadline_wall_ms").apply()
+            }
             getSharedPreferences("gaifia_training",MODE_PRIVATE).edit().putBoolean("schedule_enabled",false).apply()
             TrainingScheduler.cancel(this)
             if (!workerRunning) { stopSelf(startId); return START_NOT_STICKY }
@@ -71,7 +75,16 @@ class TrainingService : Service() {
             copyAssets("tests",File(runtime,"tests"))
             ensurePlan(plan)
             broadcast("Gaifia runtime initialised on this phone. Training compute is local.")
-            val cycleDeadline = SystemClock.elapsedRealtime() + 40L * 60L * 1000L
+            val cyclePrefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
+            val nowWall=System.currentTimeMillis()
+            var deadlineWall=cyclePrefs.getLong("cycle_deadline_wall_ms",0L)
+            if(deadlineWall<=nowWall) {
+                deadlineWall=nowWall+40L*60L*1000L
+                cyclePrefs.edit().putLong("cycle_started_wall_ms",nowWall)
+                    .putLong("cycle_deadline_wall_ms",deadlineWall).apply()
+            }
+            val remainingCycleMs=(deadlineWall-nowWall).coerceAtLeast(0L)
+            val cycleDeadline=SystemClock.elapsedRealtime()+remainingCycleMs
             var safetyPaused = false
             var lifecycleFinished = false
             var recoveryScheduled = false
