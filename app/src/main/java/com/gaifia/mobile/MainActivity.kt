@@ -176,9 +176,13 @@ class MainActivity : Activity() {
         content.addView(section("SETTINGS — ADD YOUR OWN DATASETS"))
         customDatasetNameInput = metadataField("Dataset name")
         content.addView(customDatasetNameInput,matchWrap())
-        customDatasetDomainInput = metadataField("Domain: programming, mathematics, natural_sciences, languages, humanities, social_sciences, practical_skills, creative_skills")
+        customDatasetDomainInput = metadataField("Domain: programming, software_engineering, computer_science, engineering, mathematics, formal_sciences, physics, chemistry, biology, earth_sciences, natural_sciences, languages, linguistics, humanities, history, geography, social_sciences, economics, health_knowledge, medicine, psychology, education, practical_skills, creative_skills, creative_arts, arts_literature")
         customDatasetDomainInput.setText("mathematics")
         content.addView(customDatasetDomainInput,matchWrap())
+        content.addView(TextView(this).apply {
+            text="Structured JSONL types: arithmetic, nary_integer_expression, relational_chain, relational_branching, language_construction, procedure_trace, representation_examples, proposition/knowledge_fact, python_source (static analysis only; never executed), and experience_episode/event_episode (training, validation and final_test partitions). Plain text is lexical learning only; unknown formats are retained/rejected, never counted as mastery."
+            textSize=11f;setTextColor(Color.LTGRAY);setPadding(0,4,0,10)
+        })
         customDatasetCreatorInput = metadataField("Creator / rights holder")
         customDatasetCreatorInput.setText("User supplied")
         content.addView(customDatasetCreatorInput,matchWrap())
