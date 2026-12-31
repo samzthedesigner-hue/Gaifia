@@ -94,8 +94,8 @@ def inspect_runtime():
     from gaifia import core, reasoning, incremental, induction, arithmetic_induction
     from gaifia import cognitive_controller, language_frontend, memory_consolidation
     from gaifia import dacs, specialist_workers
-    return json.dumps({"engine":"DUSCA — Developmental Unified Symbolic Cognitive Architecture",
-        "architecture_name":"DUSCA",
+    return json.dumps({"engine":"ADUSC — Autonomous Developmental Unified Symbolic Cognition",
+        "architecture_name":"ADUSC",
         "architecture_acronym_expansion":"Developmental Unified Symbolic Cognitive Architecture",
         "python":platform.python_version(),
         "modules":["G0 trusted substrate","G1 typed reasoning","G2 incremental inference","G3 relational induction",
@@ -402,10 +402,10 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 hashes[rel]=hashlib.sha256(raw).hexdigest()
                 z.writestr("runtime/"+rel,raw)
         manifest={
-            "schema":4,"project":"Gaifia","architecture_name":"DUSCA",
+            "schema":4,"project":"Gaifia","architecture_name":"ADUSC",
             "architecture_acronym_expansion":"Developmental Unified Symbolic Cognitive Architecture",
             "created_by":"LuminaLabs founder","successful_deployment_trial":trial,
-            "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
+            "display_name_template":"ADUSC-{successful_deployment_trial}-350M",
             "deployment_name":deployment_name,
             "parameter_designation":"350M","format":"gaifia-cognitive-package",
             "package_extension":".gaifia","learned_parameters":"validated symbolic cognitive state, concepts, procedures, representations and indexes",
