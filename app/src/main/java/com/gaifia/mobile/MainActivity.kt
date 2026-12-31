@@ -148,14 +148,14 @@ class MainActivity : Activity() {
             isChecked = getSharedPreferences("gaifia_training",MODE_PRIVATE).getBoolean("schedule_enabled",false)
         }
         content.addView(trainingScheduleEnabled,matchWrap())
-        content.addView(TextView(this).apply { text="Start time (AM)";setTextColor(Color.LTGRAY) })
+        content.addView(TextView(this).apply { text="Daily start time (AM/PM)";setTextColor(Color.LTGRAY) })
         trainingStartPicker = TimePicker(this).apply {
             setIs24HourView(false)
             val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
             hour=prefs.getInt("start_hour",8); minute=prefs.getInt("start_minute",0)
         }
         content.addView(trainingStartPicker,matchWrap())
-        content.addView(TextView(this).apply { text="Stop time (PM)";setTextColor(Color.LTGRAY) })
+        content.addView(TextView(this).apply { text="Daily stop time (AM/PM)";setTextColor(Color.LTGRAY) })
         trainingStopPicker = TimePicker(this).apply {
             setIs24HourView(false)
             val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
@@ -184,16 +184,12 @@ class MainActivity : Activity() {
             textSize=11f;setTextColor(Color.LTGRAY);setPadding(0,4,0,10)
         })
         customDatasetCreatorInput = metadataField("Creator / rights holder")
-        customDatasetCreatorInput.setText("User supplied")
         content.addView(customDatasetCreatorInput,matchWrap())
         customDatasetLicenseInput = metadataField("Licence ID (e.g. CC0-1.0, CC-BY-4.0, MIT)")
-        customDatasetLicenseInput.setText("CC0-1.0")
         content.addView(customDatasetLicenseInput,matchWrap())
         customDatasetLicenseUrlInput = metadataField("Licence URL (HTTPS)")
-        customDatasetLicenseUrlInput.setText("https://creativecommons.org/publicdomain/zero/1.0/")
         content.addView(customDatasetLicenseUrlInput,matchWrap())
         customDatasetQualityInput = metadataField("Quality assessment (0.70–1.00)")
-        customDatasetQualityInput.setText("0.80")
         content.addView(customDatasetQualityInput,matchWrap())
         customDatasetProvenanceInput = metadataField("Provenance, rights and safety review notes")
         content.addView(customDatasetProvenanceInput,matchWrap())
@@ -214,7 +210,7 @@ class MainActivity : Activity() {
         content.addView(customDatasetFileLabel,matchWrap())
         content.addView(button("CHOOSE DATASET FILE") { chooseCustomDatasetFile() })
         customDatasetReviewCheck=CheckBox(this).apply {
-            text="I have rights to use this dataset and reviewed it for personal data, unsafe content, benchmark leakage and executable payloads."
+            text="I confirm I have rights to use this dataset and that it contains no personal data, benchmark leakage, executable payloads or unsafe content."
             setTextColor(Color.LTGRAY)
         }
         content.addView(customDatasetReviewCheck,matchWrap())
