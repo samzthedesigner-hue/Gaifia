@@ -39,6 +39,21 @@ def _record_data(record: CognitiveRecord) -> dict[str, Any]:
     }
 
 
+def _record_from_data(item: dict[str, Any]) -> CognitiveRecord:
+    if not isinstance(item,dict) or not isinstance(item.get("payload"),dict):
+        raise GaifiaError("invalid cognitive record data")
+    source=item["provenance"]
+    return CognitiveRecord(
+        record_id=item["record_id"],kind=item["kind"],payload=item["payload"],
+        provenance=Provenance(source_id=source["source_id"],source_kind=source["source_kind"],
+            revision=source.get("revision"),locator=source.get("locator"),
+            acquired_at=source.get("acquired_at")),
+        dependencies=tuple(item.get("dependencies",())),
+        status=RecordStatus(item.get("status",RecordStatus.ACTIVE.value)),
+        version=item.get("version",1),
+    )
+
+
 def _decode_snapshot(raw: str) -> CognitiveStore:
     try:
         envelope = json.loads(raw)
@@ -55,23 +70,7 @@ def _decode_snapshot(raw: str) -> CognitiveStore:
         for item in records:
             if not isinstance(item, dict) or not isinstance(item.get("payload"), dict):
                 raise GaifiaError("invalid cognitive record in snapshot")
-            source = item["provenance"]
-            record = CognitiveRecord(
-                record_id=item["record_id"],
-                kind=item["kind"],
-                payload=item["payload"],
-                provenance=Provenance(
-                    source_id=source["source_id"],
-                    source_kind=source["source_kind"],
-                    revision=source.get("revision"),
-                    locator=source.get("locator"),
-                    acquired_at=source.get("acquired_at"),
-                ),
-                dependencies=tuple(item.get("dependencies", ())),
-                status=RecordStatus(item.get("status", RecordStatus.ACTIVE.value)),
-                version=item.get("version", 1),
-            )
-            pending.append(record)
+            pending.append(_record_from_data(item))
 
         store = CognitiveStore()
         remaining = list(pending)
@@ -134,9 +133,7 @@ class PersistentCognitiveStore:
         return raw
 
     def _decode_record(self, item: dict[str, Any]) -> CognitiveRecord:
-        envelope = {"schema_version":_SCHEMA_VERSION,"records":[item],
-                    "digest":stable_digest([item])}
-        return _decode_snapshot(json.dumps(envelope,ensure_ascii=False)).records()[0]
+        return _record_from_data(item)
 
     def _replay_journal(self) -> None:
         if not self.journal_path.exists():
