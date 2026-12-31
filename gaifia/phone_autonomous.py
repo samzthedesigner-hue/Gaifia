@@ -144,6 +144,47 @@ def _lexical_worker(task:TaskEnvelope,shared:Mapping[str,Any],budget:ResourceBud
         'evidence_refs':list(task.context_refs),'assumptions':[],
         'unresolved':[],'proposed_changes':[]}
 
+def _learning_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
+    """Route observations to registered curriculum adapters without claiming mastery."""
+    budget.consume_steps()
+    content=str(shared["content"])
+    try:
+        value=json.loads(content)
+    except (TypeError,ValueError):
+        value=None
+    task_type="plain_text_corpus"
+    if isinstance(value,Mapping):
+        task_type=str(value.get("task_type","plain_text_corpus" if isinstance(value.get("text"),str) else ""))
+    adapters={
+        "arithmetic":"arithmetic_induction",
+        "nary_integer_expression":"nary_induction",
+        "relational_chain":"relational_learning",
+        "relational_branching":"branching_relational_learning",
+        "language_construction":"language_construction_learning",
+        "procedure_trace":"validated_trace_induction",
+        "representation_examples":"representation_learning",
+        "proposition":"observed_fact_reasoning",
+        "knowledge_fact":"observed_fact_reasoning",
+        "python_source":"static_programming_analysis",
+        "experience_episode":"G47_G52_event_curriculum",
+        "event_episode":"G47_G52_event_curriculum",
+        "intervention_pair":"G53_randomized_intervention_evaluation",
+        "plain_text_corpus":"lexical_distribution_learning",
+    }
+    adapter=adapters.get(task_type)
+    if adapter is None:
+        return {"status":"abstained","result":None,"evidence_refs":list(task.context_refs),
+            "assumptions":[],"unresolved":["no registered curriculum adapter for this observation type"],
+            "proposed_changes":[]}
+    return {"status":"proposed","result":{"kind":"learning_route","payload":{
+        "dataset_id":shared["dataset_id"],"experience_id":shared.get("experience_id"),
+        "domain":task.domain,"task_type":task_type,"adapter_id":adapter,
+        "grouped_validation_required":True,"held_out_transfer_required":True,
+        "promotion":"not_authorized_by_router","execution":"on_device_curriculum_only"}},
+        "evidence_refs":list(task.context_refs),"assumptions":[],
+        "unresolved":[],"proposed_changes":[]}
+
+
 def _reasoning_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
     """Run bounded P0 closure over previously observed, typed ground facts."""
     store=shared["store"]
@@ -255,7 +296,7 @@ def _critic_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Resour
             continue
         if kind not in {"source_observation","language_observation",
                 "programming_structure_observation","lexical_observation",
-                "reasoning_snapshot","memory_context"}:
+                "reasoning_snapshot","memory_context","learning_route"}:
             rejected.append(worker_id+":unsupported_proposal_kind")
             continue
         if kind=="source_observation":
@@ -317,6 +358,7 @@ class PhoneCognitiveCoordinator:
             "programming","software_engineering","computer_science","engineering",
             "mathematics","formal_sciences"),("analyze_source",),_programming_worker))
         self.registry.register(WorkerSpec("30-lexical",DOMAINS,("profile_lexicon",),_lexical_worker))
+        self.registry.register(WorkerSpec("35-learning",DOMAINS,("route_learning",),_learning_worker))
         self.registry.register(WorkerSpec("40-reasoning",DOMAINS,("reason_over_observations",),_reasoning_worker))
         self.registry.register(WorkerSpec("50-memory",DOMAINS,("inspect_memory",),_memory_worker))
         self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
@@ -369,7 +411,7 @@ class PhoneCognitiveCoordinator:
         if workspace_state is None:
             workspace_state=self.workspace.create(workspace_task_id,
                 "Interpret and validate source evidence for "+domain)
-        operations=["capture_evidence","generate_inquiry","profile_lexicon","reason_over_observations","inspect_memory","audit_proposals"]
+        operations=["capture_evidence","generate_inquiry","profile_lexicon","route_learning","reason_over_observations","inspect_memory","audit_proposals"]
         if domain not in ("programming","software_engineering","computer_science"):
             operations.append("parse_language")
         if domain in ("programming","software_engineering","computer_science","engineering",
@@ -456,7 +498,7 @@ class PhoneCognitiveCoordinator:
                 rejected.append({"worker":proposal.worker_id,"reason":"unresolved proposal"})
                 continue
             if kind not in ("source_observation","language_observation","programming_structure_observation",
-                    "lexical_observation","reasoning_snapshot","memory_context"):
+                    "lexical_observation","reasoning_snapshot","memory_context","learning_route"):
                 rejected.append({"worker":proposal.worker_id,"reason":"proposal kind is not promotable"})
                 continue
             if not isinstance(payload,dict):
