@@ -7,129 +7,198 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
+/**
+ * Hugging Face metadata discovery only.
+ * This client never requests resolve URLs, dataset file contents, or model weights.
+ * Dataset cards and file manifests are cached locally for offline inspection.
+ */
 object HuggingFaceClient {
-    private val allowedLicences = setOf("cc0-1.0","cc-by-4.0","cc-by-3.0","cc-by-sa-4.0",
-        "mit","apache-2.0","bsd-2-clause","bsd-3-clause","isc","0bsd","unlicense")
-    private const val MAX_DOWNLOAD_BYTES = 50L * 1024L * 1024L
+    private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L
+    private const val SEARCH_LIMIT = 12
+    private val domains = linkedMapOf(
+        "mathematics" to "mathematics",
+        "physics" to "physics",
+        "chemistry" to "chemistry",
+        "biology" to "biology",
+        "earth_sciences" to "earth science",
+        "computer_science" to "computer science",
+        "programming" to "programming code",
+        "engineering" to "engineering",
+        "languages" to "language learning",
+        "linguistics" to "linguistics",
+        "social_sciences" to "social sciences",
+        "humanities" to "humanities",
+        "history" to "history",
+        "geography" to "geography",
+        "economics" to "economics",
+        "medicine" to "medical science",
+        "psychology" to "psychology",
+        "education" to "education",
+        "creative_arts" to "arts literature music",
+        "practical_skills" to "practical skills"
+    )
 
     private fun request(url: String, token: String?): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"; connectTimeout = 15000; readTimeout = 30000
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/json")
-            if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
+        val connection=(URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod="GET"; connectTimeout=12000; readTimeout=20000
+            instanceFollowRedirects=true
+            setRequestProperty("Accept","application/json")
+            setRequestProperty("User-Agent","Gaifia-OnDevice-Metadata-Discovery/1.0")
+            if(!token.isNullOrBlank()) setRequestProperty("Authorization","Bearer "+token)
         }
         try {
             val code=connection.responseCode
             val body=(if(code in 200..299) connection.inputStream else connection.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
-            if(code !in 200..299) throw IllegalStateException("Hugging Face returned HTTP $code")
+            if(code !in 200..299) throw IllegalStateException("Hugging Face metadata API returned HTTP "+code)
             return body
         } finally { connection.disconnect() }
     }
 
-    fun search(query: String, token: String?): String {
-        require(query.isNotBlank()) { "Enter a dataset topic." }
-        val encoded=Uri.encode(query)
-        val rows=JSONArray(request("https://huggingface.co/api/datasets?search=$encoded&limit=15&full=true",token))
-        val out=StringBuilder()
-        for(i in 0 until rows.length()){
-            val row=rows.optJSONObject(i) ?: continue
-            val card=row.optJSONObject("cardData")
-            out.append(row.optString("id")).append("\n")
-            out.append("Licence: ").append(card?.optString("license","not declared") ?: "not declared")
-                .append(" | Downloads: ").append(row.optLong("downloads",0)).append("\n\n")
-        }
-        return if(out.isEmpty()) "No matching dataset repositories." else out.toString()
+    private fun digest(value:String):String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun cacheFile(cacheDir:File, key:String):File {
+        cacheDir.mkdirs()
+        return File(cacheDir,digest(key)+".json")
     }
 
-    fun inspect(datasetId: String, token: String?): String {
-        val info=datasetInfo(datasetId,token)
-        val siblings=info.optJSONArray("siblings") ?: JSONArray()
-        val out=StringBuilder()
-        out.append("Dataset: ").append(info.optString("id",datasetId)).append("\n")
-        out.append("Revision: ").append(info.optString("sha","unavailable")).append("\n")
-        out.append("Licence: ").append(info.optJSONObject("cardData")?.optString("license","not declared") ?: "not declared").append("\n")
-        out.append("Files:\n")
-        for(i in 0 until siblings.length()){
-            val row=siblings.optJSONObject(i) ?: continue
-            out.append("- ").append(row.optString("rfilename"))
-                .append(" (").append(row.optLong("size",-1)).append(" bytes)\n")
+    private fun cached(cacheDir:File,key:String,allowStale:Boolean):JSONObject? {
+        val file=cacheFile(cacheDir,key)
+        if(!file.isFile) return null
+        return runCatching {
+            val row=JSONObject(file.readText(Charsets.UTF_8))
+            val age=System.currentTimeMillis()-row.optLong("fetched_at",0L)
+            if(!allowStale && (age<0L || age>CACHE_TTL_MS)) null else row
+        }.getOrNull()
+    }
+
+    private fun saveCache(cacheDir:File,key:String,body:String):JSONObject {
+        val parsed=JSONObject(body)
+        val row=JSONObject().put("cache_schema",1).put("cache_key",key)
+            .put("fetched_at",System.currentTimeMillis()).put("payload",parsed)
+        val target=cacheFile(cacheDir,key)
+        val temp=File(cacheDir,target.name+".part")
+        temp.writeText(row.toString(),Charsets.UTF_8)
+        if(target.exists()) target.delete()
+        check(temp.renameTo(target)) { "Could not commit metadata cache entry" }
+        return row
+    }
+
+    private fun searchPayload(query:String,token:String?,cacheDir:File,limit:Int):JSONObject {
+        val key="dataset-search:"+query.lowercase().trim()+":"+limit
+        cached(cacheDir,key,false)?.let { return it }
+        return try {
+            val body=request("https://huggingface.co/api/datasets?search="+Uri.encode(query)+
+                "&limit="+limit+"&full=true&sort=downloads&direction=-1",token)
+            saveCache(cacheDir,key,body)
+        } catch(error:Exception) {
+            cached(cacheDir,key,true) ?: throw error
         }
-        out.append("\nOnly an explicitly declared allowlisted licence and JSONL file can be downloaded.")
+    }
+
+    private fun renderRows(rows:JSONArray,domain:String):List<JSONObject> {
+        val result=ArrayList<JSONObject>()
+        for(i in 0 until rows.length()) {
+            val row=rows.optJSONObject(i) ?: continue
+            val card=row.optJSONObject("cardData")
+            val files=JSONArray()
+            val siblings=row.optJSONArray("siblings") ?: JSONArray()
+            for(j in 0 until siblings.length()) {
+                val sibling=siblings.optJSONObject(j) ?: continue
+                files.put(JSONObject().put("name",sibling.optString("rfilename"))
+                    .put("size",sibling.optLong("size",-1L)))
+            }
+            result.add(JSONObject().put("id",row.optString("id"))
+                .put("sha",row.optString("sha")).put("last_modified",row.optString("lastModified"))
+                .put("license",card?.optString("license","not declared") ?: "not declared")
+                .put("downloads",row.optLong("downloads",0L)).put("likes",row.optLong("likes",0L))
+                .put("tags",row.optJSONArray("tags") ?: JSONArray()).put("files",files)
+                .put("domain",domain))
+        }
+        return result
+    }
+
+    fun search(query:String,token:String?,cacheDir:File):String {
+        require(query.isNotBlank()) { "Enter a dataset topic." }
+        val rows=renderRows(searchPayload(query,token,cacheDir,SEARCH_LIMIT)
+            .optJSONObject("payload")?.optJSONArray("items") ?: JSONArray(),query)
+        return format(rows,"Hugging Face metadata search: "+query)
+    }
+
+    fun searchAllDomains(token:String?,cacheDir:File):String {
+        val executor=Executors.newFixedThreadPool(4)
+        try {
+            val tasks=domains.entries.map { entry ->
+                Callable {
+                    val payload=searchPayload(entry.value,token,cacheDir,5)
+                    renderRows(payload.optJSONObject("payload")?.optJSONArray("items") ?: JSONArray(),entry.key)
+                }
+            }
+            val results=executor.invokeAll(tasks,90L,TimeUnit.SECONDS)
+            val combined=ArrayList<JSONObject>()
+            var unavailable=0
+            for(result in results) {
+                if(result.isCancelled) { unavailable++; continue }
+                try { combined.addAll(result.get()) } catch(_:Exception) { unavailable++ }
+            }
+            val unique=LinkedHashMap<String,JSONObject>()
+            for(row in combined) if(row.optString("id").isNotBlank()) unique.putIfAbsent(row.optString("id"),row)
+            val summary=format(ArrayList(unique.values),"Cross-domain Hugging Face metadata discovery")
+            return summary+"\nDomains queried: "+domains.size+" | Unique dataset cards: "+unique.size+
+                " | Unavailable domains: "+unavailable+
+                "\nPayloads/model weights downloaded: 0. Metadata cache: "+cacheDir.absolutePath
+        } finally { executor.shutdownNow() }
+    }
+
+    private fun format(rows:List<JSONObject>,heading:String):String {
+        if(rows.isEmpty()) return heading+"\nNo matching dataset metadata was available."
+        val out=StringBuilder(heading).append("\n")
+        for(row in rows) {
+            out.append("\n").append(row.optString("id")).append(" [").append(row.optString("domain")).append("]\n")
+            out.append("Revision: ").append(row.optString("sha","unavailable"))
+                .append(" | Licence: ").append(row.optString("license","not declared")).append("\n")
+            out.append("Downloads: ").append(row.optLong("downloads")).append(" | Likes: ")
+                .append(row.optLong("likes")).append("\nFiles: ")
+            val files=row.optJSONArray("files") ?: JSONArray()
+            for(i in 0 until minOf(files.length(),12)) {
+                val file=files.optJSONObject(i) ?: continue
+                out.append(file.optString("name")).append(" (").append(file.optLong("size",-1L)).append(" bytes); ")
+            }
+            out.append("\n")
+        }
+        out.append("\nMetadata only. File contents and model weights were not downloaded.")
         return out.toString()
     }
 
-    private fun datasetInfo(datasetId: String, token: String?): JSONObject {
+    fun inspect(datasetId:String,token:String?,cacheDir:File):String {
         require(Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(datasetId)) {
             "Dataset ID must be owner/name."
         }
-        val encoded=datasetId.split("/").joinToString("/") { Uri.encode(it) }
-        return JSONObject(request("https://huggingface.co/api/datasets/$encoded",token))
-    }
-
-    fun downloadReviewedJsonl(datasetId: String, filename: String, token: String?, directory: File): String {
-        require(filename.endsWith(".jsonl",ignoreCase=true)) { "Only JSONL files are accepted by this acquisition path." }
-        require(!filename.startsWith("/") && !filename.contains("..")) { "Invalid dataset file path." }
-        val info=datasetInfo(datasetId,token)
-        val license=info.optJSONObject("cardData")?.optString("license","")?.lowercase()?.trim().orEmpty()
-        require(license in allowedLicences) { "Dataset licence is missing or outside the automatic allowlist; no download performed." }
-        val revision=info.optString("sha","")
-        require(revision.isNotBlank()) { "Immutable dataset revision is unavailable." }
+        val key="dataset-card:"+datasetId.lowercase()
+        val cached=cached(cacheDir,key,false)
+        val info=if(cached!=null) cached.optJSONObject("payload")!! else {
+            val url="https://huggingface.co/api/datasets/"+datasetId.split("/")
+                .joinToString("/") { Uri.encode(it) }
+            val body=request(url,token)
+            saveCache(cacheDir,key,body).getJSONObject("payload")
+        }
         val siblings=info.optJSONArray("siblings") ?: JSONArray()
-        var fileSize=-1L
-        var found=false
-        for(i in 0 until siblings.length()){
+        val out=StringBuilder("Dataset: ").append(info.optString("id",datasetId))
+            .append("\nRevision: ").append(info.optString("sha","unavailable"))
+            .append("\nLicence: ").append(info.optJSONObject("cardData")?.optString("license","not declared") ?: "not declared")
+            .append("\nFiles (metadata only):\n")
+        for(i in 0 until siblings.length()) {
             val row=siblings.optJSONObject(i) ?: continue
-            if(row.optString("rfilename")==filename){ found=true; fileSize=row.optLong("size",-1); break }
+            out.append("- ").append(row.optString("rfilename")).append(" (")
+                .append(row.optLong("size",-1L)).append(" bytes)\n")
         }
-        require(found) { "Requested file is not listed in this dataset revision." }
-        require(fileSize<0 || fileSize<=MAX_DOWNLOAD_BYTES) { "File exceeds the 50 MiB phone download limit." }
-        val encodedId=datasetId.split("/").joinToString("/") { Uri.encode(it) }
-        val encodedFile=filename.split("/").joinToString("/") { Uri.encode(it) }
-        val url="https://huggingface.co/datasets/$encodedId/resolve/$revision/$encodedFile"
-        val connection=(URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod="GET"; connectTimeout=20000; readTimeout=60000; instanceFollowRedirects=true
-            if(!token.isNullOrBlank()) setRequestProperty("Authorization","Bearer $token")
-        }
-        directory.mkdirs()
-        val safeName=filename.substringAfterLast("/")
-        val destination=File(directory,datasetId.substringAfter("/")+"_"+safeName)
-        val temporary=File(directory,destination.name+".part")
-        val digest=MessageDigest.getInstance("SHA-256")
-        var total=0L
-        try{
-            val code=connection.responseCode
-            require(code in 200..299) { "Dataset file request failed with HTTP $code" }
-            val declared=connection.contentLengthLong
-            require(declared<0 || declared<=MAX_DOWNLOAD_BYTES) { "Download exceeds 50 MiB limit." }
-            connection.inputStream.use { input ->
-                temporary.outputStream().use { output ->
-                    val buffer=ByteArray(64*1024)
-                    while(true){
-                        val n=input.read(buffer); if(n<0) break
-                        total+=n
-                        require(total<=MAX_DOWNLOAD_BYTES) { "Download exceeded 50 MiB limit; partial file discarded." }
-                        digest.update(buffer,0,n); output.write(buffer,0,n)
-                    }
-                }
-            }
-            require(total>0) { "Downloaded file is empty." }
-            require(fileSize<0 || total==fileSize) { "Downloaded byte count does not match dataset metadata." }
-            if(destination.exists()) destination.delete()
-            require(temporary.renameTo(destination)) { "Could not finalize downloaded dataset file." }
-            val hash=digest.digest().joinToString("") { "%02x".format(it) }
-            val metadata=JSONObject().put("dataset_id",datasetId).put("revision",revision)
-                .put("license",license).put("filename",filename).put("bytes",total)
-                .put("sha256",hash).put("status","downloaded_not_ingested")
-            File(directory,destination.name+".metadata.json").writeText(metadata.toString(2))
-            return "Downloaded to app-private storage: " + destination.name + "\nRevision: " + revision +
-                "\nLicence: " + license + "\nBytes: " + total + "\nSHA-256: " + hash +
-                "\nStatus: downloaded only; not yet ingested or trained."
-        } catch(e:Exception){
-            temporary.delete()
-            throw e
-        } finally { connection.disconnect() }
+        out.append("No dataset file or model weights were downloaded.")
+        return out.toString()
     }
 }
