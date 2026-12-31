@@ -13,7 +13,7 @@ import time
 from typing import Any, Mapping
 
 from .core import CognitiveRecord, Provenance, ResourceBudget, stable_digest
-from .g25_curriculum import DOMAINS
+from .g25_curriculum import DOMAINS, fingerprint_text
 from .language_frontend import parse_controlled_utterance, ParseStatus
 from .language_learning import parse_with_learned_constructions
 from .lexical_learning import lexical_profile
@@ -28,13 +28,42 @@ from .specialist_workers import (
 )
 
 
-def _dacs_summary(shared: Mapping[str, Any]) -> dict:
+def _dacs_summary(shared: Mapping[str, Any], content: str | None = None) -> dict:
+    """Use the demand-loaded page as bounded, provenance-linked evidence context.
+
+    Only identifiers, fingerprints and locators are exposed to workers; raw
+    neighboring examples are not copied into proposals or durable memory.
+    """
     resources=shared.get("__dacs_resources__",{})
+    references=[]
+    matching=[]
+    target=fingerprint_text(content) if isinstance(content,str) and content.strip() else None
+    for resource_id,page in sorted(resources.items()):
+        if not isinstance(page,Mapping):
+            continue
+        for row in page.get("records",())[:64]:
+            if not isinstance(row,Mapping):
+                continue
+            experience_id=str(row.get("experience_id",""))
+            fingerprint=str(row.get("content_fingerprint",""))
+            same=(target is not None and fingerprint==target)
+            row_content=row.get("content")
+            if target is not None and isinstance(row_content,str):
+                same=same or fingerprint_text(row_content)==target
+            reference={"resource_id":resource_id,"experience_id":experience_id,
+                "content_fingerprint":fingerprint,"source_locator":str(row.get("source_locator","")),
+                "same_observation":bool(same)}
+            references.append(reference)
+            if same and experience_id:
+                matching.append(experience_id)
     return {"resource_ids":sorted(resources),
-        "records_available":sum(len(value.get("records",())) for value in resources.values()
-            if isinstance(value,dict)),
-        "page_digests":{key:value.get("sha256") for key,value in resources.items()
-            if isinstance(value,dict)}}
+        "records_available":len(references),
+        "record_references":references,
+        "matching_record_ids":sorted(set(matching)),
+        "pages":{key:{"cursor":value.get("cursor"),"next_cursor":value.get("next_cursor"),
+            "complete":value.get("complete"),"sha256":value.get("sha256"),
+            "version":value.get("version")} for key,value in resources.items()
+            if isinstance(value,Mapping)}}
 
 
 def _evidence_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
@@ -46,7 +75,7 @@ def _evidence_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Reso
             "dataset_id":shared["dataset_id"],"domain":task.domain,
             "content_sha256":hashlib.sha256(content.encode("utf-8")).hexdigest(),
             "source_locator":shared["source_locator"],
-            "dacs_context":_dacs_summary(shared),
+            "dacs_context":_dacs_summary(shared,content),
         }},
         "evidence_refs":list(task.context_refs),
         "assumptions":[],
@@ -65,7 +94,7 @@ def _language_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Reso
             "subject":meaning["slots"]["subject"],"relation":meaning["slots"]["relation"],
             "object":meaning["slots"]["object"],"polarity":meaning["polarity"],
             "source_text":str(shared["content"]),"learner":"validated_learned_construction",
-            "dacs_context":_dacs_summary(shared)}},
+            "dacs_context":_dacs_summary(shared,str(shared["content"]))}},
             "evidence_refs":list(task.context_refs),"assumptions":[],"unresolved":[],"proposed_changes":[]}
     parsed=parse_controlled_utterance(str(shared["content"]))
     if parsed.status is not ParseStatus.PARSED or parsed.meaning is None:
@@ -211,8 +240,10 @@ class PhoneCognitiveCoordinator:
             operations.append("parse_language")
         if domain in ("programming","software_engineering"):
             operations.append("analyze_source")
+        dataset_prefix="staged:"+dataset_id+":"
         eligible=[x for x in sorted(self.dacs.catalogue.values(),key=lambda x:x.resource_id)
-            if x.status=="active" and x.scope in {"global",domain} and x.resource_id.startswith("staged:")]
+            if x.status=="active" and x.scope in {"global",domain}
+            and x.resource_id.startswith(dataset_prefix)]
         if eligible:
             offset=int(task_id[-8:],16)%len(eligible)
             eligible=eligible[offset:]+eligible[:offset]
