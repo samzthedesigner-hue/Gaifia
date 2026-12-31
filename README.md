@@ -66,6 +66,9 @@ The phone curriculum runs 16 synthetic held-out episodes across arithmetic, n-ar
 - [G39 evidence-gated memory consolidation](research/G39_EVIDENCE_GATED_MEMORY_CONSOLIDATION.md)
 - [G40 deterministic adaptive planning](research/G40_ADAPTIVE_PLANNING.md)
 - [G41 contrastive concept-dimension discovery](research/G41_CONTRASTIVE_CONCEPT_DIMENSION_DISCOVERY.md)
+- [G42 cross-domain relational concept alignment](research/G42_CROSS_DOMAIN_RELATIONAL_CONCEPT_ALIGNMENT.md)
+- [G43 evidence-tested analogical transfer](research/G43_EVIDENCE_TESTED_ANALOGICAL_TRANSFER.md)
+- [G44 compositional concept construction](research/G44_COMPOSITIONAL_CONCEPT_CONSTRUCTION.md)
 - [G45 autonomous representation construction](research/G45_AUTONOMOUS_REPRESENTATION_CONSTRUCTION.md)
 
 - [G46 sealed representation evaluation](research/G46_SEALED_REPRESENTATION_EVALUATION.md)
@@ -73,6 +76,10 @@ The phone curriculum runs 16 synthetic held-out episodes across arithmetic, n-ar
 - [G48 label-blind temporal motif induction](research/G48_LABEL_BLIND_TEMPORAL_MOTIF_INDUCTION.md)
 - [G49 symbol-invariant temporal role-pattern induction](research/G49_SYMBOL_INVARIANT_TEMPORAL_ROLE_PATTERNS.md)
 - [G50 compositional event-structure discovery](research/G50_COMPOSITIONAL_EVENT_STRUCTURE_DISCOVERY.md)
+- [G51 non-local event-dependency discovery](research/G51_NONLOCAL_EVENT_DEPENDENCY_DISCOVERY.md)
+- [G52 competing explanations and evidence-based rejection](research/G52_COMPETING_EXPLANATIONS_AND_REJECTION.md)
+- [G53 intervention-paired counterfactual sensitivity](research/G53_INTERVENTION_PAIRED_COUNTERFACTUAL_SENSITIVITY.md)
+- [Demand-Activated Cognitive Subsystems and lazy loading](research/DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md)
 - [Pre-training foundations and runtime contract](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md)
 
 - [Architecture research map](research/ARCHITECTURE_RESEARCH_MAP.md)
