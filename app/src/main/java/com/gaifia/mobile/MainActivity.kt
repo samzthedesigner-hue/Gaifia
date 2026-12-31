@@ -523,7 +523,13 @@ class MainActivity : Activity() {
         }
         if (requestCode==7404 && resultCode==RESULT_OK && data?.data!=null) {
             val uri=data.data!!
-            val target=java.io.File(filesDir,"user_dataset_imports/selected-"+System.currentTimeMillis()+".txt")
+            val displayName=runCatching {
+                contentResolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),null,null,null)?.use { cursor ->
+                    if(cursor.moveToFirst()) cursor.getString(0) else "dataset.txt"
+                } ?: "dataset.txt"
+            }.getOrDefault("dataset.txt")
+            val extension=displayName.substringAfterLast(".", "txt").take(10).ifBlank { "txt" }
+            val target=java.io.File(filesDir,"user_dataset_imports/selected-"+System.currentTimeMillis()+"."+extension)
             runCatching {
                 target.parentFile?.mkdirs()
                 contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } } ?: error("Cannot open selected dataset file")
