@@ -66,6 +66,10 @@ class TrainingService : Service() {
             wakeLock?.acquire()
             val state = File(filesDir, "gaifia-state").apply { mkdirs() }
             val plan = File(filesDir, "phone_full_training.json")
+            val runtime = File(filesDir,"gaifia-runtime-source").apply { mkdirs() }
+            assets.open("phone_training.py").use { input -> File(runtime,"phone_training.py").outputStream().use { input.copyTo(it) } }
+            copyAssets("gaifia",File(runtime,"gaifia"))
+            copyAssets("tests",File(runtime,"tests"))
             if (externalDatasetId == null && !plan.exists()) {
                 assets.open("phone_full_training.json").use { input ->
                     plan.outputStream().use { output -> input.copyTo(output) }
@@ -85,7 +89,7 @@ class TrainingService : Service() {
                 }
                 val raw = if (externalDatasetId != null && externalFilename != null)
                     PythonBridge.trainStaged(this,state.absolutePath,externalDatasetId,externalFilename)
-                else PythonBridge.advanceFull(this,plan.absolutePath,state.absolutePath)
+                else PythonBridge.advanceFull(this,plan.absolutePath,state.absolutePath,runtime.absolutePath)
                 val report = JSONObject(raw)
                 val next = report.optInt("next_episode", 0)
                 val total = report.optInt("total_episodes", 0)
