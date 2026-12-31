@@ -320,6 +320,13 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 if p.is_file():
                     z.write(p,"datasets/"+p.relative_to(dataset_root).as_posix())
                     dataset_file_count+=1
+        metadata_cache_root=state/"hf-metadata-cache"
+        metadata_cache_file_count=0
+        if metadata_cache_root.exists():
+            for p in sorted(metadata_cache_root.rglob("*")):
+                if p.is_file():
+                    z.write(p,"huggingface-metadata-cache/"+p.relative_to(metadata_cache_root).as_posix())
+                    metadata_cache_file_count+=1
         z.write(plan_path,"curriculum/phone_full_training.json")
         for source in source_files:
             if source.is_file():
@@ -340,6 +347,8 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "training_lifecycle_complete":training_lifecycle_complete,
             "external_session_files_included":external_session_count,
             "dataset_files_included":dataset_file_count,
+            "huggingface_metadata_cache_files_included":metadata_cache_file_count,
+            "huggingface_payloads_downloaded":False,
             "recovery_checkpoint_files_included":checkpoint_file_count,
             "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
