@@ -16,6 +16,7 @@ from gaifia.language_frontend import parse_controlled_utterance, ParseStatus
 from gaifia.g25_curriculum import DatasetMetadata, assess_dataset, IntakeStatus
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
+from gaifia.programming_analysis import analyze_python_source
 
 def _read_plan(path):
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -350,3 +351,76 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         "rejected_records":len(intake.rejected),"bytes":intake.bytes_read,
         "staged_resource_id":staged_id,"dacs":dacs.stats(),
         "message":"Validated experiences are staged and DACS-addressable only. No learner adapter has consumed them yet."},sort_keys=True)
+
+def consume_staged_dataset(state_dir,dataset_id,local_filename):
+    """Interpret reviewed staged rows into provenance-linked observations.
+
+    This is provisional acquisition only. It does not promote beliefs or
+    procedures and never executes imported programming examples.
+    """
+    state=Path(state_dir)
+    dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    resource_id="staged:"+dataset_id+":"+local_filename
+    stream=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,max_records=5000,
+        max_line_bytes=1_000_000)
+    metadata_rows=list((state/"datasets"/"staged").glob("*.metadata.json"))
+    source_meta=None
+    for p in metadata_rows:
+        try:
+            row=json.loads(p.read_text(encoding="utf-8"))
+            if row.get("dataset_id")==dataset_id:
+                source_meta=row; break
+        except (OSError,ValueError):
+            continue
+    if source_meta is None: raise ValueError("staged dataset provenance metadata is missing")
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    added=already=abstained=invalid=0
+    for raw in stream:
+        try:
+            row=json.loads(raw.decode("utf-8"))
+            content=row["content"]; domain=row["domain"]
+            if not isinstance(content,str): raise ValueError("content must be text")
+            payload={"dataset_id":dataset_id,"domain":domain,"group_id":row["group_id"],
+                "experience_id":row["experience_id"],"content_fingerprint":row["content_fingerprint"]}
+            kind="observation"
+            if domain in ("programming","software_engineering"):
+                analysis=analyze_python_source(content)
+                payload.update({"language":"python","source_sha256":analysis.source_sha256,
+                    "node_count":analysis.node_count,"function_count":analysis.function_count,
+                    "class_count":analysis.class_count,"call_count":analysis.call_count,
+                    "loop_count":analysis.loop_count,"conditional_count":analysis.conditional_count,
+                    "typed_relational_facts":list(analysis.facts)})
+                kind="programming_structure_observation"
+            else:
+                parsed=parse_controlled_utterance(content)
+                if parsed.status is ParseStatus.PARSED and parsed.meaning is not None:
+                    m=parsed.meaning
+                    payload.update({"construction":m.construction,"speech_act":m.speech_act.value,
+                        "task_family":m.task_family.value,"subject":m.subject,"relation":m.relation,
+                        "object":m.object,"polarity":m.polarity,"source_text":content})
+                    kind="language_observation"
+                elif domain=="mathematics":
+                    try: math_row=json.loads(content)
+                    except (ValueError,TypeError): math_row=None
+                    if isinstance(math_row,dict) and {"x","y","output"}.issubset(math_row):
+                        payload["arithmetic_example"]={k:int(math_row[k]) for k in ("x","y","output")}
+                        kind="mathematics_example_observation"
+                    else:
+                        abstained+=1; continue
+                else:
+                    abstained+=1; continue
+            locator=row.get("source_locator") or row["experience_id"]
+            provenance=Provenance(dataset_id,"huggingface_dataset",
+                str(source_meta.get("revision","unknown")),str(locator))
+            record_id="dataset-observation:"+hashlib.sha256(
+                (dataset_id+"|"+row["experience_id"]).encode("utf-8")).hexdigest()
+            if store.get(record_id) is not None:
+                already+=1; continue
+            store.add(CognitiveRecord(record_id,kind,payload,provenance))
+            added+=1
+        except Exception:
+            invalid+=1
+    return json.dumps({"status":"provisional_observations_acquired","dataset_id":dataset_id,
+        "added":added,"already_present":already,"abstained":abstained,"invalid":invalid,
+        "cognitive_record_count":len(store.records()),
+        "warning":"Observations are not validated beliefs, concepts, procedures or demonstrated competence."},sort_keys=True)
