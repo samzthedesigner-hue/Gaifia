@@ -1,5 +1,7 @@
 # G44 — Compositional Concept Construction
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Purpose
 G44 extends G41's one-condition concept-dimension discovery by constructing
 bounded conjunctions of typed conditions. A candidate can therefore express a
