@@ -49,8 +49,11 @@ class DemandActivatedSubsystems:
             try:
                 rows=json.loads(self.catalogue_path.read_text(encoding="utf-8"))
                 for row in rows:
+                    row["dependencies"]=tuple(row.get("dependencies",()))
                     descriptor=ResourceDescriptor(**row)
-                    self._validate_cold_descriptor(descriptor)
+                    cold=(self.root/descriptor.relative_path).resolve()
+                    if self.root not in cold.parents:
+                        raise GaifiaError("resource path escapes DACS root")
                     self.catalogue[descriptor.resource_id]=descriptor
             except (OSError,ValueError,TypeError,KeyError) as exc:
                 raise GaifiaError("DACS metadata catalogue is corrupt") from exc
