@@ -133,7 +133,9 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
         parts=descriptor.resource_id.split(':',2)
         if len(parts)!=3: continue
         _,dataset_id,filename=parts
+        observations=json.loads(consume_staged_dataset(state_dir,dataset_id,filename))
         report=json.loads(train_staged_dataset(state_dir,dataset_id,filename,max_episodes))
+        report["provisional_observation_intake"]=observations
         if report.get('status')=='paused_or_in_progress':
             result={**report,'phase':'user_datasets','lifecycle_status':'training'}
             _write_json(lifecycle,result); return json.dumps(result,sort_keys=True)
