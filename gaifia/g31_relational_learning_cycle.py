@@ -22,6 +22,7 @@ class RelationalLearningEpisode:
     provenance: Provenance
     min_body_length: int = 2
     max_body_length: int = 3
+    domain: str = "relational_chain"
 
 @dataclass(frozen=True, slots=True)
 class RelationalLearningResult:
@@ -64,7 +65,7 @@ def run_relational_learning_cycle(store: PersistentCognitiveStore,
         max_candidates=100_000, max_records=10_000, max_wall_seconds=10)
     experience_id = "experience:" + episode.procedure_id
     expected_payload = {
-        "schema": 1, "domain": "relational_chain",
+        "schema": 1, "domain": episode.domain,
         "target_predicate": episode.target_predicate,
         "training_facts": _serialize(adapter, episode.training_facts),
         "training_positive": _serialize(adapter, episode.training_positive),
