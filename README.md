@@ -35,6 +35,12 @@ This remains a research hypothesis. The current prototypes establish narrow stru
 
 The first reproducible training pilot is prepared in [research/FIRST_TRAINING_PILOT.md](research/FIRST_TRAINING_PILOT.md). It uses a provenance- and license-declared synthetic arithmetic curriculum, the existing G24 learner and G27 restart-safe session runner, a frozen manifest/code revision lock, bounded CPU budgets, persistent cognitive state, append-only metrics, and GitHub Actions checkpoint artifacts. Run it manually with explicit confirmation; start with one episode and resume with the same revision. This validates a narrow training pipeline only, not general intelligence or natural-language learning.
 
+## Android on-device training application
+
+The `phone-full-training` branch adds a native Android application for local training on an arm64 phone. It embeds the existing Gaifia Python cognitive engines; the training service runs on the device and persists cognitive state/checkpoints in app-private storage. GitHub Actions only builds the APK and does not train Gaifia. See [research/ANDROID_ON_DEVICE_TRAINING.md](research/ANDROID_ON_DEVICE_TRAINING.md).
+
+The first phone curriculum wires the existing arithmetic, n-ary integer, relational-chain and branching-relational learning lifecycles, plus controlled-language teaching, memory consolidation, DACS status and local regression evaluation. This is not yet full multi-domain coverage: language beyond the measured grammar, programming, natural sciences, humanities and cross-domain transfer remain explicit adapter work and cannot be marked as mastered.
+
 ## Research documents
 - [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
 - [G18 robust inquiry with missing evidence and held-out audit](research/G18_ROBUST_ACTIVE_INQUIRY.md)
