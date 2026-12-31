@@ -49,3 +49,8 @@ def test_unsupported_language_is_not_promoted_as_a_parsed_meaning():
             source_locator="corpus.txt#L2",revision="r1")
         assert not any(row.kind=="language_observation" for row in store.records())
         assert any(row.kind=="source_observation" for row in store.records())
+        queue=Path(folder)/"inquiry-queue.jsonl"
+        assert queue.is_file()
+        candidate=__import__("json").loads(queue.read_text(encoding="utf-8").splitlines()[0])
+        assert candidate["status"]=="open"
+        assert candidate["execution_permission"]=="none"
