@@ -19,9 +19,12 @@ class IntakeStatus(str, Enum):
 
 
 DOMAINS = (
-    "programming", "software_engineering", "mathematics", "formal_sciences",
-    "natural_sciences", "languages", "humanities", "social_sciences",
-    "health_knowledge", "practical_skills", "creative_skills",
+    "programming", "software_engineering", "computer_science", "engineering",
+    "mathematics", "formal_sciences", "physics", "chemistry", "biology",
+    "earth_sciences", "natural_sciences", "languages", "linguistics",
+    "humanities", "history", "geography", "social_sciences", "economics",
+    "health_knowledge", "medicine", "psychology", "education",
+    "practical_skills", "creative_skills", "creative_arts", "arts_literature",
 )
 
 # Conservative allowlist for automated intake. Other licences require human
