@@ -78,6 +78,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(17,38,65))
         }
         content.addView(status, matchWrap())
+        content.addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
         content.addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
         content.addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
             startService(Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE))
@@ -164,6 +165,19 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 8 }
     }
     private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 6 }
+
+    private fun showTrainingPlan() {
+        val plan = java.io.File(filesDir,"phone_full_training.json").apply {
+            if (!exists()) assets.open("phone_full_training.json").use { input ->
+                outputStream().use { output -> input.copyTo(output) }
+            }
+        }.absolutePath
+        Thread {
+            val result = runCatching { PythonBridge.inspectPlan(this,plan) }
+                .getOrElse { "Plan inspection failed: ${it.message}" }
+            runOnUiThread { status.text = result }
+        }.start()
+    }
 
     private fun startTraining() {
         val intent = Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_START)
