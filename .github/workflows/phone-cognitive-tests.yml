@@ -52,6 +52,7 @@ jobs:
               ("app/src/main/python/gaifia/developmental_curriculum.py", "app/src/main/assets/gaifia/developmental_curriculum.py"),
               ("app/src/main/python/gaifia/phone_autonomous.py", "app/src/main/assets/gaifia/phone_autonomous.py"),
               ("app/src/main/python/tests/test_dacs.py", "app/src/main/assets/tests/test_dacs.py"),
+              ("app/src/main/python/tests/test_phone_autonomous.py", "app/src/main/assets/tests/test_phone_autonomous.py"),
               ("app/src/main/python/tests/test_phone_training.py", "app/src/main/assets/tests/test_phone_training.py"),
               ("app/src/main/python/tests/test_developmental_curriculum.py", "app/src/main/assets/tests/test_developmental_curriculum.py"),
           ]
