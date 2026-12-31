@@ -284,28 +284,74 @@ def _run_g47_g50():
     from .temporal_motifs import discover_temporal_motifs
     from .temporal_role_patterns import discover_temporal_role_patterns
     from .event_structure_discovery import discover_compositional_event_structures
-    train=(
-        _episode("ev-tr1",True,(("a","prepare"),("b","execute"),("a","verify"),("c","finish"))),
-        _episode("ev-tr2",True,(("x","start"),("y","execute"),("x","verify"),("z","finish"))),
-        _episode("ev-tr3",False,(("a","prepare"),("b","execute"),("c","abandon"),("d","stop"))),
-        _episode("ev-tr4",False,(("x","start"),("y","execute"),("z","abandon"),("w","stop"))),
-    )
-    valid=(
-        _episode("ev-va1",True,(("m","begin"),("n","work"),("m","check"),("p","close"))),
-        _episode("ev-va2",False,(("m","begin"),("n","work"),("q","quit"),("p","close"))),
-    )
-    test=(
-        _episode("ev-te1",True,(("r","enter"),("s","process"),("r","approve"),("t","exit"))),
-        _episode("ev-te2",False,(("r","enter"),("s","process"),("u","cancel"),("t","exit"))),
-    )
     budget=lambda:ResourceBudget(max_steps=100000,max_candidates=100000)
-    return (
-        construct_experience_representations(train,valid,test,budget=budget()),
-        discover_temporal_motifs(train,valid,test,budget=budget()),
-        discover_temporal_role_patterns(train,valid,test,budget=budget()),
-        discover_compositional_event_structures(train,valid,test,budget=budget()),
+    # G47: repeated-action experience features transfer to renamed action symbols.
+    g47_train=(
+        _episode("g47-tr1",True,(("a","open"),("b","move"),("a","open"))),
+        _episode("g47-tr2",True,(("x","turn"),("y","wait"),("x","turn"))),
+        _episode("g47-tr3",False,(("a","open"),("b","move"),("c","close"))),
+        _episode("g47-tr4",False,(("x","turn"),("y","wait"),("z","leave"))),
     )
-
+    g47_valid=(
+        _episode("g47-va1",True,(("m","lift"),("n","carry"),("m","lift"))),
+        _episode("g47-va2",False,(("m","lift"),("n","carry"),("p","drop"))),
+    )
+    g47_test=(
+        _episode("g47-te1",True,(("r","push"),("s","roll"),("r","push"))),
+        _episode("g47-te2",False,(("r","push"),("s","roll"),("t","stop"))),
+    )
+    # G48: mine action motifs only on training; preserve the discriminating
+    # execute/verify versus execute/abandon motif across renamed contexts.
+    g48_train=(
+        _episode("g48-tr1",True,(("a","prepare"),("b","execute"),("c","verify"),("d","finish"))),
+        _episode("g48-tr2",True,(("x","start"),("y","execute"),("z","verify"),("w","close"))),
+        _episode("g48-tr3",False,(("a","prepare"),("b","execute"),("c","abandon"),("d","stop"))),
+        _episode("g48-tr4",False,(("x","start"),("y","execute"),("z","abandon"),("w","stop"))),
+    )
+    g48_valid=(
+        _episode("g48-va1",True,(("m","begin"),("n","execute"),("o","verify"),("p","close"))),
+        _episode("g48-va2",False,(("m","begin"),("n","execute"),("o","abandon"),("p","close"))),
+    )
+    g48_test=(
+        _episode("g48-te1",True,(("r","enter"),("s","execute"),("t","verify"),("u","exit"))),
+        _episode("g48-te2",False,(("r","enter"),("s","execute"),("t","abandon"),("u","exit"))),
+    )
+    # G49: repeated action-role structure must survive renaming.
+    g49_train=(
+        _episode("g49-tr1",True,(("a","prepare"),("b","execute"),("c","prepare"),("d","finish"))),
+        _episode("g49-tr2",True,(("x","start"),("y","verify"),("z","start"),("w","close"))),
+        _episode("g49-tr3",False,(("a","prepare"),("b","execute"),("c","abandon"),("d","stop"))),
+        _episode("g49-tr4",False,(("x","start"),("y","verify"),("z","abandon"),("w","stop"))),
+    )
+    g49_valid=(
+        _episode("g49-va1",True,(("m","lift"),("n","carry"),("o","lift"),("p","leave"))),
+        _episode("g49-va2",False,(("m","lift"),("n","carry"),("o","drop"),("p","leave"))),
+    )
+    g49_test=(
+        _episode("g49-te1",True,(("r","push"),("s","roll"),("t","push"),("u","exit"))),
+        _episode("g49-te2",False,(("r","push"),("s","roll"),("t","halt"),("u","exit"))),
+    )
+    # G50: preserve joint actor/action roles and event order.
+    g50_train=(
+        _episode("g50-tr1",True,(("a","prepare"),("b","act"),("a","verify"))),
+        _episode("g50-tr2",True,(("x","begin"),("y","move"),("x","check"))),
+        _episode("g50-tr3",False,(("a","prepare"),("b","act"),("c","abandon"))),
+        _episode("g50-tr4",False,(("x","begin"),("y","move"),("z","stop"))),
+    )
+    g50_valid=(
+        _episode("g50-va1",True,(("m","open"),("n","work"),("m","confirm"))),
+        _episode("g50-va2",False,(("m","open"),("n","work"),("p","quit"))),
+    )
+    g50_test=(
+        _episode("g50-te1",True,(("r","enter"),("s","process"),("r","approve"))),
+        _episode("g50-te2",False,(("r","enter"),("s","process"),("t","cancel"))),
+    )
+    return (
+        construct_experience_representations(g47_train,g47_valid,g47_test,budget=budget()),
+        discover_temporal_motifs(g48_train,g48_valid,g48_test,budget=budget()),
+        discover_temporal_role_patterns(g49_train,g49_valid,g49_test,budget=budget()),
+        discover_compositional_event_structures(g50_train,g50_valid,g50_test,budget=budget()),
+    )
 
 def _run_g51_g52_g53():
     from .nonlocal_event_dependencies import discover_nonlocal_event_dependencies
