@@ -344,12 +344,15 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
                     row={}
                 elif isinstance(source_row,dict):
                     row=source_row
-                    preferred=("code","source_code","content","text","sentence","question","problem",
-                               "prompt","instruction","description","completion","solution")
-                    content=next((row.get(key) for key in preferred
-                                  if isinstance(row.get(key),str) and row.get(key).strip()),None)
-                    if content is None:
+                    if "task_type" in row:
                         content=json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
+                    else:
+                        preferred=("code","source_code","content","text","sentence","question","problem",
+                                   "prompt","instruction","description","completion","solution")
+                        content=next((row.get(key) for key in preferred
+                                      if isinstance(row.get(key),str) and row.get(key).strip()),None)
+                        if content is None:
+                            content=json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
                 else:
                     content=json.dumps(source_row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
                     row={}
@@ -449,10 +452,10 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     if source_meta is None:
         raise ValueError("staged dataset provenance metadata is missing")
     revision=str(source_meta.get("revision","unknown"))
-    provenance_base=Provenance(dataset_id,"huggingface_dataset",revision,local_filename)
     arithmetic_groups={}
     nary_groups={}
     relational_episodes=[]
+    relational_task_ids=set()
     rejected=[]
     for line_no,raw in enumerate(dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
             max_records=5000,max_line_bytes=1_000_000),1):
@@ -476,6 +479,9 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                     raise ValueError("n-ary row needs inputs[] and output")
                 nary_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type in ("relational_chain","relational_branching"):
+                if task_id in relational_task_ids:
+                    raise ValueError("relational task_id must identify exactly one complete episode")
+                relational_task_ids.add(task_id)
                 common=dict(episode_id=task_id,
                     procedure_id="dataset:"+hashlib.sha256((dataset_id+"|"+task_id).encode()).hexdigest(),
                     target_predicate=str(obj["target_predicate"]),
@@ -549,8 +555,8 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
     store=PersistentCognitiveStore(state/"cognitive-state.json")
-    budget=ResourceBudget(max_steps=20_000_000,max_depth=128,max_candidates=500_000,
-        max_records=100_000,max_wall_seconds=240.0)
+    budget=ResourceBudget(max_steps=100_000_000,max_depth=128,max_candidates=2_000_000,
+        max_records=100_000,max_wall_seconds=7200.0)
     progress=run_training_session(store,journal,session_id,episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
     result={"status":"complete" if progress.complete else "paused_or_in_progress",
