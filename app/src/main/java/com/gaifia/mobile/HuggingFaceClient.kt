@@ -22,10 +22,12 @@ object HuggingFaceClient {
     private const val SEARCH_LIMIT = 12
     private val domains = linkedMapOf(
         "mathematics" to "mathematics",
+        "formal_sciences" to "formal sciences logic statistics",
         "physics" to "physics",
         "chemistry" to "chemistry",
         "biology" to "biology",
         "earth_sciences" to "earth science",
+        "natural_sciences" to "natural sciences",
         "computer_science" to "computer science",
         "programming" to "programming code",
         "engineering" to "engineering",
@@ -37,9 +39,12 @@ object HuggingFaceClient {
         "geography" to "geography",
         "economics" to "economics",
         "medicine" to "medical science",
+        "health_knowledge" to "health knowledge public health",
         "psychology" to "psychology",
         "education" to "education",
         "creative_arts" to "arts literature music",
+        "arts_literature" to "literature poetry visual arts",
+        "creative_skills" to "creative skills design",
         "practical_skills" to "practical skills"
     )
 
