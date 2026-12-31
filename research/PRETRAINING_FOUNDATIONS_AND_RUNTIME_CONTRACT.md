@@ -1,6 +1,6 @@
 # Pre-Training Foundations and Runtime Contract
 
-**Status:** Required architecture baseline for the first continuous-training launch. This is a design and verification contract, not evidence that all subsystems are implemented.
+**Status:** Living architecture baseline; status ledger refreshed 2026-12-31. This is a design and verification contract, not evidence that all subsystems are implemented.
 **Date:** 2026-12-28
 **Applies to:** Gaifia's CPU-first, no-pretrained-weights, non-Transformer developmental intelligence programme.
 
@@ -227,28 +227,28 @@ It may train the current bounded symbolic learners and test the shared lifecycle
 
 | Subsystem | Current status | Before broad training? |
 |---|---|---|
-| Typed compute/inference primitives | Implemented in narrow symbolic forms; no unified operation graph/interpreter | Yes: unify contracts and measure |
-| Resource budgets | Per-operation and G27 cumulative restart-persistent step/candidate/record/wall-time accounting implemented; RAM/I/O limits and hardware profiling remain | Yes: add measured memory guard and session tests |
-| Input/data ingestion | G25 metadata gate/group split plus G33 bounded hash-verified JSONL stream adapter; no catalogue discovery, general format decoders, semantic segmentation or full corpus pipeline | Yes |
-| Task/intent understanding | Architecture specified; no implemented natural-language task parser or multi-turn goal frame | Yes for any natural-language interface; not for a structured training-only run |
-| Language/meaning | No broad parser or semantic grounding | Yes before language training; not a prerequisite for symbolic curriculum |
-| Representation management | Multiple bounded relational/arithmetic representations; no general cross-view mapping/selection service | Yes before claiming cross-domain transfer |
-| Cognitive workspace/controller | Partial inquiry selection; no integrated end-to-end scheduler | Yes before interactive autonomy |
-| Memory | Persistent records, procedures and session journal; integrated episodic/semantic/procedural consolidation and dependency-safe retraction remain incomplete | Yes for long-running autonomous learning |
-| Learning | Four narrow episode families with promotion/replay; no general learner across arbitrary domains | Narrow pilot only |
-| Evaluation | 174-test regression plus G19–G23 benchmarks and G27 smoke; broad natural-language/domain evaluation absent | Yes: define per curriculum domain |
-| Safety/permissions | Provenance, validation and bounded execution; general tool permission service not implemented | Yes before external actions |
-| Runtime/deployment | CI runner and restart-safe local store; no resident service, device benchmark or unattended scheduler | Yes for production; not for bounded CI pilot |
+| Typed compute/inference primitives | G35 typed operation graph/executor; G36 registers G1/G2 inference under one shared budget. Still a narrow trusted operation set. | Broaden only with typed, tested primitives |
+| Resource budgets | Per-operation and G27 cumulative step/candidate/record/wall-time budgets; DACS logical byte/resource limits. OS-enforced RAM/I/O and hardware profiling remain. | Yes before broad or unattended runs |
+| Input/data ingestion | G25 metadata gate, G33 bounded hash-verified JSONL intake, and Android Hugging Face metadata discovery/cache across all 26 catalogue domains. No dataset payloads are downloaded by the all-domain discovery action; full decoding/normalization remains source-gated. | Yes before ingesting any corpus |
+| Task/intent understanding | G34 typed intent frame plus a bounded controlled-language slice; G37 consumes resolved frames. No general natural-language parser or robust multi-turn discourse understanding. | Yes for open-domain interaction |
+| Language/meaning | Controlled-language scaffolding only; no broad semantic grounding or open-domain generation. | Yes before language competence claims |
+| Representation management | G41-G53 provide bounded contrastive, compositional, cross-domain, analogical, temporal and intervention-paired structural experiments. No unrestricted cross-view mapping or semantic grounding. | Yes before broad transfer claims |
+| Cognitive workspace/controller | G35-G40 now connect typed execution, G36 inference, G37 intent-gated controller/episodes, G38 persistent workspace, G40 bounded plan selection; UnifiedCognitiveRuntime coordinates these with DACS. Plan candidates remain host-supplied. | Yes before autonomous interactive deployment |
+| Memory | G37 episodic records, G38 append-only working memory and G39 evidence-gated procedure-pattern proposals. General semantic consolidation, all-support truth maintenance and dependency-safe retraction remain incomplete. | Yes for long-running autonomous learning |
+| Learning | G24-G33 lifecycle and G41-G53 bounded learning/representation experiments exist; no general learner across arbitrary raw domains. | Narrow, reviewed curricula only |
+| Evaluation | Historical G0-G53 regression passed 349 tests plus 3 subtests; the latest DACS/runtime/identity changes add acceptance tests awaiting a fresh full run. Broad natural-language/domain evaluation remains absent. | Yes: run current regression and define per-domain held-out tests |
+| Safety/permissions | Provenance, validation, pure-only G37 execution and proposal-only specialists; general external-tool permission service remains absent. | Yes before external actions |
+| Runtime/deployment | Android local runtime, persistent state, DACS residency and checkpoint workflows exist; full-device memory/energy benchmarks and production unattended scheduling remain. | Yes for production |
 | Multimodal grounding | Not implemented | Yes only before claims/use of those modalities |
 
 ## 6. Implementation order — dependency-driven, not vanity gate counting
 
-1. **Foundation contract and audit:** align schemas, error states, provenance, permissions, operation costs and versioning across existing modules.
-2. **Real curriculum intake:** metadata discovery, streaming, decoders, safe normalization, group splits, manifests and source references.
-3. **Task frame and controlled language slice:** goal, intent alternatives, constraints, discourse and explicit abstention; evaluate minimal pairs.
-4. **Unified compute/control loop:** operation graph, scheduler, workspace, cancellation, measured resource limits and deterministic traces.
-5. **Memory consolidation/revision:** integrated episode-to-concept/procedure lifecycle, dependencies, retraction, rollback and interference tests.
-6. **Cross-representation transfer:** compare and compose arithmetic, relational, event, causal and language representations on held-out tasks.
+1. **Current integration baseline:** G34-G40, G35/G36 execution, G37 controller, G38 workspace, G39 consolidation, G40 planning and DACS are connected through UnifiedCognitiveRuntime; run the latest regression before extending.
+2. **Dataset metadata and acquisition:** 26-domain Hugging Face metadata discovery/cache is implemented; keep payload acquisition separate and source/licence/review gated.
+3. **Language and intent:** extend beyond the controlled-language slice only with ambiguity, negation, discourse and held-out natural-language tests.
+4. **Resource enforcement:** add measured OS-level RAM/I/O/cancellation limits and device profiling; DACS logical byte caps alone are not sufficient.
+5. **Memory revision:** extend G39 proposals into multi-support semantic consolidation, safe retraction, rollback and interference tests.
+6. **Representation transfer:** extend G41-G53 only through evidence-backed held-out tasks; do not infer semantic or causal understanding from structural correlation.
 7. **Curriculum expansion:** only after each domain has reliable intake, learner, independent tests and measurable transfer.
 8. **Runtime and deployment:** bounded runner, checkpointing, observability, local CPU/RAM profiling, later modality adapters.
 
@@ -272,7 +272,7 @@ These are active research questions, not solved design details. The system must 
 
 ## 8. Current implementation evidence
 
-As of 2026-12-28, G32 branching relational learning and G27 cumulative restart-persistent budgets are implemented. G33 adds bounded, hash-verified JSONL experience intake. GitHub Actions run 52321057991 passed 181 tests with zero failures; G19–G23 benchmark steps and the bounded G27 session experiment also passed. These results validate the current narrow mechanisms and ingestion contract only. They do not validate a natural-language intention parser, general curriculum discovery, broad semantic parsing, a unified cognitive controller, or general intelligence.
+As of 2026-12-31, the implemented sequence includes G34 typed intent frames, G35-G36 shared typed execution/inference, G37 intent-gated control and episodic journaling, G38 persistent working memory, G39 evidence-gated procedure consolidation, G40 bounded planning, and G41-G53 bounded concept/representation/event experiments. DACS v2 adds metadata-only selection, dependency-aware lazy loading, bounded cold/warm/hot residency, integrity-checked JSONL streaming and task-scoped release. UnifiedCognitiveRuntime connects DACS, G40, G37-G39 and optional proposal-only specialist workers under one budget. The last historical full G0-G53 run (run 52512839226) passed 349 tests and 3 subtests; new DACS/runtime/identity acceptance tests have since been added and require a fresh verification run. The Android Hugging Face action queries all 26 curriculum domains and caches only repository metadata; it does not download dataset files or model weights. These mechanisms do not establish broad natural-language understanding, autonomous plan invention, general intelligence or causal identification.
 
 
 ## G34 task-intent contract update
