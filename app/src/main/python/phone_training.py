@@ -241,10 +241,9 @@ def install_bootstrap_persona(state_dir):
     payload={
         "schema":1,"architecture_name":name,"acronym_expansion":expansion,
         "creator_attribution":"LuminaLabs founder",
-        "successful_deployment_trial":trial,
+        "successful_deployment_trial":None,
         "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
-            "deployment_name":deployment_name,
-            "deployment_name":deployment_name,
+            "deployment_name":"DUSCA-PENDING-TRIAL-350M",
         "parameter_designation":"350M",
         "parameter_count_is_intelligence_metric":False,
         "parameter_tensors_allocated":False,
