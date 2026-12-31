@@ -371,6 +371,79 @@ def _run_g51_g52_g53():
     return g51,g52,g53
 
 
+def _user_event_curricula(store: PersistentCognitiveStore):
+    """Recover group-disjoint user event partitions from validated observations."""
+    from .experience_representation import ExperienceEpisode,ExperienceEvent
+    grouped={}
+    rejected=[]
+    for record in store.records():
+        if record.kind!="experience_episode":
+            continue
+        payload=record.payload
+        key=(str(payload.get("dataset_id","")),str(payload.get("task_id","")))
+        partition=str(payload.get("partition",""))
+        if not all(key) or partition not in ("training","validation","final_test"):
+            rejected.append(record.record_id+":invalid_identity_or_partition")
+            continue
+        try:
+            events=tuple(ExperienceEvent(str(row["event_id"]),float(row["occurred_at"]),
+                str(row["actor"]),str(row["action"])) for row in payload["events"])
+            episode=ExperienceEpisode(str(payload["episode_id"]),payload["label"],events)
+            grouped.setdefault(key,{"training":[],"validation":[],"final_test":[]})[partition].append(episode)
+        except Exception as exc:
+            rejected.append(record.record_id+":"+type(exc).__name__+":"+str(exc))
+    valid=[]
+    for key,parts in sorted(grouped.items()):
+        if not all(parts[name] for name in ("training","validation","final_test")):
+            rejected.append(str(key)+":missing_partition")
+            continue
+        if any(not any(x.label for x in parts[name]) or not any(not x.label for x in parts[name])
+               for name in ("training","validation","final_test")):
+            rejected.append(str(key)+":each_partition_requires_positive_and_negative_labels")
+            continue
+        ids=[x.episode_id for name in ("training","validation","final_test") for x in parts[name]]
+        if len(ids)!=len(set(ids)):
+            rejected.append(str(key)+":episode_id_overlap")
+            continue
+        valid.append((key,tuple(parts["training"]),tuple(parts["validation"]),tuple(parts["final_test"])))
+    return valid,rejected
+
+
+def _run_user_event_curriculum(store: PersistentCognitiveStore):
+    from .experience_representation import construct_experience_representations
+    from .temporal_motifs import discover_temporal_motifs
+    from .temporal_role_patterns import discover_temporal_role_patterns
+    from .event_structure_discovery import discover_compositional_event_structures
+    from .nonlocal_event_dependencies import discover_nonlocal_event_dependencies
+    from .competing_explanations import compare_competing_explanations
+    curricula,rejected=_user_event_curricula(store)
+    rows=[]
+    for (dataset_id,task_id),train,valid,test in curricula:
+        budget=lambda:ResourceBudget(max_steps=200000,max_candidates=200000,max_records=50000)
+        results={
+            "G47":construct_experience_representations(train,valid,test,budget=budget()),
+            "G48":discover_temporal_motifs(train,valid,test,budget=budget()),
+            "G49":discover_temporal_role_patterns(train,valid,test,budget=budget()),
+            "G50":discover_compositional_event_structures(train,valid,test,budget=budget()),
+            "G51":discover_nonlocal_event_dependencies(train,valid,test,budget=budget()),
+            "G52":compare_competing_explanations(train,valid,test,budget=budget()),
+        }
+        statuses={stage:("passed" if result.complete and result.evaluation is not None else "incomplete")
+                  for stage,result in results.items()}
+        summary={stage:{"status":statuses[stage],"digest":stable_digest(_plain(result))}
+                 for stage,result in results.items()}
+        payload={"dataset_id":dataset_id,"task_id":task_id,"stages":summary,
+            "G53":"not_applicable_no_randomized_intervention_pairs",
+            "training_episodes":len(train),"validation_episodes":len(valid),
+            "final_test_episodes":len(test),"promotion":"provisional_only"}
+        rid="dataset-developmental-curriculum:"+stable_digest((dataset_id,task_id))
+        provenance=Provenance(dataset_id,"user_event_episode_curriculum","1",task_id)
+        if store.get(rid) is None:
+            store.add(CognitiveRecord(rid,"dataset_developmental_stage_result",payload,provenance))
+        rows.append(payload)
+    return rows,rejected
+
+
 def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
     """Execute ordered developmental work and persist each stage outcome."""
     results={}
@@ -429,11 +502,15 @@ def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
     except Exception as exc:
         for stage in ("G51","G52","G53"):
             commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
+    user_event_results,user_event_rejections=_run_user_event_curriculum(store)
     passed=all(row["status"]=="passed" for row in results.values()) and len(results)==19
-    report={"schema":1,"target":"G35-G53","stage_count":len(results),
+    report={"schema":2,"target":"G35-G53","stage_count":len(results),
         "passed_count":sum(1 for row in results.values() if row["status"]=="passed"),
         "all_stages_passed":passed,"stages":results,
-        "execution":"android_local_only","training_data":"bounded CC0 synthetic developmental episodes"}
+        "user_event_curricula":user_event_results,
+        "user_event_rejections":user_event_rejections,
+        "execution":"android_local_only",
+        "training_data":"bounded CC0 synthetic developmental episodes plus validated user event partitions"}
     if state_dir:
         path=__import__("pathlib").Path(state_dir)/"developmental-curriculum-g35-g53.json"
         path.parent.mkdir(parents=True,exist_ok=True)
