@@ -47,3 +47,10 @@ def test_snapshot_rejects_tampered_journal_sequence_digest(tmp_path):
     envelope["journal_sequence"]+=1
     with pytest.raises(GaifiaError):
         _decode_snapshot(json.dumps(envelope))
+
+
+def test_snapshot_serializer_rejects_negative_journal_sequence(tmp_path):
+    from gaifia.core import CognitiveStore
+    from gaifia.persistent_store import _snapshot_for_store
+    with pytest.raises(GaifiaError):
+        _snapshot_for_store(CognitiveStore(), -1)
