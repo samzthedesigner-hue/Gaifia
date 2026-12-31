@@ -196,6 +196,70 @@ class DemandActivatedSubsystems:
                     yield line
         return generate()
 
+
+    def load_page(self, resource_id: str, *, cursor: int = 0,
+                  page_records: int = 128, max_page_bytes: int = 1_000_000,
+                  max_line_bytes: int = 256_000, scope: str | None = None):
+        """Read one deterministic JSONL page without loading/caching the payload.
+
+        The returned cursor is the byte offset immediately after the last
+        complete record. A page is committed by the caller only after its
+        records have been processed; replaying a cursor is therefore safe.
+        """
+        descriptor=self.catalogue.get(resource_id)
+        if descriptor is None: raise GaifiaError("resource is not in metadata catalogue")
+        if descriptor.status!="active": raise GaifiaError("resource is not active")
+        if not descriptor.resource_type.endswith("jsonl"):
+            raise GaifiaError("load_page requires a JSONL resource")
+        if cursor < 0 or page_records < 1 or max_page_bytes < 1 or max_line_bytes < 1:
+            raise GaifiaError("invalid DACS page limits or cursor")
+        if scope is not None and descriptor.scope not in {"global",scope}:
+            raise GaifiaError("resource scope mismatch")
+        for dependency in descriptor.dependencies:
+            self.load(dependency,scope=scope)
+        path=(self.root/descriptor.relative_path).resolve()
+        if self.root not in path.parents: raise GaifiaError("resource path escapes DACS root")
+        stat=path.stat()
+        if stat.st_size != descriptor.byte_size: raise GaifiaError("cold resource size mismatch")
+        cache_key=(resource_id,descriptor.version,descriptor.sha256,stat.st_mtime_ns,stat.st_size)
+        verified=getattr(self,"_verified_pages",None)
+        if verified is None:
+            self._verified_pages=set()
+            verified=self._verified_pages
+        if cache_key not in verified:
+            digest=hashlib.sha256()
+            with path.open("rb") as source:
+                for chunk in iter(lambda: source.read(64*1024),b""): digest.update(chunk)
+            if digest.hexdigest()!=descriptor.sha256:
+                raise GaifiaError("cold JSONL integrity check failed")
+            verified.add(cache_key)
+        if cursor > stat.st_size: raise GaifiaError("DACS page cursor is beyond end of resource")
+        with path.open("rb") as source:
+            if cursor:
+                source.seek(cursor-1)
+                if source.read(1)!=b"\\n":
+                    raise GaifiaError("DACS page cursor is not at a record boundary")
+            source.seek(cursor)
+            rows=[]; used=0; next_cursor=cursor
+            while len(rows)<page_records:
+                line=source.readline(max_line_bytes+1)
+                if not line: break
+                if len(line)>max_line_bytes: raise GaifiaError("DACS JSONL line limit exceeded")
+                if used+len(line)>max_page_bytes:
+                    source.seek(next_cursor)
+                    break
+                used+=len(line); next_cursor+=len(line)
+                if not line.endswith(b"\\n") and next_cursor<stat.st_size:
+                    raise GaifiaError("DACS encountered a truncated JSONL record")
+                if line.strip():
+                    try: rows.append(json.loads(line.decode("utf-8")))
+                    except (UnicodeDecodeError,json.JSONDecodeError) as exc:
+                        raise GaifiaError("DACS JSONL record is invalid") from exc
+            return {"resource_id":resource_id,"version":descriptor.version,
+                    "records":rows,"cursor":cursor,"next_cursor":next_cursor,
+                    "complete":next_cursor>=stat.st_size,"records_read":len(rows),
+                    "bytes_read":used,"sha256":descriptor.sha256}
+
     def stats(self):
         return {"version":self.VERSION,"catalogue_entries":len(self.catalogue),
                 "warm_entries":len(self.warm),"warm_bytes":self.warm_bytes,
