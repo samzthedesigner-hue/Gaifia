@@ -1,5 +1,7 @@
 # G50 — Compositional Event-Structure Discovery
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Research question
 
 Can Gaifia discover reusable structures that jointly preserve who participates, which actions repeat, and in what order events occur—without relying on literal actor or action names?
