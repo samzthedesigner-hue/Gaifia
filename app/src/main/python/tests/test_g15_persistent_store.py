@@ -113,7 +113,7 @@ class G15PersistentStoreTests(unittest.TestCase):
                 stream.write(b'{"partial":')
             reopened=PersistentCognitiveStore(path)
             self.assertEqual(len(reopened.records()),2)
-            self.assertTrue(journal.read_bytes().endswith(b"\\n"))
+            self.assertTrue(journal.read_bytes().endswith(b"\n"))
 
 if __name__ == "__main__":
     unittest.main()
