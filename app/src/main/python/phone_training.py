@@ -897,6 +897,105 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         except Exception as exc:
             rejected.append(f"{line_no}:{type(exc).__name__}:{exc}")
 
+    proposition_observations=[]
+    for task_id,items in sorted(proposition_groups.items()):
+        for experience,obj in items:
+            arguments=[]
+            for value in obj["arguments"]:
+                if isinstance(value,str):
+                    arguments.append({"name":value,"kind":"constant",
+                        "type_name":str(obj.get("argument_type","entity"))})
+                elif isinstance(value,dict):
+                    arguments.append({"name":str(value["name"]),
+                        "kind":str(value.get("kind","constant")),
+                        "type_name":str(value.get("type_name","entity"))})
+                else:
+                    raise ValueError("proposition arguments must be strings or typed term objects")
+            atom=Atom(str(obj["predicate"]),tuple(_term(x) for x in arguments),
+                str(obj.get("context",domain if "domain" in locals() else "default")))
+            payload={"task_id":task_id,"domain":str(row.get("domain","general")),
+                "predicate":atom.predicate,"arguments":[{"name":x.name,"kind":x.kind.value,
+                    "type_name":x.type_name} for x in atom.arguments],
+                "context":atom.context,"polarity":obj.get("polarity",True),
+                "confidence":float(obj.get("confidence",0.5)),
+                "belief_state":"OBSERVED","group_id":experience.group_id,
+                "dataset_id":dataset_id}
+            rid="proposition-observation:"+hashlib.sha256(
+                (dataset_id+"|"+experience.experience_id).encode()).hexdigest()
+            if store.get(rid) is None:
+                store.add(CognitiveRecord(rid,"proposition_observation",payload,
+                    Provenance(dataset_id,str(source_meta.get("origin","user_or_dataset_source")),
+                        revision,str(experience.source_locator or experience.experience_id))))
+            proposition_observations.append(rid)
+
+    programming_observations=[]
+    for task_id,items in sorted(programming_groups.items()):
+        for experience,source_text in items:
+            try:
+                analysis=analyze_python_source(source_text)
+                payload={"task_id":task_id,"domain":experience.domain,
+                    "language":analysis.language,"source_sha256":analysis.source_sha256,
+                    "node_count":analysis.node_count,"function_count":analysis.function_count,
+                    "class_count":analysis.class_count,"call_count":analysis.call_count,
+                    "loop_count":analysis.loop_count,"conditional_count":analysis.conditional_count,
+                    "typed_relational_facts":list(analysis.facts),
+                    "group_id":experience.group_id,"dataset_id":dataset_id,
+                    "execution_performed":False,"status":"provisional_static_analysis"}
+                rid="program-structure:"+analysis.source_sha256
+                if store.get(rid) is None:
+                    store.add(CognitiveRecord(rid,"program_structure_observation",payload,
+                        Provenance(dataset_id,str(source_meta.get("origin","user_or_dataset_source")),
+                            revision,str(experience.source_locator or experience.experience_id))))
+                programming_observations.append(rid)
+            except Exception as exc:
+                rejected.append(task_id+":python_source_rejected:"+type(exc).__name__+":"+str(exc))
+
+    event_observations=[]
+    for task_id,items in sorted(experience_episode_groups.items()):
+        from gaifia.experience_representation import ExperienceEpisode,ExperienceEvent
+        seen_episode_ids=set()
+        partition_labels={"training":set(),"validation":set(),"final_test":set()}
+        staged_rows=[]
+        for experience,obj in items:
+            episode_id=str(obj.get("episode_id",experience.experience_id))
+            if episode_id in seen_episode_ids:
+                rejected.append(task_id+":duplicate_experience_episode:"+episode_id)
+                continue
+            seen_episode_ids.add(episode_id)
+            events=[]
+            try:
+                for index,event in enumerate(obj["events"]):
+                    if not isinstance(event,dict): raise ValueError("event must be an object")
+                    occurred_at=event.get("occurred_at",index)
+                    if isinstance(occurred_at,bool) or not isinstance(occurred_at,(int,float)):
+                        raise ValueError("event occurred_at must be numeric")
+                    events.append(ExperienceEvent(str(event.get("event_id",episode_id+":e"+str(index))),
+                        float(occurred_at),str(event["actor"]),str(event["action"])))
+                episode=ExperienceEpisode(episode_id,obj["label"],tuple(events))
+                partition=str(obj["partition"])
+                partition_labels[partition].add(episode.label)
+                staged_rows.append((experience,obj,episode))
+            except Exception as exc:
+                rejected.append(task_id+":experience_episode_rejected:"+type(exc).__name__+":"+str(exc))
+        for experience,obj,episode in staged_rows:
+            payload={"task_id":task_id,"episode_id":episode.episode_id,
+                "partition":str(obj["partition"]),"label":episode.label,
+                "events":[{"event_id":event.event_id,"occurred_at":event.occurred_at,
+                    "actor":event.actor,"action":event.action} for event in episode.events],
+                "domain":experience.domain,"group_id":experience.group_id,
+                "dataset_id":dataset_id,"status":"validated_event_observation"}
+            rid="experience-episode:"+hashlib.sha256(
+                (dataset_id+"|"+task_id+"|"+episode.episode_id).encode()).hexdigest()
+            if store.get(rid) is None:
+                store.add(CognitiveRecord(rid,"experience_episode",payload,
+                    Provenance(dataset_id,str(source_meta.get("origin","user_or_dataset_source")),
+                        revision,str(experience.source_locator or experience.experience_id))))
+            event_observations.append(rid)
+        if not all(partition_labels[name] for name in ("training","validation","final_test")):
+            rejected.append(task_id+":experience_episode_requires_training_validation_and_final_test_partitions")
+        elif any(len(partition_labels[name])<2 for name in ("training","validation","final_test")):
+            rejected.append(task_id+":each_experience_partition_requires_positive_and_negative_labels")
+
     episodes=list(relational_episodes)
     split_reports=[]
     for task_id,items in sorted(arithmetic_groups.items()):
