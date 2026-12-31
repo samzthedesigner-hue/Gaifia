@@ -119,6 +119,7 @@ class PersistentCognitiveStore:
         else:
             self._store = CognitiveStore()
         self._replay_journal()
+        self._record_count=len(self._store.records())
 
     def get(self, record_id: str) -> CognitiveRecord | None:
         return self._store.get(record_id)
@@ -235,13 +236,14 @@ class PersistentCognitiveStore:
             os.fsync(stream.fileno())
 
     def add(self, record: CognitiveRecord) -> None:
-        if len(self._store.records()) >= self.MAX_RECORDS:
+        if self._record_count >= self.MAX_RECORDS:
             raise GaifiaError("cognitive record capacity reached; consolidate or archive before adding more")
         record_data = _record_data(record)
         if len(json.dumps(record_data,ensure_ascii=False,separators=(",",":")).encode("utf-8")) > self.MAX_RECORD_BYTES:
             raise GaifiaError("cognitive record exceeds the configured per-record memory budget")
         self._append_event({"operation":"add","record":record_data},
                            lambda:self._store.add(record))
+        self._record_count+=1
 
     def replace_status(self, record_id: str, status: RecordStatus) -> CognitiveRecord:
         status = RecordStatus(status)
@@ -267,6 +269,7 @@ class PersistentCognitiveStore:
             stream.flush()
             os.fsync(stream.fileno())
         self._store = staged
+        self._record_count=len(staged.records())
         self._sequence = sequence
 
 
