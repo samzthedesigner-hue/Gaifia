@@ -191,13 +191,24 @@ class DemandActivatedSubsystems:
                 continue
             if requirements.scope and descriptor.scope not in {"global", requirements.scope}:
                 continue
-            if required and descriptor.resource_id not in required:
-                continue
+            if required:
+                if descriptor.resource_id not in required:
+                    continue
+            else:
+                domain_hits = domains.intersection(descriptor.domain_tags)
+                family_hits = families.intersection(descriptor.task_families)
+                type_hits = types.intersection({descriptor.resource_type.casefold()})
+                if domains and not domain_hits:
+                    continue
+                if families and not family_hits:
+                    continue
+                if types and not type_hits:
+                    continue
+                if not (domains or families or types):
+                    continue
             domain_hits = domains.intersection(descriptor.domain_tags)
             family_hits = families.intersection(descriptor.task_families)
             type_hits = types.intersection({descriptor.resource_type.casefold()})
-            if not (required or domain_hits or family_hits or type_hits):
-                continue
             score = 8 * len(domain_hits) + 5 * len(family_hits) + 2 * len(type_hits) + descriptor.priority
             rows.append((score, descriptor.byte_size, descriptor.resource_id, descriptor))
         rows.sort(key=lambda x: (-x[0], x[1], x[2]))
