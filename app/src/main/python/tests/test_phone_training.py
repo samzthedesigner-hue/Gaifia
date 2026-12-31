@@ -147,3 +147,22 @@ def test_staged_procedure_trace_dataset_learns_only_allowlisted_replayable_steps
     assert 'add-two' in report['learned']
     store=PersistentCognitiveStore(state/'cognitive-state.json')
     assert any(row.kind=='trace_induced_procedure' for row in store.records())
+
+
+def test_plain_text_dataset_learns_lexical_distributions_with_heldout_transfer(tmp_path):
+    dataset='local/plain-language'
+    texts=['Birds eat seeds','Birds eat fruit','Plants eat seeds','Plants eat fruit',
+           'Children read books','Students read books','Robots read books','Teachers read books']
+    rows=[]
+    for index,text in enumerate(texts):
+        rows.append({'experience_id':f'lex-{index}','dataset_id':dataset,'domain':'languages',
+            'group_id':f'g{index}','content':text,'content_fingerprint':fingerprint_text(text),
+            'source_locator':f'corpus.txt#L{index+1}'})
+    state,filename=_stage_rows(tmp_path,dataset,rows)
+    report=json.loads(train_staged_dataset(str(state),dataset,filename,1))
+    assert report['status']=='complete',report
+    assert 'plain-text-corpus:languages' in report['learned']
+    from gaifia.lexical_learning import lexical_profile
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    profile=lexical_profile('Students read seeds',store)
+    assert profile['known_token_count']==3
