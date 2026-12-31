@@ -148,3 +148,17 @@ def _append_jsonl(path,value):
     with path.open("a",encoding="utf-8") as f:
         f.write(json.dumps(value,sort_keys=True,allow_nan=False)+"\n")
         f.flush(); os.fsync(f.fileno())
+
+def run_engine_regression():
+    """Run the repository's executable cognitive regression suite on-device."""
+    import pytest
+    from pathlib import Path
+    test_root = Path(__file__).resolve().parent / "tests"
+    if not test_root.is_dir():
+        return json.dumps({"status":"unavailable","reason":"bundled engine tests are missing"})
+    started = time.monotonic()
+    code = int(pytest.main(["-q","--disable-warnings","--maxfail=1",str(test_root)]))
+    result = {"status":"passed" if code == 0 else "failed",
+              "pytest_exit_code":code,"elapsed_seconds":round(time.monotonic()-started,3),
+              "suite":"bundled Gaifia engine regression","execution":"on_device"}
+    return json.dumps(result,sort_keys=True)
