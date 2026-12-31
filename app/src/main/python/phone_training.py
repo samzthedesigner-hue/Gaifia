@@ -912,8 +912,8 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 else:
                     raise ValueError("proposition arguments must be strings or typed term objects")
             atom=Atom(str(obj["predicate"]),tuple(_term(x) for x in arguments),
-                str(obj.get("context",domain if "domain" in locals() else "default")))
-            payload={"task_id":task_id,"domain":str(row.get("domain","general")),
+                str(obj.get("context",experience.domain or "default")))
+            payload={"task_id":task_id,"domain":experience.domain,
                 "predicate":atom.predicate,"arguments":[{"name":x.name,"kind":x.kind.value,
                     "type_name":x.type_name} for x in atom.arguments],
                 "context":atom.context,"polarity":obj.get("polarity",True),
@@ -1090,11 +1090,13 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         representation_reports.append({"task_id":task_id,**result})
         if result.get("status")=="learned": representation_learned.append(task_id)
         else: representation_not_learned.append(task_id)
-    if not episodes and not language_learned and not procedure_learned and not lexical_learned and not representation_learned:
+    if not episodes and not language_learned and not procedure_learned and not lexical_learned and not representation_learned and not proposition_observations and not programming_observations and not event_observations:
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
             "rejected":rejected,"language_reports":language_reports,
             "supported_task_types":["arithmetic","nary_integer_expression","relational_chain",
-                "relational_branching","language_construction","procedure_trace","plain_text_corpus","representation_examples"],
+                "relational_branching","language_construction","procedure_trace","plain_text_corpus",
+                "representation_examples","proposition","knowledge_fact","python_source",
+                "experience_episode","event_episode"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
@@ -1128,6 +1130,9 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         "induced_procedures":procedure_reports,
         "lexical_corpora":lexical_reports,
         "representations":representation_reports,
+        "proposition_observations":len(proposition_observations),
+        "programming_static_analyses":len(programming_observations),
+        "experience_episode_observations":len(event_observations),
         "rejected":rejected,"execution":"on_device_only",
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
