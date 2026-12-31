@@ -1,7 +1,9 @@
 import hashlib, json
 from pathlib import Path
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
-from phone_training import train_staged_dataset
+from phone_training import train_staged_dataset, add_user_dataset, save_recovery_checkpoint, recover_latest_checkpoint
+from gaifia.core import CognitiveRecord, Provenance
+from gaifia.persistent_store import PersistentCognitiveStore
 
 def _stage_rows(tmp_path, dataset_id, rows):
     state=tmp_path/"state"
