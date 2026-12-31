@@ -138,8 +138,9 @@ class DemandActivatedSubsystems:
             raise GaifiaError("resource scope mismatch")
         for dependency in descriptor.dependencies:
             self.load(dependency,scope=scope,_stack=_stack+(resource_id,))
-        if descriptor.byte_size > self.warm_limit_bytes:
-            raise GaifiaError("resource exceeds in-memory residency limit; use stream_lines")
+        resident_cost=descriptor.byte_size*(4 if descriptor.resource_type.endswith("json") else 1)
+        if resident_cost > self.warm_limit_bytes:
+            raise GaifiaError("resource exceeds estimated in-memory residency limit; use JSONL paging")
         if resource_id in self.hot:
             return copy.deepcopy(self.hot[resource_id][0])
         if resource_id in self.warm:
@@ -147,7 +148,7 @@ class DemandActivatedSubsystems:
             self.warm[resource_id]=(value,size,digest)
         else:
             value=self._cold_read(descriptor)
-            size=descriptor.byte_size; digest=descriptor.sha256
+            size=resident_cost; digest=descriptor.sha256
             self._warm_put(resource_id,value,size,digest)
         if self.task_id is not None and size<=self.hot_limit_bytes:
             while self.hot and self.hot_bytes+size>self.hot_limit_bytes:
@@ -279,13 +280,14 @@ class DemandActivatedSubsystems:
                     try: rows.append(json.loads(line.decode("utf-8")))
                     except (UnicodeDecodeError,json.JSONDecodeError) as exc:
                         raise GaifiaError("DACS JSONL record is invalid") from exc
-            self._warm_put(page_key,rows,used,descriptor.sha256)
-            if self.task_id is not None and used and used<=self.hot_limit_bytes:
-                while self.hot and self.hot_bytes+used>self.hot_limit_bytes:
+            resident_cost=used*4
+            self._warm_put(page_key,rows,resident_cost,descriptor.sha256)
+            if self.task_id is not None and resident_cost and resident_cost<=self.hot_limit_bytes:
+                while self.hot and self.hot_bytes+resident_cost>self.hot_limit_bytes:
                     key=next(iter(self.hot))
                     _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
-                self.hot[page_key]=(rows,used,descriptor.sha256)
-                self.hot_bytes+=used
+                self.hot[page_key]=(rows,resident_cost,descriptor.sha256)
+                self.hot_bytes+=resident_cost
             return {"resource_id":resource_id,"version":descriptor.version,
                     "records":copy.deepcopy(rows),"cursor":cursor,"next_cursor":next_cursor,
                     "complete":next_cursor>=stat.st_size,"records_read":len(rows),
