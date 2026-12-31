@@ -1,10 +1,13 @@
 package com.gaifia.mobile
 
 import android.net.Uri
+import android.system.Os
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -20,6 +23,8 @@ import java.util.concurrent.TimeUnit
 object HuggingFaceClient {
     private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L
     private const val SEARCH_LIMIT = 12
+    private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+    private const val MAX_CACHE_BYTES = 64L * 1024L * 1024L
     private val domains = linkedMapOf(
         "mathematics" to "mathematics",
         "formal_sciences" to "formal sciences logic statistics",
@@ -59,10 +64,21 @@ object HuggingFaceClient {
         }
         try {
             val code=connection.responseCode
-            val body=(if(code in 200..299) connection.inputStream else connection.errorStream)
-                ?.bufferedReader()?.use { it.readText() } ?: ""
+            val input=if(code in 200..299) connection.inputStream else connection.errorStream
+            val body=ByteArrayOutputStream()
+            input?.use { stream ->
+                val buffer=ByteArray(8192)
+                var total=0
+                while(true) {
+                    val count=stream.read(buffer)
+                    if(count<0) break
+                    total+=count
+                    if(total>MAX_RESPONSE_BYTES) throw IllegalStateException("Hugging Face metadata response exceeded the 2 MiB safety limit")
+                    body.write(buffer,0,count)
+                }
+            }
             if(code !in 200..299) throw IllegalStateException("Hugging Face metadata API returned HTTP "+code)
-            return body
+            return body.toString(Charsets.UTF_8.name())
         } finally { connection.disconnect() }
     }
 
@@ -81,7 +97,8 @@ object HuggingFaceClient {
         return runCatching {
             val row=JSONObject(file.readText(Charsets.UTF_8))
             val age=System.currentTimeMillis()-row.optLong("fetched_at",0L)
-            if(!allowStale && (age<0L || age>CACHE_TTL_MS)) null else row
+            if(!allowStale && (age<0L || age>CACHE_TTL_MS)) null
+            else { file.setLastModified(System.currentTimeMillis()); row }
         }.getOrNull()
     }
 
@@ -91,10 +108,26 @@ object HuggingFaceClient {
             .put("fetched_at",System.currentTimeMillis()).put("payload",parsed)
         val target=cacheFile(cacheDir,key)
         val temp=File(cacheDir,target.name+".part")
-        temp.writeText(row.toString(),Charsets.UTF_8)
-        if(target.exists()) target.delete()
-        check(temp.renameTo(target)) { "Could not commit metadata cache entry" }
+        FileOutputStream(temp).use { stream ->
+            stream.write(row.toString().toByteArray(Charsets.UTF_8))
+            stream.flush()
+            stream.fd.sync()
+        }
+        Os.rename(temp.absolutePath,target.absolutePath)
+        pruneCache(cacheDir,target)
         return row
+    }
+
+    private fun pruneCache(cacheDir:File,keep:File) {
+        val files=cacheDir.listFiles()?.filter { it.isFile && it.name.endsWith(".json") }
+            ?.sortedBy { it.lastModified() } ?: return
+        var total=files.sumOf { it.length() }
+        for(file in files) {
+            if(total<=MAX_CACHE_BYTES) break
+            if(file.absolutePath==keep.absolutePath) continue
+            val size=file.length()
+            if(file.delete()) total-=size
+        }
     }
 
     private fun searchPayload(query:String,token:String?,cacheDir:File,limit:Int):JSONObject {
