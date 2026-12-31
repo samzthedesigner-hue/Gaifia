@@ -32,6 +32,11 @@ class TaskEnvelope:
         if any(key not in self.resource_ids or isinstance(value,bool) or not isinstance(value,int) or value<0
                for key,value in self.resource_cursors.items()):
             raise GaifiaError("DACS cursors must be non-negative integers for requested resources")
+        allowed_budget_keys={"max_steps","max_candidates","max_records","max_depth"}
+        if any(key not in allowed_budget_keys or isinstance(value,bool)
+               or not isinstance(value,int) or value<0
+               for key,value in self.worker_budget.items()):
+            raise GaifiaError("worker budget contains an unknown or invalid resource limit")
 
 @dataclass(frozen=True, slots=True)
 class WorkerProposal:
@@ -57,7 +62,11 @@ class SpecialistRegistry:
     def __init__(self): self._workers={}
     def register(self,spec: WorkerSpec):
         if spec.worker_id in self._workers: raise GaifiaError("duplicate specialist worker")
-        if not spec.domains or not callable(spec.handler): raise GaifiaError("invalid specialist worker")
+        if (not spec.worker_id.strip() or not spec.domains
+                or any(not isinstance(domain,str) or not domain.strip() for domain in spec.domains)
+                or not spec.operations or any(not isinstance(op,str) or not op.strip() for op in spec.operations)
+                or not callable(spec.handler)):
+            raise GaifiaError("invalid specialist worker identity, domains, operations or handler")
         self._workers[spec.worker_id]=spec
     def candidates(self,domain: str):
         return tuple(sorted((w for w in self._workers.values() if domain in w.domains),
