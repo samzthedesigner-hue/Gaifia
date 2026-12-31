@@ -1,0 +1,168 @@
+"""Phone-side autonomous coordinator for proposal-only specialist execution.
+
+Workers share one read-only task context and one resource budget. Only this
+coordinator validates proposals and commits durable records to the shared
+cognitive store. Imported source is always treated as data.
+"""
+from __future__ import annotations
+
+import hashlib
+from typing import Any, Mapping
+
+from .core import CognitiveRecord, Provenance, ResourceBudget, stable_digest
+from .g25_curriculum import DOMAINS
+from .language_frontend import parse_controlled_utterance, ParseStatus
+from .programming_analysis import analyze_python_source
+from .persistent_store import PersistentCognitiveStore
+from .specialist_workers import (
+    SequentialSpecialistCoordinator, SpecialistRegistry, TaskEnvelope, WorkerSpec,
+)
+
+
+def _evidence_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
+    budget.consume_steps()
+    content=str(shared["content"])
+    return {
+        "status":"proposed",
+        "result":{"kind":"source_observation","payload":{
+            "dataset_id":shared["dataset_id"],"domain":task.domain,
+            "content_sha256":hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            "source_locator":shared["source_locator"],
+        }},
+        "evidence_refs":list(task.context_refs),
+        "assumptions":[],
+        "unresolved":[],
+        "proposed_changes":[],
+    }
+
+
+def _language_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
+    budget.consume_steps()
+    parsed=parse_controlled_utterance(str(shared["content"]))
+    if parsed.status is not ParseStatus.PARSED or parsed.meaning is None:
+        return {"status":"abstained","result":None,"evidence_refs":list(task.context_refs),
+                "assumptions":[],"unresolved":[parsed.reason],"proposed_changes":[]}
+    meaning=parsed.meaning
+    return {
+        "status":"proposed",
+        "result":{"kind":"language_observation","payload":{
+            "construction":meaning.construction,"speech_act":meaning.speech_act.value,
+            "task_family":meaning.task_family.value,"subject":meaning.subject,
+            "relation":meaning.relation,"object":meaning.object,
+            "polarity":meaning.polarity,"source_text":str(shared["content"]),
+        }},
+        "evidence_refs":list(task.context_refs),"assumptions":[],
+        "unresolved":[],"proposed_changes":[],
+    }
+
+
+def _programming_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
+    budget.consume_steps()
+    analysis=analyze_python_source(str(shared["content"]))
+    return {
+        "status":"proposed",
+        "result":{"kind":"programming_structure_observation","payload":{
+            "language":analysis.language,"source_sha256":analysis.source_sha256,
+            "node_count":analysis.node_count,"function_count":analysis.function_count,
+            "class_count":analysis.class_count,"call_count":analysis.call_count,
+            "loop_count":analysis.loop_count,"conditional_count":analysis.conditional_count,
+            "typed_relational_facts":list(analysis.facts),
+        }},
+        "evidence_refs":list(task.context_refs),"assumptions":[],
+        "unresolved":[],"proposed_changes":[],
+    }
+
+
+def _inquiry_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
+    budget.consume_steps()
+    content=str(shared["content"])
+    return {
+        "status":"proposed",
+        "result":{"kind":"inquiry_candidate","payload":{
+            "domain":task.domain,"source_locator":shared["source_locator"],
+            "question":"Which validated concept, relation or procedure does this observation support?",
+            "trigger":"new_observation_requires_interpretation",
+            "observation_digest":hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        }},
+        "evidence_refs":list(task.context_refs),"assumptions":[],
+        "unresolved":["question is a candidate and has not been answered"],
+        "proposed_changes":[],
+    }
+
+
+class PhoneCognitiveCoordinator:
+    """One shared-state coordinator with deterministic, demand-activated workers."""
+
+    VERSION="1"
+
+    def __init__(self, store: PersistentCognitiveStore):
+        self.store=store
+        self.registry=SpecialistRegistry()
+        self.registry.register(WorkerSpec("00-evidence",DOMAINS,("capture_evidence",),_evidence_worker))
+        self.registry.register(WorkerSpec("10-language",("languages","humanities","social_sciences","natural_sciences"),
+            ("parse_language",),_language_worker))
+        self.registry.register(WorkerSpec("20-programming",("programming","software_engineering"),
+            ("analyze_source",),_programming_worker))
+        self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
+
+    def ingest(self, *, dataset_id:str, domain:str, experience_id:str, content:str,
+               source_locator:str, revision:str, budget:ResourceBudget|None=None)->dict:
+        if domain not in DOMAINS:
+            raise ValueError("domain is not registered in the Gaifia curriculum")
+        if not all(isinstance(x,str) and x.strip() for x in
+                   (dataset_id,experience_id,content,source_locator,revision)):
+            raise ValueError("source identity and content are required")
+        source_ref=dataset_id+":"+source_locator
+        task_id="ingest:"+hashlib.sha256((dataset_id+"|"+experience_id).encode()).hexdigest()
+        operations=["capture_evidence","generate_inquiry"]
+        if domain in ("languages","humanities","social_sciences","natural_sciences"):
+            operations.append("parse_language")
+        if domain in ("programming","software_engineering"):
+            operations.append("analyze_source")
+        envelope=TaskEnvelope(task_id=task_id,
+            goal="interpret one untrusted source observation and propose evidence-linked records",
+            domain=domain,context_refs=(source_ref,),allowed_operations=tuple(operations),
+            success_conditions=("provenance_preserved","proposal_verified","shared_state_committed"),
+            worker_budget={"max_steps":1000})
+        shared={"dataset_id":dataset_id,"content":content,"source_locator":source_locator}
+        result=SequentialSpecialistCoordinator(self.registry,shared).execute(
+            envelope,budget=budget or ResourceBudget(max_steps=10000,max_candidates=1000,max_records=1000))
+        accepted=[]
+        rejected=[]
+        for proposal in result["proposals"]:
+            body=proposal.result
+            if proposal.status!="proposed" or not isinstance(body,Mapping):
+                rejected.append({"worker":proposal.worker_id,"reason":proposal.status})
+                continue
+            if proposal.evidence_refs!=(source_ref,):
+                rejected.append({"worker":proposal.worker_id,"reason":"evidence reference mismatch"})
+                continue
+            if proposal.unresolved:
+                rejected.append({"worker":proposal.worker_id,"reason":"unresolved proposal"})
+                continue
+            kind=body.get("kind"); payload=body.get("payload")
+            if kind not in ("source_observation","language_observation","programming_structure_observation"):
+                rejected.append({"worker":proposal.worker_id,"reason":"proposal kind is not promotable"})
+                continue
+            if not isinstance(payload,dict):
+                rejected.append({"worker":proposal.worker_id,"reason":"proposal payload is not structured"})
+                continue
+            record_id="phone-observation:"+hashlib.sha256(
+                (dataset_id+"|"+experience_id+"|"+str(kind)).encode()).hexdigest()
+            if self.store.get(record_id) is None:
+                self.store.add(CognitiveRecord(record_id,kind,payload,
+                    Provenance(dataset_id,"user_or_dataset_source",revision,source_locator)))
+            accepted.append(record_id)
+        audit_id="phone-coordinator-audit:"+hashlib.sha256(task_id.encode()).hexdigest()
+        audit_payload={"coordinator_version":self.VERSION,"task_id":task_id,
+            "worker_proposals":[{"worker":x.worker_id,"digest":x.digest,"status":x.status} for x in result["proposals"]],
+            "accepted_record_ids":accepted,"rejected":rejected,
+            "shared_budget":result.get("shared_budget",{}),
+            "durable_state_mutated_by_workers":False,"controller_committed":True}
+        if self.store.get(audit_id) is None:
+            self.store.add(CognitiveRecord(audit_id,"coordinator_audit",audit_payload,
+                Provenance(dataset_id,"phone_coordinator",self.VERSION,source_locator)))
+        return {"status":"committed" if accepted else "observation_only",
+            "accepted_record_ids":accepted,"rejected":rejected,
+            "worker_count":len(result["proposals"]),"shared_budget":result.get("shared_budget",{}),
+            "audit_record_id":audit_id,"durable_state_mutated_by_workers":False}
