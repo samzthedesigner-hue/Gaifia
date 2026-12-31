@@ -94,12 +94,18 @@ def inspect_runtime():
     from gaifia import core, reasoning, incremental, induction, arithmetic_induction
     from gaifia import cognitive_controller, language_frontend, memory_consolidation
     from gaifia import dacs, specialist_workers
-    return json.dumps({"engine":"Gaifia symbolic developmental runtime","python":platform.python_version(),
+    return json.dumps({"engine":"DUSCA — Developmental Unified Symbolic Cognitive Architecture",
+        "architecture_name":"DUSCA",
+        "architecture_acronym_expansion":"Developmental Unified Symbolic Cognitive Architecture",
+        "python":platform.python_version(),
         "modules":["G0 trusted substrate","G1 typed reasoning","G2 incremental inference","G3 relational induction",
         "G14 arithmetic induction","G15 persistent state","G17 procedure lifecycle","G24 unified learning",
-        "G27 resumable training","G28-G32 multi-domain adapters","G34-G37 intent/runtime/controller","G39 consolidation","DACS cold/warm/hot residency",
-        "shared-budget sequential specialist workers"],
-        "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process", "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False},sort_keys=True)
+        "G27 resumable training","G28-G32 multi-domain adapters","G34-G37 intent/runtime/controller",
+        "G38 shared working memory","G39 consolidation","G40 adaptive planning",
+        "G41-G46 concept discovery and representation development","G47-G53 temporal/event learning and intervention evaluation",
+        "DACS cold/warm/hot residency with cursor paging","one shared-budget sequential specialist coordinator"],
+        "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process",
+        "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False},sort_keys=True)
 
 @_serialized
 def advance_training(plan_path,state_dir,max_episodes=1):
