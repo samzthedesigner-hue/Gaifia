@@ -1,5 +1,7 @@
 # G53 — Intervention-Paired Counterfactual Sensitivity
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Research question
 
 Can Gaifia move beyond observational co-occurrence by evaluating whether an explicitly assigned intervention changes a candidate event relation, and whether that relation change tracks an outcome change in matched control/treatment experiences?
