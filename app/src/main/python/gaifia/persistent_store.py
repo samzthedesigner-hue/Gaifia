@@ -92,14 +92,34 @@ def _decode_snapshot(raw: str) -> CognitiveStore:
 
 
 class PersistentCognitiveStore:
-    """Transactional file-backed wrapper around the G0 cognitive store."""
+    """Bounded snapshot + append-only journal store.
+
+    Reads reconstruct the validated cognitive state once. Mutations append one
+    fsynced event instead of cloning and rewriting the entire store. Periodic
+    atomic compaction bounds journal size while preserving crash recovery.
+    """
+
+    MAX_RECORDS = 100_000
+    MAX_RECORD_BYTES = 256_000
+    MAX_SNAPSHOT_BYTES = 128 * 1024 * 1024
+    MAX_JOURNAL_BYTES = 32 * 1024 * 1024
+    COMPACT_JOURNAL_BYTES = 8 * 1024 * 1024
+    COMPACT_EVERY = 500
 
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self.path = Path(path)
+        self.journal_path = self.path.with_suffix(self.path.suffix + ".journal")
+        self._sequence = 0
         if self.path.exists():
-            self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
+            if self.path.stat().st_size > self.MAX_SNAPSHOT_BYTES:
+                raise GaifiaError("cognitive snapshot exceeds the configured storage budget")
+            raw = self.path.read_text(encoding="utf-8")
+            envelope = json.loads(raw)
+            self._sequence = int(envelope.get("journal_sequence", 0))
+            self._store = _decode_snapshot(raw)
         else:
             self._store = CognitiveStore()
+        self._replay_journal()
 
     def get(self, record_id: str) -> CognitiveRecord | None:
         return self._store.get(record_id)
@@ -108,67 +128,149 @@ class PersistentCognitiveStore:
         return self._store.records(status=status)
 
     def snapshot(self) -> str:
-        records = [_record_data(record) for record in self._store.records()]
-        return json.dumps(
-            {
-                "schema_version": _SCHEMA_VERSION,
-                "records": records,
-                "digest": stable_digest(records),
-            },
-            ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-        )
+        raw = _snapshot_for_store(self._store, self._sequence)
+        if len(raw.encode("utf-8")) > self.MAX_SNAPSHOT_BYTES:
+            raise GaifiaError("cognitive snapshot exceeds the configured storage budget")
+        return raw
 
-    @staticmethod
-    def _clone(store: CognitiveStore) -> CognitiveStore:
-        return _decode_snapshot(_snapshot_for_store(store))
+    def _decode_record(self, item: dict[str, Any]) -> CognitiveRecord:
+        envelope = {"schema_version":_SCHEMA_VERSION,"records":[item],
+                    "digest":stable_digest([item])}
+        return _decode_snapshot(json.dumps(envelope,ensure_ascii=False)).records()[0]
 
-    def _commit(self, staged: CognitiveStore) -> None:
-        raw = _snapshot_for_store(staged)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temporary = tempfile.mkstemp(
-            prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
-        )
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.write(raw)
+    def _replay_journal(self) -> None:
+        if not self.journal_path.exists():
+            return
+        size = self.journal_path.stat().st_size
+        if size > self.MAX_JOURNAL_BYTES:
+            raise GaifiaError("cognitive journal exceeds the configured recovery budget")
+        valid_end = 0
+        with self.journal_path.open("rb") as stream:
+            while True:
+                start = stream.tell()
+                line = stream.readline()
+                if not line:
+                    break
+                if not line.endswith(b"\\n"):
+                    # A power loss may leave only the final event partially written.
+                    valid_end = start
+                    break
+                try:
+                    event = json.loads(line.decode("utf-8"))
+                    digest = event.pop("digest")
+                    if stable_digest(event) != digest:
+                        raise GaifiaError("cognitive journal event integrity check failed")
+                    sequence = int(event["sequence"])
+                    if sequence <= self._sequence:
+                        valid_end = stream.tell()
+                        continue
+                    if sequence != self._sequence + 1:
+                        raise GaifiaError("cognitive journal sequence gap")
+                    operation = event["operation"]
+                    if operation == "add":
+                        self._store.add(self._decode_record(event["record"]))
+                    elif operation == "replace_status":
+                        self._store.replace_status(event["record_id"],RecordStatus(event["status"]))
+                    else:
+                        raise GaifiaError("unknown cognitive journal operation")
+                    self._sequence = sequence
+                    valid_end = stream.tell()
+                except GaifiaError:
+                    raise
+                except Exception as exc:
+                    raise GaifiaError(f"invalid cognitive journal event: {exc}") from exc
+        if valid_end < size:
+            with self.journal_path.open("r+b") as stream:
+                stream.truncate(valid_end)
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(temporary, self.path)
+
+    def _append_event(self, event: dict[str, Any], apply) -> None:
+        sequence = self._sequence + 1
+        event = {"sequence":sequence,**event}
+        event["digest"] = stable_digest({k:v for k,v in event.items() if k!="digest"})
+        raw = (json.dumps(event,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\\n").encode("utf-8")
+        self.journal_path.parent.mkdir(parents=True,exist_ok=True)
+        previous_size = self.journal_path.stat().st_size if self.journal_path.exists() else 0
+        if previous_size + len(raw) > self.MAX_JOURNAL_BYTES:
+            self._compact()
+            previous_size = self.journal_path.stat().st_size if self.journal_path.exists() else 0
+        with self.journal_path.open("ab") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            apply()
         except Exception:
-            try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
+            with self.journal_path.open("r+b") as stream:
+                stream.truncate(previous_size)
+                stream.flush()
+                os.fsync(stream.fileno())
             raise
-        self._store = staged
+        self._sequence = sequence
+        if (self._sequence == 1 or self._sequence % self.COMPACT_EVERY == 0
+                or self.journal_path.stat().st_size >= self.COMPACT_JOURNAL_BYTES):
+            self._compact()
+
+    def _write_snapshot(self, store: CognitiveStore, sequence: int) -> None:
+        raw = _snapshot_for_store(store,sequence)
+        encoded = raw.encode("utf-8")
+        if len(encoded) > self.MAX_SNAPSHOT_BYTES:
+            raise GaifiaError("cognitive snapshot exceeds the configured storage budget")
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix=f".{self.path.name}.",suffix=".tmp",dir=self.path.parent)
+        try:
+            with os.fdopen(fd,"wb") as stream:
+                stream.write(encoded)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary,self.path)
+        except Exception:
+            try: os.unlink(temporary)
+            except FileNotFoundError: pass
+            raise
+
+    def _compact(self) -> None:
+        self._write_snapshot(self._store,self._sequence)
+        self.journal_path.parent.mkdir(parents=True,exist_ok=True)
+        with self.journal_path.open("wb") as stream:
+            stream.flush()
+            os.fsync(stream.fileno())
 
     def add(self, record: CognitiveRecord) -> None:
-        staged = self._clone(self._store)
-        staged.add(record)
-        self._commit(staged)
+        if len(self._store.records()) >= self.MAX_RECORDS:
+            raise GaifiaError("cognitive record capacity reached; consolidate or archive before adding more")
+        record_data = _record_data(record)
+        if len(json.dumps(record_data,ensure_ascii=False,separators=(",",":")).encode("utf-8")) > self.MAX_RECORD_BYTES:
+            raise GaifiaError("cognitive record exceeds the configured per-record memory budget")
+        self._append_event({"operation":"add","record":record_data},
+                           lambda:self._store.add(record))
 
     def replace_status(self, record_id: str, status: RecordStatus) -> CognitiveRecord:
-        staged = self._clone(self._store)
-        updated = staged.replace_status(record_id, status)
-        self._commit(staged)
+        status = RecordStatus(status)
+        updated = None
+        def apply():
+            nonlocal updated
+            updated = self._store.replace_status(record_id,status)
+        self._append_event({"operation":"replace_status","record_id":record_id,
+                            "status":status.value},apply)
         return updated
 
     def restore(self, snapshot: str) -> None:
-        """Validate a prior snapshot fully before atomically replacing current state."""
+        """Validate and atomically replace state, then reset the append-only journal."""
         staged = _decode_snapshot(snapshot)
-        self._commit(staged)
-
-
-def _snapshot_for_store(store: CognitiveStore) -> str:
-    records = [_record_data(record) for record in store.records()]
-    return json.dumps(
-        {
-            "schema_version": _SCHEMA_VERSION,
-            "records": records,
-            "digest": stable_digest(records),
-        },
-        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-    )
+        try:
+            envelope = json.loads(snapshot)
+            sequence = max(self._sequence + 1,int(envelope.get("journal_sequence",0)))
+        except Exception:
+            sequence = self._sequence + 1
+        self._write_snapshot(staged,sequence)
+        self.journal_path.parent.mkdir(parents=True,exist_ok=True)
+        with self.journal_path.open("wb") as stream:
+            stream.flush()
+            os.fsync(stream.fileno())
+        self._store = staged
+        self._sequence = sequence
 
 
 __all__ = ["PersistentCognitiveStore"]
