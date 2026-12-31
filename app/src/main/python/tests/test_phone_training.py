@@ -197,3 +197,39 @@ def test_user_tsv_dataset_is_stream_normalized_as_structured_records(tmp_path):
         0.9,'TSV knowledge facts; rights and safety reviewed',True,'tsv'))
     assert result['status']=='eligible_staged_not_learned'
     assert result['accepted_records']==1
+
+
+def test_user_intervention_pair_dataset_reaches_g53_heldout_evaluation(tmp_path):
+    from gaifia.developmental_curriculum import _run_user_intervention_curriculum
+    dataset='local/g53-intervention'
+    rows=[]
+    partitions=(('training',8),('validation',4),('final_test',4))
+    for partition,count in partitions:
+        for index in range(count):
+            changed=(index%2==0)
+            pair_id=partition+'-'+str(index)
+            task={'task_type':'intervention_pair','task_id':'intervention-sensitivity-v1',
+                'partition':partition,'pair_id':pair_id,'intervention_id':'treatment-A',
+                'randomized':True,
+                'control':{'label':False,'events':[
+                    {'event_id':pair_id+'-c0','occurred_at':0,'actor':'a','action':'start'},
+                    {'event_id':pair_id+'-c1','occurred_at':1,'actor':'b','action':'middle'},
+                    {'event_id':pair_id+'-c2','occurred_at':2,'actor':'c','action':'end'}]},
+                'treated':{'label':changed,'events':[
+                    {'event_id':pair_id+'-t0','occurred_at':0,'actor':'x','action':'start'},
+                    {'event_id':pair_id+'-t1','occurred_at':1,'actor':'y','action':'middle'},
+                    {'event_id':pair_id+'-t2','occurred_at':2,'actor':'x' if changed else 'z','action':'end'}]}}
+            content=json.dumps(task,sort_keys=True)
+            rows.append({'experience_id':pair_id,'dataset_id':dataset,'domain':'natural_sciences',
+                'group_id':partition+'-group-'+str(index),'content':content,
+                'content_fingerprint':hashlib.sha256(content.encode()).hexdigest(),
+                'source_locator':'interventions.jsonl#'+pair_id})
+    state,filename=_stage_rows(tmp_path,dataset,rows)
+    imported=json.loads(train_staged_dataset(str(state),dataset,filename,1))
+    assert imported['intervention_pair_observations']==16
+    assert 'intervention_pair_observations_pending_G53' in imported['not_learned'][0]
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    results,rejected=_run_user_intervention_curriculum(store)
+    assert not rejected,rejected
+    assert len(results)==1
+    assert results[0]['status']=='passed',results[0]
