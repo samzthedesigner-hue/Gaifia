@@ -506,6 +506,14 @@ def _run_user_intervention_curriculum(store: PersistentCognitiveStore):
 def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
     """Execute ordered developmental work and persist each stage outcome."""
     results={}
+    passed_stages=set()
+    stage_digests={}
+    for record in store.records():
+        if record.kind in ("developmental_stage_result","developmental_stage_revision"):
+            payload=record.payload
+            if payload.get("curriculum_revision")==STAGE_REVISION and payload.get("status")=="passed":
+                passed_stages.add(payload.get("stage"))
+                stage_digests[payload.get("stage")]=payload.get("result_digest","reused")
     def commit(stage,passed,result):
         summary=_plain(result)
         payload={"stage":stage,"curriculum_revision":STAGE_REVISION,
@@ -521,16 +529,14 @@ def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
             store.add(CognitiveRecord(rid+":"+payload["result_digest"][:12],
                 "developmental_stage_revision",payload,record.provenance))
         results[stage]={"status":payload["status"],"digest":payload["result_digest"]}
+        if passed:
+            passed_stages.add(stage)
+            stage_digests[stage]=payload["result_digest"]
     def already_passed(stage):
-        for record in store.records():
-            if record.kind not in ("developmental_stage_result","developmental_stage_revision"):
-                continue
-            payload=record.payload
-            if (payload.get("stage")==stage and payload.get("curriculum_revision")==STAGE_REVISION
-                    and payload.get("status")=="passed"):
-                results[stage]={"status":"passed","digest":payload.get("result_digest","reused"),
-                    "reused_checkpoint":True}
-                return True
+        if stage in passed_stages:
+            results[stage]={"status":"passed","digest":stage_digests.get(stage,"reused"),
+                "reused_checkpoint":True}
+            return True
         return False
 
     simple=[
