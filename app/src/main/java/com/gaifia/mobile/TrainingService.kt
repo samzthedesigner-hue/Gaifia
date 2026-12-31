@@ -220,13 +220,16 @@ class TrainingService : Service() {
     }
 
     private fun notification(text: String): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
-                      else Notification.Builder(this)
+        val flags=PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), flags)
+        val pause = PendingIntent.getService(this, 1, Intent(this,TrainingService::class.java).setAction(ACTION_PAUSE), flags)
+        val stop = PendingIntent.getService(this, 2, Intent(this,TrainingService::class.java).setAction(ACTION_STOP), flags)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
         return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle("GAIFIA — On-device training")
-            .setContentText(text).setContentIntent(open).setOngoing(true).build()
+            .setContentTitle("GAIFIA — On-device training").setContentText(text).setContentIntent(open)
+            .addAction(android.R.drawable.ic_media_pause,"Pause",pause)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel,"Stop",stop)
+            .setOnlyAlertOnce(true).setOngoing(true).build()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
