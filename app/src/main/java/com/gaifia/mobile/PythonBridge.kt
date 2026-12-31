@@ -47,6 +47,14 @@ object PythonBridge {
         return Python.getModule("phone_training").callAttr("review_and_stage_dataset",
             filePath,statePath,datasetId,domain,creator,licenseUrl,quality,provenance,reviewed).toString()
     }
+    fun addUserDataset(context: Context, filePath: String, statePath: String, datasetName: String,
+                        domain: String, creator: String, licenseId: String, licenseUrl: String,
+                        quality: Double, provenance: String, reviewed: Boolean, format: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("add_user_dataset",
+            filePath,statePath,datasetName,domain,creator,licenseId,licenseUrl,quality,
+            provenance,reviewed,format).toString()
+    }
     fun trainStaged(context: Context, statePath: String, datasetId: String, localFilename: String): String {
         start(context)
         return Python.getModule("phone_training").callAttr("train_staged_dataset",
