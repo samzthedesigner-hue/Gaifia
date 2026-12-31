@@ -104,7 +104,7 @@ class MainActivity : Activity() {
         }
         content.addView(status, matchWrap())
         content.addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
-        content.addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
+        content.addView(button("START / RESUME FULL GAIFIA TRAINING") { startTraining() })
         content.addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
             startService(Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE))
         })
@@ -174,7 +174,7 @@ class MainActivity : Activity() {
             textSize=12f;setTextColor(Color.LTGRAY);setPadding(0,8,0,8)
         })
         content.addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
-        content.addView(button("START SCHEDULED TRAINING NOW") { startScheduledTrainingNow() })
+        content.addView(button("START NOW (WITHIN THE SAVED TIME WINDOW)") { startScheduledTrainingNow() })
         content.addView(button("STOP ALL TRAINING AND SCHEDULING") { stopAllTraining() })
 
         content.addView(section("SETTINGS — ADD YOUR OWN DATASETS"))
