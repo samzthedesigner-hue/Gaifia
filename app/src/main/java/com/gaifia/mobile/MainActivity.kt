@@ -145,7 +145,7 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = result }
             }.start()
         })
-        content.addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+        content.addView(button("EXPORT GAIFIA COGNITIVE PACKAGE") { exportPackage() })
         content.addView(section("SETTINGS — COMPLETE TRAINING CYCLE"))
         trainingScheduleEnabled = CheckBox(this).apply {
             text = "Enable automatic daily training window"
@@ -464,7 +464,7 @@ class MainActivity : Activity() {
                 outputStream().use { output -> input.copyTo(output) }
             }
         }.absolutePath
-        val out = java.io.File(cacheDir,"gaifia-cognitive-package.zip").absolutePath
+        val out = java.io.File(cacheDir,"Gaifia-Cognitive-Package.gaifia").absolutePath
         Thread {
             val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
             val result = runCatching {
@@ -475,8 +475,8 @@ class MainActivity : Activity() {
                 if (result.isFailure) { status.text = "Export failed: ${result.exceptionOrNull()?.message}"; return@runOnUiThread }
                 pendingExport = out
                 val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"
-                    putExtra(Intent.EXTRA_TITLE,"Gaifia-Cognitive-State.zip")
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/vnd.gaifia.cognitive-package+zip"
+                    putExtra(Intent.EXTRA_TITLE,"Gaifia-Cognitive-Package.gaifia")
                 }
                 startActivityForResult(picker,7303)
             }
@@ -518,7 +518,7 @@ class MainActivity : Activity() {
             contentResolver.openOutputStream(data.data!!)?.use { output ->
                 java.io.FileInputStream(source).use { input -> input.copyTo(output) }
             }
-            status.text = "Portable cognitive-state package exported. Runtime source remains in the APK."
+            status.text = "Gaifia cognitive package exported. It contains the validated learned cognitive state and exact runtime source."
         }
         if (requestCode==7404 && resultCode==RESULT_OK && data?.data!=null) {
             val uri=data.data!!
