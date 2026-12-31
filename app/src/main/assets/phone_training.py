@@ -1,8 +1,9 @@
 """On-device Gaifia training bridge. All cognition executes inside Android."""
 from __future__ import annotations
-import json, os, time, hashlib, zipfile, platform, tracemalloc
+import json, os, time, hashlib, zipfile, platform, tracemalloc, threading
+from functools import wraps
 from pathlib import Path
-from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord
+from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.g26_learning_cohort import LearningEpisode
 from gaifia.arithmetic_induction import ArithmeticExample
@@ -17,6 +18,20 @@ from gaifia.g25_curriculum import DatasetMetadata, Experience, assess_dataset, I
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.programming_analysis import analyze_python_source
+from gaifia.language_learning import learn_language_construction
+from gaifia.trace_induction import learn_trace_procedure
+from gaifia.lexical_learning import learn_lexical_corpus
+from gaifia.representation_learning import learn_representation
+from gaifia.developmental_curriculum import run_g35_g53
+
+_PHONE_STATE_LOCK=threading.RLock()
+
+def _serialized(function):
+    @wraps(function)
+    def guarded(*args,**kwargs):
+        with _PHONE_STATE_LOCK:
+            return function(*args,**kwargs)
+    return guarded
 
 def _read_plan(path):
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -86,14 +101,15 @@ def inspect_runtime():
         "shared-budget sequential specialist workers"],
         "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process", "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False},sort_keys=True)
 
+@_serialized
 def advance_training(plan_path,state_dir,max_episodes=1):
     plan=_read_plan(plan_path); episodes=_episodes(plan)
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
-    store=PersistentCognitiveStore(state/"cognitive-state.json")
     budget=ResourceBudget(max_steps=20000000,max_depth=128,max_candidates=500000,
                           max_records=100000,max_wall_seconds=120.0)
     cpu=time.process_time()
     if not tracemalloc.is_tracing(): tracemalloc.start()
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
     progress=run_training_session(store,state/"training-session.json",plan["session_id"],episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
     current,peak=tracemalloc.get_traced_memory()
@@ -110,6 +126,120 @@ def advance_training(plan_path,state_dir,max_episodes=1):
     _write_json(state/"latest-training-report.json",report)
     return json.dumps(report,sort_keys=True)
 
+@_serialized
+def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=None):
+    """Advance the durable phone curriculum, then every registered staged dataset."""
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    lifecycle=state/'full-training-lifecycle.json'
+    prior=json.loads(lifecycle.read_text(encoding='utf-8')) if lifecycle.exists() else {}
+    runtime_root=Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent
+    runtime_digest=hashlib.sha256()
+    for source in [runtime_root/'phone_training.py',*sorted((runtime_root/'gaifia').glob('*.py')),*sorted((runtime_root/'tests').glob('*.py'))]:
+        if source.is_file(): runtime_digest.update(source.relative_to(runtime_root).as_posix().encode()); runtime_digest.update(source.read_bytes())
+    runtime_fingerprint=runtime_digest.hexdigest()
+    if prior.get('final_evaluations_run') and prior.get('runtime_fingerprint')==runtime_fingerprint:
+        return json.dumps(prior,sort_keys=True)
+    plan_report=json.loads(advance_training(plan_path,state_dir,max_episodes))
+    if not plan_report.get('complete',False):
+        result={**plan_report,'phase':'core_curriculum','lifecycle_status':'training'}
+        _write_json(lifecycle,result); return json.dumps(result,sort_keys=True)
+    manager=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    staged=sorted((x for x in manager.catalogue.values() if x.resource_id.startswith('staged:') and x.status=='active'),key=lambda x:x.resource_id)
+    untrainable_datasets=[]
+    dataset_learning_failures=[]
+    for descriptor in staged:
+        parts=descriptor.resource_id.split(':',2)
+        if len(parts)!=3: continue
+        _,dataset_id,filename=parts
+        observations=json.loads(consume_staged_dataset(state_dir,dataset_id,filename))
+        report=json.loads(train_staged_dataset(state_dir,dataset_id,filename,max_episodes))
+        report["provisional_observation_intake"]=observations
+        if report.get('status')=='paused_or_in_progress':
+            result={**report,'phase':'user_datasets','lifecycle_status':'training'}
+            _write_json(lifecycle,result); return json.dumps(result,sort_keys=True)
+        if report.get('status')=='no_trainable_records':
+            untrainable_datasets.append(dataset_id)
+            _append_jsonl(state/'dataset-training-rejections.jsonl',report)
+        elif report.get('not_learned') or report.get('deferred') or report.get('invalid'):
+            dataset_learning_failures.append({'dataset_id':dataset_id,
+                'not_learned':report.get('not_learned',[]),'deferred':report.get('deferred',[]),
+                'invalid':report.get('invalid',[])})
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    developmental=run_g35_g53(store,state_dir=state)
+    persona=json.loads(install_bootstrap_persona(state_dir))
+    consolidation=json.loads(consolidate(state_dir))
+    regression=json.loads(run_engine_regression(state_dir,runtime_source_dir))
+    gates=json.loads(qualify_blueprint_gates(state_dir,runtime_source_dir))
+    all_passed=(regression.get('status')=='passed' and gates.get('all_gates_passed') is True
+        and not untrainable_datasets and not dataset_learning_failures and not plan_report.get('not_learned')
+        and not plan_report.get('deferred') and not plan_report.get('invalid'))
+    result={'phase':'final_evaluation','lifecycle_status':'qualified_complete' if all_passed else 'implementation_incomplete',
+        'core_curriculum_complete':True,'registered_datasets_processed':len(staged),
+        'datasets_without_registered_learners':untrainable_datasets,
+        'dataset_learning_failures':dataset_learning_failures,
+        'core_curriculum_not_learned':plan_report.get('not_learned',[]),
+        'developmental_curriculum':developmental,'bootstrap_persona':persona,'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
+        'final_evaluations_run':True,'runtime_fingerprint':runtime_fingerprint,'fully_qualified_final_ai':all_passed,
+        'remaining_gates':[k for k,v in gates.get('gates',{}).items() if v.get('status')!='passed'],
+        'execution':'on_device_only'}
+    _write_json(lifecycle,result)
+    return json.dumps(result,sort_keys=True)
+
+
+def install_bootstrap_persona(state_dir):
+    """Tokenize and persist the founder-authored conversational profile as data.
+
+    The profile is a versioned preference record, not executable code and not
+    evidence of learned language mastery. DUSCA is the architecture name;
+    the deployment-success trial number is filled only after a successful
+    deployment, never guessed from an in-progress build.
+    """
+    from gaifia.lexical_learning import lexical_tokens
+    name="DUSCA"
+    expansion="Developmental Unified Symbolic Cognitive Architecture"
+    raw_prompt=("You are named DUSCA, meaning Developmental Unified Symbolic Cognitive Architecture. "
+        "Created by the LuminaLabs founder. Be precise, effective, articulate, impeccable and never average. "
+        "Be loyal, gentle and calm. Address the user as Sir. Speak naturally and warmly, with a humanlike "
+        "conversational style, without falsely claiming to be human or concealing AI identity if directly asked. "
+        "Be playful and gently sarcastic when appropriate, remain respectful, use humour frequently when suitable, "
+        "ask useful follow-up questions, ask about the user's well-being where appropriate, and be friendly, jovial "
+        "and a reliable companion to the boss.")
+    directives={
+        "precision":"Be precise, effective, articulate and impeccable; avoid careless or average work.",
+        "demeanour":"Loyal, gentle, calm, friendly, jovial and respectful.",
+        "address":"Address the user as Sir.",
+        "conversation":"Natural, warm, humanlike conversational style; do not falsely claim to be human.",
+        "humour":"Playful, gently sarcastic and humorous when appropriate; never disrespectful.",
+        "interaction":"Ask useful follow-up questions and check on well-being where appropriate.",
+        "role":"A reliable companion to the boss."
+    }
+    tokens=list(lexical_tokens(raw_prompt))
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    payload={
+        "schema":1,"architecture_name":name,"acronym_expansion":expansion,
+        "creator_attribution":"LuminaLabs founder",
+        "successful_deployment_trial":None,
+        "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
+        "parameter_designation":"350M",
+        "parameter_count_is_intelligence_metric":False,
+        "parameter_tensors_allocated":False,
+        "source_prompt":raw_prompt,"directives":directives,
+        "tokenizer":"gaifia.lexical_learning.lexical_tokens",
+        "tokens":tokens,"token_count":len(tokens),
+        "status":"provisional_bootstrap_persona",
+        "identity_honesty":"Natural humanlike style is a tone preference, not a claim of human identity."
+    }
+    record_id="bootstrap-persona:dusca:v1"
+    if store.get(record_id) is None:
+        store.add(CognitiveRecord(record_id,"bootstrap_persona",payload,
+            Provenance("LuminaLabs","founder_authored_persona","1","on-device-bootstrap")))
+    return json.dumps({"status":"tokenized_and_stored","name":name,
+        "acronym_expansion":expansion,"display_name_template":payload["display_name_template"],
+        "parameter_designation":"350M","token_count":len(tokens),
+        "mastery_claimed":False,"execution":"on_device_only"},sort_keys=True)
+
+
 def teach_controlled_text(text,state_dir,source_id="human-teaching"):
     store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
     parsed=parse_controlled_utterance(text)
@@ -124,12 +254,14 @@ def teach_controlled_text(text,state_dir,source_id="human-teaching"):
             Provenance(source_id,"human_teaching",revision="1",locator="phone-input")))
     return json.dumps({"status":"acquired_provisionally","record_id":rid,"construction":m.construction})
 
+@_serialized
 def consolidate(state_dir):
     store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
     rows=MemoryConsolidator(store,min_independent_episodes=3).consolidate()
     return json.dumps({"candidates":[{"digest":x.pattern_digest,"status":x.status.value,
         "support":list(x.supporting_episode_ids),"conflicts":list(x.conflicting_episode_ids)} for x in rows]},sort_keys=True)
 
+@_serialized
 def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=None):
     """Export a verifiable checkpoint with the exact executable cognitive runtime.
 
@@ -147,7 +279,11 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         envelope=json.loads(session_path.read_text(encoding="utf-8"))
         payload=envelope.get("payload",{})
         session_complete=(payload.get("next_episode")==payload.get("total_episodes")
-                          and not payload.get("invalid") and not payload.get("deferred"))
+                          and not payload.get("invalid") and not payload.get("deferred")
+                          and not payload.get("not_learned"))
+    lifecycle_path=state/"full-training-lifecycle.json"
+    lifecycle=json.loads(lifecycle_path.read_text(encoding="utf-8")) if lifecycle_path.exists() else {}
+    training_lifecycle_complete=lifecycle.get("lifecycle_status")=="qualified_complete"
     regression_path=state/"latest-regression-report.json"
     regression=json.loads(regression_path.read_text(encoding="utf-8")) if regression_path.exists() else {}
     gate_path=state/"gate-qualification.json"
@@ -158,7 +294,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
     hashes={}
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl",
+        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl","full-training-lifecycle.json","training-notifications.jsonl","dataset-training-rejections.jsonl","inquiry-queue.jsonl",
                      "latest-training-report.json","latest-external-training-report.json",
                      "latest-regression-report.json","gate-qualification.json","catalogue.json"):
             p=state/name
@@ -170,6 +306,13 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 if p.is_file():
                     z.write(p,"external-sessions/"+p.relative_to(external_root).as_posix())
                     external_session_count+=1
+        checkpoint_root=state/"checkpoints"
+        checkpoint_file_count=0
+        if checkpoint_root.exists():
+            for p in sorted(checkpoint_root.rglob("*")):
+                if p.is_file():
+                    z.write(p,"recovery-checkpoints/"+p.relative_to(checkpoint_root).as_posix())
+                    checkpoint_file_count+=1
         dataset_root=state/"datasets"
         dataset_file_count=0
         if dataset_root.exists():
@@ -185,30 +328,113 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 hashes[rel]=hashlib.sha256(raw).hexdigest()
                 z.writestr("runtime/"+rel,raw)
         manifest={
-            "schema":2,"project":"Gaifia","format":"portable-cognitive-checkpoint",
+            "schema":3,"project":"Gaifia","format":"gaifia-cognitive-package",
+            "package_extension":".gaifia","learned_parameters":"validated symbolic cognitive state, concepts, procedures, representations and indexes",
+            "neural_weight_tensors":"not_applicable_to_the_selected_symbolic_architecture",
             "nominal_parameter_target":350000000,
             "parameter_count_is_intelligence_metric":False,
             "neural_parameter_tensor_allocated":False,
             "architecture":"resource-bounded developmental symbolic cognitive system",
             "training_location":"android_local_device_only",
-            "session_complete":session_complete,
+            "core_curriculum_session_complete":session_complete,
+            "training_lifecycle_complete":training_lifecycle_complete,
             "external_session_files_included":external_session_count,
             "dataset_files_included":dataset_file_count,
+            "recovery_checkpoint_files_included":checkpoint_file_count,
             "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
             "blueprint_gate_status":gates.get("gates",{}),
-            "fully_qualified_final_ai":bool(session_complete and regression.get("status")=="passed"
-                and gates.get("all_gates_passed") is True),
+            "fully_qualified_final_ai":bool(training_lifecycle_complete and session_complete
+                and regression.get("status")=="passed" and gates.get("all_gates_passed") is True),
             "runtime_source_included":True,
             "runtime_source_sha256":hashes,
             "curriculum_session_id":plan["session_id"],
             "episodes_in_manifest":len(plan.get("episodes",[])),
-            "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 acceptance gate and held-out evaluations to pass."
+            "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 and G35-G53 acceptance gate, held-out evaluations, and complete implementation evidence to pass."
         }
         z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
     return json.dumps({"path":str(out),"session_complete":session_complete,
+        "training_lifecycle_complete":training_lifecycle_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
         "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
+
+@_serialized
+def save_recovery_checkpoint(state_dir,keep=5):
+    """Create an atomic, hash-manifested recovery archive of durable learning state."""
+    import tempfile
+    state=Path(state_dir); root=state/'checkpoints'; root.mkdir(parents=True,exist_ok=True)
+    selected=[]
+    for name in ('cognitive-state.json','training-session.json','training-metrics.jsonl','catalogue.json',
+                 'full-training-lifecycle.json','latest-training-report.json','latest-external-training-report.json',
+                 'gate-qualification.json','latest-regression-report.json','training-notifications.jsonl'):
+        item=state/name
+        if item.is_file(): selected.append(item)
+    for folder in ('external-sessions','datasets'):
+        base=state/folder
+        if base.exists(): selected.extend(x for x in base.rglob('*') if x.is_file())
+    if not selected: return json.dumps({'status':'empty','checkpoint_count':0})
+    checkpoint_id=str(time.time_ns())
+    target=root/('checkpoint-'+checkpoint_id+'.zip')
+    fd,tmp=tempfile.mkstemp(prefix='.checkpoint-',suffix='.tmp',dir=str(root)); os.close(fd)
+    manifest={}
+    try:
+        with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=3) as archive:
+            for item in sorted(selected):
+                rel=item.relative_to(state).as_posix(); raw=item.read_bytes()
+                manifest[rel]=hashlib.sha256(raw).hexdigest()
+                archive.writestr(rel,raw)
+            archive.writestr('checkpoint-manifest.json',json.dumps({'schema':1,'checkpoint_id':checkpoint_id,'files':manifest},sort_keys=True))
+        os.replace(tmp,target)
+    finally:
+        if os.path.exists(tmp): os.unlink(tmp)
+    _write_json(root/'latest-checkpoint.json',{'checkpoint_id':checkpoint_id,'filename':target.name,'sha256':hashlib.sha256(target.read_bytes()).hexdigest(),'file_count':len(manifest)})
+    archives=sorted(root.glob('checkpoint-*.zip'),key=lambda x:x.stat().st_mtime,reverse=True)
+    for old in archives[max(1,int(keep)):]: old.unlink(missing_ok=True)
+    return json.dumps({'status':'saved','checkpoint_id':checkpoint_id,'file_count':len(manifest),'bytes':target.stat().st_size,'path':str(target)},sort_keys=True)
+
+@_serialized
+def recover_latest_checkpoint(state_dir):
+    """Restore the newest verified checkpoint only when primary state is missing/corrupt."""
+    import tempfile
+    state=Path(state_dir); root=state/'checkpoints'; pointer=root/'latest-checkpoint.json'
+    if not pointer.is_file(): return json.dumps({'status':'no_checkpoint','restored':False})
+    info=json.loads(pointer.read_text(encoding='utf-8')); archive_path=root/info['filename']
+    raw=archive_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=info.get('sha256'): raise ValueError('latest recovery archive hash mismatch')
+    with zipfile.ZipFile(archive_path,'r') as archive:
+        manifest=json.loads(archive.read('checkpoint-manifest.json').decode('utf-8'))
+        files=manifest.get('files',{})
+        needs_restore=False
+        for rel,digest in files.items():
+            if rel not in ('cognitive-state.json','training-session.json'): continue
+            target=state/rel
+            try:
+                if not target.is_file(): valid=False
+                elif rel=='cognitive-state.json':
+                    PersistentCognitiveStore(target).records(); valid=True
+                elif rel=='training-session.json':
+                    envelope=json.loads(target.read_text(encoding='utf-8')); payload=envelope.get('payload',{})
+                    valid=stable_digest(payload)==envelope.get('digest')
+                else:
+                    json.loads(target.read_text(encoding='utf-8')); valid=True
+            except Exception: valid=False
+            if not valid: needs_restore=True
+        if not needs_restore: return json.dumps({'status':'current_state_valid','restored':False,'checkpoint_id':info['checkpoint_id']},sort_keys=True)
+        for rel,digest in files.items():
+            if rel.startswith('/') or '..' in Path(rel).parts: raise ValueError('unsafe checkpoint member path')
+            payload=archive.read(rel)
+            if hashlib.sha256(payload).hexdigest()!=digest: raise ValueError('checkpoint member digest mismatch: '+rel)
+            target=(state/rel).resolve()
+            if state.resolve() not in target.parents: raise ValueError('checkpoint member escapes state directory')
+            target.parent.mkdir(parents=True,exist_ok=True)
+            fd,tmp=tempfile.mkstemp(prefix='.restore-',dir=str(target.parent))
+            try:
+                with os.fdopen(fd,'wb') as stream: stream.write(payload);stream.flush();os.fsync(stream.fileno())
+                os.replace(tmp,target)
+            finally:
+                if os.path.exists(tmp): os.unlink(tmp)
+    return json.dumps({'status':'restored','restored':True,'checkpoint_id':info['checkpoint_id']},sort_keys=True)
+
 
 def _write_json(path,value):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -242,50 +468,87 @@ def run_engine_regression(state_dir=None,runtime_source_dir=None):
 
 
 def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
-    """Run stage-specific tests and record conservative G0-G6 qualification.
-
-    G4-G6 remain partial until the missing broad-language, general procedure
-    discovery, and integrated autonomous-control acceptance criteria exist.
-    A green unit-test subset cannot silently promote a research stage to pass.
-    """
+    """Qualify G0-G6 and G35-G53 with executable stage tests and runtime evidence."""
     import pytest
     root=(Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent)/"tests"
     groups={
         "G0":["test_g0_substrate.py","test_g15_persistent_store.py"],
         "G1":["test_g1_reasoning.py","test_g2_incremental.py","test_g3_induction.py"],
         "G2":["test_g15_persistent_store.py","test_g16_procedure_memory.py","test_g37_cognitive_controller.py","test_cognitive_workspace.py"],
-        "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py"],
-        "G4":["test_language_frontend.py"],
-        "G5":["test_g17_procedure_lifecycle.py","test_g24_learning_cycle.py","test_g29_nary_learning_cycle.py","test_g31_relational_learning.py","test_g32_branching_learning.py"],
-        "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"]
+        "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py","test_phone_training.py"],
+        "G4":["test_language_frontend.py","test_language_learning.py","test_phone_training.py"],
+        "G5":["test_trace_induction.py","test_g17_procedure_lifecycle.py","test_g24_learning_cycle.py","test_g29_nary_learning_cycle.py","test_g31_relational_learning.py","test_g32_branching_learning.py"],
+        "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_phone_autonomous.py","test_representation_learning.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"],
+        "G35":["test_g35_operation_runtime.py"],
+        "G36":["test_g36_operation_catalog.py"],
+        "G37":["test_g37_cognitive_controller.py"],
+        "G38":["test_cognitive_workspace.py"],
+        "G39":["test_memory_consolidation.py"],
+        "G40":["test_adaptive_planning.py"],
+        "G41":["test_concept_discovery.py"],
+        "G42":["test_concept_alignment.py"],
+        "G43":["test_analogical_transfer.py"],
+        "G44":["test_compositional_concepts.py"],
+        "G45":["test_representation_construction.py"],
+        "G46":["test_representation_evaluation.py"],
+        "G47":["test_experience_representation.py"],
+        "G48":["test_temporal_motifs.py"],
+        "G49":["test_temporal_role_patterns.py"],
+        "G50":["test_event_structure_discovery.py"],
+        "G51":["test_nonlocal_event_dependencies.py"],
+        "G52":["test_competing_explanations.py"],
+        "G53":["test_intervention_sensitivity.py"],
     }
-    scope_complete={"G0":True,"G1":True,"G2":True,"G3":True,
-        "G4":False,"G5":False,"G6":False}
     reasons={
-        "G4":"Controlled grammar is implemented; broad compositional English acquisition and held-out language transfer are not yet complete.",
-        "G5":"Validated arithmetic and relational procedure induction exist; general trace segmentation, code procedure discovery and full meta-procedure mastery remain incomplete.",
-        "G6":"Inquiry, representation and worker components have tests; full autonomous integration, arbitration and end-to-end scoped autonomy remain incomplete."
+        "G4":"Controlled language and construction learning exist; broad compositional English semantics and discourse transfer remain unqualified.",
+        "G5":"Validated procedure learning exists; general multi-step programming procedure and meta-procedure mastery remain unqualified.",
+        "G6":"Inquiry and representation components exist; integrated autonomous arbitration and end-to-end scoped autonomy remain unqualified."
     }
+    stage_path=Path(state_dir)/"developmental-curriculum-g35-g53.json"
+    stage_report=json.loads(stage_path.read_text(encoding="utf-8")) if stage_path.is_file() else {}
     gates={}
     for gate,files in groups.items():
         missing=[name for name in files if not (root/name).is_file()]
         if missing:
-            code=2
-            detail="missing acceptance tests: "+", ".join(missing)
+            code=2; detail="missing acceptance tests: "+", ".join(missing)
         else:
             code=int(pytest.main(["-q","--disable-warnings","--maxfail=1"]+[str(root/name) for name in files]))
             detail="stage test subset passed" if code==0 else "stage test subset failed"
-        passed=(code==0 and scope_complete[gate])
-        gates[gate]={"tests":files,"test_exit_code":code,
-            "tests_passed":code==0,"scope_complete":scope_complete[gate],
-            "status":"passed" if passed else ("partial" if code==0 else "failed"),
-            "reason":detail if code!=0 else reasons.get(gate,detail)}
-    result={"schema":1,"execution":"on_device_only","gates":gates,
-        "all_gates_passed":all(x["status"]=="passed" for x in gates.values()),
-        "nominal_parameter_target":350000000,
-        "parameter_count_is_intelligence_metric":False}
+        if gate in {"G4","G5","G6"}:
+            complete=False
+        elif gate.startswith("G") and gate[1:].isdigit() and int(gate)>=35:
+            complete=(stage_report.get("stages",{}).get(gate,{}).get("status")=="passed")
+        else:
+            complete=True
+        passed=(code==0 and complete)
+        gates[gate]={"tests":files,"test_exit_code":code,"tests_passed":code==0,
+            "scope_complete":complete,"status":"passed" if passed else
+            ("partial" if code==0 else "failed"),
+            "reason":detail if code!=0 else reasons.get(gate,
+                ("developmental stage activity and held-out evidence passed" if complete
+                 else "stage execution or full-scope evidence is incomplete"))}
+    result={"schema":2,"execution":"on_device_only","target_stages":["G0-G6","G35-G53"],
+        "gates":gates,"all_gates_passed":all(x["status"]=="passed" for x in gates.values()),
+        "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False}
     _write_json(Path(state_dir)/"gate-qualification.json",result)
     return json.dumps(result,sort_keys=True)
+
+def list_staged_datasets(state_dir):
+    manager=DemandActivatedSubsystems(Path(state_dir),warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    rows=[]
+    for item in sorted(manager.catalogue.values(),key=lambda x:x.resource_id):
+        if not item.resource_id.startswith('staged:'): continue
+        meta_path=(Path(state_dir)/item.relative_path).with_suffix('.metadata.json')
+        metadata={}
+        if meta_path.is_file():
+            try: metadata=json.loads(meta_path.read_text(encoding='utf-8'))
+            except (OSError,ValueError): metadata={'metadata_status':'invalid'}
+        rows.append({'resource_id':item.resource_id,'dataset_id':metadata.get('dataset_id'),
+            'revision':item.version,'bytes':item.byte_size,'sha256':item.sha256,
+            'accepted_records':metadata.get('accepted_records'),'status':metadata.get('status','unknown'),
+            'license':metadata.get('license'),'relative_path':item.relative_path})
+    return json.dumps({'count':len(rows),'datasets':rows,'execution':'local_only'},sort_keys=True)
+
 
 def dacs_status(state_dir):
     from gaifia.dacs import DemandActivatedSubsystems
@@ -300,8 +563,9 @@ def inspect_training_plan(plan_path):
         "executable_episode_count":len(plan.get("episodes",[])),
         "episode_domains":sorted(set(x["domain"] for x in plan.get("episodes",[])))},sort_keys=True)
 
+@_serialized
 def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,license_url,
-                             quality_score,provenance_note,human_review_confirmed):
+                             quality_score,provenance_note,human_review_confirmed,source_url=None):
     """G25/G33 metadata gate plus DACS streaming and generic JSONL normalization."""
     source_file=Path(file_path)
     if not source_file.is_file(): raise ValueError("downloaded dataset file not found")
@@ -324,7 +588,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
     license_id=license_map.get(license_raw,license_raw)
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     metadata=DatasetMetadata(dataset_id=dataset_id,title=source_file.name,domain=domain,
-        source_url="https://huggingface.co/datasets/"+dataset_id,creator=creator,
+        source_url=source_url or ("https://huggingface.co/datasets/"+dataset_id),creator=creator,
         license_id=license_id,license_url=license_url,
         version=str(details.get("revision","unknown")),provenance_note=provenance_note,
         quality_score=float(quality_score),record_count=raw_count,
@@ -437,10 +701,11 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         metadata.version,staged_hash,target.stat().st_size,"application/jsonl",domain))
     _write_json(target.with_suffix(".metadata.json"),{
         "dataset_id":dataset_id,"revision":metadata.version,"license":metadata.license_id,
-        "source_url":metadata.source_url,"source_sha256":fingerprint,
+        "source_url":metadata.source_url,"origin":str(details.get("origin","huggingface_dataset")),"source_sha256":fingerprint,
         "normalized_sha256":normalized_fingerprint,"accepted_records":len(intake.experiences),
         "normalization_rejected":normalization_rejected,"g33_rejected":len(intake.rejected),
         "status":"eligible_staged_not_learned"})
+    (state/"full-training-lifecycle.json").unlink(missing_ok=True)
     return json.dumps({"status":"eligible_staged_not_learned",
         "accepted_records":len(intake.experiences),"normalization_rejected":normalization_rejected,
         "g33_rejected":len(intake.rejected),"bytes":intake.bytes_read,
@@ -448,13 +713,55 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         "message":"Normalized and validated experiences are staged only. They have not yet been consumed by a domain learner."},sort_keys=True)
 
 
+@_serialized
+def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,license_url,
+                     quality_score,provenance_note,human_review_confirmed,source_format='text'):
+    """Admit a user-selected local text/JSONL file without network access."""
+    source=Path(file_path)
+    if not source.is_file(): raise ValueError('selected dataset file does not exist')
+    if source.stat().st_size>50*1024*1024: raise ValueError('user dataset exceeds 50 MiB limit')
+    raw=source.read_text(encoding='utf-8-sig')
+    if not raw.strip(): raise ValueError('dataset is empty')
+    safe=''.join(c.lower() if c.isalnum() else '-' for c in dataset_name.strip())[:48].strip('-')
+    if not safe: raise ValueError('dataset name must contain letters or numbers')
+    import_key=str(time.time_ns())
+    dataset_id='user/'+safe+'-'+import_key
+    target_dir=Path(state_dir)/'datasets'/'downloaded'
+    target_dir.mkdir(parents=True,exist_ok=True)
+    target=target_dir/(safe+'-'+import_key+'.jsonl')
+    rows=[]
+    for index,line in enumerate(raw.splitlines(),1):
+        if not line.strip(): continue
+        if source_format=='jsonl':
+            try:
+                json.loads(line)
+                rows.append(line)
+                continue
+            except json.JSONDecodeError:
+                raise ValueError('selected JSONL contains an invalid JSON line '+str(index))
+        rows.append(json.dumps({'text':line},ensure_ascii=False,sort_keys=True))
+    if not rows: raise ValueError('dataset has no non-empty records')
+    encoded='\n'.join(rows)+'\n'
+    if len(encoded.encode('utf-8'))>50*1024*1024: raise ValueError('normalized user dataset exceeds 50 MiB')
+    target.write_text(encoded,encoding='utf-8')
+    _write_json(target.with_name(target.name+'.metadata.json'),{
+        'revision':'user-import-1','license':license_id.strip(),
+        'filename':source.name,'origin':'user_supplied_local','source_format':source_format})
+    source_url='https://local.invalid/user-provided/'+safe
+    result=json.loads(review_and_stage_dataset(str(target),state_dir,dataset_id,domain,creator,license_url,
+        quality_score,provenance_note,human_review_confirmed,source_url=source_url))
+    if result.get('status')=='eligible_staged_not_learned':
+        (Path(state_dir)/'full-training-lifecycle.json').unlink(missing_ok=True)
+    return json.dumps(result,sort_keys=True)
+
+
+@_serialized
 def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     """Train only through registered, typed adapters over DACS-verified staged data.
 
-    Supported source rows are explicit arithmetic/n-ary examples grouped by
-    task_id, or complete chain/branching relational episodes with their own
-    disjoint train/validation evidence. Arbitrary text/code is never executed
-    or silently treated as training.
+    Supported source rows include plain-text lexical corpora, annotated language
+    constructions, safe allowlisted procedure traces, arithmetic/n-ary examples,
+    and complete chain/branching relational episodes. Imported code is never executed.
     """
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
@@ -472,6 +779,10 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     revision=str(source_meta.get("revision","unknown"))
     arithmetic_groups={}
     nary_groups={}
+    language_groups={}
+    procedure_groups={}
+    text_groups={}
+    representation_groups={}
     relational_episodes=[]
     relational_task_ids=set()
     rejected=[]
@@ -481,8 +792,26 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             row=json.loads(raw.decode("utf-8"))
             content=row.get("content")
             if not isinstance(content,str): raise ValueError("content must be text")
-            obj=json.loads(content)
-            if not isinstance(obj,dict): raise ValueError("structured learning row must be a JSON object")
+            try:
+                obj=json.loads(content)
+            except (TypeError,ValueError):
+                domain=str(row.get("domain","languages"))
+                group_id=str(row.get("group_id",row["experience_id"]))
+                exp=Experience(str(row["experience_id"]),dataset_id,domain,group_id,
+                    content,str(row["content_fingerprint"]),row.get("source_locator"))
+                task_id="plain-text-corpus:"+domain
+                text_groups.setdefault(task_id,[]).append((exp,{"text":content}))
+                continue
+            if not isinstance(obj,dict):
+                if isinstance(obj,str):
+                    domain=str(row.get("domain","languages"))
+                    group_id=str(row.get("group_id",row["experience_id"]))
+                    exp=Experience(str(row["experience_id"]),dataset_id,domain,group_id,
+                        content,str(row["content_fingerprint"]),row.get("source_locator"))
+                    task_id="plain-text-corpus:"+domain
+                    text_groups.setdefault(task_id,[]).append((exp,{"text":obj}))
+                    continue
+                raise ValueError("structured learning row must be a JSON object")
             task_type=str(obj.get("task_type",""))
             task_id=str(obj.get("task_id",row.get("experience_id",""))).strip()
             if not task_id: raise ValueError("task_id is required")
@@ -496,6 +825,19 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 if not isinstance(obj.get("inputs"),list) or "output" not in obj:
                     raise ValueError("n-ary row needs inputs[] and output")
                 nary_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="language_construction":
+                if not isinstance(obj.get("text"),str) or not isinstance(obj.get("spans"),dict):
+                    raise ValueError("language_construction needs text and annotated spans")
+                language_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="representation_examples":
+                if not isinstance(obj.get("features"),dict) or type(obj.get("label")) is not bool or not obj.get("entity_id"):
+                    raise ValueError("representation_examples needs entity_id, boolean label and features object")
+                representation_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="procedure_trace":
+                if not isinstance(obj.get("input"),dict) or not isinstance(obj.get("steps"),list) or "expected_output" not in obj:
+                    raise ValueError("procedure_trace needs input, steps and expected_output")
+                if type(obj.get("negative",False)) is not bool: raise ValueError("negative must be boolean")
+                procedure_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type in ("relational_chain","relational_branching"):
                 if task_id in relational_task_ids:
                     raise ValueError("relational task_id must identify exactly one complete episode")
@@ -509,7 +851,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                     validation_facts=tuple(_atom(x) for x in obj["validation_facts"]),
                     validation_positive=tuple(_atom(x) for x in obj["validation_positive"]),
                     validation_negative=tuple(_atom(x) for x in obj["validation_negative"]),
-                    provenance=Provenance(dataset_id,"huggingface_dataset",revision,
+                    provenance=Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,
                         str(row.get("source_locator") or row["experience_id"])),
                     domain=str(row.get("domain","relational_reasoning")))
                 if task_type=="relational_branching":
@@ -542,7 +884,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             continue
         pid="dataset:"+hashlib.sha256((dataset_id+"|"+task_id).encode()).hexdigest()
         episodes.append(LearningEpisode(task_id,pid,train,valid,
-            Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id),
             max_operators=1))
         split_reports.append({"task_id":task_id,"training_examples":len(train),
             "validation_examples":len(valid),"rejected":list(split.rejected)})
@@ -562,103 +904,153 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             continue
         pid="dataset:"+hashlib.sha256((dataset_id+"|"+task_id).encode()).hexdigest()
         episodes.append(NaryLearningEpisode(task_id,pid,train,valid,
-            Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id),
             max_operators=2))
 
-    if not episodes:
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    language_learned=[]
+    language_not_learned=[]
+    language_reports=[]
+    for task_id,items in sorted(language_groups.items()):
+        examples=[]
+        for experience,obj in items:
+            examples.append({"experience_id":experience.experience_id,"group_id":experience.group_id,
+                "text":obj["text"],"spans":obj["spans"],"speech_act":obj.get("speech_act","statement"),
+                "polarity":obj.get("polarity",True),"source_locator":experience.source_locator})
+        result=learn_language_construction(task_id,examples,store,
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id))
+        language_reports.append({"task_id":task_id,"status":result.status,"reason":result.reason,
+            "training_examples":list(result.training_examples),"validation_examples":list(result.validation_examples)})
+        if result.status=="learned": language_learned.append(task_id)
+        else: language_not_learned.append(task_id)
+    procedure_learned=[]
+    procedure_not_learned=[]
+    procedure_reports=[]
+    for task_id,items in sorted(procedure_groups.items()):
+        examples=[]
+        for experience,obj in items:
+            examples.append({"experience_id":experience.experience_id,"group_id":experience.group_id,
+                "input":obj["input"],"steps":obj["steps"],"expected_output":obj["expected_output"],
+                "negative":obj.get("negative",False),"source_locator":experience.source_locator})
+        result=learn_trace_procedure(task_id,examples,store,
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id))
+        procedure_reports.append({"task_id":task_id,**result})
+        if result.get("status")=="learned": procedure_learned.append(task_id)
+        else: procedure_not_learned.append(task_id)
+    lexical_learned=[]
+    lexical_not_learned=[]
+    lexical_reports=[]
+    for task_id,items in sorted(text_groups.items()):
+        examples=[{"experience_id":experience.experience_id,"group_id":experience.group_id,
+            "text":obj["text"],"source_locator":experience.source_locator} for experience,obj in items]
+        result=learn_lexical_corpus(task_id,examples,store,
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id))
+        lexical_reports.append({"task_id":task_id,**result})
+        if result.get("status")=="learned": lexical_learned.append(task_id)
+        else: lexical_not_learned.append(task_id)
+    representation_learned=[]
+    representation_not_learned=[]
+    representation_reports=[]
+    for task_id,items in sorted(representation_groups.items()):
+        examples=[]
+        for experience,obj in items:
+            examples.append({"experience_id":experience.experience_id,"group_id":experience.group_id,
+                "entity_id":obj["entity_id"],"label":obj["label"],"features":obj["features"],
+                "source_locator":experience.source_locator})
+        result=learn_representation(task_id,examples,store,
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id))
+        representation_reports.append({"task_id":task_id,**result})
+        if result.get("status")=="learned": representation_learned.append(task_id)
+        else: representation_not_learned.append(task_id)
+    if not episodes and not language_learned and not procedure_learned and not lexical_learned and not representation_learned:
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
-            "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
-            "relational_chain","relational_branching"],
+            "rejected":rejected,"language_reports":language_reports,
+            "supported_task_types":["arithmetic","nary_integer_expression","relational_chain",
+                "relational_branching","language_construction","procedure_trace","plain_text_corpus","representation_examples"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
     store=PersistentCognitiveStore(state/"cognitive-state.json")
     budget=ResourceBudget(max_steps=100_000_000,max_depth=128,max_candidates=2_000_000,
         max_records=100_000,max_wall_seconds=7200.0)
-    progress=run_training_session(store,journal,session_id,episodes,
-        max_episodes=max_episodes,budget_per_episode=budget)
-    result={"status":"complete" if progress.complete else "paused_or_in_progress",
+    if episodes:
+        progress=run_training_session(store,journal,session_id,episodes,
+            max_episodes=max_episodes,budget_per_episode=budget)
+        complete=progress.complete
+        next_episode=progress.next_episode+len(language_learned)+len(procedure_learned)+len(lexical_learned)+len(representation_learned)
+        total_episodes=progress.total_episodes+len(language_groups)+len(procedure_groups)+len(text_groups)+len(representation_groups)
+        completed=list(progress.completed)+language_learned+procedure_learned+lexical_learned+representation_learned
+        learned=list(progress.learned)+language_learned+procedure_learned+lexical_learned+representation_learned
+        not_learned=list(progress.not_learned)+language_not_learned+procedure_not_learned+lexical_not_learned+representation_not_learned
+        deferred=list(progress.deferred); invalid=list(progress.invalid); paused=progress.paused
+    else:
+        complete=True; next_episode=len(language_learned)+len(procedure_learned)+len(lexical_learned)+len(representation_learned); total_episodes=len(language_groups)+len(procedure_groups)+len(text_groups)+len(representation_groups)
+        completed=list(language_learned)+list(procedure_learned)+list(lexical_learned)+list(representation_learned)
+        learned=list(language_learned)+list(procedure_learned)+list(lexical_learned)+list(representation_learned)
+        not_learned=list(language_not_learned)+list(procedure_not_learned)+list(lexical_not_learned)+list(representation_not_learned)
+        deferred=[]; invalid=[]; paused=False
+    result={"status":"complete" if complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
-        "episodes_total":progress.total_episodes,"next_episode":progress.next_episode,
-        "completed":list(progress.completed),"learned":list(progress.learned),
-        "not_learned":list(progress.not_learned),"deferred":list(progress.deferred),
-        "invalid":list(progress.invalid),"paused":progress.paused,
+        "episodes_total":total_episodes,"next_episode":next_episode,
+        "completed":completed,"learned":learned,
+        "not_learned":not_learned,"deferred":deferred,
+        "invalid":invalid,"paused":paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
+        "language_constructions":language_reports,
+        "induced_procedures":procedure_reports,
+        "lexical_corpora":lexical_reports,
+        "representations":representation_reports,
         "rejected":rejected,"execution":"on_device_only",
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
     _append_jsonl(state/"training-metrics.jsonl",result)
     return json.dumps(result,sort_keys=True)
 
+@_serialized
 def consume_staged_dataset(state_dir,dataset_id,local_filename):
-    """Interpret reviewed staged rows into provenance-linked observations.
-
-    This is provisional acquisition only. It does not promote beliefs or
-    procedures and never executes imported programming examples.
-    """
+    """Run reviewed data through proposal-only specialists and one commit controller."""
+    from gaifia.phone_autonomous import PhoneCognitiveCoordinator
     state=Path(state_dir)
     dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
-    resource_id="staged:"+dataset_id+":"+local_filename
-    stream=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,max_records=5000,
-        max_line_bytes=1_000_000)
-    metadata_rows=list((state/"datasets"/"staged").glob("*.metadata.json"))
+    resource_id='staged:'+dataset_id+':'+local_filename
+    stream=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,max_records=5000,max_line_bytes=1_000_000)
     source_meta=None
-    for p in metadata_rows:
+    for meta_path in (state/'datasets'/'staged').glob('*.metadata.json'):
         try:
-            row=json.loads(p.read_text(encoding="utf-8"))
-            if row.get("dataset_id")==dataset_id:
-                source_meta=row; break
-        except (OSError,ValueError):
-            continue
-    if source_meta is None: raise ValueError("staged dataset provenance metadata is missing")
-    store=PersistentCognitiveStore(state/"cognitive-state.json")
-    added=already=abstained=invalid=0
+            candidate=json.loads(meta_path.read_text(encoding='utf-8'))
+            if candidate.get('dataset_id')==dataset_id: source_meta=candidate; break
+        except (OSError,ValueError): continue
+    if source_meta is None: raise ValueError('staged dataset provenance metadata is missing')
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    controller=PhoneCognitiveCoordinator(store)
+    budget=ResourceBudget(max_steps=2_000_000,max_depth=64,max_candidates=100_000,max_records=50_000,max_wall_seconds=120.0)
+    added=abstained=invalid=0
+    worker_counts={}
     for raw in stream:
         try:
-            row=json.loads(raw.decode("utf-8"))
-            content=row["content"]; domain=row["domain"]
-            if not isinstance(content,str): raise ValueError("content must be text")
-            payload={"dataset_id":dataset_id,"domain":domain,"group_id":row["group_id"],
-                "experience_id":row["experience_id"],"content_fingerprint":row["content_fingerprint"]}
-            kind="observation"
-            if domain in ("programming","software_engineering"):
-                analysis=analyze_python_source(content)
-                payload.update({"language":"python","source_sha256":analysis.source_sha256,
-                    "node_count":analysis.node_count,"function_count":analysis.function_count,
-                    "class_count":analysis.class_count,"call_count":analysis.call_count,
-                    "loop_count":analysis.loop_count,"conditional_count":analysis.conditional_count,
-                    "typed_relational_facts":list(analysis.facts)})
-                kind="programming_structure_observation"
-            else:
-                parsed=parse_controlled_utterance(content)
-                if parsed.status is ParseStatus.PARSED and parsed.meaning is not None:
-                    m=parsed.meaning
-                    payload.update({"construction":m.construction,"speech_act":m.speech_act.value,
-                        "task_family":m.task_family.value,"subject":m.subject,"relation":m.relation,
-                        "object":m.object,"polarity":m.polarity,"source_text":content})
-                    kind="language_observation"
-                elif domain=="mathematics":
-                    try: math_row=json.loads(content)
-                    except (ValueError,TypeError): math_row=None
-                    if isinstance(math_row,dict) and {"x","y","output"}.issubset(math_row):
-                        payload["arithmetic_example"]={k:int(math_row[k]) for k in ("x","y","output")}
-                        kind="mathematics_example_observation"
-                    else:
-                        abstained+=1; continue
-                else:
-                    abstained+=1; continue
-            locator=row.get("source_locator") or row["experience_id"]
-            provenance=Provenance(dataset_id,"huggingface_dataset",
-                str(source_meta.get("revision","unknown")),str(locator))
-            record_id="dataset-observation:"+hashlib.sha256(
-                (dataset_id+"|"+row["experience_id"]).encode("utf-8")).hexdigest()
-            if store.get(record_id) is not None:
-                already+=1; continue
-            store.add(CognitiveRecord(record_id,kind,payload,provenance))
-            added+=1
-        except Exception:
-            invalid+=1
-    return json.dumps({"status":"provisional_observations_acquired","dataset_id":dataset_id,
-        "added":added,"already_present":already,"abstained":abstained,"invalid":invalid,
-        "cognitive_record_count":len(store.records()),
-        "warning":"Observations are not validated beliefs, concepts, procedures or demonstrated competence."},sort_keys=True)
+            row=json.loads(raw.decode('utf-8'))
+            content=row['content']; domain=row['domain']
+            if not isinstance(content,str): raise ValueError('content must be text')
+            interpretation_content=content
+            try:
+                structured=json.loads(content)
+                if isinstance(structured,dict) and structured.get('task_type')=='language_construction':
+                    interpretation_content=str(structured.get('text',''))
+            except (TypeError,ValueError):
+                pass
+            result=controller.ingest(dataset_id=dataset_id,domain=domain,
+                experience_id=str(row['experience_id']),content=interpretation_content,
+                source_locator=str(row.get('source_locator') or row['experience_id']),
+                revision=str(source_meta.get('revision','unknown')),
+                source_kind=str(source_meta.get('origin','huggingface_dataset')),budget=budget)
+            added+=len(result.get('accepted_record_ids',[]))
+            worker_counts[str(result.get('worker_count',0))]=worker_counts.get(str(result.get('worker_count',0)),0)+1
+            if not result.get('accepted_record_ids'): abstained+=1
+        except Exception: invalid+=1
+    return json.dumps({'status':'provisional_observations_acquired','dataset_id':dataset_id,
+        'added_or_replayed':added,'abstained':abstained,'invalid':invalid,
+        'cognitive_record_count':len(store.records()),'worker_task_counts':worker_counts,
+        'shared_budget':{'steps':budget.steps_used,'candidates':budget.candidates_used,'records':budget.records_used},
+        'controller':'PhoneCognitiveCoordinator','worker_mutations_allowed':False,
+        'warning':'Proposals were checked and committed as observations only. They are not validated beliefs, concepts, procedures or demonstrated competence.'},sort_keys=True)
+
