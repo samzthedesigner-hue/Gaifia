@@ -439,7 +439,6 @@ class MainActivity : Activity() {
                 if(result.isFailure){status.text="Dataset add failed: ${result.exceptionOrNull()?.message}";return@runOnUiThread}
                 val report=result.getOrThrow(); status.text=report.toString(2)
                 if(report.optString("status")=="eligible_staged_not_learned"){
-                    datasetIdInput.setText("user/$safe"); datasetFileInput.setText("$safe.jsonl")
                     customDatasetTextInput.text.clear(); selectedCustomDatasetFile=null
                     customDatasetFileLabel.text="No dataset file selected"
                 }
