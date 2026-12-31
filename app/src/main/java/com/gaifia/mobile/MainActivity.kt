@@ -342,7 +342,7 @@ class MainActivity : Activity() {
         destination.mkdirs()
         val children = assets.list(assetPath) ?: emptyArray()
         for (child in children) {
-            val childAsset = "$" + "assetPath/$" + "child"
+            val childAsset = "$assetPath/$child"
             val nested = assets.list(childAsset) ?: emptyArray()
             val target = java.io.File(destination,child)
             if (nested.isNotEmpty()) {
