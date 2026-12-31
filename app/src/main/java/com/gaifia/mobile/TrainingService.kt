@@ -69,6 +69,8 @@ class TrainingService : Service() {
         try {
             wakeLock?.acquire()
             val state = File(filesDir, "gaifia-state").apply { mkdirs() }
+            val recovery=PythonBridge.recoverCheckpoint(this,state.absolutePath)
+            persistStatus("Checkpoint recovery: $recovery")
             val plan = File(filesDir, "phone_full_training.json")
             val runtime = File(filesDir,"gaifia-runtime-source").apply { mkdirs() }
             assets.open("phone_training.py").use { input -> File(runtime,"phone_training.py").outputStream().use { input.copyTo(it) } }
@@ -145,6 +147,10 @@ class TrainingService : Service() {
         } catch (e: Exception) {
             broadcast("Training stopped safely: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
+            runCatching {
+                val checkpoint=PythonBridge.saveCheckpoint(this,File(filesDir,"gaifia-state").absolutePath)
+                persistStatus("Recovery checkpoint: $checkpoint")
+            }
             try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
             wakeLock = null
             workerRunning = false
