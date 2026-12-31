@@ -51,9 +51,9 @@ def _episodes(plan):
                 tuple(NaryExample(tuple(int(v) for v in x["inputs"]),int(x["output"])) for x in row["validation"]),
                 provenance,int(row.get("max_operators",2)),tuple(int(x) for x in row.get("constants",[])),
                 int(row.get("max_abs_value",1000000))))
-        elif domain in ("relational_chain","relational_branching"):
+        elif domain == "relational_chain" or domain == "relational_branching" or domain.endswith("_relations"):
             common=dict(episode_id=row["episode_id"],procedure_id=row["procedure_id"],
-                target_predicate=row["target_predicate"],
+                target_predicate=row["target_predicate"], domain=domain,
                 training_facts=tuple(_atom(x) for x in row["training_facts"]),
                 training_positive=tuple(_atom(x) for x in row["training_positive"]),
                 training_negative=tuple(_atom(x) for x in row["training_negative"]),
