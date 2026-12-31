@@ -89,8 +89,9 @@ class TrainingService : Service() {
                 val report = JSONObject(raw)
                 val next = report.optInt("next_episode", 0)
                 val total = report.optInt("total_episodes", 0)
+                val lifecycleStatus = report.optString("lifecycle_status")
                 val done = if (externalDatasetId != null) report.optString("status") == "complete"
-                    else report.optBoolean("complete", false)
+                    else lifecycleStatus == "qualified_complete" || lifecycleStatus == "implementation_incomplete"
                 val learned = report.optJSONArray("learned")?.length() ?: 0
                 val notLearned = report.optJSONArray("not_learned")?.length() ?: 0
                 val deferred = report.optJSONArray("deferred")?.length() ?: 0
@@ -98,13 +99,18 @@ class TrainingService : Service() {
                 val progressText = if (externalDatasetId != null)
                     "Dataset learning: $next/$total | promoted: $learned | rejected: $notLearned"
                 else "Training episodes: $next/$total | promoted: $learned | rejected: $notLearned | deferred: $deferred | invalid: $invalid"
+                persistStatus(progressText)
                 broadcast(progressText)
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                 manager.notify(NOTIFICATION_ID, notification(if (externalDatasetId != null) "Dataset learning $next/$total" else "Local training $next/$total"))
                 if (done) {
-                    broadcast(if (externalDatasetId != null)
-                        "Registered dataset-learning session completed. Review held-out results and gate qualification."
-                        else "Executable curriculum completed. This does not mean all G0–G6 gates have passed.")
+                    lifecycleFinished = true
+                    val remaining = report.optJSONArray("remaining_gates")
+                    val message = if (lifecycleStatus == "qualified_complete")
+                        "Gaifia training and all blueprint qualification gates passed. Final package is being prepared."
+                    else "Training data processing finished, but implementation/qualification is incomplete. Remaining gates: $remaining"
+                    persistStatus(message); broadcast(message)
+                    if (lifecycleStatus == "qualified_complete") createFinalPackage(state)
                     break
                 }
                 if (deferred > 0 || invalid > 0 ||
