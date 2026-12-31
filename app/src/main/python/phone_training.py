@@ -83,7 +83,7 @@ def inspect_runtime():
         "G14 arithmetic induction","G15 persistent state","G17 procedure lifecycle","G24 unified learning",
         "G27 resumable training","G28-G32 multi-domain adapters","G34-G37 intent/runtime/controller","G39 consolidation","DACS cold/warm/hot residency",
         "shared-budget sequential specialist workers"],
-        "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process"},sort_keys=True)
+        "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process", "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False},sort_keys=True)
 
 def advance_training(plan_path,state_dir,max_episodes=1):
     plan=_read_plan(plan_path); episodes=_episodes(plan)
@@ -130,45 +130,66 @@ def consolidate(state_dir):
         "support":list(x.supporting_episode_ids),"conflicts":list(x.conflicting_episode_ids)} for x in rows]},sort_keys=True)
 
 def export_cognitive_package(state_dir,output_path,plan_path):
-    """Package runtime source, validated cognitive state and provenance manifests."""
-    from importlib.resources import files as package_files
+    """Export a verifiable checkpoint with the exact executable cognitive runtime.
+
+    A checkpoint is not labelled a fully qualified AI unless the complete
+    curriculum, regression suite and every blueprint gate have independently
+    passed. No parameter-sized dummy tensors are created.
+    """
     state=Path(state_dir); out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
-    names=["cognitive-state.json","training-session.json","training-metrics.jsonl",
-           "latest-training-report.json","catalogue.json"]
-    runtime_hashes={}
+    plan=_read_plan(plan_path)
+    report_path=state/"latest-training-report.json"
+    report=json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
+    session_path=state/"training-session.json"
+    session_complete=False
+    if session_path.exists():
+        envelope=json.loads(session_path.read_text(encoding="utf-8"))
+        payload=envelope.get("payload",{})
+        session_complete=(payload.get("next_episode")==payload.get("total_episodes")
+                          and not payload.get("invalid") and not payload.get("deferred"))
+    regression_path=state/"latest-regression-report.json"
+    regression=json.loads(regression_path.read_text(encoding="utf-8")) if regression_path.exists() else {}
+    gate_path=state/"gate-qualification.json"
+    gates=json.loads(gate_path.read_text(encoding="utf-8")) if gate_path.exists() else {}
+    runtime_root=Path(__file__).resolve().parent
+    source_files=[runtime_root/"phone_training.py"]
+    source_files.extend(sorted((runtime_root/"gaifia").glob("*.py")))
+    source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
+    hashes={}
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for name in names:
+        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl",
+                     "latest-training-report.json","latest-regression-report.json","gate-qualification.json"):
             p=state/name
             if p.exists(): z.write(p,"cognitive-state/"+name)
-        datasets=state/"datasets"
-        if datasets.exists():
-            for p in sorted(datasets.rglob("*")):
-                if p.is_file(): z.write(p,"datasets/"+p.relative_to(datasets).as_posix())
         z.write(plan_path,"curriculum/phone_full_training.json")
-        package=package_files("gaifia")
-        for item in sorted(package.iterdir(),key=lambda x:x.name):
-            if item.is_file() and item.name.endswith(".py"):
-                raw=item.read_bytes()
-                name="runtime/gaifia/"+item.name
-                z.writestr(name,raw)
-                runtime_hashes[name]=hashlib.sha256(raw).hexdigest()
-        bridge=Path(__file__)
-        if bridge.is_file():
-            raw=bridge.read_bytes()
-            z.writestr("runtime/phone_training.py",raw)
-            runtime_hashes["runtime/phone_training.py"]=hashlib.sha256(raw).hexdigest()
-        latest=state/"latest-training-report.json"
-        report=json.loads(latest.read_text(encoding="utf-8")) if latest.exists() else {}
-        package_manifest={"schema":2,"project":"Gaifia","format":"portable-cognitive-runtime-and-state",
-            "runtime_source_included":True,"python_interpreter_included":False,
-            "target_runtime":"Gaifia Android application with embedded Python 3.11",
-            "training_complete":bool(report.get("complete",False)),
-            "passed_blueprint_gates":[],"episode_progress":{"completed":len(report.get("completed",[])),
-                "total":report.get("total_episodes",0)},
-            "runtime_sha256":runtime_hashes,
-            "warning":"Episode completion is not equivalent to G0-G6 gate passage. Review the gate evaluation report before calling the system fully trained."}
-        z.writestr("package-manifest.json",json.dumps(package_manifest,sort_keys=True,indent=2))
-    return str(out)
+        for source in source_files:
+            if source.is_file():
+                rel=source.relative_to(runtime_root).as_posix()
+                raw=source.read_bytes()
+                hashes[rel]=hashlib.sha256(raw).hexdigest()
+                z.writestr("runtime/"+rel,raw)
+        manifest={
+            "schema":2,"project":"Gaifia","format":"portable-cognitive-checkpoint",
+            "nominal_parameter_target":350000000,
+            "parameter_count_is_intelligence_metric":False,
+            "neural_parameter_tensor_allocated":False,
+            "architecture":"resource-bounded developmental symbolic cognitive system",
+            "training_location":"android_local_device_only",
+            "session_complete":session_complete,
+            "engine_regression_passed":regression.get("status")=="passed",
+            "blueprint_gate_status":gates.get("gates",{}),
+            "fully_qualified_final_ai":bool(session_complete and regression.get("status")=="passed"
+                and gates.get("all_gates_passed") is True),
+            "runtime_source_included":True,
+            "runtime_source_sha256":hashes,
+            "curriculum_session_id":plan["session_id"],
+            "episodes_in_manifest":len(plan.get("episodes",[])),
+            "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 acceptance gate and held-out evaluations to pass."
+        }
+        z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
+    return json.dumps({"path":str(out),"session_complete":session_complete,
+        "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
+        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
 
 def _write_json(path,value):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -182,7 +203,7 @@ def _append_jsonl(path,value):
         f.write(json.dumps(value,sort_keys=True,allow_nan=False)+"\n")
         f.flush(); os.fsync(f.fileno())
 
-def run_engine_regression():
+def run_engine_regression(state_dir=None):
     """Run the repository's executable cognitive regression suite on-device."""
     import pytest
     from pathlib import Path
@@ -193,7 +214,11 @@ def run_engine_regression():
     code = int(pytest.main(["-q","--disable-warnings","--maxfail=1",str(test_root)]))
     result = {"status":"passed" if code == 0 else "failed",
               "pytest_exit_code":code,"elapsed_seconds":round(time.monotonic()-started,3),
-              "suite":"bundled Gaifia engine regression","execution":"on_device"}
+              "suite":"bundled Gaifia engine regression","execution":"on_device",
+              "nominal_parameter_target":350000000,
+              "parameter_count_is_intelligence_metric":False}
+    if state_dir:
+        _write_json(Path(state_dir)/"latest-regression-report.json",result)
     return json.dumps(result,sort_keys=True)
 
 def dacs_status(state_dir):
