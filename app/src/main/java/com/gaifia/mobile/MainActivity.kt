@@ -389,7 +389,7 @@ class MainActivity : Activity() {
         val provenance=customDatasetProvenanceInput.text.toString().trim()
         val reviewed=customDatasetReviewCheck.isChecked
         val choice=customDatasetFormatGroup.checkedRadioButtonId
-        if(name.isBlank() || domain.isBlank() || creator.isBlank() || license.isBlank() || licenseUrl.isBlank() || provenance.isBlank() || !reviewed) { status.text="Complete dataset identity, rights, licence, provenance and safety review first."; return }
+        if(name.isBlank() || domain.isBlank() || creator.isBlank() || license.isBlank() || licenseUrl.isBlank() || provenance.isBlank() || quality < 0.70 || quality > 1.0 || !reviewed) { status.text="Complete dataset identity, rights, licence, provenance, a 0.70–1.00 quality assessment and the explicit safety review first."; return }
         val safe=name.lowercase().replace(Regex("[^a-z0-9]+"),"-").trim('-').take(48)
         if(safe.isBlank()){status.text="Dataset name must contain letters or numbers.";return}
         val sourceFormat=if(choice==7402) "jsonl" else "text"
