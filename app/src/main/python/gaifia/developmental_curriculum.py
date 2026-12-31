@@ -179,13 +179,21 @@ def _run_g36():
 
 
 def _run_g37(store):
-    from .cognitive_controller import CognitiveController
+    from .cognitive_controller import CognitiveController,ControlStatus
     from .operation_catalog import build_core_operation_registry
     from .language_frontend import parse_controlled_utterance
     parsed=parse_controlled_utterance("water contains hydrogen")
-    result=CognitiveController(store,build_core_operation_registry()).run(
-        "g37-bootstrap-episode",parsed.intent,graph=None,budget=ResourceBudget(max_steps=100))
-    return result.memory_record_id is not None and store.get(result.memory_record_id) is not None, result
+    controller=CognitiveController(store,build_core_operation_registry())
+    first=controller.run("g37-bootstrap-episode",parsed.intent,graph=None,
+        budget=ResourceBudget(max_steps=100))
+    durable=(first.memory_record_id is not None
+        and store.get(first.memory_record_id) is not None)
+    replay=controller.run("g37-bootstrap-episode",parsed.intent,graph=None,
+        budget=ResourceBudget(max_steps=100))
+    passed=(durable and replay.status is ControlStatus.REPLAYED
+        and replay.memory_record_id==first.memory_record_id)
+    return passed,{"first_status":first.status.value,"replay_status":replay.status.value,
+        "memory_record_id":first.memory_record_id,"durable_record_verified":durable}
 
 
 def _run_g38(store):
@@ -201,7 +209,13 @@ def _run_g38(store):
         open_questions=("Which assumptions still require evidence?",))
     updated=workspace.update(task_id,expected_revision=updated.revision,open_questions=())
     closed=workspace.close(task_id,expected_revision=updated.revision)
-    return closed.status=="closed", closed
+    reopened=CognitiveWorkspace(PersistentCognitiveStore(store.path)).current(task_id)
+    passed=(closed.status=="closed" and reopened is not None
+        and reopened.status=="closed" and reopened.revision==closed.revision
+        and reopened.open_questions==())
+    return passed,{"closed_revision":closed.revision,
+        "reopened_revision":reopened.revision if reopened else None,
+        "persisted_after_reopen":passed}
 
 
 def _run_g39(store):
