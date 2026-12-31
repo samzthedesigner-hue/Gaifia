@@ -68,6 +68,8 @@ def learn_language_construction(construction_id:str,examples:Iterable[Mapping[st
         eid=str(row.get("experience_id","")).strip()
         group=str(row.get("group_id","")).strip()
         text=row.get("text")
+        if type(row.get("polarity",True)) is not bool:
+            raise GaifiaError("language polarity must be boolean")
         if not eid or not group or not isinstance(text,str):
             raise GaifiaError("language experience identity, group and text are required")
         canonical=json.dumps(dict(row),sort_keys=True,ensure_ascii=False,separators=(",",":"))
@@ -114,7 +116,7 @@ def learn_language_construction(construction_id:str,examples:Iterable[Mapping[st
             tuple(x.experience_id for x in split.training),
             tuple(x.experience_id for x in split.validation),
             "held-out construction transfer failed: "+",".join(sorted(set(failed))))
-    record_id="language-construction:"+provenance.source_id+":"+construction_id
+    record_id="language-construction:"+provenance.source_id+":"+provenance.revision+":"+construction_id
     payload={
         "schema":1,"construction_id":construction_id,"template":template,
         "slots":list(SLOTS),"speech_act":act,"polarity":polarity_value,
