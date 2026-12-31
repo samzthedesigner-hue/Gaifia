@@ -284,11 +284,10 @@ def inspect_training_plan(plan_path):
 
 def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,license_url,
                              quality_score,provenance_note,human_review_confirmed):
-    """G25/G33 metadata gate plus DACS verified cold streaming; never auto-trains."""
+    """G25/G33 metadata gate plus DACS streaming and generic JSONL normalization."""
     source_file=Path(file_path)
     if not source_file.is_file(): raise ValueError("downloaded dataset file not found")
-    digest=hashlib.sha256()
-    byte_count=0
+    digest=hashlib.sha256(); byte_count=0; raw_count=0
     with source_file.open("rb") as source:
         while True:
             chunk=source.read(64*1024)
@@ -296,7 +295,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
             byte_count+=len(chunk); digest.update(chunk)
     fingerprint=digest.hexdigest()
     with source_file.open("rb") as source:
-        record_count=sum(1 for line in source if line.strip())
+        raw_count=sum(1 for line in source if line.strip())
     sidecar=source_file.with_name(source_file.name+".metadata.json")
     details=json.loads(sidecar.read_text(encoding="utf-8")) if sidecar.exists() else {}
     license_raw=str(details.get("license","")).lower().strip()
@@ -305,32 +304,98 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         "bsd-2-clause":"BSD-2-Clause","bsd-3-clause":"BSD-3-Clause","isc":"ISC",
         "0bsd":"0BSD","unlicense":"Unlicense"}
     license_id=license_map.get(license_raw,license_raw)
-    metadata=DatasetMetadata(
-        dataset_id=dataset_id,title=source_file.name,domain=domain,
-        source_url="https://huggingface.co/datasets/"+dataset_id,
-        creator=creator,license_id=license_id,license_url=license_url,
-        version=str(details.get("revision","unknown")),
-        provenance_note=provenance_note,quality_score=float(quality_score),
-        record_count=record_count,content_fingerprint=fingerprint,
-        safety_reviewed=bool(human_review_confirmed),
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    metadata=DatasetMetadata(dataset_id=dataset_id,title=source_file.name,domain=domain,
+        source_url="https://huggingface.co/datasets/"+dataset_id,creator=creator,
+        license_id=license_id,license_url=license_url,
+        version=str(details.get("revision","unknown")),provenance_note=provenance_note,
+        quality_score=float(quality_score),record_count=raw_count,
+        content_fingerprint=fingerprint,safety_reviewed=bool(human_review_confirmed),
         contains_personal_data=not bool(human_review_confirmed),
         known_benchmark_contamination=False,executable_payloads=False)
     decision=assess_dataset(metadata)
     if decision.status is not IntakeStatus.ELIGIBLE:
         return json.dumps({"status":decision.status.value,"reasons":list(decision.reasons),
-            "dataset_id":dataset_id,"rows_read":record_count,"bytes":byte_count},sort_keys=True)
-    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+            "dataset_id":dataset_id,"rows_read":raw_count,"bytes":byte_count},sort_keys=True)
+
     dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
     source_id="download:"+dataset_id+":"+source_file.name
     relative=str(source_file.resolve().relative_to(state.resolve()))
     dacs.register(ResourceDescriptor(source_id,relative,metadata.version,fingerprint,
         byte_count,"application/jsonl",domain))
-    lines=dacs.stream_lines(source_id,max_bytes=50*1024*1024,max_records=5000,
+    raw_stream=dacs.stream_lines(source_id,max_bytes=50*1024*1024,max_records=5000,
         max_line_bytes=1_000_000,scope=domain)
-    intake=read_jsonl_experiences(metadata,lines,expected_stream_sha256=fingerprint,
-        max_records=5000,max_line_bytes=1_000_000,max_total_bytes=50*1024*1024)
-    stage=state/"datasets"/"staged"
-    stage.mkdir(parents=True,exist_ok=True)
+
+    # Convert arbitrary JSONL rows to the strict, provenance-preserving G33
+    # experience envelope. This is normalization, not semantic interpretation.
+    normalized_dir=state/"datasets"/"normalized"
+    normalized_dir.mkdir(parents=True,exist_ok=True)
+    normalized_path=normalized_dir/(hashlib.sha256((dataset_id+"|"+source_file.name+"|"+metadata.version).encode()).hexdigest()[:16]+".jsonl")
+    normalized_hash=hashlib.sha256(); normalized_bytes=0; normalized_count=0; normalization_rejected=0
+    with normalized_path.open("wb") as output:
+        for line_no,raw_line in enumerate(raw_stream,1):
+            try:
+                source_row=json.loads(raw_line.decode("utf-8"))
+                if isinstance(source_row,str):
+                    content=source_row
+                    row={}
+                elif isinstance(source_row,dict):
+                    row=source_row
+                    content=row.get("content")
+                    if not isinstance(content,str) or not content.strip():
+                        content=json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
+                else:
+                    content=json.dumps(source_row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
+                    row={}
+                if not content.strip():
+                    normalization_rejected+=1; continue
+                eid=None
+                for key in ("experience_id","id","uuid","example_id"):
+                    candidate=row.get(key)
+                    if isinstance(candidate,(str,int)) and str(candidate).strip():
+                        eid=str(candidate); break
+                if eid is None:
+                    eid=hashlib.sha256(dataset_id.encode()+b"|"+str(line_no).encode()+raw_line).hexdigest()
+                group=None
+                for key in ("group_id","repo_id","repository","project","problem_id","task_id","source","url"):
+                    candidate=row.get(key)
+                    if isinstance(candidate,str) and candidate.strip():
+                        group=candidate.strip(); break
+                if group is None:
+                    group=dataset_id+":row:"+str(line_no)
+                normalized={"experience_id":eid,"group_id":group,"content":content,
+                    "safety_reviewed":True,"contains_personal_data":False,
+                    "source_locator":str(details.get("filename",source_file.name))+"#L"+str(line_no)}
+                encoded=(json.dumps(normalized,sort_keys=True,ensure_ascii=False,separators=(",",":"))+"\\n").encode("utf-8")
+                if len(encoded)>1_000_000 or normalized_bytes+len(encoded)>60*1024*1024:
+                    normalization_rejected+=1; continue
+                output.write(encoded); normalized_hash.update(encoded)
+                normalized_bytes+=len(encoded); normalized_count+=1
+            except (UnicodeDecodeError,json.JSONDecodeError,TypeError,ValueError):
+                normalization_rejected+=1
+        output.flush(); os.fsync(output.fileno())
+    normalized_fingerprint=normalized_hash.hexdigest()
+    normalized_metadata=DatasetMetadata(dataset_id=metadata.dataset_id,title=metadata.title,
+        domain=metadata.domain,source_url=metadata.source_url,creator=metadata.creator,
+        license_id=metadata.license_id,license_url=metadata.license_url,version=metadata.version,
+        provenance_note=metadata.provenance_note+" | normalized JSONL envelope; source SHA256="+fingerprint,
+        quality_score=metadata.quality_score,record_count=normalized_count,
+        content_fingerprint=normalized_fingerprint,safety_reviewed=True,
+        contains_personal_data=False,known_benchmark_contamination=False,executable_payloads=False)
+    normalized_decision=assess_dataset(normalized_metadata)
+    if normalized_decision.status is not IntakeStatus.ELIGIBLE:
+        return json.dumps({"status":normalized_decision.status.value,
+            "reasons":list(normalized_decision.reasons),"normalization_rejected":normalization_rejected},sort_keys=True)
+    normalized_id="normalized:"+dataset_id+":"+source_file.name
+    normalized_relative=str(normalized_path.resolve().relative_to(state.resolve()))
+    dacs.register(ResourceDescriptor(normalized_id,normalized_relative,metadata.version,
+        normalized_fingerprint,normalized_bytes,"application/jsonl",domain))
+    normalized_stream=dacs.stream_lines(normalized_id,max_bytes=60*1024*1024,
+        max_records=5000,max_line_bytes=1_000_000,scope=domain)
+    intake=read_jsonl_experiences(normalized_metadata,normalized_stream,
+        expected_stream_sha256=normalized_fingerprint,max_records=5000,
+        max_line_bytes=1_000_000,max_total_bytes=60*1024*1024)
+    stage=state/"datasets"/"staged"; stage.mkdir(parents=True,exist_ok=True)
     target=stage/(hashlib.sha256((dataset_id+"|"+source_file.name+"|"+metadata.version).encode()).hexdigest()[:16]+".jsonl")
     with target.open("w",encoding="utf-8") as stream_out:
         for item in intake.experiences:
@@ -345,12 +410,15 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         metadata.version,staged_hash,target.stat().st_size,"application/jsonl",domain))
     _write_json(target.with_suffix(".metadata.json"),{
         "dataset_id":dataset_id,"revision":metadata.version,"license":metadata.license_id,
-        "source_url":metadata.source_url,"source_sha256":fingerprint,"accepted_records":len(intake.experiences),
-        "rejected_records":len(intake.rejected),"status":"eligible_staged_not_learned"})
-    return json.dumps({"status":"eligible_staged_not_learned","accepted_records":len(intake.experiences),
-        "rejected_records":len(intake.rejected),"bytes":intake.bytes_read,
+        "source_url":metadata.source_url,"source_sha256":fingerprint,
+        "normalized_sha256":normalized_fingerprint,"accepted_records":len(intake.experiences),
+        "normalization_rejected":normalization_rejected,"g33_rejected":len(intake.rejected),
+        "status":"eligible_staged_not_learned"})
+    return json.dumps({"status":"eligible_staged_not_learned",
+        "accepted_records":len(intake.experiences),"normalization_rejected":normalization_rejected,
+        "g33_rejected":len(intake.rejected),"bytes":intake.bytes_read,
         "staged_resource_id":staged_id,"dacs":dacs.stats(),
-        "message":"Validated experiences are staged and DACS-addressable only. No learner adapter has consumed them yet."},sort_keys=True)
+        "message":"Normalized and validated experiences are staged only. They have not yet been consumed by a domain learner."},sort_keys=True)
 
 def consume_staged_dataset(state_dir,dataset_id,local_filename):
     """Interpret reviewed staged rows into provenance-linked observations.
