@@ -153,7 +153,7 @@ class PersistentCognitiveStore:
                 line = stream.readline()
                 if not line:
                     break
-                if not line.endswith(b"\\n"):
+                if not line.endswith(b"\n"):
                     # A power loss may leave only the final event partially written.
                     valid_end = start
                     break
@@ -191,7 +191,7 @@ class PersistentCognitiveStore:
         sequence = self._sequence + 1
         event = {"sequence":sequence,**event}
         event["digest"] = stable_digest({k:v for k,v in event.items() if k!="digest"})
-        raw = (json.dumps(event,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\\n").encode("utf-8")
+        raw = (json.dumps(event,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode("utf-8")
         self.journal_path.parent.mkdir(parents=True,exist_ok=True)
         previous_size = self.journal_path.stat().st_size if self.journal_path.exists() else 0
         if previous_size + len(raw) > self.MAX_JOURNAL_BYTES:
