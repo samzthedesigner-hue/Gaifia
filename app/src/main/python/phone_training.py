@@ -715,12 +715,19 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 obj=json.loads(content)
             except (TypeError,ValueError):
                 domain=str(row.get("domain","languages"))
+                group_id=str(row.get("group_id",row["experience_id"]))
+                exp=Experience(str(row["experience_id"]),dataset_id,domain,group_id,
+                    content,str(row["content_fingerprint"]),row.get("source_locator"))
                 task_id="plain-text-corpus:"+domain
                 text_groups.setdefault(task_id,[]).append((exp,{"text":content}))
                 continue
             if not isinstance(obj,dict):
                 if isinstance(obj,str):
-                    domain=str(row.get("domain","languages")); task_id="plain-text-corpus:"+domain
+                    domain=str(row.get("domain","languages"))
+                    group_id=str(row.get("group_id",row["experience_id"]))
+                    exp=Experience(str(row["experience_id"]),dataset_id,domain,group_id,
+                        content,str(row["content_fingerprint"]),row.get("source_locator"))
+                    task_id="plain-text-corpus:"+domain
                     text_groups.setdefault(task_id,[]).append((exp,{"text":obj}))
                     continue
                 raise ValueError("structured learning row must be a JSON object")
