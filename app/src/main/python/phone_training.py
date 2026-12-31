@@ -811,6 +811,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     proposition_groups={}
     programming_groups={}
     experience_episode_groups={}
+    intervention_pair_groups={}
     relational_episodes=[]
     relational_task_ids=set()
     rejected=[]
@@ -896,6 +897,19 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 if obj.get("partition") not in ("training","validation","final_test"):
                     raise ValueError("experience_episode partition must be training, validation or final_test")
                 experience_episode_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="intervention_pair":
+                if obj.get("partition") not in ("training","validation","final_test"):
+                    raise ValueError("intervention_pair partition must be training, validation or final_test")
+                if not isinstance(obj.get("pair_id"),str) or not obj.get("pair_id").strip():
+                    raise ValueError("intervention_pair requires pair_id")
+                if not isinstance(obj.get("intervention_id"),str) or not obj.get("intervention_id").strip():
+                    raise ValueError("intervention_pair requires intervention_id")
+                if type(obj.get("randomized")) is not bool or not isinstance(obj.get("control"),dict) or not isinstance(obj.get("treated"),dict):
+                    raise ValueError("intervention_pair requires randomized and control/treated objects")
+                for arm in ("control","treated"):
+                    if type(obj[arm].get("label")) is not bool or not isinstance(obj[arm].get("events"),list):
+                        raise ValueError("each intervention arm requires a boolean label and events[]")
+                intervention_pair_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type=="procedure_trace":
                 if not isinstance(obj.get("input"),dict) or not isinstance(obj.get("steps"),list) or "expected_output" not in obj:
                     raise ValueError("procedure_trace needs input, steps and expected_output")
@@ -1029,6 +1043,51 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         elif any(len(partition_labels[name])<2 for name in ("training","validation","final_test")):
             rejected.append(task_id+":each_experience_partition_requires_positive_and_negative_labels")
 
+    intervention_pair_observations=[]
+    for task_id,items in sorted(intervention_pair_groups.items()):
+        from gaifia.experience_representation import ExperienceEpisode,ExperienceEvent
+        from gaifia.intervention_sensitivity import InterventionPair
+        seen_pairs=set()
+        for experience,obj in items:
+            pair_id=str(obj["pair_id"])
+            if pair_id in seen_pairs:
+                rejected.append(task_id+":duplicate_intervention_pair:"+pair_id)
+                continue
+            seen_pairs.add(pair_id)
+            try:
+                arms={}
+                for arm in ("control","treated"):
+                    events=[]
+                    for index,event in enumerate(obj[arm]["events"]):
+                        if not isinstance(event,dict): raise ValueError("intervention event must be an object")
+                        occurred_at=event.get("occurred_at",index)
+                        if isinstance(occurred_at,bool) or not isinstance(occurred_at,(int,float)):
+                            raise ValueError("intervention event occurred_at must be numeric")
+                        events.append(ExperienceEvent(str(event.get("event_id",pair_id+":"+arm+":"+str(index))),
+                            float(occurred_at),str(event["actor"]),str(event["action"])))
+                    arms[arm]=ExperienceEpisode(pair_id+":"+arm,obj[arm]["label"],tuple(events))
+                pair=InterventionPair(pair_id,str(obj["intervention_id"]),arms["control"],
+                    arms["treated"],obj["randomized"])
+                payload={"task_id":task_id,"pair_id":pair.pair_id,
+                    "intervention_id":pair.intervention_id,"partition":str(obj["partition"]),
+                    "randomized":pair.randomized,
+                    "control":{"episode_id":pair.control.episode_id,"label":pair.control.label,
+                        "events":[{"event_id":e.event_id,"occurred_at":e.occurred_at,
+                            "actor":e.actor,"action":e.action} for e in pair.control.events]},
+                    "treated":{"episode_id":pair.treated.episode_id,"label":pair.treated.label,
+                        "events":[{"event_id":e.event_id,"occurred_at":e.occurred_at,
+                            "actor":e.actor,"action":e.action} for e in pair.treated.events]},
+                    "domain":experience.domain,"dataset_id":dataset_id}
+                rid="intervention-pair:"+hashlib.sha256(
+                    (dataset_id+"|"+task_id+"|"+pair_id).encode()).hexdigest()
+                if store.get(rid) is None:
+                    store.add(CognitiveRecord(rid,"intervention_pair_observation",payload,
+                        Provenance(dataset_id,str(source_meta.get("origin","user_or_dataset_source")),
+                            revision,str(experience.source_locator or experience.experience_id))))
+                intervention_pair_observations.append(rid)
+            except Exception as exc:
+                rejected.append(task_id+":intervention_pair_rejected:"+type(exc).__name__+":"+str(exc))
+
     episodes=list(relational_episodes)
     split_reports=[]
     for task_id,items in sorted(arithmetic_groups.items()):
@@ -1123,13 +1182,13 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         representation_reports.append({"task_id":task_id,**result})
         if result.get("status")=="learned": representation_learned.append(task_id)
         else: representation_not_learned.append(task_id)
-    if not episodes and not language_learned and not procedure_learned and not lexical_learned and not representation_learned and not proposition_observations and not programming_observations and not event_observations:
+    if not episodes and not language_learned and not procedure_learned and not lexical_learned and not representation_learned and not proposition_observations and not programming_observations and not event_observations and not intervention_pair_observations:
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
             "rejected":rejected,"language_reports":language_reports,
             "supported_task_types":["arithmetic","nary_integer_expression","relational_chain",
                 "relational_branching","language_construction","procedure_trace","plain_text_corpus",
                 "representation_examples","proposition","knowledge_fact","python_source",
-                "experience_episode","event_episode"],
+                "experience_episode","event_episode","intervention_pair"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
@@ -1158,6 +1217,8 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         not_learned.append("programming_static_analysis_is_not_procedure_mastery")
     if event_observations:
         not_learned.append("event_episode_observations_pending_G47_G53_dataset_transfer")
+    if intervention_pair_observations:
+        not_learned.append("intervention_pair_observations_pending_G53_randomized_sensitivity_validation")
     result={"status":"complete" if complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
         "episodes_total":total_episodes,"next_episode":next_episode,
@@ -1172,6 +1233,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         "proposition_observations":len(proposition_observations),
         "programming_static_analyses":len(programming_observations),
         "experience_episode_observations":len(event_observations),
+        "intervention_pair_observations":len(intervention_pair_observations),
         "rejected":rejected,"execution":"on_device_only",
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
