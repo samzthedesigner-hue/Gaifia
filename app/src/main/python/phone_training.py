@@ -189,6 +189,9 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         payload=envelope.get("payload",{})
         session_complete=(payload.get("next_episode")==payload.get("total_episodes")
                           and not payload.get("invalid") and not payload.get("deferred"))
+    lifecycle_path=state/"full-training-lifecycle.json"
+    lifecycle=json.loads(lifecycle_path.read_text(encoding="utf-8")) if lifecycle_path.exists() else {}
+    training_lifecycle_complete=lifecycle.get("lifecycle_status")=="qualified_complete"
     regression_path=state/"latest-regression-report.json"
     regression=json.loads(regression_path.read_text(encoding="utf-8")) if regression_path.exists() else {}
     gate_path=state/"gate-qualification.json"
@@ -234,14 +237,15 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "neural_parameter_tensor_allocated":False,
             "architecture":"resource-bounded developmental symbolic cognitive system",
             "training_location":"android_local_device_only",
-            "session_complete":session_complete,
+            "core_curriculum_session_complete":session_complete,
+            "training_lifecycle_complete":training_lifecycle_complete,
             "external_session_files_included":external_session_count,
             "dataset_files_included":dataset_file_count,
             "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
             "blueprint_gate_status":gates.get("gates",{}),
-            "fully_qualified_final_ai":bool(session_complete and regression.get("status")=="passed"
-                and gates.get("all_gates_passed") is True),
+            "fully_qualified_final_ai":bool(training_lifecycle_complete and session_complete
+                and regression.get("status")=="passed" and gates.get("all_gates_passed") is True),
             "runtime_source_included":True,
             "runtime_source_sha256":hashes,
             "curriculum_session_id":plan["session_id"],
@@ -250,6 +254,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         }
         z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
     return json.dumps({"path":str(out),"session_complete":session_complete,
+        "training_lifecycle_complete":training_lifecycle_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
         "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
 
