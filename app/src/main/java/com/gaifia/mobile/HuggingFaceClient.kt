@@ -54,10 +54,10 @@ object HuggingFaceClient {
         val domains = listOf(
             "mathematics", "programming", "computer science", "software engineering",
             "documentation", "language", "lexical semantics", "general knowledge",
-            "history", "geography", "knowledge graph", "commonsense", "causal reasoning",
+            "history", "geography", "knowledge graph", "logic", "commonsense", "causal reasoning",
             "narrative", "biology", "chemistry", "physics", "science", "medicine",
             "economics", "climate", "earth science", "space", "weather",
-            "user curated knowledge", "social sciences"
+            "user curated knowledge"
         )
         val ttlMillis = 7L * 24L * 60L * 60L * 1000L
         val now = System.currentTimeMillis()
