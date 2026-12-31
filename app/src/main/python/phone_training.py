@@ -1,6 +1,7 @@
 """On-device Gaifia training bridge. All cognition executes inside Android."""
 from __future__ import annotations
-import json, os, time, hashlib, zipfile, platform, tracemalloc
+import json, os, time, hashlib, zipfile, platform, tracemalloc, threading
+from functools import wraps
 from pathlib import Path
 from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -17,6 +18,15 @@ from gaifia.g25_curriculum import DatasetMetadata, Experience, assess_dataset, I
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.programming_analysis import analyze_python_source
+
+_PHONE_STATE_LOCK=threading.RLock()
+
+def _serialized(function):
+    @wraps(function)
+    def guarded(*args,**kwargs):
+        with _PHONE_STATE_LOCK:
+            return function(*args,**kwargs)
+    return guarded
 
 def _read_plan(path):
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -86,6 +96,7 @@ def inspect_runtime():
         "shared-budget sequential specialist workers"],
         "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process", "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False},sort_keys=True)
 
+@_serialized
 def advance_training(plan_path,state_dir,max_episodes=1):
     plan=_read_plan(plan_path); episodes=_episodes(plan)
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
@@ -110,6 +121,7 @@ def advance_training(plan_path,state_dir,max_episodes=1):
     _write_json(state/"latest-training-report.json",report)
     return json.dumps(report,sort_keys=True)
 
+@_serialized
 def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=None):
     """Advance the durable phone curriculum, then every registered staged dataset."""
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
@@ -180,12 +192,14 @@ def teach_controlled_text(text,state_dir,source_id="human-teaching"):
             Provenance(source_id,"human_teaching",revision="1",locator="phone-input")))
     return json.dumps({"status":"acquired_provisionally","record_id":rid,"construction":m.construction})
 
+@_serialized
 def consolidate(state_dir):
     store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
     rows=MemoryConsolidator(store,min_independent_episodes=3).consolidate()
     return json.dumps({"candidates":[{"digest":x.pattern_digest,"status":x.status.value,
         "support":list(x.supporting_episode_ids),"conflicts":list(x.conflicting_episode_ids)} for x in rows]},sort_keys=True)
 
+@_serialized
 def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=None):
     """Export a verifiable checkpoint with the exact executable cognitive runtime.
 
@@ -282,6 +296,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
         "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
 
+@_serialized
 def save_recovery_checkpoint(state_dir,keep=5):
     """Create an atomic, hash-manifested recovery archive of durable learning state."""
     import tempfile
@@ -315,6 +330,7 @@ def save_recovery_checkpoint(state_dir,keep=5):
     for old in archives[max(1,int(keep)):]: old.unlink(missing_ok=True)
     return json.dumps({'status':'saved','checkpoint_id':checkpoint_id,'file_count':len(manifest),'bytes':target.stat().st_size,'path':str(target)},sort_keys=True)
 
+@_serialized
 def recover_latest_checkpoint(state_dir):
     """Restore the newest verified checkpoint only when primary state is missing/corrupt."""
     import tempfile
@@ -465,6 +481,7 @@ def inspect_training_plan(plan_path):
         "executable_episode_count":len(plan.get("episodes",[])),
         "episode_domains":sorted(set(x["domain"] for x in plan.get("episodes",[])))},sort_keys=True)
 
+@_serialized
 def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,license_url,
                              quality_score,provenance_note,human_review_confirmed,source_url=None):
     """G25/G33 metadata gate plus DACS streaming and generic JSONL normalization."""
@@ -614,6 +631,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         "message":"Normalized and validated experiences are staged only. They have not yet been consumed by a domain learner."},sort_keys=True)
 
 
+@_serialized
 def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,license_url,
                      quality_score,provenance_note,human_review_confirmed,source_format='text'):
     """Admit a user-selected local text/JSONL file without network access."""
@@ -655,6 +673,7 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
     return json.dumps(result,sort_keys=True)
 
 
+@_serialized
 def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     """Train only through registered, typed adapters over DACS-verified staged data.
 
@@ -797,6 +816,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     _append_jsonl(state/"training-metrics.jsonl",result)
     return json.dumps(result,sort_keys=True)
 
+@_serialized
 def consume_staged_dataset(state_dir,dataset_id,local_filename):
     """Run reviewed data through proposal-only specialists and one commit controller."""
     from gaifia.phone_autonomous import PhoneCognitiveCoordinator
