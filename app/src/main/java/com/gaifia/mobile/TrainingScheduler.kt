@@ -21,12 +21,14 @@ import java.util.concurrent.TimeUnit
  */
 object TrainingScheduler {
     private const val UNIQUE = "gaifia-training-cycle"
+    private const val WATCHDOG = "gaifia-training-watchdog"
     private const val PREFS = "gaifia_training"
     private const val CHANNEL = "gaifia_training"
 
     fun configure(context: Context) {
         val prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE)
+        WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG)
         if (!prefs.getBoolean("schedule_enabled",false)) return
         enqueue(context,millisUntilNextStart(context),ExistingWorkPolicy.REPLACE)
     }
@@ -35,17 +37,25 @@ object TrainingScheduler {
         val prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
         prefs.edit().putBoolean("schedule_enabled",true).apply()
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE)
+        WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG)
         enqueue(context,0L,ExistingWorkPolicy.REPLACE)
     }
 
     fun scheduleAfterRest(context: Context) {
         val prefs=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE)
+        WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG)
         if (!prefs.getBoolean("schedule_enabled",false)) return
         enqueue(context,20L*60L*1000L,ExistingWorkPolicy.REPLACE)
     }
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE)
+        WorkManager.getInstance(context).cancelUniqueWork(WATCHDOG)
+    }
+
+    internal fun scheduleWatchdog(context: Context) {
+        val request=OneTimeWorkRequestBuilder<TrainingWindowWorker>().setInitialDelay(45L,TimeUnit.MINUTES).addTag(WATCHDOG).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(WATCHDOG,ExistingWorkPolicy.REPLACE,request)
     }
 
     fun isWithinWindow(context: Context): Boolean {
@@ -113,6 +123,7 @@ class TrainingWindowWorker(context:Context,params:WorkerParameters):Worker(conte
                 .setAction(TrainingService.ACTION_START)
             if(Build.VERSION.SDK_INT>=26) applicationContext.startForegroundService(intent)
             else applicationContext.startService(intent)
+            TrainingScheduler.scheduleWatchdog(applicationContext)
             Result.success()
         } catch (_:Throwable) {
             Result.retry()
