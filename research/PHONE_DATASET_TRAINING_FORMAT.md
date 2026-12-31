@@ -59,6 +59,9 @@ One JSON object contains a complete labelled episode:
 
 Atoms use the same typed shape as Gaifia's cognitive records: `{"predicate":"located_in","arguments":[{"name":"city_a","type_name":"city"},{"name":"state_a","type_name":"state"}]}`. Train and validation entities must be disjoint. Labelled positive/negative groups must be disjoint. The branching adapter additionally checks target-predicate leakage and connected rule structure.
 
+### Plain-text lexical corpus
+
+Plain text and ordinary text files are admitted as lexical corpora without requiring JSONL annotations. Each non-empty line becomes a provenance-bearing experience. The learner performs a deterministic group-disjoint split, builds bounded token and bigram distributions from training documents, and measures held-out token/bigram coverage before storing a versioned `lexical_construction` record. The lexical profile can later inform the lexical specialist during source interpretation. This is real lexical distribution learning, but frequency/co-occurrence alone is not semantic understanding and is not counted as broad language mastery.
 ### Learned language construction
 
 Raw prose is ingested as a provenance-linked observation and is not automatically labelled as language mastery. For trainable language examples, use the registered `language_construction` JSONL adapter with explicit character offsets:
