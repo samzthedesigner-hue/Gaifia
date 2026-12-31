@@ -95,6 +95,8 @@ class DemandActivatedSubsystems:
                 "resource_type":item.resource_type,"scope":item.scope,
                 "dependencies":list(item.dependencies),"status":item.status})
         raw=json.dumps(rows,sort_keys=True,separators=(",",":"))
+        if len(raw.encode("utf-8"))>MAX_CATALOGUE_BYTES:
+            raise GaifiaError("DACS metadata catalogue exceeds its byte limit")
         fd,tmp=tempfile.mkstemp(prefix=".dacs-catalogue-",dir=str(self.root))
         try:
             with os.fdopen(fd,"w",encoding="utf-8") as stream:
