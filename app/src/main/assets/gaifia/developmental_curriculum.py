@@ -202,7 +202,12 @@ def _run_g38(store):
     task_id="g38-developmental-workspace"
     current=workspace.current(task_id)
     if current is not None and current.status=="closed":
-        return True,current
+        reopened=CognitiveWorkspace(PersistentCognitiveStore(store.path)).current(task_id)
+        passed=(reopened is not None and reopened.status=="closed"
+            and reopened.revision==current.revision and reopened.open_questions==())
+        return passed,{"closed_revision":current.revision,
+            "reopened_revision":reopened.revision if reopened else None,
+            "persisted_after_reopen":passed}
     if current is None:
         current=workspace.create(task_id,"Build and validate a shared cognitive workspace")
     updated=workspace.update(task_id,expected_revision=current.revision,
