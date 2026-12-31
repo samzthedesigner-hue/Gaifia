@@ -62,12 +62,12 @@ class SequentialSpecialistCoordinator:
     """One-at-a-time delegation with one shared budget and proposal-only workers."""
     def __init__(self,registry: SpecialistRegistry,shared_state: Any, *, dacs: DemandActivatedSubsystems | None = None):
         self.registry=registry; self.shared_state=shared_state; self.dacs=dacs
+
     def execute(self,envelope: TaskEnvelope,*,budget: ResourceBudget | None=None):
         active=budget or ResourceBudget()
         workers=self.registry.candidates(envelope.domain)
         if not workers:
             return {"status":"unknown","reason":"no specialist is registered for this domain","proposals":[]}
-        proposals=[]
         context=self.shared_state
         if self.dacs is not None:
             self.dacs.begin_task(envelope.task_id)
@@ -87,32 +87,33 @@ class SequentialSpecialistCoordinator:
             except Exception:
                 self.dacs.end_task()
                 raise
+        proposals=[]
         try:
             for spec in workers:
-            if not set(spec.operations).issubset(set(envelope.allowed_operations)):
-                continue
-            before=active.steps_used,active.candidates_used,active.records_used
-            try:
-                payload=spec.handler(envelope,context,active)
-                if not isinstance(payload,Mapping): raise GaifiaError("worker must return a mapping")
-                changes=payload.get("proposed_changes",())
-                if not isinstance(changes,(list,tuple)): raise GaifiaError("proposed changes must be a sequence")
-                body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
-                    "status":str(payload.get("status","proposed")),"result":payload.get("result"),
-                    "evidence_refs":tuple(payload.get("evidence_refs",())),
-                    "assumptions":tuple(payload.get("assumptions",())),
-                    "unresolved":tuple(payload.get("unresolved",())),
-                    "proposed_changes":tuple(changes),
-                    "resource_use":{"steps":active.steps_used-before[0],
-                    "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
-                proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
-            except Exception as exc:
-                body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
-                      "status":"failed","result":None,"evidence_refs":(),
-                      "assumptions":(),"unresolved":(str(exc),),"proposed_changes":(),
-                      "resource_use":{"steps":active.steps_used-before[0],
-                      "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
-                proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
+                if not set(spec.operations).issubset(set(envelope.allowed_operations)):
+                    continue
+                before=active.steps_used,active.candidates_used,active.records_used
+                try:
+                    payload=spec.handler(envelope,context,active)
+                    if not isinstance(payload,Mapping): raise GaifiaError("worker must return a mapping")
+                    changes=payload.get("proposed_changes",())
+                    if not isinstance(changes,(list,tuple)): raise GaifiaError("proposed changes must be a sequence")
+                    body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
+                        "status":str(payload.get("status","proposed")),"result":payload.get("result"),
+                        "evidence_refs":tuple(payload.get("evidence_refs",())),
+                        "assumptions":tuple(payload.get("assumptions",())),
+                        "unresolved":tuple(payload.get("unresolved",())),
+                        "proposed_changes":tuple(changes),
+                        "resource_use":{"steps":active.steps_used-before[0],
+                        "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
+                    proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
+                except Exception as exc:
+                    body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
+                          "status":"failed","result":None,"evidence_refs":(),
+                          "assumptions":(),"unresolved":(str(exc),),"proposed_changes":(),
+                          "resource_use":{"steps":active.steps_used-before[0],
+                          "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
+                    proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
         finally:
             if self.dacs is not None:
                 self.dacs.end_task()
