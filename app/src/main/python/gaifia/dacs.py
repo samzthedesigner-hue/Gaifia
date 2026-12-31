@@ -333,17 +333,20 @@ class DemandActivatedSubsystems:
                     except (UnicodeDecodeError,json.JSONDecodeError) as exc:
                         raise GaifiaError("DACS JSONL record is invalid") from exc
             resident_cost=used*4
-            self._warm_put(page_key,rows,resident_cost,descriptor.sha256)
+            page_result={"resource_id":resource_id,"version":descriptor.version,
+                "records":copy.deepcopy(rows),"cursor":cursor,"next_cursor":next_cursor,
+                "complete":next_cursor>=stat.st_size,"records_read":len(rows),
+                "bytes_read":used,"sha256":descriptor.sha256}
+            # Cache the complete page envelope, not just its records list:
+            # callers must receive the same contract on cold and warm/hot hits.
+            self._warm_put(page_key,page_result,resident_cost,descriptor.sha256)
             if self.task_id is not None and resident_cost and resident_cost<=self.hot_limit_bytes:
                 while self.hot and self.hot_bytes+resident_cost>self.hot_limit_bytes:
                     key=next(iter(self.hot))
                     _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
-                self.hot[page_key]=(rows,resident_cost,descriptor.sha256)
+                self.hot[page_key]=(page_result,resident_cost,descriptor.sha256)
                 self.hot_bytes+=resident_cost
-            return {"resource_id":resource_id,"version":descriptor.version,
-                    "records":copy.deepcopy(rows),"cursor":cursor,"next_cursor":next_cursor,
-                    "complete":next_cursor>=stat.st_size,"records_read":len(rows),
-                    "bytes_read":used,"sha256":descriptor.sha256}
+            return copy.deepcopy(page_result)
 
     def stats(self):
         return {"version":self.VERSION,"catalogue_entries":len(self.catalogue),
