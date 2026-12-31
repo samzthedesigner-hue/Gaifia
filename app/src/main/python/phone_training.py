@@ -792,9 +792,13 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     procedure_groups={}
     text_groups={}
     representation_groups={}
+    proposition_groups={}
+    programming_groups={}
+    experience_episode_groups={}
     relational_episodes=[]
     relational_task_ids=set()
     rejected=[]
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
     for line_no,raw in enumerate(dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
             max_records=5000,max_line_bytes=1_000_000),1):
         try:
@@ -842,6 +846,23 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 if not isinstance(obj.get("features"),dict) or type(obj.get("label")) is not bool or not obj.get("entity_id"):
                     raise ValueError("representation_examples needs entity_id, boolean label and features object")
                 representation_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="python_source":
+                source_text=obj.get("source",obj.get("code"))
+                if not isinstance(source_text,str) or not source_text.strip():
+                    raise ValueError("python_source needs source or code text")
+                programming_groups.setdefault(task_id,[]).append((exp,source_text))
+            elif task_type in ("proposition","knowledge_fact"):
+                if not isinstance(obj.get("predicate"),str) or not isinstance(obj.get("arguments"),list):
+                    raise ValueError("proposition needs predicate and arguments[]")
+                if type(obj.get("polarity",True)) is not bool:
+                    raise ValueError("proposition polarity must be boolean")
+                proposition_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type in ("experience_episode","event_episode"):
+                if type(obj.get("label")) is not bool or not isinstance(obj.get("events"),list):
+                    raise ValueError("experience_episode needs a boolean label and events[]")
+                if obj.get("partition") not in ("training","validation","final_test"):
+                    raise ValueError("experience_episode partition must be training, validation or final_test")
+                experience_episode_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type=="procedure_trace":
                 if not isinstance(obj.get("input"),dict) or not isinstance(obj.get("steps"),list) or "expected_output" not in obj:
                     raise ValueError("procedure_trace needs input, steps and expected_output")
@@ -916,7 +937,6 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id),
             max_operators=2))
 
-    store=PersistentCognitiveStore(state/"cognitive-state.json")
     language_learned=[]
     language_not_learned=[]
     language_reports=[]
