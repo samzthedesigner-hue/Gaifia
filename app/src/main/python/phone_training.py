@@ -254,7 +254,7 @@ def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
         "G0":["test_g0_substrate.py","test_g15_persistent_store.py"],
         "G1":["test_g1_reasoning.py","test_g2_incremental.py","test_g3_induction.py"],
         "G2":["test_g15_persistent_store.py","test_g16_procedure_memory.py","test_g37_cognitive_controller.py","test_cognitive_workspace.py"],
-        "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py"],
+        "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py","test_phone_training.py"],
         "G4":["test_language_frontend.py"],
         "G5":["test_g17_procedure_lifecycle.py","test_g24_learning_cycle.py","test_g29_nary_learning_cycle.py","test_g31_relational_learning.py","test_g32_branching_learning.py"],
         "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"]
