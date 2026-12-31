@@ -61,12 +61,12 @@ def _episodes(plan):
                 validation_positive=tuple(_atom(x) for x in row["validation_positive"]),
                 validation_negative=tuple(_atom(x) for x in row["validation_negative"]),
                 provenance=provenance)
-            if domain=="relational_chain":
-                out.append(RelationalLearningEpisode(**common,min_body_length=int(row.get("min_body_length",2)),
-                    max_body_length=int(row.get("max_body_length",3))))
-            else:
+            if domain=="relational_branching":
                 out.append(BranchingRelationalLearningEpisode(**common,body_length=int(row.get("body_length",3)),
                     max_variables=int(row.get("max_variables",3))))
+            else:
+                out.append(RelationalLearningEpisode(**common,min_body_length=int(row.get("min_body_length",2)),
+                    max_body_length=int(row.get("max_body_length",3))))
         else:
             raise ValueError("no verified on-device learning adapter for domain: "+str(domain))
     return tuple(out)
