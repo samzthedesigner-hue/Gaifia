@@ -590,7 +590,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         metadata.version,staged_hash,target.stat().st_size,"application/jsonl",domain))
     _write_json(target.with_suffix(".metadata.json"),{
         "dataset_id":dataset_id,"revision":metadata.version,"license":metadata.license_id,
-        "source_url":metadata.source_url,"source_sha256":fingerprint,
+        "source_url":metadata.source_url,"origin":str(details.get("origin","huggingface_dataset")),"source_sha256":fingerprint,
         "normalized_sha256":normalized_fingerprint,"accepted_records":len(intake.experiences),
         "normalization_rejected":normalization_rejected,"g33_rejected":len(intake.rejected),
         "status":"eligible_staged_not_learned"})
@@ -704,7 +704,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                     validation_facts=tuple(_atom(x) for x in obj["validation_facts"]),
                     validation_positive=tuple(_atom(x) for x in obj["validation_positive"]),
                     validation_negative=tuple(_atom(x) for x in obj["validation_negative"]),
-                    provenance=Provenance(dataset_id,"huggingface_dataset",revision,
+                    provenance=Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,
                         str(row.get("source_locator") or row["experience_id"])),
                     domain=str(row.get("domain","relational_reasoning")))
                 if task_type=="relational_branching":
@@ -843,7 +843,7 @@ def consume_staged_dataset(state_dir,dataset_id,local_filename):
                 else:
                     abstained+=1; continue
             locator=row.get("source_locator") or row["experience_id"]
-            provenance=Provenance(dataset_id,"huggingface_dataset",
+            provenance=Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),
                 str(source_meta.get("revision","unknown")),str(locator))
             record_id="dataset-observation:"+hashlib.sha256(
                 (dataset_id+"|"+row["experience_id"]).encode("utf-8")).hexdigest()
