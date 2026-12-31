@@ -90,9 +90,6 @@ class G15PersistentStoreTests(unittest.TestCase):
             self.assertEqual(reopened.get("a_child").dependencies, ("z_parent",))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_add_appends_journal_without_rewriting_snapshot(self):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/"memory.json"
@@ -117,3 +114,7 @@ if __name__ == "__main__":
             reopened=PersistentCognitiveStore(path)
             self.assertEqual(len(reopened.records()),2)
             self.assertTrue(journal.read_bytes().endswith(b"\\n"))
+
+if __name__ == "__main__":
+    unittest.main()
+
