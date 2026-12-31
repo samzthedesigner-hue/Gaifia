@@ -798,74 +798,42 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     return json.dumps(result,sort_keys=True)
 
 def consume_staged_dataset(state_dir,dataset_id,local_filename):
-    """Interpret reviewed staged rows into provenance-linked observations.
-
-    This is provisional acquisition only. It does not promote beliefs or
-    procedures and never executes imported programming examples.
-    """
+    """Run reviewed data through proposal-only specialists and one commit controller."""
+    from gaifia.phone_autonomous import PhoneCognitiveCoordinator
     state=Path(state_dir)
     dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
-    resource_id="staged:"+dataset_id+":"+local_filename
-    stream=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,max_records=5000,
-        max_line_bytes=1_000_000)
-    metadata_rows=list((state/"datasets"/"staged").glob("*.metadata.json"))
+    resource_id='staged:'+dataset_id+':'+local_filename
+    stream=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,max_records=5000,max_line_bytes=1_000_000)
     source_meta=None
-    for p in metadata_rows:
+    for meta_path in (state/'datasets'/'staged').glob('*.metadata.json'):
         try:
-            row=json.loads(p.read_text(encoding="utf-8"))
-            if row.get("dataset_id")==dataset_id:
-                source_meta=row; break
-        except (OSError,ValueError):
-            continue
-    if source_meta is None: raise ValueError("staged dataset provenance metadata is missing")
-    store=PersistentCognitiveStore(state/"cognitive-state.json")
-    added=already=abstained=invalid=0
+            candidate=json.loads(meta_path.read_text(encoding='utf-8'))
+            if candidate.get('dataset_id')==dataset_id: source_meta=candidate; break
+        except (OSError,ValueError): continue
+    if source_meta is None: raise ValueError('staged dataset provenance metadata is missing')
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    controller=PhoneCognitiveCoordinator(store)
+    budget=ResourceBudget(max_steps=2_000_000,max_depth=64,max_candidates=100_000,max_records=50_000,max_wall_seconds=120.0)
+    added=abstained=invalid=0
+    worker_counts={}
     for raw in stream:
         try:
-            row=json.loads(raw.decode("utf-8"))
-            content=row["content"]; domain=row["domain"]
-            if not isinstance(content,str): raise ValueError("content must be text")
-            payload={"dataset_id":dataset_id,"domain":domain,"group_id":row["group_id"],
-                "experience_id":row["experience_id"],"content_fingerprint":row["content_fingerprint"]}
-            kind="observation"
-            if domain in ("programming","software_engineering"):
-                analysis=analyze_python_source(content)
-                payload.update({"language":"python","source_sha256":analysis.source_sha256,
-                    "node_count":analysis.node_count,"function_count":analysis.function_count,
-                    "class_count":analysis.class_count,"call_count":analysis.call_count,
-                    "loop_count":analysis.loop_count,"conditional_count":analysis.conditional_count,
-                    "typed_relational_facts":list(analysis.facts)})
-                kind="programming_structure_observation"
-            else:
-                parsed=parse_controlled_utterance(content)
-                if parsed.status is ParseStatus.PARSED and parsed.meaning is not None:
-                    m=parsed.meaning
-                    payload.update({"construction":m.construction,"speech_act":m.speech_act.value,
-                        "task_family":m.task_family.value,"subject":m.subject,"relation":m.relation,
-                        "object":m.object,"polarity":m.polarity,"source_text":content})
-                    kind="language_observation"
-                elif domain=="mathematics":
-                    try: math_row=json.loads(content)
-                    except (ValueError,TypeError): math_row=None
-                    if isinstance(math_row,dict) and {"x","y","output"}.issubset(math_row):
-                        payload["arithmetic_example"]={k:int(math_row[k]) for k in ("x","y","output")}
-                        kind="mathematics_example_observation"
-                    else:
-                        abstained+=1; continue
-                else:
-                    abstained+=1; continue
-            locator=row.get("source_locator") or row["experience_id"]
-            provenance=Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),
-                str(source_meta.get("revision","unknown")),str(locator))
-            record_id="dataset-observation:"+hashlib.sha256(
-                (dataset_id+"|"+row["experience_id"]).encode("utf-8")).hexdigest()
-            if store.get(record_id) is not None:
-                already+=1; continue
-            store.add(CognitiveRecord(record_id,kind,payload,provenance))
-            added+=1
-        except Exception:
-            invalid+=1
-    return json.dumps({"status":"provisional_observations_acquired","dataset_id":dataset_id,
-        "added":added,"already_present":already,"abstained":abstained,"invalid":invalid,
-        "cognitive_record_count":len(store.records()),
-        "warning":"Observations are not validated beliefs, concepts, procedures or demonstrated competence."},sort_keys=True)
+            row=json.loads(raw.decode('utf-8'))
+            content=row['content']; domain=row['domain']
+            if not isinstance(content,str): raise ValueError('content must be text')
+            result=controller.ingest(dataset_id=dataset_id,domain=domain,
+                experience_id=str(row['experience_id']),content=content,
+                source_locator=str(row.get('source_locator') or row['experience_id']),
+                revision=str(source_meta.get('revision','unknown')),
+                source_kind=str(source_meta.get('origin','huggingface_dataset')),budget=budget)
+            added+=len(result.get('accepted_record_ids',[]))
+            worker_counts[str(result.get('worker_count',0))]=worker_counts.get(str(result.get('worker_count',0)),0)+1
+            if not result.get('accepted_record_ids'): abstained+=1
+        except Exception: invalid+=1
+    return json.dumps({'status':'provisional_observations_acquired','dataset_id':dataset_id,
+        'added_or_replayed':added,'abstained':abstained,'invalid':invalid,
+        'cognitive_record_count':len(store.records()),'worker_task_counts':worker_counts,
+        'shared_budget':{'steps':budget.steps_used,'candidates':budget.candidates_used,'records':budget.records_used},
+        'controller':'PhoneCognitiveCoordinator','worker_mutations_allowed':False,
+        'warning':'Proposals were checked and committed as observations only. They are not validated beliefs, concepts, procedures or demonstrated competence.'},sort_keys=True)
+
