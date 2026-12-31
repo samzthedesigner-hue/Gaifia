@@ -125,3 +125,45 @@ def test_dacs_page_warm_cache_hit_preserves_cursor_metadata(tmp_path):
     assert isinstance(cached,dict)
     assert cached["next_cursor"]==first["next_cursor"]
     assert cached["records"]==first["records"]
+
+
+def test_dacs_task_selection_is_metadata_only_and_dataset_scoped(tmp_path):
+    d=DemandActivatedSubsystems(tmp_path)
+    first=descriptor(tmp_path,"staged:owner/biology:a.jsonl","a.jsonl",{"row":1},
+        scope="natural_sciences")
+    second=descriptor(tmp_path,"staged:owner/biology:b.jsonl","b.jsonl",{"row":2},
+        scope="natural_sciences")
+    other=descriptor(tmp_path,"staged:owner/physics:c.jsonl","c.jsonl",{"row":3},
+        scope="natural_sciences")
+    wrong_scope=descriptor(tmp_path,"staged:owner/biology:d.jsonl","d.jsonl",{"row":4},
+        scope="mathematics")
+    for row in (first,second,other,wrong_scope):
+        d.register(row)
+    selected=d.select_for_task("owner/biology","natural_sciences",limit=2)
+    assert {row.resource_id for row in selected}=={first.resource_id,second.resource_id}
+    assert d.stats()["warm_entries"]==0
+    assert d.stats()["hot_entries"]==0
+
+
+def test_dacs_hot_residency_uses_lru_eviction(tmp_path):
+    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4096,hot_limit_bytes=80)
+    rows=[]
+    for rid in ("a","b","c"):
+        rows.append(descriptor(tmp_path,rid,rid+".json",{"v":rid}))
+    for row in rows:
+        d.register(row)
+    d.begin_task("hot-lru")
+    d.load("a")
+    d.load("b")
+    d.load("a")  # refresh a's hot recency
+    d.load("c")  # b is now the least recently used resident
+    assert "a" in d.hot and "c" in d.hot and "b" not in d.hot
+    assert d.hot_bytes<=d.hot_limit_bytes
+    d.end_task()
+    assert not d.hot
+
+
+def test_dacs_rejects_malformed_descriptor_identity_types(tmp_path):
+    d=DemandActivatedSubsystems(tmp_path)
+    with pytest.raises(GaifiaError):
+        ResourceDescriptor("bad","bad.json","1",None,0,"application/json")
