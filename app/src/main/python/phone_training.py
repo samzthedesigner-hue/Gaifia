@@ -744,7 +744,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
                 normalized={"experience_id":eid,"group_id":group,"content":content,
                     "safety_reviewed":True,"contains_personal_data":False,
                     "source_locator":str(details.get("filename",source_file.name))+"#L"+str(line_no)}
-                encoded=(json.dumps(normalized,sort_keys=True,ensure_ascii=False,separators=(",",":"))+"\\n").encode("utf-8")
+                encoded=(json.dumps(normalized,sort_keys=True,ensure_ascii=False,separators=(",",":"))+"\n").encode("utf-8")
                 if len(encoded)>1_000_000 or normalized_bytes+len(encoded)>60*1024*1024:
                     normalization_rejected+=1; continue
                 output.write(encoded); normalized_hash.update(encoded)
@@ -780,7 +780,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
             stream_out.write(json.dumps({"experience_id":item.experience_id,"dataset_id":item.dataset_id,
                 "domain":item.domain,"group_id":item.group_id,"content":item.content,
                 "content_fingerprint":item.content_fingerprint,"source_locator":item.source_locator},
-                sort_keys=True,ensure_ascii=False)+"\\n")
+                sort_keys=True,ensure_ascii=False)+"\n")
     with target.open("rb") as staged_stream:
         staged_hash=hashlib.file_digest(staged_stream,"sha256").hexdigest()
     staged_id="staged:"+dataset_id+":"+source_file.name
