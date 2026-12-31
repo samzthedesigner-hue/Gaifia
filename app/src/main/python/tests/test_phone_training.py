@@ -1,6 +1,7 @@
 import hashlib, json
 from pathlib import Path
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
+from gaifia.g25_curriculum import fingerprint_text
 from phone_training import train_staged_dataset, add_user_dataset, save_recovery_checkpoint, recover_latest_checkpoint
 from gaifia.core import CognitiveRecord, Provenance
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -29,7 +30,7 @@ def test_staged_arithmetic_examples_train_through_registered_local_adapter(tmp_p
         task={"task_type":"arithmetic","task_id":"addition-v1","x":x,"y":y,"output":x+y}
         rows.append({"experience_id":f"e{i}","dataset_id":dataset,"domain":"mathematics",
             "group_id":f"source-group-{i}","content":json.dumps(task,sort_keys=True),
-            "content_fingerprint":hashlib.sha256(json.dumps(task,sort_keys=True).encode()).hexdigest(),
+            "content_fingerprint":fingerprint_text(json.dumps(task,sort_keys=True)),
             "source_locator":f"sample.jsonl#L{i}"})
     state,filename=_stage_rows(tmp_path,dataset,rows)
     result=json.loads(train_staged_dataset(str(state),dataset,filename,1))
