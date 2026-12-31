@@ -97,7 +97,7 @@ def inspect_runtime():
     return json.dumps({"engine":"ADUSC — Autonomous Developmental Unified Symbolic Cognition",
         "architecture_name":"ADUSC",
         "architecture_acronym_expansion":"Autonomous Developmental Unified Symbolic Cognition",
-            "architecture_stack":persona_payload.get("architecture_stack",[]),
+            "architecture_stack":["one autonomous cognitive controller","one shared provenance-aware cognitive state","one developmental learning and consolidation system","DACS cold/warm/hot residency","coordinated demand-activated specialist workers","typed symbolic operations and bounded relational inference","adaptive planning, evidence evaluation and safe arbitration","concept, representation, analogy, temporal and event learning","validation, provenance, checkpointing, rollback and recovery"],
         "python":platform.python_version(),
         "modules":["G0 trusted substrate","G1 typed reasoning","G2 incremental inference","G3 relational induction",
         "G14 arithmetic induction","G15 persistent state","G17 procedure lifecycle","G24 unified learning",
@@ -404,7 +404,8 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 z.writestr("runtime/"+rel,raw)
         manifest={
             "schema":4,"project":"Gaifia","architecture_name":"ADUSC",
-            "architecture_acronym_expansion":"Developmental Unified Symbolic Cognitive Architecture",
+            "architecture_acronym_expansion":"Autonomous Developmental Unified Symbolic Cognition",
+            "architecture_stack":persona_payload.get("architecture_stack",[]),
             "created_by":"LuminaLabs founder","successful_deployment_trial":trial,
             "display_name_template":"ADUSC-{successful_deployment_trial}-350M",
             "deployment_name":deployment_name,
