@@ -241,8 +241,9 @@ def install_bootstrap_persona(state_dir):
     payload={
         "schema":1,"architecture_name":name,"acronym_expansion":expansion,
         "creator_attribution":"LuminaLabs founder",
-        "successful_deployment_trial":None,
+        "successful_deployment_trial":trial,
         "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
+            "deployment_name":deployment_name,
         "parameter_designation":"350M",
         "parameter_count_is_intelligence_metric":False,
         "parameter_tensors_allocated":False,
@@ -292,6 +293,12 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     passed. No parameter-sized dummy tensors are created.
     """
     state=Path(state_dir); out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
+    persona_record=PersistentCognitiveStore(state/"cognitive-state.json").get("bootstrap-persona:dusca:v1")
+    persona_payload=persona_record.payload if persona_record is not None else {}
+    trial=persona_payload.get("successful_deployment_trial")
+    if isinstance(trial,bool) or not isinstance(trial,int) or trial<1:
+        trial=None
+    deployment_name=("DUSCA-"+str(trial)+"-350M") if trial is not None else "DUSCA-PENDING-TRIAL-350M"
     plan=_read_plan(plan_path)
     report_path=state/"latest-training-report.json"
     report=json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
@@ -389,7 +396,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 and G35-G53 acceptance gate, held-out evaluations, and complete implementation evidence to pass."
         }
         z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
-    return json.dumps({"path":str(out),"session_complete":session_complete,
+    return json.dumps({"path":str(out),"deployment_name":deployment_name,"successful_deployment_trial":trial,"session_complete":session_complete,
         "training_lifecycle_complete":training_lifecycle_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
         "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
