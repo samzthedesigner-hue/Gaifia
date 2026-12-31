@@ -1,3 +1,5 @@
+import json
+
 from gaifia.developmental_curriculum import STAGE_MODULES, run_g35_g53
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -9,7 +11,9 @@ def test_complete_g35_g53_developmental_curriculum_acceptance(tmp_path):
     assert set(STAGE_MODULES) == expected
     assert report["target"] == "G35-G53"
     assert report["stage_count"] == 19
-    assert report["all_stages_passed"], report["stages"]
+    failed={stage:store.get("developmental-stage:"+stage).payload.get("result")
+            for stage,row in report["stages"].items() if row["status"]!="passed"}
+    assert report["all_stages_passed"], json.dumps(failed,default=str,sort_keys=True)
     assert report["passed_count"] == 19
     assert all(report["stages"][stage]["status"] == "passed" for stage in expected)
     assert (tmp_path / "developmental-curriculum-g35-g53.json").is_file()
