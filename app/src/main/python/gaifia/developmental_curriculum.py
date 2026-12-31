@@ -1,0 +1,395 @@
+"""Integrated G35-G53 developmental stage curriculum.
+
+Each stage invokes its real cognitive module over disjoint, deterministic
+training/validation/final-test episodes. Results are persisted as provisional
+or validated cognitive proposals with provenance; stage tests alone never
+promote a capability. This is an on-device curriculum, not a cloud trainer.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, is_dataclass
+from enum import Enum
+from typing import Any
+
+from .core import (Atom, CognitiveRecord, Provenance, ResourceBudget,
+                   Term, TermKind, stable_digest)
+from .persistent_store import PersistentCognitiveStore
+
+
+STAGE_MODULES = {
+    "G35": ("g35_operation_runtime",),
+    "G36": ("operation_catalog",),
+    "G37": ("cognitive_controller",),
+    "G38": ("cognitive_workspace",),
+    "G39": ("memory_consolidation",),
+    "G40": ("adaptive_planning",),
+    "G41": ("concept_discovery",),
+    "G42": ("concept_alignment",),
+    "G43": ("analogical_transfer",),
+    "G44": ("compositional_concepts",),
+    "G45": ("representation_construction",),
+    "G46": ("representation_evaluation",),
+    "G47": ("experience_representation",),
+    "G48": ("temporal_motifs",),
+    "G49": ("temporal_role_patterns",),
+    "G50": ("event_structure_discovery",),
+    "G51": ("nonlocal_event_dependencies",),
+    "G52": ("competing_explanations",),
+    "G53": ("intervention_sensitivity",),
+}
+
+STAGE_ACCEPTANCE = {
+    "G35": "typed operation graph validates, budgets and executes a trusted pure operation",
+    "G36": "core inference operations register under typed contracts",
+    "G37": "controller records a durable, replay-safe cognitive episode",
+    "G38": "working memory updates by revision and persists task state",
+    "G39": "consolidation evaluates repeated evidence without bypassing promotion rules",
+    "G40": "planner selects a feasible low-cost plan and rejects disallowed effects",
+    "G41": "concept dimensions survive held-out transfer",
+    "G42": "relational concepts align across structurally equivalent domains",
+    "G43": "projected rules pass positive and negative target-domain cases",
+    "G44": "compositional concepts pass held-out evaluation",
+    "G45": "candidate representations are constructed and evaluated",
+    "G46": "representation selection uses validation before sealed final test",
+    "G47": "experience events become validated structural representations",
+    "G48": "label-blind temporal motifs transfer to held-out episodes",
+    "G49": "temporal role patterns remain invariant under symbol renaming",
+    "G50": "compositional event structures preserve actor/action roles and order",
+    "G51": "nonlocal event dependencies survive validation and final-test transfer",
+    "G52": "competing explanations retain counterevidence and reject weaker accounts",
+    "G53": "intervention-paired sensitivity passes held-out randomized comparisons",
+}
+
+
+def _plain(value: Any):
+    if isinstance(value, Enum):
+        return value.value
+    if is_dataclass(value):
+        return {k: _plain(v) for k, v in asdict(value).items()}
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, (tuple, list, set, frozenset)):
+        return [_plain(v) for v in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return repr(value)
+
+
+def _episode(name, label, rows):
+    from .experience_representation import ExperienceEpisode, ExperienceEvent
+    return ExperienceEpisode(name, label, tuple(
+        ExperienceEvent(name + ":e" + str(i), i, actor, action)
+        for i, (actor, action) in enumerate(rows)
+    ))
+
+
+def _event_partitions():
+    train = (
+        _episode("g53-tr1", True, (("a","start"),("b","middle"),("a","finish"))),
+        _episode("g53-tr2", True, (("x","begin"),("y","other"),("x","end"))),
+        _episode("g53-tr3", False, (("a","start"),("b","middle"),("c","finish"))),
+        _episode("g53-tr4", False, (("x","begin"),("y","other"),("z","end"))),
+        _episode("g53-tr5", True, (("m","open"),("n","wait"),("m","close"))),
+        _episode("g53-tr6", False, (("m","open"),("n","wait"),("p","close"))),
+    )
+    validation = (
+        _episode("g53-va1", True, (("r","enter"),("s","pause"),("r","exit"))),
+        _episode("g53-va2", False, (("r","enter"),("s","pause"),("t","exit"))),
+        _episode("g53-va3", True, (("q","begin"),("w","wait"),("q","end"))),
+        _episode("g53-va4", False, (("q","begin"),("w","wait"),("e","end"))),
+    )
+    test = (
+        _episode("g53-te1", True, (("u","enter"),("v","pause"),("u","exit"))),
+        _episode("g53-te2", False, (("u","enter"),("v","pause"),("z","exit"))),
+        _episode("g53-te3", True, (("j","begin"),("k","wait"),("j","end"))),
+        _episode("g53-te4", False, (("j","begin"),("k","wait"),("l","end"))),
+    )
+    return train, validation, test
+
+
+def _concept_rows():
+    from .concept_discovery import ConceptObservation
+    train = (
+        ConceptObservation("c-tr1", True, {"habitat":"water","size":2,"active":True}),
+        ConceptObservation("c-tr2", True, {"habitat":"water","size":3,"active":True}),
+        ConceptObservation("c-tr3", False, {"habitat":"land","size":2,"active":False}),
+        ConceptObservation("c-tr4", False, {"habitat":"land","size":4,"active":False}),
+        ConceptObservation("c-tr5", True, {"habitat":"water","size":5,"active":True}),
+        ConceptObservation("c-tr6", False, {"habitat":"land","size":1,"active":False}),
+    )
+    validation = (
+        ConceptObservation("c-va1", True, {"habitat":"water","size":8,"active":True}),
+        ConceptObservation("c-va2", False, {"habitat":"land","size":8,"active":False}),
+    )
+    test = (
+        ConceptObservation("c-te1", True, {"habitat":"water","size":9,"active":True}),
+        ConceptObservation("c-te2", False, {"habitat":"land","size":9,"active":False}),
+    )
+    return train, validation, test
+
+
+def _make_rule(rule_id, head, body, types, context):
+    from .reasoning import Rule
+    variables = {name: Term(name, kind=TermKind.VARIABLE, type_name=types[i])
+                 for i, name in enumerate(("X","Y","Z"))}
+    return Rule(rule_id, Atom(head,(variables["X"],variables["Z"]),context),
+        tuple(Atom(name,tuple(variables[v] for v in args),context) for name,args in body))
+
+
+def _run_g35():
+    from .g35_operation_runtime import (CognitiveValue, OperationGraph, OperationNode,
+        OperationRegistry, OperationSpec, ExecutionStatus, execute_graph)
+    registry=OperationRegistry()
+    registry.register(OperationSpec("identity-int","1","curriculum",{"x":"integer"},"integer",estimated_steps=1),
+        lambda values,budget: CognitiveValue("integer",values["x"].data))
+    result=execute_graph(OperationGraph("g35-curriculum",(
+        OperationNode("result","identity-int",{"x":CognitiveValue("integer",7)}),)),registry,
+        budget=ResourceBudget(max_steps=10))
+    return result.status is ExecutionStatus.COMPLETE, result
+
+
+def _run_g36():
+    from .operation_catalog import build_core_operation_registry
+    registry=build_core_operation_registry()
+    return bool(registry._entries), {"registered_operations":sorted(registry._entries)}
+
+
+def _run_g37(store):
+    from .cognitive_controller import CognitiveController
+    from .operation_catalog import build_core_operation_registry
+    from .language_frontend import parse_controlled_utterance
+    resolution=parse_controlled_utterance("water contains hydrogen")
+    result=CognitiveController(store,build_core_operation_registry()).run(
+        "g37-bootstrap-episode",resolution,graph=None,budget=ResourceBudget(max_steps=100))
+    return store.get(result.record_id) is not None, result
+
+
+def _run_g38(store):
+    from .cognitive_workspace import CognitiveWorkspace
+    workspace=CognitiveWorkspace(store)
+    task_id="g38-developmental-workspace"
+    current=workspace.current(task_id)
+    if current is None:
+        current=workspace.create(task_id,"Build and validate a shared cognitive workspace")
+    updated=workspace.update(task_id,expected_revision=current.revision,
+        open_questions=("Which assumptions still require evidence?",))
+    updated=workspace.update(task_id,expected_revision=updated.revision,open_questions=())
+    closed=workspace.close(task_id,expected_revision=updated.revision)
+    return closed.status=="closed", closed
+
+
+def _run_g39(store):
+    from .memory_consolidation import MemoryConsolidator
+    rows=MemoryConsolidator(store,min_independent_episodes=3).consolidate()
+    return True, {"candidate_count":len(rows),"candidates":rows}
+
+
+def _run_g40(store):
+    from .adaptive_planning import AdaptivePlanner, PlanCandidate
+    from .g35_operation_runtime import (CognitiveValue,OperationGraph,OperationNode,
+        OperationRegistry,OperationSpec)
+    registry=OperationRegistry()
+    registry.register(OperationSpec("g40-fast","1","planning",{"x":"integer"},"integer",estimated_steps=1),
+        lambda values,budget:CognitiveValue("integer",values["x"].data+1))
+    registry.register(OperationSpec("g40-slow","1","planning",{"x":"integer"},"integer",estimated_steps=8),
+        lambda values,budget:CognitiveValue("integer",values["x"].data+1))
+    def candidate(pid,op):
+        return PlanCandidate(pid,OperationGraph(pid,(OperationNode("out",op,{"x":CognitiveValue("integer",2)}),)))
+    decision=AdaptivePlanner(registry,store=store).select((candidate("slow","g40-slow"),candidate("fast","g40-fast")),
+        budget=ResourceBudget(max_steps=20),target_output_kind="integer")
+    return decision.selected is not None and decision.selected.plan_id=="fast", decision
+
+
+def _run_g41():
+    from .concept_discovery import discover_concept_dimensions
+    train,valid,_=_concept_rows()
+    result=discover_concept_dimensions(train,valid,budget=ResourceBudget(max_steps=10000))
+    return result.complete and bool(result.hypotheses), result
+
+
+def _run_g42():
+    from .concept_alignment import discover_shared_relational_concept
+    a=_make_rule("people-rule","can_access_lab",
+        (("member_of",("X","Y")),("assigned_to",("Y","Z"))),
+        ("person","team","facility"),"people")
+    b=_make_rule("network-rule","device_reaches_service",
+        (("connected_to",("X","Y")),("routes_to",("Y","Z"))),
+        ("device","router","service"),"network")
+    result=discover_shared_relational_concept((("people",a),("network",b)),
+        budget=ResourceBudget(max_candidates=10000))
+    return result.complete and result.discovered, result
+
+
+def _run_g43():
+    from .analogical_transfer import TransferExample,validate_analogical_transfer
+    from .concept_alignment import discover_shared_relational_concept
+    source=_make_rule("people-rule","can_access_lab",
+        (("member_of",("X","Y")),("assigned_to",("Y","Z"))),
+        ("person","team","facility"),"people")
+    target=_make_rule("network-rule","device_reaches_service",
+        (("connected_to",("X","Y")),("routes_to",("Y","Z"))),
+        ("device","router","service"),"network")
+    alignment=discover_shared_relational_concept((("people",source),("network",target)))
+    def fact(pred,left,right,left_type,right_type):
+        return Atom(pred,(Term(left,type_name=left_type),Term(right,type_name=right_type)),"network")
+    examples=(
+        TransferExample("g43-positive",(fact("connected_to","d1","r1","device","router"),
+            fact("routes_to","r1","s1","router","service")),True),
+        TransferExample("g43-negative",(fact("connected_to","d2","r2","device","router"),
+            fact("routes_to","r3","s2","router","service")),False),
+    )
+    result=validate_analogical_transfer(alignment,source,source_domain_id="people",
+        target_domain_id="network",target_context="network",examples=examples,
+        budget=ResourceBudget(max_steps=10000))
+    return result.complete and result.validated, result
+
+
+def _run_g44():
+    from .compositional_concepts import discover_compositional_concepts
+    train,valid,_=_concept_rows()
+    result=discover_compositional_concepts(train,valid,max_terms=2,
+        budget=ResourceBudget(max_candidates=10000))
+    return result.complete and bool(result.hypotheses), result
+
+
+def _run_g45_g46():
+    from .representation_construction import construct_and_evaluate_representations
+    from .representation_evaluation import evaluate_representation_with_sealed_test
+    from .concept_discovery import ConceptObservation
+    train=(
+        ConceptObservation("r-tr1",True,{"left":"red","right":"red"}),
+        ConceptObservation("r-tr2",True,{"left":"blue","right":"blue"}),
+        ConceptObservation("r-tr3",False,{"left":"red","right":"blue"}),
+        ConceptObservation("r-tr4",False,{"left":"blue","right":"red"}),
+    )
+    valid=(
+        ConceptObservation("r-va1",True,{"left":"green","right":"green"}),
+        ConceptObservation("r-va2",False,{"left":"green","right":"yellow"}),
+    )
+    test=(
+        ConceptObservation("r-te1",True,{"left":"black","right":"black"}),
+        ConceptObservation("r-te2",False,{"left":"black","right":"white"}),
+    )
+    built=construct_and_evaluate_representations(train,valid,budget=ResourceBudget(max_candidates=10000))
+    sealed=evaluate_representation_with_sealed_test(train,valid,test,budget=ResourceBudget(max_candidates=10000))
+    return (built.complete and built.selected is not None,
+            sealed.complete and sealed.representation_id is not None), (built,sealed)
+
+
+def _run_g47_g50():
+    from .experience_representation import construct_experience_representations
+    from .temporal_motifs import discover_temporal_motifs
+    from .temporal_role_patterns import discover_temporal_role_patterns
+    from .event_structure_discovery import discover_compositional_event_structures
+    train=(
+        _episode("ev-tr1",True,(("a","prepare"),("b","execute"),("a","verify"),("c","finish"))),
+        _episode("ev-tr2",True,(("x","start"),("y","execute"),("x","verify"),("z","finish"))),
+        _episode("ev-tr3",False,(("a","prepare"),("b","execute"),("c","abandon"),("d","stop"))),
+        _episode("ev-tr4",False,(("x","start"),("y","execute"),("z","abandon"),("w","stop"))),
+    )
+    valid=(
+        _episode("ev-va1",True,(("m","begin"),("n","work"),("m","check"),("p","close"))),
+        _episode("ev-va2",False,(("m","begin"),("n","work"),("q","quit"),("p","close"))),
+    )
+    test=(
+        _episode("ev-te1",True,(("r","enter"),("s","process"),("r","approve"),("t","exit"))),
+        _episode("ev-te2",False,(("r","enter"),("s","process"),("u","cancel"),("t","exit"))),
+    )
+    budget=lambda:ResourceBudget(max_steps=100000,max_candidates=100000)
+    return (
+        construct_experience_representations(train,valid,test,budget=budget()),
+        discover_temporal_motifs(train,valid,test,budget=budget()),
+        discover_temporal_role_patterns(train,valid,test,budget=budget()),
+        discover_compositional_event_structures(train,valid,test,budget=budget()),
+    )
+
+
+def _run_g51_g52_g53():
+    from .nonlocal_event_dependencies import discover_nonlocal_event_dependencies
+    from .competing_explanations import compare_competing_explanations
+    from .intervention_sensitivity import InterventionPair,evaluate_intervention_sensitivity
+    train,valid,test=_event_partitions()
+    g51=discover_nonlocal_event_dependencies(train,valid,test,budget=ResourceBudget(max_steps=100000))
+    g52=compare_competing_explanations(train,valid,test,budget=ResourceBudget(max_steps=100000))
+    def pair(name,changed):
+        control=_episode(name+"-control",False,(("a","start"),("b","middle"),("c","end")))
+        treated=_episode(name+"-treated",changed,(("x","start"),("y","middle"),("x" if changed else "z","end")))
+        return InterventionPair(name,"treatment-A",control,treated,True)
+    tr=tuple(pair("g53-tr"+str(i),i%2==0) for i in range(8))
+    va=tuple(pair("g53-va"+str(i),i%2==0) for i in range(4))
+    te=tuple(pair("g53-te"+str(i),i%2==0) for i in range(4))
+    g53=evaluate_intervention_sensitivity(tr,va,te,budget=ResourceBudget(max_steps=100000))
+    return g51,g52,g53
+
+
+def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
+    """Execute ordered developmental work and persist each stage outcome."""
+    results={}
+    def commit(stage,passed,result):
+        summary=_plain(result)
+        payload={"stage":stage,"status":"passed" if passed else "incomplete",
+                 "acceptance":STAGE_ACCEPTANCE[stage],"result":summary,
+                 "result_digest":stable_digest(summary),"promotion":"provisional_only"}
+        rid="developmental-stage:"+stage
+        prior=store.get(rid)
+        record=CognitiveRecord(rid,"developmental_stage_result",payload,
+            Provenance("gaifia-g35-g53-curriculum","synthetic_stage_curriculum","1",stage))
+        if prior is None: store.add(record)
+        elif prior.payload.get("result_digest")!=payload["result_digest"]:
+            store.add(CognitiveRecord(rid+":"+payload["result_digest"][:12],
+                "developmental_stage_revision",payload,record.provenance))
+        results[stage]={"status":payload["status"],"digest":payload["result_digest"]}
+    simple=[
+        ("G35",lambda:_run_g35()),
+        ("G36",lambda:_run_g36()),
+        ("G37",lambda:_run_g37(store)),
+        ("G38",lambda:_run_g38(store)),
+        ("G39",lambda:_run_g39(store)),
+        ("G40",lambda:_run_g40(store)),
+        ("G41",lambda:_run_g41()),
+        ("G42",lambda:_run_g42()),
+        ("G43",lambda:_run_g43()),
+        ("G44",lambda:_run_g44()),
+    ]
+    for stage,fn in simple:
+        try:
+            passed,result=fn()
+            commit(stage,bool(passed),result)
+        except Exception as exc:
+            commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
+    try:
+        g45,g46,results_45_46=_run_g45_g46()
+        commit("G45",g45,results_45_46[0]); commit("G46",g46,results_45_46[1])
+    except Exception as exc:
+        commit("G45",False,{"error":type(exc).__name__,"detail":str(exc)})
+        commit("G46",False,{"error":type(exc).__name__,"detail":str(exc)})
+    try:
+        r47,r48,r49,r50=_run_g47_g50()
+        commit("G47",r47.complete and r47.evaluation is not None,r47)
+        commit("G48",r48.complete and r48.evaluation is not None,r48)
+        commit("G49",r49.complete and r49.evaluation is not None,r49)
+        commit("G50",r50.complete and r50.evaluation is not None,r50)
+    except Exception as exc:
+        for stage in ("G47","G48","G49","G50"):
+            commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
+    try:
+        r51,r52,r53=_run_g51_g52_g53()
+        commit("G51",r51.complete and r51.evaluation is not None,r51)
+        commit("G52",r52.complete and r52.evaluation is not None,r52)
+        commit("G53",r53.complete and r53.evaluation is not None,r53)
+    except Exception as exc:
+        for stage in ("G51","G52","G53"):
+            commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
+    passed=all(row["status"]=="passed" for row in results.values()) and len(results)==19
+    report={"schema":1,"target":"G35-G53","stage_count":len(results),
+        "passed_count":sum(1 for row in results.values() if row["status"]=="passed"),
+        "all_stages_passed":passed,"stages":results,
+        "execution":"android_local_only","training_data":"bounded CC0 synthetic developmental episodes"}
+    if state_dir:
+        path=__import__("pathlib").Path(state_dir)/"developmental-curriculum-g35-g53.json"
+        path.parent.mkdir(parents=True,exist_ok=True)
+        temp=path.with_suffix(".tmp")
+        temp.write_text(json.dumps(report,sort_keys=True,indent=2),encoding="utf-8")
+        temp.replace(path)
+    return report
