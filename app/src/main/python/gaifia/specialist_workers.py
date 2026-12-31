@@ -100,7 +100,9 @@ class SequentialSpecialistCoordinator:
                     continue
                 before=active.steps_used,active.candidates_used,active.records_used
                 try:
-                    payload=spec.handler(envelope,context,active)
+                    worker_context=dict(context) if isinstance(context,Mapping) else {"shared_state":context}
+                    worker_context["__prior_proposals__"]=tuple(proposals)
+                    payload=spec.handler(envelope,worker_context,active)
                     if not isinstance(payload,Mapping): raise GaifiaError("worker must return a mapping")
                     changes=payload.get("proposed_changes",())
                     if not isinstance(changes,(list,tuple)): raise GaifiaError("proposed changes must be a sequence")
