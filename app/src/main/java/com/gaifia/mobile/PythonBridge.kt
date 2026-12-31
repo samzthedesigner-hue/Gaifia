@@ -8,6 +8,14 @@ object PythonBridge {
     @Synchronized fun start(context: Context) {
         if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
     }
+    fun recoverCheckpoint(context: Context, statePath: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("recover_latest_checkpoint",statePath).toString()
+    }
+    fun saveCheckpoint(context: Context, statePath: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("save_recovery_checkpoint",statePath).toString()
+    }
     fun inspect(context: Context): String {
         start(context)
         return Python.getModule("phone_training").callAttr("inspect_runtime").toString()
