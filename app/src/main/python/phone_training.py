@@ -170,3 +170,10 @@ def dacs_status(state_dir):
     manager=DemandActivatedSubsystems(Path(state_dir)/"resources",
         warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
     return json.dumps(manager.stats(),sort_keys=True)
+
+def inspect_training_plan(plan_path):
+    plan=_read_plan(plan_path)
+    return json.dumps({"session_id":plan["session_id"],"gates":plan.get("gates",[]),
+        "phases":plan.get("phases",[]),"training_tracks":plan.get("training_tracks",[]),
+        "executable_episode_count":len(plan.get("episodes",[])),
+        "episode_domains":sorted(set(x["domain"] for x in plan.get("episodes",[])))},sort_keys=True)
