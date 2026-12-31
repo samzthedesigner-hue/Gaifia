@@ -22,7 +22,7 @@ permissions:
 
 concurrency:
   group: gaifia-phone-cognitive-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   python-cognitive-regression:
