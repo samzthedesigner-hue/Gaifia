@@ -1119,6 +1119,12 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         learned=list(language_learned)+list(procedure_learned)+list(lexical_learned)+list(representation_learned)
         not_learned=list(language_not_learned)+list(procedure_not_learned)+list(lexical_not_learned)+list(representation_not_learned)
         deferred=[]; invalid=[]; paused=False
+    if proposition_observations:
+        not_learned.append("proposition_observations_pending_reasoning_and_independent_validation")
+    if programming_observations:
+        not_learned.append("programming_static_analysis_is_not_procedure_mastery")
+    if event_observations:
+        not_learned.append("event_episode_observations_pending_G47_G53_dataset_transfer")
     result={"status":"complete" if complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
         "episodes_total":total_episodes,"next_episode":next_episode,
