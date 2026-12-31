@@ -48,20 +48,21 @@ def test_dacs_catalogue_persists_across_restart(tmp_path):
     assert reopened.load("persisted")=={"v":7}
 
 def test_dacs_streams_large_jsonl_without_warm_or_hot_residency(tmp_path):
-    raw=b'{"row":1}\\n{"row":2}\\n'
+    raw=b'{"row":1}\n{"row":2}\n'
+    assert raw.count(b"\n")==2
     (tmp_path/"rows.jsonl").write_bytes(raw)
     d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4,hot_limit_bytes=2)
     item=ResourceDescriptor("rows","rows.jsonl","r1",hashlib.sha256(raw).hexdigest(),
         len(raw),"application/jsonl","math")
     d.register(item)
     reopened=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4,hot_limit_bytes=2)
-    assert list(reopened.stream_lines("rows",max_bytes=100,max_records=3,scope="math"))==[b'{"row":1}\\n',b'{"row":2}\\n']
+    assert list(reopened.stream_lines("rows",max_bytes=100,max_records=3,scope="math"))==[b'{"row":1}\n',b'{"row":2}\n']
     with pytest.raises(GaifiaError): reopened.load("rows")
     assert reopened.stats()["warm_entries"]==0
     assert reopened.stats()["hot_entries"]==0
 
 def test_dacs_load_page_is_bounded_resumable_and_integrity_checked(tmp_path):
-    raw=b'{"row":1}\\n{"row":2}\\n{"row":3}\\n'
+    raw=b'{"row":1}\n{"row":2}\n{"row":3}\n'
     (tmp_path/"pages.jsonl").write_bytes(raw)
     d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=8,hot_limit_bytes=64)
     item=ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
@@ -77,7 +78,7 @@ def test_dacs_load_page_is_bounded_resumable_and_integrity_checked(tmp_path):
     assert d.stats()["warm_bytes"]==0 and d.stats()["hot_bytes"]==0
 
 def test_dacs_load_page_rejects_non_boundary_cursor_and_bad_jsonl(tmp_path):
-    raw=b'{"row":1}\\n{"row":2}\\n'
+    raw=b'{"row":1}\n{"row":2}\n'
     (tmp_path/"pages.jsonl").write_bytes(raw)
     d=DemandActivatedSubsystems(tmp_path)
     d.register(ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
@@ -102,7 +103,7 @@ def test_dacs_returns_isolated_json_values_from_warm_and_hot_cache(tmp_path):
 
 
 def test_dacs_page_records_are_isolated_from_hot_page_cache(tmp_path):
-    raw=b'{"row":1}\\n{"row":2}\\n'
+    raw=b'{"row":1}\n{"row":2}\n'
     (tmp_path/"pages.jsonl").write_bytes(raw)
     d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=8,hot_limit_bytes=128)
     d.register(ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
@@ -115,7 +116,7 @@ def test_dacs_page_records_are_isolated_from_hot_page_cache(tmp_path):
     d.end_task()
 
 def test_dacs_page_warm_cache_hit_preserves_cursor_metadata(tmp_path):
-    raw=b'{"row":1}\\n{"row":2}\\n'
+    raw=b'{"row":1}\n{"row":2}\n'
     (tmp_path/"pages.jsonl").write_bytes(raw)
     d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=1024,hot_limit_bytes=1024)
     d.register(ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
