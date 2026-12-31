@@ -1,6 +1,6 @@
 # G41 — Contrastive Concept-Dimension Discovery
 
-**Status:** Implemented; full CI verification pending.  
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465: 392 tests passed, with G19-G23 benchmarks and the G27 restart/resume experiment successful.  
 **Scope:** Structured, explicitly labelled observations only. This is not raw-language concept learning.
 
 ## Motivation
