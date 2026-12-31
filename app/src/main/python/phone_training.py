@@ -747,44 +747,86 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
 @_serialized
 def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,license_url,
                      quality_score,provenance_note,human_review_confirmed,source_format='text'):
-    """Admit a user-selected local text/JSONL file without network access."""
+    """Stream a user-selected local text/JSONL/CSV/TSV file into the staging intake."""
+    import csv
     source=Path(file_path)
     if not source.is_file(): raise ValueError('selected dataset file does not exist')
     if source.stat().st_size>50*1024*1024: raise ValueError('user dataset exceeds 50 MiB limit')
-    raw=source.read_text(encoding='utf-8-sig')
-    if not raw.strip(): raise ValueError('dataset is empty')
+    if source.stat().st_size==0: raise ValueError('dataset is empty')
     safe=''.join(c.lower() if c.isalnum() else '-' for c in dataset_name.strip())[:48].strip('-')
     if not safe: raise ValueError('dataset name must contain letters or numbers')
+    if source_format not in ('text','jsonl','csv','tsv'):
+        raise ValueError('supported local formats are text, JSONL, CSV and TSV')
     import_key=str(time.time_ns())
     dataset_id='user/'+safe+'-'+import_key
     target_dir=Path(state_dir)/'datasets'/'downloaded'
     target_dir.mkdir(parents=True,exist_ok=True)
     target=target_dir/(safe+'-'+import_key+'.jsonl')
-    rows=[]
-    for index,line in enumerate(raw.splitlines(),1):
-        if not line.strip(): continue
-        if source_format=='jsonl':
-            try:
-                json.loads(line)
-                rows.append(line)
-                continue
-            except json.JSONDecodeError:
-                raise ValueError('selected JSONL contains an invalid JSON line '+str(index))
-        rows.append(json.dumps({'text':line},ensure_ascii=False,sort_keys=True))
-    if not rows: raise ValueError('dataset has no non-empty records')
-    encoded='\n'.join(rows)+'\n'
-    if len(encoded.encode('utf-8'))>50*1024*1024: raise ValueError('normalized user dataset exceeds 50 MiB')
-    target.write_text(encoded,encoding='utf-8')
+    temporary=target.with_suffix(target.suffix+'.part')
+    count=0
+    total_bytes=0
+
+    def write_row(stream,value,already_json=False):
+        nonlocal count,total_bytes
+        if already_json:
+            encoded=(value+'\\n').encode('utf-8')
+        else:
+            encoded=(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\\n').encode('utf-8')
+        if len(encoded)>1_000_000:
+            raise ValueError('a dataset record exceeds the 1 MiB per-record limit')
+        total_bytes+=len(encoded)
+        if total_bytes>50*1024*1024:
+            raise ValueError('normalized user dataset exceeds 50 MiB')
+        stream.write(encoded.decode('utf-8'))
+        count+=1
+        if count>100_000:
+            raise ValueError('user dataset exceeds the 100,000-record intake limit')
+
+    try:
+        with source.open('r',encoding='utf-8-sig',newline='') as input_stream, temporary.open('w',encoding='utf-8',newline='') as output_stream:
+            if source_format=='jsonl':
+                for index,line in enumerate(input_stream,1):
+                    row=line.rstrip('\\r\\n')
+                    if not row.strip(): continue
+                    try: json.loads(row)
+                    except json.JSONDecodeError as exc:
+                        raise ValueError('selected JSONL contains an invalid JSON line '+str(index)) from exc
+                    write_row(output_stream,row,already_json=True)
+            elif source_format in ('csv','tsv'):
+                reader=csv.DictReader(input_stream,delimiter=',' if source_format=='csv' else '\\t')
+                if not reader.fieldnames or any(not str(name or '').strip() for name in reader.fieldnames):
+                    raise ValueError('CSV/TSV dataset requires non-empty column headers')
+                if len(set(reader.fieldnames))!=len(reader.fieldnames):
+                    raise ValueError('CSV/TSV dataset contains duplicate column headers')
+                for row in reader:
+                    if None in row:
+                        raise ValueError('CSV/TSV row has more values than its header')
+                    if not any(str(value or '').strip() for value in row.values()): continue
+                    write_row(output_stream,{str(key):value for key,value in row.items()})
+            else:
+                for line in input_stream:
+                    row=line.rstrip('\\r\\n')
+                    if row.strip():
+                        write_row(output_stream,{'text':row})
+            output_stream.flush()
+            os.fsync(output_stream.fileno())
+        if count==0: raise ValueError('dataset has no non-empty records')
+        os.replace(temporary,target)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        target.unlink(missing_ok=True)
+        raise
+
     _write_json(target.with_name(target.name+'.metadata.json'),{
         'revision':'user-import-1','license':license_id.strip(),
-        'filename':source.name,'origin':'user_supplied_local','source_format':source_format})
+        'filename':source.name,'origin':'user_supplied_local','source_format':source_format,
+        'record_count':count,'normalized_bytes':total_bytes})
     source_url='https://local.invalid/user-provided/'+safe
     result=json.loads(review_and_stage_dataset(str(target),state_dir,dataset_id,domain,creator,license_url,
         quality_score,provenance_note,human_review_confirmed,source_url=source_url))
     if result.get('status')=='eligible_staged_not_learned':
         (Path(state_dir)/'full-training-lifecycle.json').unlink(missing_ok=True)
     return json.dumps(result,sort_keys=True)
-
 
 @_serialized
 def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
