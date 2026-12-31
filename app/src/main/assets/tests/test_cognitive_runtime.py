@@ -1,0 +1,84 @@
+import hashlib
+import json
+
+from gaifia.adaptive_planning import PlanCandidate
+from gaifia.cognitive_runtime import UnifiedCognitiveRuntime
+from gaifia.cognitive_workspace import CognitiveWorkspace
+from gaifia.dacs import ActivationRequirements, DemandActivatedSubsystems, ResourceDescriptor
+from gaifia.g35_operation_runtime import (
+    CognitiveValue, OperationGraph, OperationNode, OperationRegistry, OperationSpec,
+)
+from gaifia.language_frontend import parse_controlled_utterance
+from gaifia.persistent_store import PersistentCognitiveStore
+
+
+def _runtime(tmp_path):
+    state = tmp_path / "state"
+    state.mkdir()
+    store = PersistentCognitiveStore(state / "memory.json")
+    dacs = DemandActivatedSubsystems(state / "resources")
+    registry = OperationRegistry()
+
+    def use_resource(inputs, budget):
+        budget.consume_steps()
+        row = inputs["resource"].data
+        return CognitiveValue("answer", {"topic": row["topic"], "definition": row["definition"]})
+
+    registry.register(OperationSpec(
+        "test.use_resource", "1", "knowledge_use",
+        {"resource": "knowledge_resource"}, "answer", estimated_steps=1,
+    ), use_resource)
+    return UnifiedCognitiveRuntime(store, registry, dacs), store, dacs, registry
+
+
+def _register_resource(dacs, root):
+    payload = {"topic": "photosynthesis", "definition": "light-driven food production"}
+    raw = json.dumps(payload, sort_keys=True).encode()
+    (root / "science.json").write_bytes(raw)
+    dacs.register(ResourceDescriptor(
+        "science.photosynthesis", "science.json", "r1",
+        hashlib.sha256(raw).hexdigest(), len(raw), "application/json",
+        "global", (), "active", ("science", "biology"), ("explain",), 2,
+    ))
+
+
+def test_unified_runtime_activates_only_relevant_resource_and_executes(tmp_path):
+    runtime, store, dacs, registry = _runtime(tmp_path)
+    _register_resource(dacs, dacs.root)
+    parse = parse_controlled_utterance("Explain photosynthesis")
+
+    def plan_factory(resources):
+        assert set(resources) == {"science.photosynthesis"}
+        graph = OperationGraph("science-answer", (
+            OperationNode("answer", "test.use_resource", {
+                "resource": CognitiveValue("knowledge_resource", resources["science.photosynthesis"])
+            }),
+        ))
+        return (PlanCandidate("use-science-resource", graph),)
+
+    result = runtime.run(
+        "task-photosynthesis", parse.intent, plan_factory,
+        resource_requirements=ActivationRequirements(
+            domain_tags=("science",), task_families=("explain",)),
+        goal="Explain photosynthesis",
+    )
+    assert result.status == "executed"
+    assert result.resource_ids == ("science.photosynthesis",)
+    assert result.control.execution.outputs["answer"].data["topic"] == "photosynthesis"
+    assert store.get("episode:task-photosynthesis") is not None
+    assert CognitiveWorkspace(store).current("task-photosynthesis").goal == "Explain photosynthesis"
+    assert dacs.stats()["active_task"] is None
+
+
+def test_unified_runtime_defers_on_resource_miss_without_claiming_unknown(tmp_path):
+    runtime, store, dacs, _ = _runtime(tmp_path)
+    parse = parse_controlled_utterance("Explain photosynthesis")
+    result = runtime.run(
+        "task-resource-miss", parse.intent, (),
+        resource_requirements=ActivationRequirements(domain_tags=("rare-domain",)),
+    )
+    assert result.status == "deferred_resources"
+    assert result.control is None
+    assert "not proof" in result.reason
+    assert store.get("episode:task-resource-miss") is None
+    assert dacs.stats()["active_task"] is None
