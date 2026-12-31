@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.ServiceInfo
 import android.content.Intent
 import android.os.Build
 import androidx.work.ExistingWorkPolicy
@@ -107,7 +108,8 @@ object TrainingScheduler {
             .setContentTitle("GAIFIA — Training scheduler")
             .setContentText("Resuming your scheduled on-device training cycle")
             .setOngoing(true).build()
-        return ForegroundInfo(7302,notification)
+        val serviceType=if(Build.VERSION.SDK_INT>=29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+        return ForegroundInfo(7302,notification,serviceType)
     }
 }
 
