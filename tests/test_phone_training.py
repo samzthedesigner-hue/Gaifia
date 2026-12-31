@@ -1,0 +1,46 @@
+import hashlib, json
+from pathlib import Path
+from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
+from phone_training import train_staged_dataset
+
+def _stage_rows(tmp_path, dataset_id, rows):
+    state=tmp_path/"state"
+    staged=state/"datasets"/"staged"
+    staged.mkdir(parents=True)
+    filename="sample.jsonl"
+    path=staged/filename
+    raw=b"".join((json.dumps(row,sort_keys=True,separators=(",",":"))+"\n").encode() for row in rows)
+    path.write_bytes(raw)
+    (staged/"sample.metadata.json").write_text(json.dumps({
+        "dataset_id":dataset_id,"revision":"test-revision","status":"eligible_staged_not_learned"
+    }))
+    dacs=DemandActivatedSubsystems(state)
+    dacs.register(ResourceDescriptor("staged:"+dataset_id+":"+filename,
+        "datasets/staged/"+filename,"test-revision",hashlib.sha256(raw).hexdigest(),
+        len(raw),"application/jsonl","mathematics"))
+    return state,filename
+
+def test_staged_arithmetic_examples_train_through_registered_local_adapter(tmp_path):
+    dataset="local/test-arithmetic"
+    rows=[]
+    for i,(x,y) in enumerate([(2,3),(4,5),(7,2),(11,9)],1):
+        task={"task_type":"arithmetic","task_id":"addition-v1","x":x,"y":y,"output":x+y}
+        rows.append({"experience_id":f"e{i}","dataset_id":dataset,"domain":"mathematics",
+            "group_id":f"source-group-{i}","content":json.dumps(task,sort_keys=True),
+            "content_fingerprint":hashlib.sha256(json.dumps(task,sort_keys=True).encode()).hexdigest(),
+            "source_locator":f"sample.jsonl#L{i}"})
+    state,filename=_stage_rows(tmp_path,dataset,rows)
+    result=json.loads(train_staged_dataset(str(state),dataset,filename,1))
+    assert result["status"] in {"complete","paused_or_in_progress"}
+    assert result["episodes_total"]==1
+    assert result["execution"]=="on_device_only"
+
+def test_unregistered_dataset_rows_are_not_claimed_as_training(tmp_path):
+    dataset="local/unregistered"
+    row={"experience_id":"e1","dataset_id":dataset,"domain":"programming","group_id":"g1",
+        "content":json.dumps({"task_type":"unknown_task","task_id":"t1"}),
+        "content_fingerprint":"0"*64,"source_locator":"x#1"}
+    state,filename=_stage_rows(tmp_path,dataset,[row])
+    result=json.loads(train_staged_dataset(str(state),dataset,filename,1))
+    assert result["status"]=="no_trainable_records"
+    assert "no_registered_adapter_for_task_type" in result["rejected"][0]

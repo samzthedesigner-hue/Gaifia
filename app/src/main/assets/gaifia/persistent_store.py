@@ -1,0 +1,174 @@
+"""G15: atomic, integrity-checked persistence for cognitive records.
+
+This is a small persistence boundary, not a complete memory/consolidation system.
+Writes are staged in a fresh store and become visible only after an atomic file
+replacement succeeds. Snapshots are content-digested and can be restored.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import tempfile
+from typing import Any
+
+from .core import (
+    CognitiveRecord, CognitiveStore, GaifiaError, Provenance, RecordStatus,
+    stable_digest,
+)
+
+
+_SCHEMA_VERSION = 1
+
+
+def _record_data(record: CognitiveRecord) -> dict[str, Any]:
+    return {
+        "record_id": record.record_id,
+        "kind": record.kind,
+        "payload": record.payload,
+        "provenance": {
+            "source_id": record.provenance.source_id,
+            "source_kind": record.provenance.source_kind,
+            "revision": record.provenance.revision,
+            "locator": record.provenance.locator,
+            "acquired_at": record.provenance.acquired_at,
+        },
+        "dependencies": list(record.dependencies),
+        "status": record.status.value,
+        "version": record.version,
+    }
+
+
+def _decode_snapshot(raw: str) -> CognitiveStore:
+    try:
+        envelope = json.loads(raw)
+        if not isinstance(envelope, dict) or envelope.get("schema_version") != _SCHEMA_VERSION:
+            raise GaifiaError("unsupported or invalid cognitive snapshot schema")
+        records = envelope.get("records")
+        digest = envelope.get("digest")
+        if not isinstance(records, list) or not isinstance(digest, str):
+            raise GaifiaError("snapshot is missing records or digest")
+        if stable_digest(records) != digest:
+            raise GaifiaError("snapshot integrity check failed")
+
+        pending = []
+        for item in records:
+            if not isinstance(item, dict) or not isinstance(item.get("payload"), dict):
+                raise GaifiaError("invalid cognitive record in snapshot")
+            source = item["provenance"]
+            record = CognitiveRecord(
+                record_id=item["record_id"],
+                kind=item["kind"],
+                payload=item["payload"],
+                provenance=Provenance(
+                    source_id=source["source_id"],
+                    source_kind=source["source_kind"],
+                    revision=source.get("revision"),
+                    locator=source.get("locator"),
+                    acquired_at=source.get("acquired_at"),
+                ),
+                dependencies=tuple(item.get("dependencies", ())),
+                status=RecordStatus(item.get("status", RecordStatus.ACTIVE.value)),
+                version=item.get("version", 1),
+            )
+            pending.append(record)
+
+        store = CognitiveStore()
+        remaining = list(pending)
+        while remaining:
+            progressed = False
+            for record in tuple(remaining):
+                if all(store.get(dep) is not None for dep in record.dependencies):
+                    store.add(record)
+                    remaining.remove(record)
+                    progressed = True
+            if not progressed:
+                raise GaifiaError("snapshot contains missing or cyclic dependencies")
+        return store
+    except GaifiaError:
+        raise
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise GaifiaError(f"invalid cognitive snapshot: {exc}") from exc
+
+
+class PersistentCognitiveStore:
+    """Transactional file-backed wrapper around the G0 cognitive store."""
+
+    def __init__(self, path: str | os.PathLike[str]) -> None:
+        self.path = Path(path)
+        if self.path.exists():
+            self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
+        else:
+            self._store = CognitiveStore()
+
+    def get(self, record_id: str) -> CognitiveRecord | None:
+        return self._store.get(record_id)
+
+    def records(self, *, status: RecordStatus | None = None) -> tuple[CognitiveRecord, ...]:
+        return self._store.records(status=status)
+
+    def snapshot(self) -> str:
+        records = [_record_data(record) for record in self._store.records()]
+        return json.dumps(
+            {
+                "schema_version": _SCHEMA_VERSION,
+                "records": records,
+                "digest": stable_digest(records),
+            },
+            ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        )
+
+    @staticmethod
+    def _clone(store: CognitiveStore) -> CognitiveStore:
+        return _decode_snapshot(_snapshot_for_store(store))
+
+    def _commit(self, staged: CognitiveStore) -> None:
+        raw = _snapshot_for_store(staged)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(
+            prefix=f".{self.path.name}.", suffix=".tmp", dir=self.path.parent
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, self.path)
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+            raise
+        self._store = staged
+
+    def add(self, record: CognitiveRecord) -> None:
+        staged = self._clone(self._store)
+        staged.add(record)
+        self._commit(staged)
+
+    def replace_status(self, record_id: str, status: RecordStatus) -> CognitiveRecord:
+        staged = self._clone(self._store)
+        updated = staged.replace_status(record_id, status)
+        self._commit(staged)
+        return updated
+
+    def restore(self, snapshot: str) -> None:
+        """Validate a prior snapshot fully before atomically replacing current state."""
+        staged = _decode_snapshot(snapshot)
+        self._commit(staged)
+
+
+def _snapshot_for_store(store: CognitiveStore) -> str:
+    records = [_record_data(record) for record in store.records()]
+    return json.dumps(
+        {
+            "schema_version": _SCHEMA_VERSION,
+            "records": records,
+            "digest": stable_digest(records),
+        },
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    )
+
+
+__all__ = ["PersistentCognitiveStore"]

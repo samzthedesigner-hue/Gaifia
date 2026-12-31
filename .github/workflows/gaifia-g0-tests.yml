@@ -1,25 +1,8 @@
 name: Gaifia G0-G53 regression tests
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "gaifia/**"
-      - "tests/**"
-      - ".github/workflows/gaifia-g0-tests.yml"
-      - ".github/workflows/gaifia-first-training-pilot.yml"
-      - "requirements-test.txt"
-      - "curriculum/**"
-  schedule:
-    - cron: "7 1 * * *"
-  pull_request:
-    paths:
-      - "gaifia/**"
-      - "tests/**"
-      - ".github/workflows/gaifia-g0-tests.yml"
-      - ".github/workflows/gaifia-first-training-pilot.yml"
-      - "requirements-test.txt"
-      - "curriculum/**"
+  workflow_dispatch:
+
 
 permissions:
   contents: read

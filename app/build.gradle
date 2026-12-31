@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'com.chaquo.python'
+}
+android {
+    namespace 'com.gaifia.mobile'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.gaifia.mobile'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    // Duplicate the exact source tree as read-only APK assets for portable export.
+    sourceSets { main { assets.srcDir('src/main/python') } }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release { minifyEnabled false }
+    }
+}
+chaquopy {
+    defaultConfig {
+        version = '3.11'
+        pip { install 'pytest==8.3.5' }
+    }
+}

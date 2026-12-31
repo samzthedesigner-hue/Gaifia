@@ -2,9 +2,7 @@ name: Gaifia infrastructure probe
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/gaifia-infra-probe.yml"
+
 
 permissions:
   contents: read

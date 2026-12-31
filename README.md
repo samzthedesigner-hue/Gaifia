@@ -35,6 +35,12 @@ This remains a research hypothesis. The current prototypes establish narrow stru
 
 The first reproducible training pilot is prepared in [research/FIRST_TRAINING_PILOT.md](research/FIRST_TRAINING_PILOT.md). It uses a provenance- and license-declared synthetic arithmetic curriculum, the existing G24 learner and G27 restart-safe session runner, a frozen manifest/code revision lock, bounded CPU budgets, persistent cognitive state, append-only metrics, and GitHub Actions checkpoint artifacts. Run it manually with explicit confirmation; start with one episode and resume with the same revision. This validates a narrow training pipeline only, not general intelligence or natural-language learning.
 
+## Android on-device training application
+
+The `phone-full-training` branch adds a native Android application for local training on an arm64 phone. It embeds the existing Gaifia Python cognitive engines; the training service runs on the device and persists cognitive state/checkpoints in app-private storage. GitHub Actions only builds the APK and does not train Gaifia. See [research/ANDROID_ON_DEVICE_TRAINING.md](research/ANDROID_ON_DEVICE_TRAINING.md).
+
+The phone curriculum runs 16 synthetic held-out episodes across arithmetic, n-ary mathematics and typed relational patterns labelled for programming, physics, biology, history, geography, economics, law, environmental science and social science. The same relational learner is reused across these domains; these are structural exercises, not complete domain understanding. The app also supports Hugging Face metadata inspection, immutable-revision JSONL download, human-reviewed G25/G33 normalization, DACS streaming, structured arithmetic/n-ary/relational dataset training, safe Python AST observations, controlled-language teaching, checkpointed consolidation, G0-G6 gate evidence and full local regression. Broad compositional language, programming semantics, causal science, general procedure invention and autonomous integration remain incomplete until their full adapters and held-out acceptance criteria pass.
+
 ## Research documents
 - [G13 cost-bounded active inquiry](research/G13_ACTIVE_INQUIRY.md)
 - [G18 robust inquiry with missing evidence and held-out audit](research/G18_ROBUST_ACTIVE_INQUIRY.md)

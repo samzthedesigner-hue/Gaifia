@@ -1,15 +1,7 @@
 name: Gaifia automatic training pilot
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/gaifia-first-training-pilot.yml"
-      - "gaifia/**"
-      - "curriculum/first_training_pilot.json"
-      - "requirements-test.txt"
-  schedule:
-    - cron: "37 1 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read

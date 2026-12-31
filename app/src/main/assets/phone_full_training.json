@@ -1,0 +1,3269 @@
+{
+  "schema": 1,
+  "session_id": "gaifia-phone-full-training-v1",
+  "status": "approved",
+  "title": "Gaifia on-device developmental training curriculum",
+  "source": {
+    "source_id": "gaifia-authored-phone-curriculum",
+    "source_kind": "synthetic_generated",
+    "revision": "1",
+    "license": "CC0-1.0",
+    "provenance_note": "Synthetic exercises authored for local runtime verification. External data requires independent licence, provenance, quality, privacy and leakage review."
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "Trusted substrate",
+      "objective": "Typed state, provenance, budgets, persistence, audit and recovery"
+    },
+    {
+      "id": "G1",
+      "name": "P0 reasoning",
+      "objective": "Typed unification, positive Horn inference, proofs, incremental evaluation and budget stops"
+    },
+    {
+      "id": "G2",
+      "name": "Persistent cognitive state",
+      "objective": "Episodes, beliefs, concepts, provenance, dependencies and restart recovery"
+    },
+    {
+      "id": "G3",
+      "name": "Teach and transfer",
+      "objective": "Acquire examples, induce procedures, validate on disjoint held-out examples and replay after restart"
+    },
+    {
+      "id": "G4",
+      "name": "Compositional language",
+      "objective": "Controlled grammar interpretation, constructional examples, ambiguity and abstention"
+    },
+    {
+      "id": "G5",
+      "name": "Safe procedure learning",
+      "objective": "Procedure induction, counterexamples, independent validation, persistence and rollback"
+    },
+    {
+      "id": "G6",
+      "name": "Autonomous inquiry and representation development",
+      "objective": "Inquiry, specialist coordination, representation evaluation and monitored autonomy"
+    }
+  ],
+  "training_tracks": [
+    {
+      "id": "mathematics",
+      "status": "active_adapter",
+      "patterns": [
+        "worked_examples",
+        "contrastive_examples",
+        "composition",
+        "held_out_transfer",
+        "counterexamples",
+        "error_correction",
+        "progressive_consolidation"
+      ]
+    },
+    {
+      "id": "relational_reasoning",
+      "status": "active_adapter",
+      "patterns": [
+        "typed_facts",
+        "positive_negative_examples",
+        "chain_induction",
+        "branching_induction",
+        "entity_disjoint_validation",
+        "proof_replay"
+      ]
+    },
+    {
+      "id": "language",
+      "status": "limited_existing_frontend",
+      "patterns": [
+        "lexical_roles",
+        "controlled_constructions",
+        "negation",
+        "conditionals",
+        "ambiguity",
+        "abstention",
+        "context_shift"
+      ]
+    },
+    {
+      "id": "programming",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "syntax",
+        "semantics",
+        "types",
+        "state",
+        "algorithms",
+        "invariants",
+        "complexity",
+        "debugging",
+        "property_tests",
+        "sandboxed_validation"
+      ]
+    },
+    {
+      "id": "natural_sciences",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "observation_hypothesis",
+        "causal_models",
+        "measurement",
+        "units",
+        "prediction",
+        "counterexample",
+        "uncertainty"
+      ]
+    },
+    {
+      "id": "humanities_social_sciences",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "source_provenance",
+        "temporal_context",
+        "competing_explanations",
+        "evidence_quality",
+        "scope_and_exceptions"
+      ]
+    },
+    {
+      "id": "cross_domain_transfer",
+      "status": "adapter_required",
+      "patterns": [
+        "structural_alignment",
+        "analogy",
+        "representation_change",
+        "held_out_domain_transfer"
+      ]
+    },
+    {
+      "id": "physics",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "typed force/object/mass relations",
+        "composition",
+        "disjoint transfer"
+      ]
+    },
+    {
+      "id": "environmental_science",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "emission/gas/effect relations",
+        "causal chain induction",
+        "disjoint transfer"
+      ]
+    },
+    {
+      "id": "law",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "rule/action/condition relations",
+        "dependency composition",
+        "counterexamples"
+      ]
+    },
+    {
+      "id": "geography",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "city/state/country relations",
+        "hierarchical composition",
+        "transfer"
+      ]
+    },
+    {
+      "id": "economics",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "firm/good/consumer relations",
+        "supply composition",
+        "transfer"
+      ]
+    }
+  ],
+  "episodes": [
+    {
+      "episode_id": "math-addition-generalization",
+      "procedure_id": "phone:math:addition",
+      "domain": "arithmetic",
+      "max_operators": 1,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "x": 2,
+          "y": 5,
+          "output": 7
+        },
+        {
+          "x": 4,
+          "y": 9,
+          "output": 13
+        },
+        {
+          "x": 7,
+          "y": 3,
+          "output": 10
+        },
+        {
+          "x": 8,
+          "y": 11,
+          "output": 19
+        },
+        {
+          "x": 12,
+          "y": 6,
+          "output": 18
+        },
+        {
+          "x": 15,
+          "y": 4,
+          "output": 19
+        }
+      ],
+      "validation": [
+        {
+          "x": 13,
+          "y": 17,
+          "output": 30
+        },
+        {
+          "x": 21,
+          "y": 34,
+          "output": 55
+        },
+        {
+          "x": 100,
+          "y": 37,
+          "output": 137
+        }
+      ]
+    },
+    {
+      "episode_id": "math-subtraction-generalization",
+      "procedure_id": "phone:math:subtraction",
+      "domain": "arithmetic",
+      "max_operators": 1,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "x": 9,
+          "y": 2,
+          "output": 7
+        },
+        {
+          "x": 13,
+          "y": 4,
+          "output": 9
+        },
+        {
+          "x": 20,
+          "y": 3,
+          "output": 17
+        },
+        {
+          "x": 31,
+          "y": 8,
+          "output": 23
+        },
+        {
+          "x": 45,
+          "y": 11,
+          "output": 34
+        },
+        {
+          "x": 62,
+          "y": 19,
+          "output": 43
+        }
+      ],
+      "validation": [
+        {
+          "x": 50,
+          "y": 19,
+          "output": 31
+        },
+        {
+          "x": 101,
+          "y": 37,
+          "output": 64
+        },
+        {
+          "x": 300,
+          "y": 125,
+          "output": 175
+        }
+      ]
+    },
+    {
+      "episode_id": "math-multiplication-generalization",
+      "procedure_id": "phone:math:multiplication",
+      "domain": "arithmetic",
+      "max_operators": 1,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "x": 2,
+          "y": 3,
+          "output": 6
+        },
+        {
+          "x": 4,
+          "y": 5,
+          "output": 20
+        },
+        {
+          "x": 7,
+          "y": 3,
+          "output": 21
+        },
+        {
+          "x": 8,
+          "y": 6,
+          "output": 48
+        },
+        {
+          "x": 9,
+          "y": 4,
+          "output": 36
+        },
+        {
+          "x": 12,
+          "y": 7,
+          "output": 84
+        }
+      ],
+      "validation": [
+        {
+          "x": 11,
+          "y": 13,
+          "output": 143
+        },
+        {
+          "x": 17,
+          "y": 19,
+          "output": 323
+        },
+        {
+          "x": 23,
+          "y": 8,
+          "output": 184
+        }
+      ]
+    },
+    {
+      "episode_id": "math-nary-summation",
+      "procedure_id": "phone:math:nary-sum",
+      "domain": "nary_integer_expression",
+      "max_operators": 2,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "inputs": [
+            1,
+            2,
+            3
+          ],
+          "output": 6
+        },
+        {
+          "inputs": [
+            4,
+            5,
+            6
+          ],
+          "output": 15
+        },
+        {
+          "inputs": [
+            7,
+            2,
+            8
+          ],
+          "output": 17
+        },
+        {
+          "inputs": [
+            9,
+            3,
+            5
+          ],
+          "output": 17
+        },
+        {
+          "inputs": [
+            11,
+            12,
+            13
+          ],
+          "output": 36
+        }
+      ],
+      "validation": [
+        {
+          "inputs": [
+            14,
+            15,
+            16
+          ],
+          "output": 45
+        },
+        {
+          "inputs": [
+            20,
+            7,
+            9
+          ],
+          "output": 36
+        }
+      ]
+    },
+    {
+      "episode_id": "math-nary-product",
+      "procedure_id": "phone:math:nary-product",
+      "domain": "nary_integer_expression",
+      "max_operators": 2,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "inputs": [
+            1,
+            2,
+            3
+          ],
+          "output": 6
+        },
+        {
+          "inputs": [
+            2,
+            3,
+            4
+          ],
+          "output": 24
+        },
+        {
+          "inputs": [
+            3,
+            4,
+            5
+          ],
+          "output": 60
+        },
+        {
+          "inputs": [
+            2,
+            5,
+            6
+          ],
+          "output": 60
+        },
+        {
+          "inputs": [
+            3,
+            5,
+            7
+          ],
+          "output": 105
+        }
+      ],
+      "validation": [
+        {
+          "inputs": [
+            4,
+            5,
+            6
+          ],
+          "output": 120
+        },
+        {
+          "inputs": [
+            2,
+            7,
+            9
+          ],
+          "output": 126
+        }
+      ]
+    },
+    {
+      "episode_id": "relational-grandparent-chain",
+      "procedure_id": "phone:relation:grandparent",
+      "domain": "relational_chain",
+      "target_predicate": "grandparent",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "a",
+              "type_name": "person"
+            },
+            {
+              "name": "b",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "b",
+              "type_name": "person"
+            },
+            {
+              "name": "c",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "d",
+              "type_name": "person"
+            },
+            {
+              "name": "e",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "e",
+              "type_name": "person"
+            },
+            {
+              "name": "f",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "a",
+              "type_name": "person"
+            },
+            {
+              "name": "c",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "d",
+              "type_name": "person"
+            },
+            {
+              "name": "f",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "a",
+              "type_name": "person"
+            },
+            {
+              "name": "f",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "d",
+              "type_name": "person"
+            },
+            {
+              "name": "c",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "g",
+              "type_name": "person"
+            },
+            {
+              "name": "h",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "h",
+              "type_name": "person"
+            },
+            {
+              "name": "i",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "j",
+              "type_name": "person"
+            },
+            {
+              "name": "k",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "k",
+              "type_name": "person"
+            },
+            {
+              "name": "l",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "g",
+              "type_name": "person"
+            },
+            {
+              "name": "i",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "j",
+              "type_name": "person"
+            },
+            {
+              "name": "l",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "g",
+              "type_name": "person"
+            },
+            {
+              "name": "l",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "j",
+              "type_name": "person"
+            },
+            {
+              "name": "i",
+              "type_name": "person"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "relational-sibling-branching",
+      "procedure_id": "phone:relation:sibling",
+      "domain": "relational_branching",
+      "target_predicate": "sibling",
+      "body_length": 3,
+      "max_variables": 3,
+      "training_facts": [
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p1",
+              "type_name": "person"
+            },
+            {
+              "name": "a1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p1",
+              "type_name": "person"
+            },
+            {
+              "name": "b1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p2",
+              "type_name": "person"
+            },
+            {
+              "name": "c1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p3",
+              "type_name": "person"
+            },
+            {
+              "name": "d1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "different",
+          "arguments": [
+            {
+              "name": "a1",
+              "type_name": "person"
+            },
+            {
+              "name": "b1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "different",
+          "arguments": [
+            {
+              "name": "c1",
+              "type_name": "person"
+            },
+            {
+              "name": "d1",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "a1",
+              "type_name": "person"
+            },
+            {
+              "name": "b1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "c1",
+              "type_name": "person"
+            },
+            {
+              "name": "d1",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "a1",
+              "type_name": "person"
+            },
+            {
+              "name": "c1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "b1",
+              "type_name": "person"
+            },
+            {
+              "name": "d1",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p4",
+              "type_name": "person"
+            },
+            {
+              "name": "a2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p4",
+              "type_name": "person"
+            },
+            {
+              "name": "b2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p5",
+              "type_name": "person"
+            },
+            {
+              "name": "c2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p6",
+              "type_name": "person"
+            },
+            {
+              "name": "d2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "different",
+          "arguments": [
+            {
+              "name": "a2",
+              "type_name": "person"
+            },
+            {
+              "name": "b2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "different",
+          "arguments": [
+            {
+              "name": "c2",
+              "type_name": "person"
+            },
+            {
+              "name": "d2",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "a2",
+              "type_name": "person"
+            },
+            {
+              "name": "b2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "c2",
+              "type_name": "person"
+            },
+            {
+              "name": "d2",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "a2",
+              "type_name": "person"
+            },
+            {
+              "name": "c2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "b2",
+              "type_name": "person"
+            },
+            {
+              "name": "d2",
+              "type_name": "person"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "programming-function-signature",
+      "procedure_id": "phone:programming:function-signature",
+      "domain": "programming_relations",
+      "target_predicate": "function_parameter_type",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "function_parameter",
+          "arguments": [
+            {
+              "name": "programming-function-signaturetr_x1",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signaturetr_y1",
+              "type_name": "parameter"
+            }
+          ]
+        },
+        {
+          "predicate": "parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signaturetr_y1",
+              "type_name": "parameter"
+            },
+            {
+              "name": "programming-function-signaturetr_z1",
+              "type_name": "type"
+            }
+          ]
+        },
+        {
+          "predicate": "function_parameter",
+          "arguments": [
+            {
+              "name": "programming-function-signaturetr_x2",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signaturetr_y2",
+              "type_name": "parameter"
+            }
+          ]
+        },
+        {
+          "predicate": "parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signaturetr_y2",
+              "type_name": "parameter"
+            },
+            {
+              "name": "programming-function-signaturetr_z2",
+              "type_name": "type"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "function_parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signaturetr_x1",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signaturetr_z1",
+              "type_name": "type"
+            }
+          ]
+        },
+        {
+          "predicate": "function_parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signaturetr_x2",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signaturetr_z2",
+              "type_name": "type"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "function_parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signaturetr_x1",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signaturetr_z2",
+              "type_name": "type"
+            }
+          ]
+        },
+        {
+          "predicate": "function_parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signaturetr_x2",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signaturetr_z1",
+              "type_name": "type"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "function_parameter",
+          "arguments": [
+            {
+              "name": "programming-function-signatureva_x1",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signatureva_y1",
+              "type_name": "parameter"
+            }
+          ]
+        },
+        {
+          "predicate": "parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signatureva_y1",
+              "type_name": "parameter"
+            },
+            {
+              "name": "programming-function-signatureva_z1",
+              "type_name": "type"
+            }
+          ]
+        },
+        {
+          "predicate": "function_parameter",
+          "arguments": [
+            {
+              "name": "programming-function-signatureva_x2",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signatureva_y2",
+              "type_name": "parameter"
+            }
+          ]
+        },
+        {
+          "predicate": "parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signatureva_y2",
+              "type_name": "parameter"
+            },
+            {
+              "name": "programming-function-signatureva_z2",
+              "type_name": "type"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "function_parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signatureva_x1",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signatureva_z1",
+              "type_name": "type"
+            }
+          ]
+        },
+        {
+          "predicate": "function_parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signatureva_x2",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signatureva_z2",
+              "type_name": "type"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "function_parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signatureva_x1",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signatureva_z2",
+              "type_name": "type"
+            }
+          ]
+        },
+        {
+          "predicate": "function_parameter_type",
+          "arguments": [
+            {
+              "name": "programming-function-signatureva_x2",
+              "type_name": "function"
+            },
+            {
+              "name": "programming-function-signatureva_z1",
+              "type_name": "type"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "physics-force-mass-composition",
+      "procedure_id": "phone:physics:force-mass",
+      "domain": "physics_relations",
+      "target_predicate": "force_mass_pair",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "force_source",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositiontr_x1",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositiontr_y1",
+              "type_name": "object"
+            }
+          ]
+        },
+        {
+          "predicate": "mass_of",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositiontr_y1",
+              "type_name": "object"
+            },
+            {
+              "name": "physics-force-mass-compositiontr_z1",
+              "type_name": "mass"
+            }
+          ]
+        },
+        {
+          "predicate": "force_source",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositiontr_x2",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositiontr_y2",
+              "type_name": "object"
+            }
+          ]
+        },
+        {
+          "predicate": "mass_of",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositiontr_y2",
+              "type_name": "object"
+            },
+            {
+              "name": "physics-force-mass-compositiontr_z2",
+              "type_name": "mass"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "force_mass_pair",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositiontr_x1",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositiontr_z1",
+              "type_name": "mass"
+            }
+          ]
+        },
+        {
+          "predicate": "force_mass_pair",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositiontr_x2",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositiontr_z2",
+              "type_name": "mass"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "force_mass_pair",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositiontr_x1",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositiontr_z2",
+              "type_name": "mass"
+            }
+          ]
+        },
+        {
+          "predicate": "force_mass_pair",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositiontr_x2",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositiontr_z1",
+              "type_name": "mass"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "force_source",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositionva_x1",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositionva_y1",
+              "type_name": "object"
+            }
+          ]
+        },
+        {
+          "predicate": "mass_of",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositionva_y1",
+              "type_name": "object"
+            },
+            {
+              "name": "physics-force-mass-compositionva_z1",
+              "type_name": "mass"
+            }
+          ]
+        },
+        {
+          "predicate": "force_source",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositionva_x2",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositionva_y2",
+              "type_name": "object"
+            }
+          ]
+        },
+        {
+          "predicate": "mass_of",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositionva_y2",
+              "type_name": "object"
+            },
+            {
+              "name": "physics-force-mass-compositionva_z2",
+              "type_name": "mass"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "force_mass_pair",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositionva_x1",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositionva_z1",
+              "type_name": "mass"
+            }
+          ]
+        },
+        {
+          "predicate": "force_mass_pair",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositionva_x2",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositionva_z2",
+              "type_name": "mass"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "force_mass_pair",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositionva_x1",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositionva_z2",
+              "type_name": "mass"
+            }
+          ]
+        },
+        {
+          "predicate": "force_mass_pair",
+          "arguments": [
+            {
+              "name": "physics-force-mass-compositionva_x2",
+              "type_name": "force"
+            },
+            {
+              "name": "physics-force-mass-compositionva_z1",
+              "type_name": "mass"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "biology-grandparent-relation",
+      "procedure_id": "phone:biology:grandparent",
+      "domain": "biology_relations",
+      "target_predicate": "grandparent_of",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "parent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationtr_x1",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationtr_y1",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "parent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationtr_y1",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationtr_z1",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "parent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationtr_x2",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationtr_y2",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "parent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationtr_y2",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationtr_z2",
+              "type_name": "organism"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "grandparent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationtr_x1",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationtr_z1",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationtr_x2",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationtr_z2",
+              "type_name": "organism"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "grandparent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationtr_x1",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationtr_z2",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationtr_x2",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationtr_z1",
+              "type_name": "organism"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "parent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationva_x1",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationva_y1",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "parent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationva_y1",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationva_z1",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "parent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationva_x2",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationva_y2",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "parent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationva_y2",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationva_z2",
+              "type_name": "organism"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "grandparent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationva_x1",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationva_z1",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationva_x2",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationva_z2",
+              "type_name": "organism"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "grandparent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationva_x1",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationva_z2",
+              "type_name": "organism"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent_of",
+          "arguments": [
+            {
+              "name": "biology-grandparent-relationva_x2",
+              "type_name": "organism"
+            },
+            {
+              "name": "biology-grandparent-relationva_z1",
+              "type_name": "organism"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "history-event-order",
+      "procedure_id": "phone:history:event-order",
+      "domain": "history_relations",
+      "target_predicate": "precedes",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "immediately_precedes",
+          "arguments": [
+            {
+              "name": "history-event-ordertr_x1",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-ordertr_y1",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "immediately_precedes",
+          "arguments": [
+            {
+              "name": "history-event-ordertr_y1",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-ordertr_z1",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "immediately_precedes",
+          "arguments": [
+            {
+              "name": "history-event-ordertr_x2",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-ordertr_y2",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "immediately_precedes",
+          "arguments": [
+            {
+              "name": "history-event-ordertr_y2",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-ordertr_z2",
+              "type_name": "event"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "precedes",
+          "arguments": [
+            {
+              "name": "history-event-ordertr_x1",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-ordertr_z1",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "precedes",
+          "arguments": [
+            {
+              "name": "history-event-ordertr_x2",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-ordertr_z2",
+              "type_name": "event"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "precedes",
+          "arguments": [
+            {
+              "name": "history-event-ordertr_x1",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-ordertr_z2",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "precedes",
+          "arguments": [
+            {
+              "name": "history-event-ordertr_x2",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-ordertr_z1",
+              "type_name": "event"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "immediately_precedes",
+          "arguments": [
+            {
+              "name": "history-event-orderva_x1",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-orderva_y1",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "immediately_precedes",
+          "arguments": [
+            {
+              "name": "history-event-orderva_y1",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-orderva_z1",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "immediately_precedes",
+          "arguments": [
+            {
+              "name": "history-event-orderva_x2",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-orderva_y2",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "immediately_precedes",
+          "arguments": [
+            {
+              "name": "history-event-orderva_y2",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-orderva_z2",
+              "type_name": "event"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "precedes",
+          "arguments": [
+            {
+              "name": "history-event-orderva_x1",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-orderva_z1",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "precedes",
+          "arguments": [
+            {
+              "name": "history-event-orderva_x2",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-orderva_z2",
+              "type_name": "event"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "precedes",
+          "arguments": [
+            {
+              "name": "history-event-orderva_x1",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-orderva_z2",
+              "type_name": "event"
+            }
+          ]
+        },
+        {
+          "predicate": "precedes",
+          "arguments": [
+            {
+              "name": "history-event-orderva_x2",
+              "type_name": "event"
+            },
+            {
+              "name": "history-event-orderva_z1",
+              "type_name": "event"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "geography-location-composition",
+      "procedure_id": "phone:geography:city-country",
+      "domain": "geography_relations",
+      "target_predicate": "city_in_country",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "city_in_state",
+          "arguments": [
+            {
+              "name": "geography-location-compositiontr_x1",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositiontr_y1",
+              "type_name": "state"
+            }
+          ]
+        },
+        {
+          "predicate": "state_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositiontr_y1",
+              "type_name": "state"
+            },
+            {
+              "name": "geography-location-compositiontr_z1",
+              "type_name": "country"
+            }
+          ]
+        },
+        {
+          "predicate": "city_in_state",
+          "arguments": [
+            {
+              "name": "geography-location-compositiontr_x2",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositiontr_y2",
+              "type_name": "state"
+            }
+          ]
+        },
+        {
+          "predicate": "state_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositiontr_y2",
+              "type_name": "state"
+            },
+            {
+              "name": "geography-location-compositiontr_z2",
+              "type_name": "country"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "city_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositiontr_x1",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositiontr_z1",
+              "type_name": "country"
+            }
+          ]
+        },
+        {
+          "predicate": "city_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositiontr_x2",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositiontr_z2",
+              "type_name": "country"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "city_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositiontr_x1",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositiontr_z2",
+              "type_name": "country"
+            }
+          ]
+        },
+        {
+          "predicate": "city_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositiontr_x2",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositiontr_z1",
+              "type_name": "country"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "city_in_state",
+          "arguments": [
+            {
+              "name": "geography-location-compositionva_x1",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositionva_y1",
+              "type_name": "state"
+            }
+          ]
+        },
+        {
+          "predicate": "state_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositionva_y1",
+              "type_name": "state"
+            },
+            {
+              "name": "geography-location-compositionva_z1",
+              "type_name": "country"
+            }
+          ]
+        },
+        {
+          "predicate": "city_in_state",
+          "arguments": [
+            {
+              "name": "geography-location-compositionva_x2",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositionva_y2",
+              "type_name": "state"
+            }
+          ]
+        },
+        {
+          "predicate": "state_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositionva_y2",
+              "type_name": "state"
+            },
+            {
+              "name": "geography-location-compositionva_z2",
+              "type_name": "country"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "city_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositionva_x1",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositionva_z1",
+              "type_name": "country"
+            }
+          ]
+        },
+        {
+          "predicate": "city_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositionva_x2",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositionva_z2",
+              "type_name": "country"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "city_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositionva_x1",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositionva_z2",
+              "type_name": "country"
+            }
+          ]
+        },
+        {
+          "predicate": "city_in_country",
+          "arguments": [
+            {
+              "name": "geography-location-compositionva_x2",
+              "type_name": "city"
+            },
+            {
+              "name": "geography-location-compositionva_z1",
+              "type_name": "country"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "economics-supply-relation",
+      "procedure_id": "phone:economics:supply",
+      "domain": "economics_relations",
+      "target_predicate": "supplier_to",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "produces",
+          "arguments": [
+            {
+              "name": "economics-supply-relationtr_x1",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationtr_y1",
+              "type_name": "good"
+            }
+          ]
+        },
+        {
+          "predicate": "used_by",
+          "arguments": [
+            {
+              "name": "economics-supply-relationtr_y1",
+              "type_name": "good"
+            },
+            {
+              "name": "economics-supply-relationtr_z1",
+              "type_name": "consumer"
+            }
+          ]
+        },
+        {
+          "predicate": "produces",
+          "arguments": [
+            {
+              "name": "economics-supply-relationtr_x2",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationtr_y2",
+              "type_name": "good"
+            }
+          ]
+        },
+        {
+          "predicate": "used_by",
+          "arguments": [
+            {
+              "name": "economics-supply-relationtr_y2",
+              "type_name": "good"
+            },
+            {
+              "name": "economics-supply-relationtr_z2",
+              "type_name": "consumer"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "supplier_to",
+          "arguments": [
+            {
+              "name": "economics-supply-relationtr_x1",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationtr_z1",
+              "type_name": "consumer"
+            }
+          ]
+        },
+        {
+          "predicate": "supplier_to",
+          "arguments": [
+            {
+              "name": "economics-supply-relationtr_x2",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationtr_z2",
+              "type_name": "consumer"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "supplier_to",
+          "arguments": [
+            {
+              "name": "economics-supply-relationtr_x1",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationtr_z2",
+              "type_name": "consumer"
+            }
+          ]
+        },
+        {
+          "predicate": "supplier_to",
+          "arguments": [
+            {
+              "name": "economics-supply-relationtr_x2",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationtr_z1",
+              "type_name": "consumer"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "produces",
+          "arguments": [
+            {
+              "name": "economics-supply-relationva_x1",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationva_y1",
+              "type_name": "good"
+            }
+          ]
+        },
+        {
+          "predicate": "used_by",
+          "arguments": [
+            {
+              "name": "economics-supply-relationva_y1",
+              "type_name": "good"
+            },
+            {
+              "name": "economics-supply-relationva_z1",
+              "type_name": "consumer"
+            }
+          ]
+        },
+        {
+          "predicate": "produces",
+          "arguments": [
+            {
+              "name": "economics-supply-relationva_x2",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationva_y2",
+              "type_name": "good"
+            }
+          ]
+        },
+        {
+          "predicate": "used_by",
+          "arguments": [
+            {
+              "name": "economics-supply-relationva_y2",
+              "type_name": "good"
+            },
+            {
+              "name": "economics-supply-relationva_z2",
+              "type_name": "consumer"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "supplier_to",
+          "arguments": [
+            {
+              "name": "economics-supply-relationva_x1",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationva_z1",
+              "type_name": "consumer"
+            }
+          ]
+        },
+        {
+          "predicate": "supplier_to",
+          "arguments": [
+            {
+              "name": "economics-supply-relationva_x2",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationva_z2",
+              "type_name": "consumer"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "supplier_to",
+          "arguments": [
+            {
+              "name": "economics-supply-relationva_x1",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationva_z2",
+              "type_name": "consumer"
+            }
+          ]
+        },
+        {
+          "predicate": "supplier_to",
+          "arguments": [
+            {
+              "name": "economics-supply-relationva_x2",
+              "type_name": "firm"
+            },
+            {
+              "name": "economics-supply-relationva_z1",
+              "type_name": "consumer"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "law-rule-condition-composition",
+      "procedure_id": "phone:law:rule-condition",
+      "domain": "law_relations",
+      "target_predicate": "rule_condition",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "rule_requires",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositiontr_x1",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositiontr_y1",
+              "type_name": "action"
+            }
+          ]
+        },
+        {
+          "predicate": "action_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositiontr_y1",
+              "type_name": "action"
+            },
+            {
+              "name": "law-rule-condition-compositiontr_z1",
+              "type_name": "condition"
+            }
+          ]
+        },
+        {
+          "predicate": "rule_requires",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositiontr_x2",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositiontr_y2",
+              "type_name": "action"
+            }
+          ]
+        },
+        {
+          "predicate": "action_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositiontr_y2",
+              "type_name": "action"
+            },
+            {
+              "name": "law-rule-condition-compositiontr_z2",
+              "type_name": "condition"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "rule_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositiontr_x1",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositiontr_z1",
+              "type_name": "condition"
+            }
+          ]
+        },
+        {
+          "predicate": "rule_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositiontr_x2",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositiontr_z2",
+              "type_name": "condition"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "rule_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositiontr_x1",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositiontr_z2",
+              "type_name": "condition"
+            }
+          ]
+        },
+        {
+          "predicate": "rule_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositiontr_x2",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositiontr_z1",
+              "type_name": "condition"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "rule_requires",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositionva_x1",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositionva_y1",
+              "type_name": "action"
+            }
+          ]
+        },
+        {
+          "predicate": "action_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositionva_y1",
+              "type_name": "action"
+            },
+            {
+              "name": "law-rule-condition-compositionva_z1",
+              "type_name": "condition"
+            }
+          ]
+        },
+        {
+          "predicate": "rule_requires",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositionva_x2",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositionva_y2",
+              "type_name": "action"
+            }
+          ]
+        },
+        {
+          "predicate": "action_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositionva_y2",
+              "type_name": "action"
+            },
+            {
+              "name": "law-rule-condition-compositionva_z2",
+              "type_name": "condition"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "rule_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositionva_x1",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositionva_z1",
+              "type_name": "condition"
+            }
+          ]
+        },
+        {
+          "predicate": "rule_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositionva_x2",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositionva_z2",
+              "type_name": "condition"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "rule_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositionva_x1",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositionva_z2",
+              "type_name": "condition"
+            }
+          ]
+        },
+        {
+          "predicate": "rule_condition",
+          "arguments": [
+            {
+              "name": "law-rule-condition-compositionva_x2",
+              "type_name": "rule"
+            },
+            {
+              "name": "law-rule-condition-compositionva_z1",
+              "type_name": "condition"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "environmental-causal-chain",
+      "procedure_id": "phone:environment:climate-link",
+      "domain": "environmental_science_relations",
+      "target_predicate": "contributes_to",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "emits",
+          "arguments": [
+            {
+              "name": "environmental-causal-chaintr_x1",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chaintr_y1",
+              "type_name": "gas"
+            }
+          ]
+        },
+        {
+          "predicate": "gas_traps_heat",
+          "arguments": [
+            {
+              "name": "environmental-causal-chaintr_y1",
+              "type_name": "gas"
+            },
+            {
+              "name": "environmental-causal-chaintr_z1",
+              "type_name": "effect"
+            }
+          ]
+        },
+        {
+          "predicate": "emits",
+          "arguments": [
+            {
+              "name": "environmental-causal-chaintr_x2",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chaintr_y2",
+              "type_name": "gas"
+            }
+          ]
+        },
+        {
+          "predicate": "gas_traps_heat",
+          "arguments": [
+            {
+              "name": "environmental-causal-chaintr_y2",
+              "type_name": "gas"
+            },
+            {
+              "name": "environmental-causal-chaintr_z2",
+              "type_name": "effect"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "contributes_to",
+          "arguments": [
+            {
+              "name": "environmental-causal-chaintr_x1",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chaintr_z1",
+              "type_name": "effect"
+            }
+          ]
+        },
+        {
+          "predicate": "contributes_to",
+          "arguments": [
+            {
+              "name": "environmental-causal-chaintr_x2",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chaintr_z2",
+              "type_name": "effect"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "contributes_to",
+          "arguments": [
+            {
+              "name": "environmental-causal-chaintr_x1",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chaintr_z2",
+              "type_name": "effect"
+            }
+          ]
+        },
+        {
+          "predicate": "contributes_to",
+          "arguments": [
+            {
+              "name": "environmental-causal-chaintr_x2",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chaintr_z1",
+              "type_name": "effect"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "emits",
+          "arguments": [
+            {
+              "name": "environmental-causal-chainva_x1",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chainva_y1",
+              "type_name": "gas"
+            }
+          ]
+        },
+        {
+          "predicate": "gas_traps_heat",
+          "arguments": [
+            {
+              "name": "environmental-causal-chainva_y1",
+              "type_name": "gas"
+            },
+            {
+              "name": "environmental-causal-chainva_z1",
+              "type_name": "effect"
+            }
+          ]
+        },
+        {
+          "predicate": "emits",
+          "arguments": [
+            {
+              "name": "environmental-causal-chainva_x2",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chainva_y2",
+              "type_name": "gas"
+            }
+          ]
+        },
+        {
+          "predicate": "gas_traps_heat",
+          "arguments": [
+            {
+              "name": "environmental-causal-chainva_y2",
+              "type_name": "gas"
+            },
+            {
+              "name": "environmental-causal-chainva_z2",
+              "type_name": "effect"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "contributes_to",
+          "arguments": [
+            {
+              "name": "environmental-causal-chainva_x1",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chainva_z1",
+              "type_name": "effect"
+            }
+          ]
+        },
+        {
+          "predicate": "contributes_to",
+          "arguments": [
+            {
+              "name": "environmental-causal-chainva_x2",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chainva_z2",
+              "type_name": "effect"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "contributes_to",
+          "arguments": [
+            {
+              "name": "environmental-causal-chainva_x1",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chainva_z2",
+              "type_name": "effect"
+            }
+          ]
+        },
+        {
+          "predicate": "contributes_to",
+          "arguments": [
+            {
+              "name": "environmental-causal-chainva_x2",
+              "type_name": "source"
+            },
+            {
+              "name": "environmental-causal-chainva_z1",
+              "type_name": "effect"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "social-affiliation-chain",
+      "procedure_id": "phone:social:affiliation",
+      "domain": "social_sciences_relations",
+      "target_predicate": "person_affiliated_with",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "member_of",
+          "arguments": [
+            {
+              "name": "social-affiliation-chaintr_x1",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chaintr_y1",
+              "type_name": "group"
+            }
+          ]
+        },
+        {
+          "predicate": "group_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chaintr_y1",
+              "type_name": "group"
+            },
+            {
+              "name": "social-affiliation-chaintr_z1",
+              "type_name": "institution"
+            }
+          ]
+        },
+        {
+          "predicate": "member_of",
+          "arguments": [
+            {
+              "name": "social-affiliation-chaintr_x2",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chaintr_y2",
+              "type_name": "group"
+            }
+          ]
+        },
+        {
+          "predicate": "group_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chaintr_y2",
+              "type_name": "group"
+            },
+            {
+              "name": "social-affiliation-chaintr_z2",
+              "type_name": "institution"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "person_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chaintr_x1",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chaintr_z1",
+              "type_name": "institution"
+            }
+          ]
+        },
+        {
+          "predicate": "person_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chaintr_x2",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chaintr_z2",
+              "type_name": "institution"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "person_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chaintr_x1",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chaintr_z2",
+              "type_name": "institution"
+            }
+          ]
+        },
+        {
+          "predicate": "person_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chaintr_x2",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chaintr_z1",
+              "type_name": "institution"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "member_of",
+          "arguments": [
+            {
+              "name": "social-affiliation-chainva_x1",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chainva_y1",
+              "type_name": "group"
+            }
+          ]
+        },
+        {
+          "predicate": "group_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chainva_y1",
+              "type_name": "group"
+            },
+            {
+              "name": "social-affiliation-chainva_z1",
+              "type_name": "institution"
+            }
+          ]
+        },
+        {
+          "predicate": "member_of",
+          "arguments": [
+            {
+              "name": "social-affiliation-chainva_x2",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chainva_y2",
+              "type_name": "group"
+            }
+          ]
+        },
+        {
+          "predicate": "group_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chainva_y2",
+              "type_name": "group"
+            },
+            {
+              "name": "social-affiliation-chainva_z2",
+              "type_name": "institution"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "person_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chainva_x1",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chainva_z1",
+              "type_name": "institution"
+            }
+          ]
+        },
+        {
+          "predicate": "person_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chainva_x2",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chainva_z2",
+              "type_name": "institution"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "person_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chainva_x1",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chainva_z2",
+              "type_name": "institution"
+            }
+          ]
+        },
+        {
+          "predicate": "person_affiliated_with",
+          "arguments": [
+            {
+              "name": "social-affiliation-chainva_x2",
+              "type_name": "person"
+            },
+            {
+              "name": "social-affiliation-chainva_z1",
+              "type_name": "institution"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "P0-preflight",
+      "title": "Device and runtime qualification",
+      "patterns": [
+        "CPU/RAM/storage probe",
+        "ABI/runtime verification",
+        "persistent-storage write/read",
+        "budget-enforcement checks"
+      ],
+      "status": "runtime_check"
+    },
+    {
+      "id": "P1-foundation",
+      "title": "Trusted substrate and mathematical primitives",
+      "patterns": [
+        "typed representation",
+        "canonical serialization",
+        "provenance and dependency links",
+        "resource accounting",
+        "safe arithmetic",
+        "deterministic replay"
+      ],
+      "status": "engine_tests_and_math_episodes"
+    },
+    {
+      "id": "P2-reasoning",
+      "title": "Reasoning and proof development",
+      "patterns": [
+        "typed unification",
+        "occurs check",
+        "positive Horn inference",
+        "goal-directed inference",
+        "incremental delta evaluation",
+        "proof provenance",
+        "belief retraction",
+        "counterexample handling"
+      ],
+      "status": "engine_regression_and_relational_episodes"
+    },
+    {
+      "id": "P3-memory",
+      "title": "Persistent cognitive state and consolidation",
+      "patterns": [
+        "episodic acquisition",
+        "semantic record linkage",
+        "procedural promotion",
+        "dependency-aware retraction",
+        "checkpoint recovery",
+        "replay after restart",
+        "evidence-gated consolidation"
+      ],
+      "status": "partially_wired"
+    },
+    {
+      "id": "P4-mathematics",
+      "title": "Mathematical competence development",
+      "patterns": [
+        "arithmetic induction",
+        "n-ary composition",
+        "operator search",
+        "ambiguity rejection",
+        "held-out numerical transfer",
+        "error correction",
+        "procedure reuse"
+      ],
+      "status": "active_adapter"
+    },
+    {
+      "id": "P5-language",
+      "title": "Language and construction learning",
+      "patterns": [
+        "tokenization",
+        "lexical role",
+        "copular relations",
+        "negation",
+        "conditional composition",
+        "question interpretation",
+        "ambiguity detection",
+        "abstention",
+        "context variation"
+      ],
+      "status": "limited_controlled_grammar"
+    },
+    {
+      "id": "P6-programming",
+      "title": "Programming and algorithmic competence",
+      "patterns": [
+        "AST structure",
+        "identifiers and scopes",
+        "types and effects",
+        "control flow",
+        "data structures",
+        "algorithm decomposition",
+        "invariants",
+        "complexity",
+        "debugging",
+        "property-style tests",
+        "sandboxed validation"
+      ],
+      "status": "relational_foundation_only"
+    },
+    {
+      "id": "P7-science",
+      "title": "Scientific and causal learning",
+      "patterns": [
+        "observations",
+        "measurement and units",
+        "hypothesis generation",
+        "causal chains",
+        "prediction",
+        "falsification",
+        "uncertainty",
+        "source quality"
+      ],
+      "status": "relational_foundation_only"
+    },
+    {
+      "id": "P8-humanities",
+      "title": "Humanities and social knowledge",
+      "patterns": [
+        "chronology",
+        "geographic hierarchy",
+        "institutions and roles",
+        "economic relations",
+        "legal dependencies",
+        "source provenance",
+        "competing explanations",
+        "context and exceptions"
+      ],
+      "status": "relational_foundation_only"
+    },
+    {
+      "id": "P9-procedure",
+      "title": "Safe procedure and meta-procedure development",
+      "patterns": [
+        "trace segmentation",
+        "role abstraction",
+        "preconditions and effects",
+        "static checks",
+        "sandbox replay",
+        "near-miss tests",
+        "held-out transfer",
+        "equal-budget baseline",
+        "versioned promotion",
+        "rollback"
+      ],
+      "status": "partial_engine_coverage"
+    },
+    {
+      "id": "P10-autonomy",
+      "title": "Inquiry, delegation and representation development",
+      "patterns": [
+        "uncertainty triggers",
+        "question selection",
+        "specialist activation",
+        "shared global budgets",
+        "worker arbitration",
+        "representation strain detection",
+        "representation preservation/loss analysis",
+        "scoped autonomy"
+      ],
+      "status": "research_engines_need_integration"
+    },
+    {
+      "id": "P11-final",
+      "title": "Full capability qualification and packaging",
+      "patterns": [
+        "full regression",
+        "held-out cross-domain evaluation",
+        "resource audit",
+        "offline export/import",
+        "integrity verification",
+        "capability manifest"
+      ],
+      "status": "blocked_until_gates_pass"
+    }
+  ],
+  "design_targets": {
+    "nominal_parameter_target": 350000000,
+    "parameter_count_is_intelligence_metric": false,
+    "intelligence_basis": [
+      "validated_learning",
+      "reasoning_and_proof_quality",
+      "abstraction_and_representation",
+      "held_out_transfer",
+      "procedural_mastery",
+      "memory_reliability",
+      "inquiry_quality",
+      "resource_efficiency"
+    ],
+    "neural_parameter_tensor_allocated": false,
+    "architecture": "resource-bounded developmental symbolic cognitive system",
+    "note": "350M is a nominal design target only. Gaifia does not allocate 350M dummy weights or use parameter count as a proxy for intelligence."
+  }
+}

@@ -1,0 +1,239 @@
+"""Reproducible, bounded entry point for Gaifia's first training pilot.
+
+This runner intentionally launches only the currently implemented arithmetic
+experience learner. It is a training-pipeline pilot, not a general-intelligence
+claim or a broad-domain curriculum.
+"""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import tempfile
+import time
+import sys
+try:
+    import resource
+except ImportError:  # pragma: no cover - non-POSIX local environments
+    resource = None
+from typing import Any
+
+from .arithmetic_induction import ArithmeticExample
+from .core import GaifiaError, Provenance, ResourceBudget, stable_digest
+from .g26_learning_cohort import LearningEpisode
+from .g27_training_session import run_training_session
+from .persistent_store import PersistentCognitiveStore
+
+SCHEMA = 1
+DEFAULT_SESSION_ID = "gaifia-first-training-pilot-v1"
+
+
+def _atomic_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(value, stream, sort_keys=True, indent=2, ensure_ascii=False, allow_nan=False)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+    except Exception:
+        try:
+            os.unlink(temp)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def load_manifest(path: str | os.PathLike[str]) -> tuple[dict[str, Any], tuple[LearningEpisode, ...], str]:
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise GaifiaError(f"cannot read curriculum manifest: {exc}") from exc
+    if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
+        raise GaifiaError("unsupported curriculum manifest schema")
+    if raw.get("status") != "approved":
+        raise GaifiaError("curriculum manifest is not approved")
+    source = raw.get("source")
+    if not isinstance(source, dict):
+        raise GaifiaError("manifest source provenance is required")
+    required = ("source_id", "source_kind", "revision", "locator", "license")
+    if any(not isinstance(source.get(key), str) or not source[key].strip() for key in required):
+        raise GaifiaError("manifest source provenance and license fields must be non-empty")
+    if source["license"] != "CC0-1.0" or source["source_kind"] != "synthetic_generated":
+        raise GaifiaError("pilot accepts only its explicitly licensed synthetic curriculum")
+    rows = raw.get("episodes")
+    if not isinstance(rows, list) or not rows:
+        raise GaifiaError("manifest must contain at least one episode")
+    episodes: list[LearningEpisode] = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("domain") != "arithmetic":
+            raise GaifiaError("first pilot currently accepts arithmetic episodes only")
+        try:
+            training = tuple(ArithmeticExample(int(x["x"]), int(x["y"]), int(x["output"]))
+                             for x in row["training"])
+            validation = tuple(ArithmeticExample(int(x["x"]), int(x["y"]), int(x["output"]))
+                               for x in row["validation"])
+            provenance = Provenance(
+                source_id=source["source_id"], source_kind=source["source_kind"],
+                revision=source["revision"],
+                locator=f'{source["locator"]}#{row["episode_id"]}',
+            )
+            episodes.append(LearningEpisode(
+                episode_id=row["episode_id"], procedure_id=row["procedure_id"],
+                training=training, validation=validation, provenance=provenance,
+                max_operators=int(row.get("max_operators", 1)),
+                constants=tuple(int(x) for x in row.get("constants", [-1, 0, 1, 2])),
+            ))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise GaifiaError(f"invalid episode row: {exc}") from exc
+    manifest_digest = stable_digest(raw)
+    return raw, tuple(episodes), manifest_digest
+
+
+def run_launch(
+    manifest_path: str | os.PathLike[str],
+    state_dir: str | os.PathLike[str],
+    *,
+    max_episodes: int = 1,
+    max_steps: int = 500_000,
+    max_candidates: int = 10_000,
+    max_records: int = 10_000,
+    max_wall_seconds: float = 240.0,
+    code_revision: str | None = None,
+    run_id: str | None = None,
+    run_attempt: str | None = None,
+    max_memory_mb: int = 2048,
+) -> dict[str, Any]:
+    if max_episodes < 0 or min(max_steps, max_candidates, max_records) < 0 or max_wall_seconds < 0:
+        raise GaifiaError("training budgets cannot be negative")
+    if max_memory_mb < 256:
+        raise GaifiaError("memory limit must be at least 256 MiB")
+    cpu_started = time.process_time()
+    manifest, episodes, manifest_digest = load_manifest(manifest_path)
+    state = Path(state_dir)
+    state.mkdir(parents=True, exist_ok=True)
+    revision = code_revision or os.environ.get("GITHUB_SHA") or "local-unpinned"
+    lock_path = state / "launch-lock.json"
+    lock = {
+        "schema": SCHEMA,
+        "session_id": manifest.get("session_id", DEFAULT_SESSION_ID),
+        "manifest_sha256": manifest_digest,
+        "code_revision": revision,
+        "python_version": ".".join(platform.python_version_tuple()[:2]),
+    }
+    if lock_path.exists():
+        try:
+            existing = json.loads(lock_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise GaifiaError(f"training launch lock is corrupt: {exc}") from exc
+        if existing != lock:
+            raise GaifiaError("frozen launch lock mismatch; refusing unsafe checkpoint resume")
+    else:
+        _atomic_json(lock_path, lock)
+
+    memory_path = state / "cognitive-memory.json"
+    journal_path = state / "session-journal.json"
+    store = PersistentCognitiveStore(memory_path)
+    budget = ResourceBudget(
+        max_steps=max_steps, max_candidates=max_candidates,
+        max_records=max_records, max_wall_seconds=max_wall_seconds,
+    )
+    progress = run_training_session(
+        store, journal_path, lock["session_id"], episodes,
+        max_episodes=max_episodes, budget_per_episode=budget,
+    )
+    memory_raw = memory_path.read_bytes() if memory_path.exists() else b""
+    journal_raw = journal_path.read_bytes() if journal_path.exists() else b""
+    timestamp = datetime.now(timezone.utc).isoformat()
+    peak_rss_bytes = None
+    if resource is not None:
+        peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        peak_rss_bytes = int(peak_rss * (1024 if sys.platform.startswith("linux") else 1))
+    result = {
+        "schema": SCHEMA,
+        "timestamp_utc": timestamp,
+        "run_id": run_id or os.environ.get("GITHUB_RUN_ID", "local"),
+        "run_attempt": run_attempt or os.environ.get("GITHUB_RUN_ATTEMPT", "1"),
+        "code_revision": revision,
+        "manifest_sha256": manifest_digest,
+        "session_id": progress.session_id,
+        "total_episodes": progress.total_episodes,
+        "next_episode": progress.next_episode,
+        "completed": list(progress.completed),
+        "learned": list(progress.learned),
+        "not_learned": list(progress.not_learned),
+        "deferred": list(progress.deferred),
+        "invalid": list(progress.invalid),
+        "paused": progress.paused,
+        "complete": progress.complete,
+        "cognitive_record_count": len(store.records()),
+        "memory_sha256": hashlib.sha256(memory_raw).hexdigest(),
+        "session_journal_sha256": hashlib.sha256(journal_raw).hexdigest(),
+        "resource_metrics": {
+            "process_cpu_seconds": round(time.process_time() - cpu_started, 6),
+            "peak_rss_bytes": peak_rss_bytes,
+            "memory_limit_mb": max_memory_mb,
+        },
+        "budget": {
+            "max_steps": max_steps, "max_candidates": max_candidates,
+            "max_records": max_records, "max_wall_seconds": max_wall_seconds,
+            "steps_used": budget.steps_used, "candidates_used": budget.candidates_used,
+            "records_used": budget.records_used,
+        },
+        "interpretation": "bounded synthetic arithmetic training pilot; not general intelligence",
+    }
+    output_path = state / "latest-training-report.json"
+    _atomic_json(output_path, result)
+    metrics_path = state / "training-metrics.jsonl"
+    with metrics_path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+    return result
+
+
+def _apply_memory_limit(max_memory_mb: int) -> None:
+    if max_memory_mb < 256:
+        raise GaifiaError("memory limit must be at least 256 MiB")
+    if resource is None:
+        raise GaifiaError("this training launcher requires POSIX resource limits")
+    requested = max_memory_mb * 1024 * 1024
+    _, hard = resource.getrlimit(resource.RLIMIT_AS)
+    target = requested if hard == resource.RLIM_INFINITY else min(requested, hard)
+    resource.setrlimit(resource.RLIMIT_AS, (target, target))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", default="curriculum/first_training_pilot.json")
+    parser.add_argument("--state-dir", default=".gaifia-training-state")
+    parser.add_argument("--max-episodes", type=int, default=1)
+    parser.add_argument("--max-steps", type=int, default=500_000)
+    parser.add_argument("--max-candidates", type=int, default=10_000)
+    parser.add_argument("--max-records", type=int, default=10_000)
+    parser.add_argument("--max-wall-seconds", type=float, default=240.0)
+    parser.add_argument("--max-memory-mb", type=int, default=2048)
+    args = parser.parse_args()
+    try:
+        _apply_memory_limit(args.max_memory_mb)
+        result = run_launch(
+            args.manifest, args.state_dir, max_episodes=args.max_episodes,
+            max_steps=args.max_steps, max_candidates=args.max_candidates,
+            max_records=args.max_records, max_wall_seconds=args.max_wall_seconds,
+            max_memory_mb=args.max_memory_mb,
+        )
+    except GaifiaError as exc:
+        print(json.dumps({"status": "blocked", "reason": str(exc)}, sort_keys=True))
+        return 2
+    print(json.dumps(result, sort_keys=True, indent=2))
+    return 2 if result["invalid"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

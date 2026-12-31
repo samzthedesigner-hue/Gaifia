@@ -1,0 +1,87 @@
+"""Tests for the bounded compositional language front end (F2 slice)."""
+import unittest
+
+from gaifia.g34_intent_frame import ResolutionStatus, SpeechAct, TaskFamily
+from gaifia.language_frontend import ParseStatus, parse_controlled_utterance, tokenize
+
+
+class ControlledLanguageTests(unittest.TestCase):
+    def test_tokenizer_preserves_offsets_and_casefolded_forms(self):
+        rows = tokenize("Water is not cold?")
+        self.assertEqual([x.normalized for x in rows],
+                         ["water", "is", "not", "cold", "?"])
+        self.assertEqual("Water is not cold?"[rows[0].start:rows[0].end], "Water")
+
+    def test_compositional_proposition_preserves_negation(self):
+        positive = parse_controlled_utterance("Water is cold.")
+        negative = parse_controlled_utterance("Water is not cold.")
+        self.assertEqual(positive.status, ParseStatus.PARSED)
+        self.assertEqual(negative.status, ParseStatus.PARSED)
+        self.assertTrue(positive.meaning.polarity)
+        self.assertFalse(negative.meaning.polarity)
+        self.assertEqual(positive.meaning.subject, negative.meaning.subject)
+        self.assertEqual(positive.meaning.object, negative.meaning.object)
+
+    def test_relation_predicate_composes_open_class_arguments(self):
+        result = parse_controlled_utterance("A plant contains chlorophyll.")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.relation, "contains")
+        self.assertEqual(result.meaning.subject, "A plant")
+        self.assertEqual(result.meaning.object, "chlorophyll")
+
+    def test_wh_question_produces_question_intent(self):
+        result = parse_controlled_utterance("What is photosynthesis?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.speech_act, SpeechAct.QUESTION)
+        self.assertEqual(result.intent.frame.selected.task_family, TaskFamily.EXPLAIN)
+
+    def test_yes_no_question_is_not_misread_as_statement(self):
+        result = parse_controlled_utterance("Is water cold?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.question_kind, "yes_no")
+        self.assertEqual(result.meaning.speech_act, SpeechAct.QUESTION)
+
+    def test_negative_yes_no_question_keeps_negation(self):
+        result = parse_controlled_utterance("Is water not cold?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertFalse(result.meaning.polarity)
+
+    def test_imperative_uses_explicit_construction(self):
+        result = parse_controlled_utterance("Explain photosynthesis")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.speech_act, SpeechAct.REQUEST)
+        self.assertEqual(result.meaning.target, "photosynthesis")
+
+    def test_conditional_keeps_antecedent_and_consequence_separate(self):
+        result = parse_controlled_utterance(
+            "If water is heated, then water is warmer.")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.construction, "conditional")
+        self.assertEqual(result.meaning.condition.object, "heated")
+        self.assertEqual(result.meaning.consequence.object, "warmer")
+
+    def test_conditional_negation_does_not_leak_between_clauses(self):
+        result = parse_controlled_utterance(
+            "If water is not cold, then water is warm.")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertFalse(result.meaning.condition.polarity)
+        self.assertTrue(result.meaning.consequence.polarity)
+
+    def test_unsupported_or_ambiguous_input_abstains(self):
+        for text in ("Do something useful", "The quick brown fox jumps.",
+                     "Explain this and do that", "If it rains then maybe"):
+            with self.subTest(text=text):
+                result = parse_controlled_utterance(text)
+                self.assertEqual(result.status, ParseStatus.ABSTAINED)
+                self.assertEqual(result.intent.status, ResolutionStatus.ABSTAINED)
+
+    def test_intent_never_grants_execution_permission(self):
+        result = parse_controlled_utterance("Explain photosynthesis")
+        self.assertEqual(result.intent.frame.permission_granted.value, "none")
+
+    def test_empty_input_abstains(self):
+        self.assertEqual(parse_controlled_utterance(" ").status, ParseStatus.ABSTAINED)
+
+
+if __name__ == "__main__":
+    unittest.main()
