@@ -272,6 +272,9 @@ def _critic_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Resour
         budget.consume_steps()
         status=getattr(proposal,"status","failed")
         worker_id=str(getattr(proposal,"worker_id","unknown"))
+        if getattr(proposal,"task_id",None)!=task.task_id:
+            rejected.append(worker_id+":task_identity_mismatch")
+            continue
         if status!="proposed":
             skipped.append({"worker":worker_id,"status":status})
             continue
