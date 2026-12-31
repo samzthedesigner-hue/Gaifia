@@ -323,7 +323,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
     relative=str(source_file.resolve().relative_to(state.resolve()))
     dacs.register(ResourceDescriptor(source_id,relative,metadata.version,fingerprint,
         byte_count,"application/jsonl",domain))
-    raw_stream=dacs.stream_lines(source_id,max_bytes=50*1024*1024,max_records=5000,
+    raw_stream=dacs.stream_lines(source_id,max_bytes=50*1024*1024,max_records=100000,
         max_line_bytes=1_000_000,scope=domain)
 
     # Convert arbitrary JSONL rows to the strict, provenance-preserving G33
@@ -334,6 +334,9 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
     normalized_hash=hashlib.sha256(); normalized_bytes=0; normalized_count=0; normalization_rejected=0
     with normalized_path.open("wb") as output:
         for line_no,raw_line in enumerate(raw_stream,1):
+            if normalized_count>=5000:
+                normalization_rejected+=1
+                continue
             try:
                 source_row=json.loads(raw_line.decode("utf-8"))
                 if isinstance(source_row,str):
