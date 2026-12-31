@@ -7,9 +7,7 @@ import com.chaquo.python.android.AndroidPlatform
 
 object PythonBridge {
     private fun module(name: String): PyObject {
-        val python = Python.getInstance()
-        val method = python.javaClass.getMethod("getModule", String::class.java)
-        return method.invoke(python, name) as PyObject
+        return Python.getInstance().getModule(name)
     }
 
     @Synchronized fun start(context: Context) {
