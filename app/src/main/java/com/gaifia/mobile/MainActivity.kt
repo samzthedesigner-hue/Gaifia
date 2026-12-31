@@ -77,7 +77,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(115,167,255))
         })
         content.addView(TextView(this).apply {
-            text = "One cognitive state • One learning system • Demand-activated workers"
+            text = "One cognitive state • One learning system • Demand-activated workers\n350M nominal design target — intelligence is not parameter-count dependent"
             textSize = 13f; setTextColor(Color.LTGRAY); setPadding(0,12,0,18)
         })
         status = TextView(this).apply {
@@ -102,7 +102,7 @@ class MainActivity : Activity() {
         content.addView(button("RUN FULL COGNITIVE ENGINE REGRESSION") {
             status.text = "Running the bundled Gaifia engine tests locally. This may take several minutes…"
             Thread {
-                val result = runCatching { PythonBridge.runRegression(this) }
+                val result = runCatching { PythonBridge.runRegression(this, java.io.File(filesDir,"gaifia-state").absolutePath) }
                     .getOrElse { "Regression failed to start: ${it.message}" }
                 runOnUiThread { status.text = result }
             }.start()
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = result }
             }.start()
         })
-        content.addView(button("EXPORT COGNITIVE PACKAGE") { exportPackage() })
+        content.addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
 
         content.addView(section("HUMAN TEACHING"))
         val teaching = EditText(this).apply {
