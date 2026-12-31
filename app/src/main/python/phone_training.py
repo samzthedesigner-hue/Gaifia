@@ -233,7 +233,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
     hashes={}
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl","full-training-lifecycle.json","training-notifications.jsonl","dataset-training-rejections.jsonl",
+        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl","full-training-lifecycle.json","training-notifications.jsonl","dataset-training-rejections.jsonl","inquiry-queue.jsonl",
                      "latest-training-report.json","latest-external-training-report.json",
                      "latest-regression-report.json","gate-qualification.json","catalogue.json"):
             p=state/name
