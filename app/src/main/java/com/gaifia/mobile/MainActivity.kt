@@ -18,6 +18,8 @@ class MainActivity : Activity() {
     private lateinit var tokenStore: SecureTokenStore
     private lateinit var tokenInput: EditText
     private lateinit var searchInput: EditText
+    private lateinit var datasetIdInput: EditText
+    private lateinit var datasetFileInput: EditText
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             status.text = intent?.getStringExtra("message") ?: status.text
@@ -143,7 +145,21 @@ class MainActivity : Activity() {
             tokenStore.save(tokenInput.text.toString()); tokenInput.text.clear()
             status.text = "Token encrypted with Android Keystore. It is not logged or committed."
         })
-        content.addView(button("DISCOVER DATASETS — METADATA ONLY") { searchDatasets() })
+        content.addView(button("DISCOVER DATASETS") { searchDatasets() })
+        datasetIdInput = EditText(this).apply {
+            hint = "Dataset ID from results (owner/name)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            setBackgroundColor(Color.rgb(17,38,65))
+        }
+        content.addView(datasetIdInput, matchWrap())
+        content.addView(button("INSPECT DATASET CARD AND FILES") { inspectDataset() })
+        datasetFileInput = EditText(this).apply {
+            hint = "Exact JSONL filename shown in dataset card"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            setBackgroundColor(Color.rgb(17,38,65))
+        }
+        content.addView(datasetFileInput, matchWrap())
+        content.addView(button("DOWNLOAD REVIEWED JSONL — MAX 50 MiB") { downloadDataset() })
         content.addView(section("TRAINING RULES"))
         content.addView(TextView(this).apply {
             text = "Gaifia executes its Python cognitive engines locally. Dataset discovery is not ingestion. Every source requires licence, provenance, schema, quality, privacy and leakage review. Only registered learning adapters can train. Unsupported domains remain incomplete. No pretrained weights, external LLM core, cloud trainer or generated-code execution."
@@ -183,6 +199,28 @@ class MainActivity : Activity() {
         val intent = Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_START)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
         status.text = "Starting on-device training service…"
+    }
+    private fun inspectDataset() {
+        val id = datasetIdInput.text.toString().trim()
+        val token = tokenStore.read()
+        status.text = "Inspecting dataset metadata and immutable revision…"
+        Thread {
+            val result = runCatching { HuggingFaceClient.inspect(id,token) }
+                .getOrElse { "Dataset inspection failed: ${it.message}" }
+            runOnUiThread { status.text = result }
+        }.start()
+    }
+    private fun downloadDataset() {
+        val id = datasetIdInput.text.toString().trim()
+        val filename = datasetFileInput.text.toString().trim()
+        val token = tokenStore.read()
+        status.text = "Checking licence, revision, file listing and size before download…"
+        Thread {
+            val result = runCatching {
+                HuggingFaceClient.downloadReviewedJsonl(id,filename,token,java.io.File(filesDir,"datasets"))
+            }.getOrElse { "Dataset download blocked/failed: ${it.message}" }
+            runOnUiThread { status.text = result }
+        }.start()
     }
     private fun searchDatasets() {
         val query = searchInput.text.toString()
