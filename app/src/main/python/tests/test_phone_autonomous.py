@@ -154,3 +154,19 @@ def test_integrated_runtime_abstains_when_no_trusted_plan_is_feasible(tmp_path):
     assert result["controller_status"]=="abstained"
     assert store.get("episode:no-feasible-plan") is not None
     assert result["workspace_status"]=="closed"
+
+
+def test_integrated_runtime_rejects_untyped_worker_supplied_graphs(tmp_path):
+    store=PersistentCognitiveStore(tmp_path/"cognitive-state.json")
+    coordinator=PhoneCognitiveCoordinator(store)
+    try:
+        coordinator.execute_trusted_plan(
+            task_id="untrusted-plan",
+            resolution=_resolved_investigation(),
+            candidates=({"graph":"not-a-typed-plan"},),
+        )
+    except ValueError as exc:
+        assert "typed trusted PlanCandidate" in str(exc)
+    else:
+        raise AssertionError("untyped plan was accepted by the central controller")
+    assert store.get("episode:untrusted-plan") is None
