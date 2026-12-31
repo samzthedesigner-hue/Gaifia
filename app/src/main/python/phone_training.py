@@ -369,6 +369,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "architecture_acronym_expansion":"Developmental Unified Symbolic Cognitive Architecture",
             "created_by":"LuminaLabs founder","successful_deployment_trial":trial,
             "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
+            "deployment_name":deployment_name,
             "parameter_designation":"350M","format":"gaifia-cognitive-package",
             "package_extension":".gaifia","learned_parameters":"validated symbolic cognitive state, concepts, procedures, representations and indexes",
             "neural_weight_tensors":"not_applicable_to_the_selected_symbolic_architecture",
