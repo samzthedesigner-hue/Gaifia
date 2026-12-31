@@ -52,8 +52,8 @@ object PythonBridge {
         return Python.getModule("phone_training").callAttr("consume_staged_dataset",
             statePath,datasetId,localFilename).toString()
     }
-    fun export(context: Context, statePath: String, planPath: String, outputPath: String): String {
+    fun export(context: Context, statePath: String, planPath: String, outputPath: String, runtimeSourcePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath).toString()
+        return Python.getModule("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath, runtimeSourcePath).toString()
     }
 }
