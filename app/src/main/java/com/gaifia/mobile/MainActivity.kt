@@ -79,7 +79,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(TextView(this).apply {
-            text = "DUSCA"; textSize = 30f; setTextColor(Color.WHITE)
+            text = "ADUSC"; textSize = 30f; setTextColor(Color.WHITE)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         content.addView(TextView(this).apply {
@@ -452,7 +452,7 @@ class MainActivity : Activity() {
                 outputStream().use { output -> input.copyTo(output) }
             }
         }.absolutePath
-        val out = java.io.File(cacheDir,"DUSCA-PENDING-TRIAL-350M.gaifia").absolutePath
+        val out = java.io.File(cacheDir,"ADUSC-PENDING-TRIAL-350M.gaifia").absolutePath
         Thread {
             val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
             val result = runCatching {
@@ -464,7 +464,7 @@ class MainActivity : Activity() {
                 pendingExport = out
                 val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE); type = "application/vnd.gaifia.cognitive-package+zip"
-                    putExtra(Intent.EXTRA_TITLE,"DUSCA-PENDING-TRIAL-350M.gaifia")
+                    putExtra(Intent.EXTRA_TITLE,"ADUSC-PENDING-TRIAL-350M.gaifia")
                 }
                 startActivityForResult(picker,7303)
             }
