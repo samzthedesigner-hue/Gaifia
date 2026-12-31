@@ -15,8 +15,8 @@ def _examples():
             for eid,group,text,spans in rows]
 
 
-def test_group_disjoint_language_construction_learns_open_slots_and_transfers():
-    store=PersistentCognitiveStore(":memory:")
+def test_group_disjoint_language_construction_learns_open_slots_and_transfers(tmp_path):
+    store=PersistentCognitiveStore(tmp_path/"memory.json")
     result=learn_language_construction("simple-transitive",_examples(),store,
         Provenance("language-fixture","synthetic",revision="1"))
     assert result.status=="learned",result
@@ -29,19 +29,19 @@ def test_group_disjoint_language_construction_learns_open_slots_and_transfers():
     }
 
 
-def test_language_construction_rejects_conflicting_templates():
+def test_language_construction_rejects_conflicting_templates(tmp_path):
     rows=_examples()
     rows[-1]["text"]="Robots move objects quickly."
     rows[-1]["spans"]={"subject":[0,6],"relation":[7,11],"object":[12,19]}
-    store=PersistentCognitiveStore(":memory:")
+    store=PersistentCognitiveStore(tmp_path/"memory.json")
     result=learn_language_construction("simple-transitive",rows,store,
         Provenance("language-fixture","synthetic",revision="1"))
     assert result.status in {"rejected","not_learned"}
-    assert store.records()==()
+    assert not store.records()
 
 
-def test_ambiguous_learned_templates_abstain_instead_of_guessing():
-    store=PersistentCognitiveStore(":memory:")
+def test_ambiguous_learned_templates_abstain_instead_of_guessing(tmp_path):
+    store=PersistentCognitiveStore(tmp_path/"memory.json")
     rows=_examples()
     learn_language_construction("transitive-a",rows,store,
         Provenance("language-a","synthetic",revision="1"))
