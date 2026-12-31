@@ -90,3 +90,67 @@ def test_specialists_use_only_the_matching_dataset_dacs_page(tmp_path):
     assert context["records_available"]==1
     assert context["matching_record_ids"]==["e1"]
     assert context["pages"]["staged:user/biology:biology.jsonl"]["complete"] is True
+
+
+def _resolved_investigation():
+    from gaifia.g34_intent_frame import (
+        IntentCandidate, IntentResolution, PermissionScope, ResolutionStatus,
+        SpeechAct, TaskFamily, TaskIntentFrame,
+    )
+    candidate=IntentCandidate("candidate-1",SpeechAct.QUESTION,TaskFamily.INVESTIGATE,
+        "derive the implied path relation",confidence=0.95,confidence_basis="test fixture",
+        permission=PermissionScope.EXTERNAL_SIDE_EFFECT)
+    frame=TaskIntentFrame("a"*64,candidate,(),PermissionScope.NONE,False)
+    return IntentResolution(ResolutionStatus.RESOLVED,frame,"resolved")
+
+
+def _trusted_inference_candidate():
+    from gaifia.operation_catalog import InferenceRequest
+    from gaifia.g35_operation_runtime import CognitiveValue,OperationGraph,OperationNode
+    from gaifia.core import Atom,Term,TermKind
+    from gaifia.reasoning import Rule
+    a,b,c=(Term(x) for x in ("a","b","c"))
+    x,y,z=(Term(n,TermKind.VARIABLE) for n in ("X","Y","Z"))
+    request=InferenceRequest((Atom("edge",(a,b)),Atom("edge",(b,c))),
+        (Rule("two-hop",Atom("path",(x,z)),(
+            Atom("edge",(x,y)),Atom("edge",(y,z)))),))
+    graph=OperationGraph("derive-path",(OperationNode("infer","g1.forward_chain",{
+        "request":CognitiveValue("inference_request",request,("episode:source",))
+    }),))
+    from gaifia.adaptive_planning import PlanCandidate
+    return PlanCandidate("trusted-forward-chain",graph)
+
+
+def test_adaptive_planner_controller_workspace_and_consolidator_share_one_runtime(tmp_path):
+    store=PersistentCognitiveStore(tmp_path/"cognitive-state.json")
+    coordinator=PhoneCognitiveCoordinator(store)
+    result=coordinator.execute_trusted_plan(
+        task_id="integrated-inference",
+        resolution=_resolved_investigation(),
+        candidates=(_trusted_inference_candidate(),),
+        budget=ResourceBudget(max_steps=1000),
+        target_output_kind="inference_summary",
+    )
+    assert result["planner_status"]=="selected"
+    assert result["selected_plan_id"]=="trusted-forward-chain"
+    assert result["controller_status"]=="executed"
+    assert result["strategy_record_id"]=="strategy:integrated-inference:000001"
+    assert result["workspace_status"]=="closed"
+    assert store.get("episode:integrated-inference").payload["status"]=="executed"
+    assert store.get(result["strategy_record_id"]).kind=="strategy_observation"
+
+
+def test_integrated_runtime_abstains_when_no_trusted_plan_is_feasible(tmp_path):
+    store=PersistentCognitiveStore(tmp_path/"cognitive-state.json")
+    coordinator=PhoneCognitiveCoordinator(store)
+    result=coordinator.execute_trusted_plan(
+        task_id="no-feasible-plan",
+        resolution=_resolved_investigation(),
+        candidates=(),
+        budget=ResourceBudget(max_steps=10),
+    )
+    assert result["planner_status"]=="no_feasible_plan"
+    assert result["selected_plan_id"] is None
+    assert result["controller_status"]=="abstained"
+    assert store.get("episode:no-feasible-plan") is not None
+    assert result["workspace_status"]=="closed"
