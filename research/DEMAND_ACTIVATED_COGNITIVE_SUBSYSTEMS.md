@@ -1,6 +1,6 @@
 # Demand-Activated Cognitive Architecture: Lazy Loading of Competence and Knowledge
 
-**Status:** Proposed architecture extension; not implemented or benchmarked.  
+**Status:** Implemented bounded DACS v2 in `gaifia/dacs.py`, mirrored into the Android runtime, with metadata-only selection, dependency-aware activation, integrity-checked lazy loading, cold/warm/hot residency, bounded JSONL streaming, access auditing, and acceptance tests. Full device-scale memory/latency benchmarks remain pending.  
 **Applies to:** Gaifia's resource-bounded developmental symbolic cognitive system.  
 **Purpose:** Borrow the useful systems principle behind sparse Mixture-of-Experts (MoE)—activate only what a task needs—without adopting MoE's neural experts, learned weight matrices, transformer layers, or backpropagation.
 
@@ -152,33 +152,35 @@ This does **not** mean unlimited intelligence, free capacity or constant-time ac
 | Over-partitioning creates fragmentation | Shared canonical IDs, cross-index links and consolidation checks |
 | Prefetch consumes scarce memory/data | Strict byte/time budget; disable under pressure; no network fetch by default |
 
-## 10. Proposed interfaces
+## 10. Implemented interfaces
 
-These are logical contracts, not implemented APIs.
+The first deterministic implementation exposes:
 
-- `ResourceCatalog.find(requirements, budget) -> candidate_refs`
-- `ResourceLoader.load(refs, residency_target, budget) -> loaded_resources | load_report`
-- `ActivationPlanner.plan(goal, workspace, catalog_metadata, budget) -> activation_plan`
-- `ActivationExecutor.run(plan, workspace, budget) -> result`
-- `ResidencyManager.release(task_scope) -> residency_report`
-- `RoutingLearner.observe(episode, activation_log, outcome) -> candidate_policy_update`
-- `PolicyValidator.evaluate(candidate, frozen_baseline, held_out_tasks) -> validation_report`
+- `DemandActivatedSubsystems.find(requirements, limit)`: metadata-only search by domain tags, task families, resource type, required IDs and scope. It does not read payloads.
+- `DemandActivatedSubsystems.activate(task_id, requirements, max_resources, max_bytes)`: chooses a bounded candidate set, expands dependency closure, checks byte/resource limits, then loads only selected resources.
+- `DemandActivatedSubsystems.load(resource_id, expected_version, scope)`: verifies immutable descriptor/version and SHA-256 before a cold read; subsequent accesses use bounded warm/hot residency.
+- `DemandActivatedSubsystems.stream_lines(...)`: integrity-checks a cold JSONL resource and yields bounded lines without caching the payload.
+- `DemandActivatedSubsystems.record_use(...)`: records use only for a resource loaded in the active task.
+- `begin_task/end_task/stats`: scope and release task-local residency and report cache/resource metrics.
+- `UnifiedCognitiveRuntime`: coordinates DACS activation, G40 plan selection, G37 execution/episode journaling, G38 workspace, G39 consolidation and optional proposal-only specialist workers under one shared budget.
 
-Every load and activation event must be auditable: resource IDs, versions, selection reason, estimated and actual bytes, load time, execution time, outcome and any fallback. The loader must enforce size limits before allocation. The activation executor must not bypass the protected primitive kernel or restricted DSL.
+The catalogue persists stable IDs, version, digest, size, resource type, scope, dependency links, status, domain tags, task families and priority. Access events record resource ID, task, version, action and byte count. The Android app uses the same Python DACS implementation.
 
-## 11. Implementation sequence
+The router remains deterministic and inspectable. It does not use neural gating, embeddings or vector search. It only activates host-registered resources; it cannot execute arbitrary downloaded code. The activation report distinguishes a retrieval miss from proof that knowledge does not exist.
 
-1. **D0 — Baseline measurements:** record current process memory, task latency and store size before implementing lazy loading.
-2. **D1 — Persistent catalogue:** store metadata separately from record payloads; prove that catalogue queries do not load all payloads.
-3. **D2 — Explicit partitions:** define stable IDs, partition boundaries, dependency links and version rules.
-4. **D3 — Demand loader:** load a bounded partition on request; enforce per-task and global memory caps.
-5. **D4 — Active workspace:** activate only selected resources and release task-scoped references.
-6. **D5 — Deterministic planner:** choose resources using task requirements, preconditions, dependencies and cost.
-7. **D6 — Cache:** add bounded LRU/cost-aware residency and correctness tests for eviction/reload.
-8. **D7 — Adaptive routing:** learn candidate selection improvements from audited episodes; compare against frozen deterministic routing.
-9. **D8 — Prefetch:** only if measurements show recurring locality and enough spare memory; speculative loads cannot affect reasoning state.
+## 11. Implementation status and remaining gates
 
-Do not start with a neural router, embeddings, a vector database, a distributed service or a complex cache predictor.
+- **D0 — Baseline measurements:** not yet benchmarked on representative phone/laptop hardware. The runtime exposes cache bytes, active bytes, CPU/RSS hooks and task-level resource counters for measurement.
+- **D1 — Persistent catalogue:** implemented; metadata loads independently from payloads.
+- **D2 — Explicit partitions:** implemented at descriptor level with stable IDs, versions, types, domains, task families, scopes and dependencies.
+- **D3 — Demand loader:** implemented with dependency closure, byte/resource limits, SHA-256 verification and bounded JSONL streaming.
+- **D4 — Active workspace:** implemented through task-scoped hot residency and the unified runtime; task resources are released at task completion.
+- **D5 — Deterministic planner:** implemented through G40 and the unified runtime; the planner receives only trusted typed candidates.
+- **D6 — Cache:** implemented with bounded warm/hot caches and cold-source preservation.
+- **D7 — Adaptive routing:** intentionally not enabled. It requires a validated episode dataset, frozen baseline, held-out task families and rollback tests before policy adaptation is safe.
+- **D8 — Prefetch:** intentionally not enabled. It should be added only if measured access locality justifies the extra memory and I/O cost.
+
+Do not introduce a neural router, embeddings, a vector database, a distributed service or a complex cache predictor.
 
 ## 12. Required experiments and acceptance criteria
 
@@ -212,4 +214,4 @@ References:
 
 ## 14. Explicit non-claims
 
-This proposal does not claim that Gaifia currently has lazy loading, sparse activation, a trained router, a cache, or any measured performance improvement. It does not turn Gaifia into an MoE or neural network. It defines a research-backed direction for demand-driven activation of explicit knowledge and learned cognitive procedures, to be implemented and tested in stages.
+Gaifia now has a first executable DACS implementation: metadata-only selection, bounded lazy loading, dependency-aware activation, cold/warm/hot residency and task-scoped release. This is not a trained router, not neural MoE, and not proof of a measured speedup or memory reduction. No full-device memory/latency benchmark has yet been recorded. D7 adaptive routing and D8 prefetch remain gated on evidence. The architecture remains symbolic and resource-bounded.
