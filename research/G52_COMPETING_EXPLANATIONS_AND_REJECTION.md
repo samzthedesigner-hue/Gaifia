@@ -1,5 +1,7 @@
 # G52 — Competing Explanations and Evidence-Based Rejection
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Research question
 
 Can Gaifia maintain multiple explanations for a recurring non-local event pattern, expose contradictory examples, reject weak candidates, and select only after independent validation?
