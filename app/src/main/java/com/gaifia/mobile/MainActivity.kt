@@ -521,5 +521,16 @@ class MainActivity : Activity() {
             }
             status.text = "Portable cognitive-state package exported. Runtime source remains in the APK."
         }
+        if (requestCode==7404 && resultCode==RESULT_OK && data?.data!=null) {
+            val uri=data.data!!
+            val target=java.io.File(filesDir,"user_dataset_imports/selected-"+System.currentTimeMillis()+".txt")
+            runCatching {
+                target.parentFile?.mkdirs()
+                contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } } ?: error("Cannot open selected dataset file")
+                selectedCustomDatasetFile=target
+                customDatasetFileLabel.text="Selected: ${target.name} (${target.length()} bytes)"
+                customDatasetFormatGroup.check(7403)
+            }.onFailure { status.text="File import failed: ${it.message}" }
+        }
     }
 }
