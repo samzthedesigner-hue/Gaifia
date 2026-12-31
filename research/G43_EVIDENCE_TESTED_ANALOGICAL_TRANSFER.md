@@ -1,6 +1,6 @@
 # G43 — Evidence-Tested Analogical Relational Transfer
 
-**Status:** Implemented as a bounded rule-projection and held-out validation mechanism. **Scope:** Variable-only relational rules and caller-designated target-domain cases.
+**Status:** Implemented as a bounded rule-projection and held-out validation mechanism; included in G0-G53 run 53012135465 (392 tests passed). **Scope:** Variable-only relational rules and caller-designated target-domain cases.
 
 ## Motivation
 
