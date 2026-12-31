@@ -20,6 +20,12 @@ class MainActivity : Activity() {
     private lateinit var searchInput: EditText
     private lateinit var datasetIdInput: EditText
     private lateinit var datasetFileInput: EditText
+    private lateinit var datasetDomainInput: EditText
+    private lateinit var datasetCreatorInput: EditText
+    private lateinit var datasetLicenseUrlInput: EditText
+    private lateinit var datasetQualityInput: EditText
+    private lateinit var datasetProvenanceInput: EditText
+    private lateinit var datasetReviewCheck: CheckBox
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             status.text = intent?.getStringExtra("message") ?: status.text
@@ -160,6 +166,23 @@ class MainActivity : Activity() {
         }
         content.addView(datasetFileInput, matchWrap())
         content.addView(button("DOWNLOAD REVIEWED JSONL — MAX 50 MiB") { downloadDataset() })
+        datasetDomainInput = metadataField("Domain (e.g. mathematics, programming, natural_sciences)")
+        content.addView(datasetDomainInput, matchWrap())
+        datasetCreatorInput = metadataField("Dataset creator / owner")
+        content.addView(datasetCreatorInput, matchWrap())
+        datasetLicenseUrlInput = metadataField("Explicit HTTPS licence URL")
+        content.addView(datasetLicenseUrlInput, matchWrap())
+        datasetQualityInput = metadataField("Quality assessment score (0.0–1.0)")
+        datasetQualityInput.setText("0.80")
+        content.addView(datasetQualityInput, matchWrap())
+        datasetProvenanceInput = metadataField("Provenance and review notes")
+        content.addView(datasetProvenanceInput, matchWrap())
+        datasetReviewCheck = CheckBox(this).apply {
+            text = "I reviewed the file and confirm it contains no personal data, benchmark leakage, unsafe records or executable payloads."
+            setTextColor(Color.LTGRAY)
+        }
+        content.addView(datasetReviewCheck, matchWrap())
+        content.addView(button("VALIDATE WITH G25/G33 AND STAGE — DO NOT TRAIN") { reviewAndStageDataset() })
         content.addView(section("TRAINING RULES"))
         content.addView(TextView(this).apply {
             text = "Gaifia executes its Python cognitive engines locally. Dataset discovery is not ingestion. Every source requires licence, provenance, schema, quality, privacy and leakage review. Only registered learning adapters can train. Unsupported domains remain incomplete. No pretrained weights, external LLM core, cloud trainer or generated-code execution."
@@ -200,6 +223,32 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
         status.text = "Starting on-device training service…"
     }
+    private fun metadataField(hintText: String) = EditText(this).apply {
+        hint = hintText; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        setBackgroundColor(Color.rgb(17,38,65))
+    }
+
+    private fun reviewAndStageDataset() {
+        val id=datasetIdInput.text.toString().trim()
+        val filename=datasetFileInput.text.toString().trim().substringAfterLast("/")
+        val local=java.io.File(filesDir,"datasets/" + id.substringAfter("/") + "_" + filename)
+        val domain=datasetDomainInput.text.toString().trim()
+        val creator=datasetCreatorInput.text.toString().trim()
+        val licenseUrl=datasetLicenseUrlInput.text.toString().trim()
+        val quality=datasetQualityInput.text.toString().toDoubleOrNull() ?: 0.0
+        val provenance=datasetProvenanceInput.text.toString().trim()
+        val reviewed=datasetReviewCheck.isChecked
+        status.text="Applying metadata, licence, schema, quality, privacy and bounded-stream checks…"
+        Thread {
+            val result=runCatching {
+                PythonBridge.reviewDataset(this,local.absolutePath,
+                    java.io.File(filesDir,"gaifia-state").absolutePath,id,domain,creator,
+                    licenseUrl,quality,provenance,reviewed)
+            }.getOrElse { "Dataset staging rejected: ${it.message}" }
+            runOnUiThread { status.text=result }
+        }.start()
+    }
+
     private fun inspectDataset() {
         val id = datasetIdInput.text.toString().trim()
         val token = tokenStore.read()
