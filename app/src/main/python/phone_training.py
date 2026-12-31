@@ -110,7 +110,7 @@ def advance_training(plan_path,state_dir,max_episodes=1):
     _write_json(state/"latest-training-report.json",report)
     return json.dumps(report,sort_keys=True)
 
-def advance_full_training(plan_path,state_dir,max_episodes=1):
+def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=None):
     """Advance the durable phone curriculum, then every registered staged dataset."""
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     lifecycle=state/'full-training-lifecycle.json'
@@ -132,8 +132,8 @@ def advance_full_training(plan_path,state_dir,max_episodes=1):
             _write_json(lifecycle,result); return json.dumps(result,sort_keys=True)
         if report.get('status')=='no_trainable_records': _append_jsonl(state/'dataset-training-rejections.jsonl',report)
     consolidation=json.loads(consolidate(state_dir))
-    regression=json.loads(run_engine_regression(state_dir))
-    gates=json.loads(qualify_blueprint_gates(state_dir,Path(__file__).resolve().parent))
+    regression=json.loads(run_engine_regression(state_dir,runtime_source_dir))
+    gates=json.loads(qualify_blueprint_gates(state_dir,runtime_source_dir))
     all_passed=regression.get('status')=='passed' and gates.get('all_gates_passed') is True
     result={'phase':'final_evaluation','lifecycle_status':'qualified_complete' if all_passed else 'implementation_incomplete',
         'core_curriculum_complete':True,'registered_datasets_processed':len(staged),
