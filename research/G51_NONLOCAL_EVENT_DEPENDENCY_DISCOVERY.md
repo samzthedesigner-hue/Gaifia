@@ -1,5 +1,7 @@
 # G51 — Non-local Event-Dependency Discovery
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Research question
 
 Can recurring relationships between separated events be discovered without reducing experience to contiguous windows or using literal actor/action names?
