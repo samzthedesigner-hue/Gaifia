@@ -106,7 +106,8 @@ class PhoneCognitiveCoordinator:
         self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
 
     def ingest(self, *, dataset_id:str, domain:str, experience_id:str, content:str,
-               source_locator:str, revision:str, budget:ResourceBudget|None=None)->dict:
+               source_locator:str, revision:str, source_kind:str='user_or_dataset_source',
+               budget:ResourceBudget|None=None)->dict:
         if domain not in DOMAINS:
             raise ValueError("domain is not registered in the Gaifia curriculum")
         if not all(isinstance(x,str) and x.strip() for x in
@@ -151,7 +152,7 @@ class PhoneCognitiveCoordinator:
                 (dataset_id+"|"+experience_id+"|"+str(kind)).encode()).hexdigest()
             if self.store.get(record_id) is None:
                 self.store.add(CognitiveRecord(record_id,kind,payload,
-                    Provenance(dataset_id,"user_or_dataset_source",revision,source_locator)))
+                    Provenance(dataset_id,source_kind,revision,source_locator)))
             accepted.append(record_id)
         audit_id="phone-coordinator-audit:"+hashlib.sha256(task_id.encode()).hexdigest()
         audit_payload={"coordinator_version":self.VERSION,"task_id":task_id,
