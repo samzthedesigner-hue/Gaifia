@@ -90,7 +90,7 @@ class MainActivity : Activity() {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         content.addView(TextView(this).apply {
-            text = "LOCAL DEVELOPMENTAL TRAINING SYSTEM"; textSize = 11f
+            text = "FULL AUTONOMOUS COGNITIVE TRAINING SYSTEM"; textSize = 11f
             setTextColor(Color.rgb(115,167,255))
         })
         content.addView(TextView(this).apply {
