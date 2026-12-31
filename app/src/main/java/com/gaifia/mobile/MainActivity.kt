@@ -19,13 +19,6 @@ class MainActivity : Activity() {
     private lateinit var tokenInput: EditText
     private lateinit var searchInput: EditText
     private lateinit var datasetIdInput: EditText
-    private lateinit var datasetFileInput: EditText
-    private lateinit var datasetDomainInput: EditText
-    private lateinit var datasetCreatorInput: EditText
-    private lateinit var datasetLicenseUrlInput: EditText
-    private lateinit var datasetQualityInput: EditText
-    private lateinit var datasetProvenanceInput: EditText
-    private lateinit var datasetReviewCheck: CheckBox
     private lateinit var customDatasetNameInput: EditText
     private lateinit var customDatasetTextInput: EditText
     private lateinit var customDatasetDomainInput: EditText
@@ -267,36 +260,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(17,38,65))
         }
         content.addView(datasetIdInput, matchWrap())
-        content.addView(button("INSPECT DATASET CARD AND FILES") { inspectDataset() })
-        datasetFileInput = EditText(this).apply {
-            hint = "Exact JSONL filename shown in dataset card"
-            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.rgb(17,38,65))
-        }
-        content.addView(datasetFileInput, matchWrap())
-        content.addView(TextView(this).apply {
-            text = "Hugging Face access is metadata-only: dataset cards, licences, revisions, tags and file manifests are cached locally. Dataset contents and model weights are never downloaded."
-            textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,8,0,12)
-        })
-        datasetDomainInput = metadataField("Domain (e.g. mathematics, programming, natural_sciences)")
-        content.addView(datasetDomainInput, matchWrap())
-        datasetCreatorInput = metadataField("Dataset creator / owner")
-        content.addView(datasetCreatorInput, matchWrap())
-        datasetLicenseUrlInput = metadataField("Explicit HTTPS licence URL")
-        content.addView(datasetLicenseUrlInput, matchWrap())
-        datasetQualityInput = metadataField("Quality assessment score (0.0–1.0)")
-        datasetQualityInput.setText("0.80")
-        content.addView(datasetQualityInput, matchWrap())
-        datasetProvenanceInput = metadataField("Provenance and review notes")
-        content.addView(datasetProvenanceInput, matchWrap())
-        datasetReviewCheck = CheckBox(this).apply {
-            text = "I reviewed the file and confirm it contains no personal data, benchmark leakage, unsafe records or executable payloads."
-            setTextColor(Color.LTGRAY)
-        }
-        content.addView(datasetReviewCheck, matchWrap())
-        content.addView(button("VALIDATE WITH G25/G33 AND STAGE — DO NOT TRAIN") { reviewAndStageDataset() })
-        content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
-        content.addView(button("START / RESUME FULL TRAINING QUEUE") { startTraining() })
+        content.addView(button("INSPECT DATASET CARD AND FILE MANIFEST (METADATA ONLY)") { inspectDataset() })
         content.addView(TextView(this).apply {
             text = "Registered dataset training schemas (JSONL): arithmetic = task_type, task_id, x, y, output; nary_integer_expression = task_type, task_id, inputs[], output; relational_chain / relational_branching = task_type, task_id, target_predicate plus disjoint training/validation facts and labels; language_construction = task_type, task_id, text, spans {subject:[start,end], relation:[start,end], object:[start,end]}, speech_act, polarity; procedure_trace = task_type, task_id, input, steps[{operation_id,inputs,observed_output}], expected_output, negative; representation_examples = task_type, task_id, entity_id, boolean label, features object. Representation examples require disjoint train/validation/final-test groups. Trace procedures use only the trusted built-in operation registry and require positive plus negative held-out replay. Language construction tasks need at least four examples and group-disjoint held-out transfer. Keep outer group_id meaningful. Plain pasted prose trains lexical frequency and co-occurrence with group-disjoint held-out coverage; it is not counted as semantic mastery. Unsupported rows are never silently counted as learning."
             textSize = 11f; setTextColor(Color.LTGRAY); setPadding(0,8,0,16)
@@ -344,40 +308,6 @@ class MainActivity : Activity() {
     private fun metadataField(hintText: String) = EditText(this).apply {
         hint = hintText; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
         setBackgroundColor(Color.rgb(17,38,65))
-    }
-
-    private fun reviewAndStageDataset() {
-        val id=datasetIdInput.text.toString().trim()
-        val filename=datasetFileInput.text.toString().trim().substringAfterLast("/")
-        val local=java.io.File(filesDir,"gaifia-state/datasets/downloaded/" + id.substringAfter("/") + "_" + filename)
-        val domain=datasetDomainInput.text.toString().trim()
-        val creator=datasetCreatorInput.text.toString().trim()
-        val licenseUrl=datasetLicenseUrlInput.text.toString().trim()
-        val quality=datasetQualityInput.text.toString().toDoubleOrNull() ?: 0.0
-        val provenance=datasetProvenanceInput.text.toString().trim()
-        val reviewed=datasetReviewCheck.isChecked
-        status.text="Applying metadata, licence, schema, quality, privacy and bounded-stream checks…"
-        Thread {
-            val result=runCatching {
-                PythonBridge.reviewDataset(this,local.absolutePath,
-                    java.io.File(filesDir,"gaifia-state").absolutePath,id,domain,creator,
-                    licenseUrl,quality,provenance,reviewed)
-            }.getOrElse { "Dataset staging rejected: ${it.message}" }
-            runOnUiThread { status.text=result }
-        }.start()
-    }
-
-    private fun consumeStagedDataset() {
-        val id=datasetIdInput.text.toString().trim()
-        val filename=datasetFileInput.text.toString().trim().substringAfterLast("/")
-        val localFilename=id.substringAfter("/")+"_"+filename
-        status.text="Streaming staged dataset through DACS and interpreting supported records…"
-        Thread {
-            val result=runCatching {
-                PythonBridge.consumeStaged(this,java.io.File(filesDir,"gaifia-state").absolutePath,id,localFilename)
-            }.getOrElse { "Dataset interpretation stopped: ${it.message}" }
-            runOnUiThread { status.text=result }
-        }.start()
     }
 
     private fun inspectDataset() {
