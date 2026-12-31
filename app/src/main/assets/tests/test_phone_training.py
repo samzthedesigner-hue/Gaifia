@@ -271,3 +271,30 @@ def test_runtime_inspection_reports_adusc_stack_without_neural_weight_claims():
     assert runtime["neural_weights"] is False
     assert runtime["parameter_count_is_intelligence_metric"] is False
     assert runtime["nominal_parameter_target"]==350000000
+
+
+def test_exported_package_uses_adusc_identity_and_pending_trial_until_deployment(tmp_path):
+    import zipfile
+    from phone_training import install_bootstrap_persona, export_cognitive_package
+    state=tmp_path/"state"
+    state.mkdir()
+    install_bootstrap_persona(str(state))
+    plan=tmp_path/"plan.json"
+    plan.write_text(json.dumps({
+        "schema":1,"status":"approved","session_id":"identity-export-test",
+        "source":{"source_id":"synthetic","source_kind":"synthetic_generated",
+                  "revision":"1","license":"CC0-1.0"},
+        "episodes":[]
+    }),encoding="utf-8")
+    output=tmp_path/"ADUSC-PENDING-TRIAL-350M.gaifia"
+    result=json.loads(export_cognitive_package(str(state),str(output),str(plan)))
+    assert result["deployment_name"]=="ADUSC-PENDING-TRIAL-350M"
+    with zipfile.ZipFile(output,"r") as archive:
+        manifest=json.loads(archive.read("package-manifest.json"))
+    assert manifest["architecture_name"]=="ADUSC"
+    assert manifest["architecture_acronym_expansion"]=="Autonomous Developmental Unified Symbolic Cognition"
+    assert manifest["successful_deployment_trial"] is None
+    assert manifest["parameter_designation"]=="350M CCU"
+    assert manifest["capacity_equivalent"]["unit"]=="CCU"
+    assert manifest["bootstrap_prompt_tokenization"]=="tokenized_not_trained"
+    assert manifest["fully_qualified_final_ai"] is False
