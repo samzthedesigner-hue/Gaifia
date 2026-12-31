@@ -63,6 +63,8 @@ class TrainingService : Service() {
     private fun runTraining(startId: Int) {
         val power = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Gaifia:Training")
+        var lifecycleFinished = false
+        var recoveryScheduled = false
         try {
             wakeLock?.acquire()
             val state = File(filesDir, "gaifia-state").apply { mkdirs() }
@@ -86,8 +88,6 @@ class TrainingService : Service() {
             val remainingCycleMs=(deadlineWall-nowWall).coerceAtLeast(0L)
             val cycleDeadline=SystemClock.elapsedRealtime()+remainingCycleMs
             var safetyPaused = false
-            var lifecycleFinished = false
-            var recoveryScheduled = false
             while (!pauseRequested.get() && SystemClock.elapsedRealtime() < cycleDeadline) {
                 val scheduleEnabled=getSharedPreferences("gaifia_training",MODE_PRIVATE).getBoolean("schedule_enabled",false)
                 if (scheduleEnabled && !TrainingScheduler.isWithinWindow(this)) {
