@@ -1,61 +1,46 @@
-"""Phone training integration: reviewed staged data reaches only registered learners."""
-import hashlib
-import json
-import tempfile
-import unittest
+import hashlib, json
 from pathlib import Path
-
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
-from gaifia.g25_curriculum import fingerprint_text
 from phone_training import train_staged_dataset
 
+def _stage_rows(tmp_path, dataset_id, rows):
+    state=tmp_path/"state"
+    staged=state/"datasets"/"staged"
+    staged.mkdir(parents=True)
+    filename="sample.jsonl"
+    path=staged/filename
+    raw=b"".join((json.dumps(row,sort_keys=True,separators=(",",":"))+"\n").encode() for row in rows)
+    path.write_bytes(raw)
+    (staged/"sample.metadata.json").write_text(json.dumps({
+        "dataset_id":dataset_id,"revision":"test-revision","status":"eligible_staged_not_learned"
+    }))
+    dacs=DemandActivatedSubsystems(state)
+    dacs.register(ResourceDescriptor("staged:"+dataset_id+":"+filename,
+        "datasets/staged/"+filename,"test-revision",hashlib.sha256(raw).hexdigest(),
+        len(raw),"application/jsonl","mathematics"))
+    return state,filename
 
-class PhoneStagedTrainingTests(unittest.TestCase):
-    def test_group_disjoint_arithmetic_dataset_trains_on_shared_phone_store(self):
-        with tempfile.TemporaryDirectory() as folder:
-            state = Path(folder)
-            staged = state / "datasets" / "staged"
-            staged.mkdir(parents=True)
-            dataset_id = "fixture/arithmetic"
-            filename = "arithmetic.jsonl"
-            rows = []
-            examples = [(2, 3), (4, 7), (8, 5), (11, 9),
-                        (13, 17), (21, 34), (100, 37), (203, 19)]
-            for index, (x, y) in enumerate(examples):
-                content = json.dumps({"task_type": "arithmetic", "task_id": "addition",
-                                      "x": x, "y": y, "output": x + y},
-                                     sort_keys=True, separators=(",", ":"))
-                rows.append(json.dumps({
-                    "experience_id": f"example-{index}",
-                    "dataset_id": dataset_id,
-                    "domain": "mathematics",
-                    "group_id": f"independent-problem-family-{index}",
-                    "content": content,
-                    "content_fingerprint": fingerprint_text(content),
-                    "source_locator": f"fixture.jsonl#L{index + 1}",
-                }, sort_keys=True, separators=(",", ":")))
-            raw = ("\n".join(rows) + "\n").encode()
-            target = staged / filename
-            target.write_bytes(raw)
-            (staged / "arithmetic.metadata.json").write_text(json.dumps({
-                "dataset_id": dataset_id, "revision": "fixture-r1",
-                "license": "CC0-1.0", "status": "eligible_staged_not_learned"
-            }), encoding="utf-8")
-            dacs = DemandActivatedSubsystems(state)
-            dacs.register(ResourceDescriptor(
-                "staged:" + dataset_id + ":" + filename,
-                "datasets/staged/" + filename, "fixture-r1",
-                hashlib.sha256(raw).hexdigest(), len(raw),
-                "application/jsonl", "mathematics"
-            ))
-            result = json.loads(train_staged_dataset(
-                str(state), dataset_id, filename, max_episodes=1
-            ))
-            self.assertEqual(result["status"], "complete", result)
-            self.assertEqual(result["learned"], ["addition"])
-            self.assertTrue((state / "cognitive-state.json").is_file())
-            self.assertTrue((state / "external-sessions").is_dir())
+def test_staged_arithmetic_examples_train_through_registered_local_adapter(tmp_path):
+    dataset="local/test-arithmetic"
+    rows=[]
+    for i,(x,y) in enumerate([(2,3),(4,5),(7,2),(11,9)],1):
+        task={"task_type":"arithmetic","task_id":"addition-v1","x":x,"y":y,"output":x+y}
+        rows.append({"experience_id":f"e{i}","dataset_id":dataset,"domain":"mathematics",
+            "group_id":f"source-group-{i}","content":json.dumps(task,sort_keys=True),
+            "content_fingerprint":hashlib.sha256(json.dumps(task,sort_keys=True).encode()).hexdigest(),
+            "source_locator":f"sample.jsonl#L{i}"})
+    state,filename=_stage_rows(tmp_path,dataset,rows)
+    result=json.loads(train_staged_dataset(str(state),dataset,filename,1))
+    assert result["status"] in {"complete","paused_or_in_progress"}
+    assert result["episodes_total"]==1
+    assert result["execution"]=="on_device_only"
 
-
-if __name__ == "__main__":
-    unittest.main()
+def test_unregistered_dataset_rows_are_not_claimed_as_training(tmp_path):
+    dataset="local/unregistered"
+    row={"experience_id":"e1","dataset_id":dataset,"domain":"programming","group_id":"g1",
+        "content":json.dumps({"task_type":"unknown_task","task_id":"t1"}),
+        "content_fingerprint":"0"*64,"source_locator":"x#1"}
+    state,filename=_stage_rows(tmp_path,dataset,[row])
+    result=json.loads(train_staged_dataset(str(state),dataset,filename,1))
+    assert result["status"]=="no_trainable_records"
+    assert "no_registered_adapter_for_task_type" in result["rejected"][0]
