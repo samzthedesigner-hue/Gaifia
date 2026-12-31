@@ -7,7 +7,7 @@ demand. Eviction never deletes the cold copy.
 from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass
-import hashlib, json
+import hashlib, json, os, tempfile
 from pathlib import Path
 from typing import Any
 from .core import GaifiaError
@@ -44,23 +44,57 @@ class DemandActivatedSubsystems:
         self.hot_limit_bytes=hot_limit_bytes
         self.max_depth=max_depth
         self.catalogue: dict[str,ResourceDescriptor]={}
+        self.catalogue_path=self.root/"catalogue.json"
+        if self.catalogue_path.exists():
+            try:
+                rows=json.loads(self.catalogue_path.read_text(encoding="utf-8"))
+                for row in rows:
+                    row["dependencies"]=tuple(row.get("dependencies",()))
+                    descriptor=ResourceDescriptor(**row)
+                    cold=(self.root/descriptor.relative_path).resolve()
+                    if self.root not in cold.parents:
+                        raise GaifiaError("resource path escapes DACS root")
+                    self.catalogue[descriptor.resource_id]=descriptor
+            except (OSError,ValueError,TypeError,KeyError) as exc:
+                raise GaifiaError("DACS metadata catalogue is corrupt") from exc
         self.warm: OrderedDict[str,tuple[Any,int,str]]=OrderedDict()
         self.hot: dict[str,tuple[Any,int,str]]={}
         self.hot_bytes=0
         self.warm_bytes=0
         self.task_id: str | None=None
 
+    def _validate_cold_descriptor(self, descriptor: ResourceDescriptor):
+        path=(self.root/descriptor.relative_path).resolve()
+        if self.root not in path.parents: raise GaifiaError("resource path escapes DACS root")
+        if not path.is_file(): raise GaifiaError("cold resource payload is missing")
+        if path.stat().st_size != descriptor.byte_size: raise GaifiaError("cold resource size mismatch")
+
+    def _persist_catalogue(self):
+        rows=[]
+        for item in sorted(self.catalogue.values(),key=lambda x:x.resource_id):
+            rows.append({"resource_id":item.resource_id,"relative_path":item.relative_path,
+                "version":item.version,"sha256":item.sha256,"byte_size":item.byte_size,
+                "resource_type":item.resource_type,"scope":item.scope,
+                "dependencies":list(item.dependencies),"status":item.status})
+        raw=json.dumps(rows,sort_keys=True,separators=(",",":"))
+        fd,tmp=tempfile.mkstemp(prefix=".dacs-catalogue-",dir=str(self.root))
+        try:
+            with os.fdopen(fd,"w",encoding="utf-8") as stream:
+                stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+            os.replace(tmp,self.catalogue_path)
+        except Exception:
+            try: os.unlink(tmp)
+            except FileNotFoundError: pass
+            raise
+
     def register(self, descriptor: ResourceDescriptor):
         if descriptor.resource_id in self.catalogue:
             old=self.catalogue[descriptor.resource_id]
             if old != descriptor: raise GaifiaError("resource ID already has a different descriptor")
             return
-        path=(self.root/descriptor.relative_path).resolve()
-        if self.root not in path.parents: raise GaifiaError("resource path escapes DACS root")
-        if not path.is_file(): raise GaifiaError("cold resource payload is missing")
-        actual_size=path.stat().st_size
-        if actual_size != descriptor.byte_size: raise GaifiaError("cold resource size mismatch")
+        self._validate_cold_descriptor(descriptor)
         self.catalogue[descriptor.resource_id]=descriptor
+        self._persist_catalogue()
 
     def begin_task(self, task_id: str):
         if not task_id.strip(): raise GaifiaError("DACS task ID is required")
@@ -104,6 +138,8 @@ class DemandActivatedSubsystems:
             raise GaifiaError("resource scope mismatch")
         for dependency in descriptor.dependencies:
             self.load(dependency,scope=scope,_stack=_stack+(resource_id,))
+        if descriptor.byte_size > self.warm_limit_bytes:
+            raise GaifiaError("resource exceeds in-memory residency limit; use stream_lines")
         if resource_id in self.hot:
             return self.hot[resource_id][0]
         if resource_id in self.warm:
@@ -119,6 +155,44 @@ class DemandActivatedSubsystems:
                 _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
             self.hot[resource_id]=(value,size,digest); self.hot_bytes+=size
         return value
+
+
+    def stream_lines(self, resource_id: str, *, max_bytes: int,
+                     max_records: int, max_line_bytes: int = 1_000_000,
+                     scope: str | None = None):
+        """Verify a cold JSONL payload, then yield bounded lines without caching it."""
+        descriptor=self.catalogue.get(resource_id)
+        if descriptor is None: raise GaifiaError("resource is not in metadata catalogue")
+        if descriptor.status!="active": raise GaifiaError("resource is not active")
+        if not descriptor.resource_type.endswith("jsonl"):
+            raise GaifiaError("stream_lines requires a JSONL resource")
+        if min(max_bytes,max_records,max_line_bytes)<=0:
+            raise GaifiaError("stream limits must be positive")
+        if descriptor.byte_size>max_bytes:
+            raise GaifiaError("resource exceeds the declared streaming byte budget")
+        if scope is not None and descriptor.scope not in {"global",scope}:
+            raise GaifiaError("resource scope mismatch")
+        path=(self.root/descriptor.relative_path).resolve()
+        if self.root not in path.parents: raise GaifiaError("resource path escapes DACS root")
+        digest=hashlib.sha256(); total=0
+        with path.open("rb") as source:
+            while True:
+                chunk=source.read(64*1024)
+                if not chunk: break
+                total+=len(chunk)
+                if total>max_bytes: raise GaifiaError("stream byte budget exhausted")
+                digest.update(chunk)
+        if total!=descriptor.byte_size or digest.hexdigest()!=descriptor.sha256:
+            raise GaifiaError("cold JSONL integrity check failed")
+        def generate():
+            count=0; used=0
+            with path.open("rb") as source:
+                for line in source:
+                    count+=1; used+=len(line)
+                    if len(line)>max_line_bytes: raise GaifiaError("JSONL line budget exhausted")
+                    if used>max_bytes or count>max_records: raise GaifiaError("JSONL stream budget exhausted")
+                    yield line
+        return generate()
 
     def stats(self):
         return {"version":self.VERSION,"catalogue_entries":len(self.catalogue),
