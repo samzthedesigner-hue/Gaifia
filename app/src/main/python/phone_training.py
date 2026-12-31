@@ -344,12 +344,15 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
                     row={}
                 elif isinstance(source_row,dict):
                     row=source_row
-                    preferred=("code","source_code","content","text","sentence","question","problem",
-                               "prompt","instruction","description","completion","solution")
-                    content=next((row.get(key) for key in preferred
-                                  if isinstance(row.get(key),str) and row.get(key).strip()),None)
-                    if content is None:
+                    if "task_type" in row:
                         content=json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
+                    else:
+                        preferred=("code","source_code","content","text","sentence","question","problem",
+                                   "prompt","instruction","description","completion","solution")
+                        content=next((row.get(key) for key in preferred
+                                      if isinstance(row.get(key),str) and row.get(key).strip()),None)
+                        if content is None:
+                            content=json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
                 else:
                     content=json.dumps(source_row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
                     row={}
