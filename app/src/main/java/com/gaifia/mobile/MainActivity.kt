@@ -446,6 +446,12 @@ class MainActivity : Activity() {
         }
         copyAssetDirectory("gaifia",java.io.File(destination,"gaifia"))
         copyAssetDirectory("tests",java.io.File(destination,"tests"))
+        assets.open("identity_bootstrap.json").use { input ->
+            java.io.File(destination,"identity_bootstrap.json").outputStream().use { output -> input.copyTo(output) }
+        }
+        assets.open("identity_bootstrap.tokens.json").use { input ->
+            java.io.File(destination,"identity_bootstrap.tokens.json").outputStream().use { output -> input.copyTo(output) }
+        }
     }
 
     private fun copyAssetDirectory(assetPath: String, destination: java.io.File) {
