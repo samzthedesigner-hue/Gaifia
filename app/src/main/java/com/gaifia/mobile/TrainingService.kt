@@ -170,7 +170,7 @@ class TrainingService : Service() {
             assets.open("phone_training.py").use { input -> File(runtime,"phone_training.py").outputStream().use { input.copyTo(it) } }
             copyAssets("gaifia",File(runtime,"gaifia")); copyAssets("tests",File(runtime,"tests"))
             val plan=File(filesDir,"phone_full_training.json")
-            if(!plan.exists()) assets.open("phone_full_training.json").use { input -> plan.outputStream().use { input.copyTo(it) } }
+            ensurePlan(plan)
             val output=File(filesDir,"DUSCA-350M-PENDING-TRIAL.gaifia")
             val result=PythonBridge.export(this,state.absolutePath,plan.absolutePath,output.absolutePath,runtime.absolutePath)
             persistStatus("Final DUSCA package: $result")
