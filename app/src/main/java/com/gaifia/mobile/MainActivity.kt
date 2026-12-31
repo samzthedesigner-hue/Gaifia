@@ -98,6 +98,14 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = result }
             }.start()
         })
+        content.addView(button("CHECK DACS RESOURCE RESIDENCY") {
+            Thread {
+                val result = runCatching {
+                    PythonBridge.dacsStatus(this, java.io.File(filesDir,"gaifia-state").absolutePath)
+                }.getOrElse { "DACS inspection failed: ${it.message}" }
+                runOnUiThread { status.text = result }
+            }.start()
+        })
         content.addView(button("EXPORT COGNITIVE PACKAGE") { exportPackage() })
 
         content.addView(section("HUMAN TEACHING"))
