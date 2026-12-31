@@ -166,6 +166,16 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
                 'invalid':report.get('invalid',[])})
     store=PersistentCognitiveStore(state/'cognitive-state.json')
     developmental=run_g35_g53(store,state_dir=state)
+    validated_event_datasets=set()
+    for curriculum in developmental.get("user_event_curricula",[]):
+        if curriculum.get("stages") and all(x.get("status")=="passed" for x in curriculum["stages"].values()):
+            validated_event_datasets.add(curriculum.get("dataset_id"))
+    for failure in dataset_learning_failures:
+        if failure.get("dataset_id") in validated_event_datasets:
+            failure["not_learned"]=[x for x in failure.get("not_learned",[])
+                if not x.startswith("event_episode_observations_pending_G47_G53")]
+    dataset_learning_failures=[x for x in dataset_learning_failures
+        if x.get("not_learned") or x.get("deferred") or x.get("invalid")]
     persona=json.loads(install_bootstrap_persona(state_dir))
     consolidation=json.loads(consolidate(state_dir))
     regression=json.loads(run_engine_regression(state_dir,runtime_source_dir))
