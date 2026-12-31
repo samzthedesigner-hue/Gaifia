@@ -1,0 +1,211 @@
+"""G37: deterministic cognitive control loop with persistent episodic memory.
+
+This is a conservative host-side controller, not a natural-language parser or
+autonomous planner. It accepts a resolved G34 frame and a trusted G35 graph,
+checks whether execution is appropriate, runs pure operations under one budget,
+and stores an auditable episode in the shared persistent cognitive store.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+from enum import Enum
+import time
+from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
+from .g34_intent_frame import IntentResolution, PermissionScope, ResolutionStatus, SpeechAct, TaskFamily
+from .g35_operation_runtime import ExecutionPolicy, ExecutionResult, ExecutionStatus, OperationEffect, OperationGraph, OperationRegistry, execute_graph
+from .persistent_store import PersistentCognitiveStore
+
+class ControlStatus(str, Enum):
+    EXECUTED = "executed"
+    REPLAYED = "replayed"
+    NEEDS_CLARIFICATION = "needs_clarification"
+    ABSTAINED = "abstained"
+    BLOCKED = "blocked"
+    DEFERRED = "deferred"
+    FAILED = "failed"
+
+@dataclass(frozen=True, slots=True)
+class CognitiveControlResult:
+    task_id: str
+    status: ControlStatus
+    reason: str
+    memory_record_id: str | None
+    execution: ExecutionResult | None = None
+    replay_payload: dict | None = None
+
+def _intent_data(resolution: IntentResolution) -> dict:
+    if resolution.frame is None:
+        return {"resolution": resolution.status.value, "reason": resolution.reason}
+    selected = resolution.frame.selected
+    return {
+        "resolution": resolution.status.value,
+        "source_text_digest": resolution.frame.source_text_digest,
+        "candidate": {
+            "candidate_id": selected.candidate_id,
+            "speech_act": selected.speech_act.value,
+            "task_family": selected.task_family.value,
+            "desired_outcome": selected.desired_outcome,
+            "constraints": list(selected.constraints),
+            "context_references": list(selected.context_references),
+            "evidence": [{"start": x.start, "end": x.end} for x in selected.evidence],
+            "confidence": selected.confidence,
+            "confidence_basis": selected.confidence_basis,
+            "proposed_permission": selected.permission.value,
+            "ambiguity_notes": list(selected.ambiguity_notes),
+        },
+        "permission_granted": PermissionScope.NONE.value,
+        "requires_clarification": resolution.frame.requires_clarification,
+    }
+
+def _graph_data(graph: OperationGraph | None) -> dict | None:
+    if graph is None:
+        return None
+    from .g35_operation_runtime import OutputRef
+    return {
+        "graph_id": graph.graph_id,
+        "nodes": [{
+            "node_id": node.node_id,
+            "operation_id": node.operation_id,
+            "inputs": {
+                name: ({"ref": value.node_id} if isinstance(value, OutputRef)
+                       else {"kind": value.kind, "data_digest": stable_digest(value.data),
+                             "provenance": list(value.provenance)})
+                for name, value in sorted(node.inputs.items())
+            },
+        } for node in graph.nodes],
+    }
+
+def _execution_data(result: ExecutionResult) -> dict:
+    return {
+        "status": result.status.value, "reason": result.reason,
+        "trace_digest": result.trace_digest,
+        "outputs": {
+            key: {"kind": value.kind, "data_digest": stable_digest(value.data),
+                  "provenance": list(value.provenance)}
+            for key, value in sorted(result.outputs.items())
+        },
+        "trace": [{
+            "ordinal": row.ordinal, "node_id": row.node_id,
+            "operation_id": row.operation_id, "operation_version": row.operation_version,
+            "status": row.status.value, "estimated_steps": row.estimated_steps,
+            "estimated_candidates": row.estimated_candidates,
+            "estimated_records": row.estimated_records,
+            "input_digest": row.input_digest, "output_digest": row.output_digest,
+            "detail": row.detail,
+        } for row in result.trace],
+    }
+
+def _has_incomplete_payload(result: ExecutionResult) -> bool:
+    """Catch handlers that return a partial domain result inside a completed dispatch."""
+    for value in result.outputs.values():
+        if getattr(value.data, "complete", None) is False:
+            return True
+        if isinstance(value.data, dict) and value.data.get("complete") is False:
+            return True
+    return False
+
+class CognitiveController:
+    """One transparent control loop over intent, trusted operations and memory.
+
+    Only PURE operations are enabled. No learned policy, generated plan,
+    external action, or automatic language interpretation is performed.
+    """
+    VERSION = "1"
+    def __init__(self, store: PersistentCognitiveStore, registry: OperationRegistry,
+                 *, max_graph_nodes: int = 32):
+        if max_graph_nodes < 1:
+            raise GaifiaError("max_graph_nodes must be positive")
+        self.store, self.registry = store, registry
+        self.max_graph_nodes = max_graph_nodes
+
+    def run(self, task_id: str, resolution: IntentResolution,
+            graph: OperationGraph | None = None, *,
+            budget: ResourceBudget | None = None) -> CognitiveControlResult:
+        if not task_id or not task_id.strip():
+            raise GaifiaError("task_id must be non-empty")
+        intent, graph_data = _intent_data(resolution), _graph_data(graph)
+        request_digest = stable_digest({"controller_version": self.VERSION,
+                                        "intent": intent, "graph": graph_data})
+        record_id = "episode:" + task_id
+        prior = self.store.get(record_id)
+        if prior is not None:
+            if prior.kind != "cognitive_episode" or prior.payload.get("request_digest") != request_digest:
+                raise GaifiaError("task ID already belongs to a different cognitive episode")
+            return CognitiveControlResult(task_id, ControlStatus.REPLAYED,
+                "identical task already has a durable episode; execution was not repeated",
+                record_id, replay_payload=prior.payload)
+
+        execution = None
+        active_budget = budget or ResourceBudget()
+        if resolution.status is ResolutionStatus.NEEDS_CLARIFICATION:
+            status, reason = ControlStatus.NEEDS_CLARIFICATION, resolution.reason
+        elif resolution.status is ResolutionStatus.ABSTAINED or resolution.frame is None:
+            status, reason = ControlStatus.ABSTAINED, resolution.reason
+        else:
+            frame, candidate = resolution.frame, resolution.frame.selected
+            if frame.requires_clarification or candidate.ambiguity_notes:
+                status, reason = ControlStatus.NEEDS_CLARIFICATION, "intent frame retains unresolved ambiguity"
+            elif candidate.task_family is TaskFamily.UNKNOWN:
+                status, reason = ControlStatus.ABSTAINED, "task family is unknown; no operation will be selected"
+            elif candidate.task_family is TaskFamily.ACT:
+                status, reason = ControlStatus.BLOCKED, "no action-authorization service is enabled"
+            elif candidate.speech_act in {SpeechAct.STATEMENT, SpeechAct.SUGGESTION, SpeechAct.QUOTED_CONTENT}:
+                status, reason = ControlStatus.BLOCKED, "this speech act does not request execution"
+            elif graph is None:
+                status, reason = ControlStatus.ABSTAINED, "no trusted operation graph was supplied by a planner"
+            elif len(graph.nodes) > self.max_graph_nodes:
+                status, reason = ControlStatus.DEFERRED, "operation graph exceeds the controller node limit"
+            else:
+                try:
+                    execution = execute_graph(
+                        graph, self.registry, budget=active_budget,
+                        policy=ExecutionPolicy(frozenset({OperationEffect.PURE})))
+                    if execution.status is ExecutionStatus.COMPLETE and _has_incomplete_payload(execution):
+                        status, reason = ControlStatus.DEFERRED, (
+                            "operation returned a partial domain result; it is not a completed task")
+                    elif execution.status is ExecutionStatus.COMPLETE:
+                        status, reason = ControlStatus.EXECUTED, execution.reason
+                    elif execution.status is ExecutionStatus.DEFERRED:
+                        status, reason = ControlStatus.DEFERRED, execution.reason
+                    elif execution.status is ExecutionStatus.BLOCKED:
+                        status, reason = ControlStatus.BLOCKED, execution.reason
+                    else:
+                        status, reason = ControlStatus.FAILED, execution.reason
+                except GaifiaError as exc:
+                    status, reason = ControlStatus.FAILED, str(exc)
+
+        payload = {
+            "schema": 1, "controller_version": self.VERSION, "task_id": task_id,
+            "request_digest": request_digest,
+            "task_family": (resolution.frame.selected.task_family.value
+                            if resolution.frame else TaskFamily.UNKNOWN.value),
+            "intent": intent, "graph": graph_data, "status": status.value,
+            "reason": reason,
+            "budget": {
+                "limits": {"steps": active_budget.max_steps,
+                           "candidates": active_budget.max_candidates,
+                           "records": active_budget.max_records,
+                           "depth": active_budget.max_depth,
+                           "wall_seconds": active_budget.max_wall_seconds},
+                "usage": {"steps": active_budget.steps_used,
+                          "candidates": active_budget.candidates_used,
+                          "records": active_budget.records_used,
+                          "wall_seconds": max(0.0, time.monotonic() - active_budget._started)},
+            },
+            "execution": _execution_data(execution) if execution is not None else None,
+        }
+        self.store.add(CognitiveRecord(
+            record_id=record_id, kind="cognitive_episode", payload=payload,
+            provenance=Provenance(task_id, "cognitive_control_episode", revision=self.VERSION)))
+        return CognitiveControlResult(task_id, status, reason, record_id, execution)
+
+    def recall_episodes(self, *, task_family: TaskFamily | None = None,
+                        limit: int = 20):
+        """Recall recorded episodes; this is not semantic consolidation."""
+        if limit < 0:
+            raise GaifiaError("memory recall limit cannot be negative")
+        rows = [r for r in self.store.records()
+                if r.kind == "cognitive_episode" and
+                (task_family is None or r.payload.get("task_family") == task_family.value)]
+        return tuple(sorted(rows, key=lambda row: row.record_id)[-limit:] if limit else ())
+
+__all__ = ["CognitiveControlResult", "CognitiveController", "ControlStatus"]
