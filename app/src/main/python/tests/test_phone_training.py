@@ -164,5 +164,5 @@ def test_plain_text_dataset_learns_lexical_distributions_with_heldout_transfer(t
     assert 'plain-text-corpus:languages' in report['learned']
     from gaifia.lexical_learning import lexical_profile
     store=PersistentCognitiveStore(state/'cognitive-state.json')
-    profile=lexical_profile('Students read seeds',store)
+    profile=lexical_profile('Teachers read seeds',store)
     assert profile['known_token_count']==3
