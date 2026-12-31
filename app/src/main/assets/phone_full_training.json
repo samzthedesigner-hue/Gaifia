@@ -135,6 +135,51 @@
         "representation_change",
         "held_out_domain_transfer"
       ]
+    },
+    {
+      "id": "physics",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "typed force/object/mass relations",
+        "composition",
+        "disjoint transfer"
+      ]
+    },
+    {
+      "id": "environmental_science",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "emission/gas/effect relations",
+        "causal chain induction",
+        "disjoint transfer"
+      ]
+    },
+    {
+      "id": "law",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "rule/action/condition relations",
+        "dependency composition",
+        "counterexamples"
+      ]
+    },
+    {
+      "id": "geography",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "city/state/country relations",
+        "hierarchical composition",
+        "transfer"
+      ]
+    },
+    {
+      "id": "economics",
+      "status": "relational_foundation_only",
+      "patterns": [
+        "firm/good/consumer relations",
+        "supply composition",
+        "transfer"
+      ]
     }
   ],
   "episodes": [
@@ -3024,6 +3069,184 @@
           ]
         }
       ]
+    }
+  ],
+  "phases": [
+    {
+      "id": "P0-preflight",
+      "title": "Device and runtime qualification",
+      "patterns": [
+        "CPU/RAM/storage probe",
+        "ABI/runtime verification",
+        "persistent-storage write/read",
+        "budget-enforcement checks"
+      ],
+      "status": "runtime_check"
+    },
+    {
+      "id": "P1-foundation",
+      "title": "Trusted substrate and mathematical primitives",
+      "patterns": [
+        "typed representation",
+        "canonical serialization",
+        "provenance and dependency links",
+        "resource accounting",
+        "safe arithmetic",
+        "deterministic replay"
+      ],
+      "status": "engine_tests_and_math_episodes"
+    },
+    {
+      "id": "P2-reasoning",
+      "title": "Reasoning and proof development",
+      "patterns": [
+        "typed unification",
+        "occurs check",
+        "positive Horn inference",
+        "goal-directed inference",
+        "incremental delta evaluation",
+        "proof provenance",
+        "belief retraction",
+        "counterexample handling"
+      ],
+      "status": "engine_regression_and_relational_episodes"
+    },
+    {
+      "id": "P3-memory",
+      "title": "Persistent cognitive state and consolidation",
+      "patterns": [
+        "episodic acquisition",
+        "semantic record linkage",
+        "procedural promotion",
+        "dependency-aware retraction",
+        "checkpoint recovery",
+        "replay after restart",
+        "evidence-gated consolidation"
+      ],
+      "status": "partially_wired"
+    },
+    {
+      "id": "P4-mathematics",
+      "title": "Mathematical competence development",
+      "patterns": [
+        "arithmetic induction",
+        "n-ary composition",
+        "operator search",
+        "ambiguity rejection",
+        "held-out numerical transfer",
+        "error correction",
+        "procedure reuse"
+      ],
+      "status": "active_adapter"
+    },
+    {
+      "id": "P5-language",
+      "title": "Language and construction learning",
+      "patterns": [
+        "tokenization",
+        "lexical role",
+        "copular relations",
+        "negation",
+        "conditional composition",
+        "question interpretation",
+        "ambiguity detection",
+        "abstention",
+        "context variation"
+      ],
+      "status": "limited_controlled_grammar"
+    },
+    {
+      "id": "P6-programming",
+      "title": "Programming and algorithmic competence",
+      "patterns": [
+        "AST structure",
+        "identifiers and scopes",
+        "types and effects",
+        "control flow",
+        "data structures",
+        "algorithm decomposition",
+        "invariants",
+        "complexity",
+        "debugging",
+        "property-style tests",
+        "sandboxed validation"
+      ],
+      "status": "relational_foundation_only"
+    },
+    {
+      "id": "P7-science",
+      "title": "Scientific and causal learning",
+      "patterns": [
+        "observations",
+        "measurement and units",
+        "hypothesis generation",
+        "causal chains",
+        "prediction",
+        "falsification",
+        "uncertainty",
+        "source quality"
+      ],
+      "status": "relational_foundation_only"
+    },
+    {
+      "id": "P8-humanities",
+      "title": "Humanities and social knowledge",
+      "patterns": [
+        "chronology",
+        "geographic hierarchy",
+        "institutions and roles",
+        "economic relations",
+        "legal dependencies",
+        "source provenance",
+        "competing explanations",
+        "context and exceptions"
+      ],
+      "status": "relational_foundation_only"
+    },
+    {
+      "id": "P9-procedure",
+      "title": "Safe procedure and meta-procedure development",
+      "patterns": [
+        "trace segmentation",
+        "role abstraction",
+        "preconditions and effects",
+        "static checks",
+        "sandbox replay",
+        "near-miss tests",
+        "held-out transfer",
+        "equal-budget baseline",
+        "versioned promotion",
+        "rollback"
+      ],
+      "status": "partial_engine_coverage"
+    },
+    {
+      "id": "P10-autonomy",
+      "title": "Inquiry, delegation and representation development",
+      "patterns": [
+        "uncertainty triggers",
+        "question selection",
+        "specialist activation",
+        "shared global budgets",
+        "worker arbitration",
+        "representation strain detection",
+        "representation preservation/loss analysis",
+        "scoped autonomy"
+      ],
+      "status": "research_engines_need_integration"
+    },
+    {
+      "id": "P11-final",
+      "title": "Full capability qualification and packaging",
+      "patterns": [
+        "full regression",
+        "held-out cross-domain evaluation",
+        "resource audit",
+        "offline export/import",
+        "integrity verification",
+        "capability manifest"
+      ],
+      "status": "blocked_until_gates_pass"
     }
   ]
 }
