@@ -1,6 +1,6 @@
 # G42 — Cross-Domain Relational Concept Alignment
 
-**Status:** Implemented as a bounded structural proposal mechanism. **Scope:** Typed, variable-only relational rules; no claim of semantic equivalence.
+**Status:** Implemented as a bounded structural proposal mechanism; included in G0-G53 run 53012135465 (392 tests passed). **Scope:** Typed, variable-only relational rules; no claim of semantic equivalence.
 
 ## Motivation
 
