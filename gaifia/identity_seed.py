@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import tempfile
@@ -80,7 +81,7 @@ def write_tokenized_seed(seed_path: str | Path, output_path: str | Path) -> dict
     destination.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=f".{destination.name}.", dir=destination.parent)
     try:
-        with open(fd, "w", encoding="utf-8", closefd=True) as stream:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(result, stream, sort_keys=True, indent=2, ensure_ascii=False)
             stream.write("\n")
             stream.flush()
