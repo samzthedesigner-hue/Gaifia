@@ -75,6 +75,22 @@ Raw prose is ingested as a provenance-linked observation and is not automaticall
 ```
 
 Rows with the same task ID form one construction. At least four examples are required, and the outer `group_id` values must support a group-disjoint training/validation split. Training examples must share one slot template; the held-out example must match the template and the semantic labels. Only then is a versioned provisional construction stored. Later input can be parsed against the learned template; multiple matching constructions cause an ambiguity result rather than a guess. This is a bounded construction learner, not a claim of complete English fluency.
+### Safe procedure traces
+
+Use `procedure_trace` for successful execution traces from known, trusted operations. Each task requires independent groups, positive training traces, positive held-out traces and negative near-misses. The first on-device registry includes only deterministic integer/text operations (`add_int`, `multiply_int`, `subtract_int`, `concat_text`, `lower_text`). Example row:
+
+```json
+{
+  "task_type":"procedure_trace",
+  "task_id":"add-two-v1",
+  "input":{"left":4,"right":7},
+  "steps":[{"operation_id":"add_int","inputs":{"left":"$input.left","right":"$input.right"},"observed_output":11}],
+  "expected_output":11,
+  "negative":false
+}
+```
+
+Near-miss rows set `negative:true` and carry an expected result that the trusted replay must reject, or a structurally different operation sequence. Imported code is never executed. Only a validated procedure record is committed, and execution is limited to the fixed trusted registry. This is the first safe trace-induction adapter, not unrestricted program synthesis.
 ## Safety and scope
 
 - Only these registered task types are consumed by the staged-data learner today.
