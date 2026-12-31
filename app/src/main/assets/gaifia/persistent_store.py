@@ -93,6 +93,28 @@ def _decode_snapshot(raw: str) -> CognitiveStore:
         raise GaifiaError(f"invalid cognitive snapshot: {exc}") from exc
 
 
+def _snapshot_for_store(store: CognitiveStore, sequence: int) -> str:
+    """Create the canonical integrity envelope used by snapshot and recovery.
+
+    The journal sequence is bound into a second digest so a valid record set
+    cannot be paired with a stale or altered journal checkpoint.
+    """
+    if isinstance(sequence,bool) or not isinstance(sequence,int) or sequence<0:
+        raise GaifiaError("snapshot journal sequence must be a non-negative integer")
+    records=[_record_data(record) for record in store.records()]
+    envelope={
+        "schema_version":_SCHEMA_VERSION,
+        "journal_sequence":sequence,
+        "records":records,
+        "digest":stable_digest(records),
+        "journal_digest":stable_digest({
+            "records":records,"journal_sequence":sequence,
+        }),
+    }
+    return json.dumps(envelope,ensure_ascii=False,sort_keys=True,
+                      separators=(",",":"),allow_nan=False)
+
+
 class PersistentCognitiveStore:
     """Bounded snapshot + append-only journal store.
 
