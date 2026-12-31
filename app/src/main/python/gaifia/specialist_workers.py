@@ -5,7 +5,7 @@ receive bounded task envelopes and return proposals; only the coordinator may
 commit durable changes.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
 from .core import GaifiaError, ResourceBudget, stable_digest
 from .dacs import DemandActivatedSubsystems
@@ -20,6 +20,7 @@ class TaskEnvelope:
     success_conditions: tuple[str,...]
     worker_budget: Mapping[str,int]
     resource_ids: tuple[str,...] = ()
+    resource_cursors: Mapping[str,int] = field(default_factory=dict)
     def __post_init__(self):
         if not all(x.strip() for x in (self.task_id,self.goal,self.domain)):
             raise GaifiaError("task envelope identity and goal are required")
@@ -27,6 +28,9 @@ class TaskEnvelope:
             raise GaifiaError("duplicate context references")
         if len(set(self.resource_ids))!=len(self.resource_ids):
             raise GaifiaError("duplicate DACS resource references")
+        if any(key not in self.resource_ids or isinstance(value,bool) or not isinstance(value,int) or value<0
+               for key,value in self.resource_cursors.items()):
+            raise GaifiaError("DACS cursors must be non-negative integers for requested resources")
 
 @dataclass(frozen=True, slots=True)
 class WorkerProposal:
@@ -78,7 +82,8 @@ class SequentialSpecialistCoordinator:
                     if descriptor is None:
                         raise GaifiaError("requested specialist resource is absent from DACS catalogue: "+resource_id)
                     if descriptor.resource_type.endswith("jsonl"):
-                        resources[resource_id]=self.dacs.load_page(resource_id,page_records=64,
+                        resources[resource_id]=self.dacs.load_page(resource_id,
+                            cursor=envelope.resource_cursors.get(resource_id,0),page_records=64,
                             max_page_bytes=512_000,max_line_bytes=256_000,
                             scope=envelope.domain,expected_version=descriptor.version)
                     else:
@@ -118,10 +123,17 @@ class SequentialSpecialistCoordinator:
         finally:
             if self.dacs is not None:
                 self.dacs.end_task()
+        dacs_pages={}
+        if self.dacs is not None:
+            for resource_id,value in resources.items():
+                if isinstance(value,Mapping) and "next_cursor" in value:
+                    dacs_pages[resource_id]={"cursor":value.get("cursor"),
+                        "next_cursor":value.get("next_cursor"),"complete":value.get("complete"),
+                        "sha256":value.get("sha256"),"version":value.get("version")}
         return {"status":"proposals_ready" if proposals else "permission_or_operation_blocked",
                 "proposals":proposals,"shared_budget":{"steps":active.steps_used,
                 "candidates":active.candidates_used,"records":active.records_used},
                 "dacs":self.dacs.stats() if self.dacs is not None else None,
-                "durable_state_mutated":False}
+                "dacs_pages":dacs_pages,"durable_state_mutated":False}
 
 __all__=["SequentialSpecialistCoordinator","SpecialistRegistry","TaskEnvelope","WorkerProposal","WorkerSpec"]
