@@ -1,6 +1,8 @@
 package com.gaifia.mobile
 
 import android.app.Notification
+import android.app.ActivityManager
+import android.content.IntentFilter
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -57,6 +59,11 @@ class TrainingService : Service() {
             broadcast("Gaifia runtime initialised on this phone. Training compute is local.")
             var previous = -1
             while (!pauseRequested.get()) {
+                val deviceHold = deviceSafetyHold()
+                if (deviceHold != null) {
+                    broadcast("Training paused safely: $deviceHold. Resume when device conditions recover.")
+                    break
+                }
                 val raw = PythonBridge.advance(this, plan.absolutePath, state.absolutePath)
                 val report = JSONObject(raw)
                 val next = report.optInt("next_episode", 0)
@@ -89,6 +96,37 @@ class TrainingService : Service() {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
+    }
+
+    /**
+     * Protects the 4 GB phone during long local learning runs.
+     * Severe thermal state, Android low-memory pressure, or low battery while
+     * unplugged pauses at the already-durable episode boundary.
+     */
+    private fun deviceSafetyHold(): String? {
+        val power = getSystemService(POWER_SERVICE) as PowerManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
+            return "thermal state is severe"
+        }
+        val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memory)
+        if (memory.lowMemory || memory.availMem < 300L * 1024L * 1024L) {
+            return "available system memory is below 300 MiB"
+        }
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (battery != null) {
+            val level = battery.getIntExtra("level", -1)
+            val scale = battery.getIntExtra("scale", -1)
+            val status = battery.getIntExtra("status", -1)
+            val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == android.os.BatteryManager.BATTERY_STATUS_FULL
+            if (level >= 0 && scale > 0 && level * 100 / scale <= 15 && !charging) {
+                return "battery is at or below 15% and the phone is not charging"
+            }
+        }
+        return null
     }
 
     private fun broadcast(message: String) {
