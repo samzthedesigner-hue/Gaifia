@@ -1167,10 +1167,11 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                     for index,event in enumerate(obj[arm]["events"]):
                         if not isinstance(event,dict): raise ValueError("intervention event must be an object")
                         occurred_at=event.get("occurred_at",index)
-                        if isinstance(occurred_at,bool) or not isinstance(occurred_at,(int,float)):
-                            raise ValueError("intervention event occurred_at must be numeric")
+                        if (isinstance(occurred_at,bool) or not isinstance(occurred_at,(int,float))
+                                or int(occurred_at)!=occurred_at):
+                            raise ValueError("intervention event occurred_at must be an integer timestamp")
                         events.append(ExperienceEvent(str(event.get("event_id",pair_id+":"+arm+":"+str(index))),
-                            float(occurred_at),str(event["actor"]),str(event["action"])))
+                            int(occurred_at),str(event["actor"]),str(event["action"])))
                     arms[arm]=ExperienceEpisode(pair_id+":"+arm,obj[arm]["label"],tuple(events))
                 pair=InterventionPair(pair_id,str(obj["intervention_id"]),arms["control"],
                     arms["treated"],obj["randomized"])
