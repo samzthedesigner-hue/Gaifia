@@ -19,6 +19,7 @@ from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.programming_analysis import analyze_python_source
 from gaifia.language_learning import learn_language_construction
+from gaifia.trace_induction import learn_trace_procedure
 
 _PHONE_STATE_LOCK=threading.RLock()
 
@@ -698,6 +699,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     arithmetic_groups={}
     nary_groups={}
     language_groups={}
+    procedure_groups={}
     relational_episodes=[]
     relational_task_ids=set()
     rejected=[]
@@ -726,6 +728,11 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 if not isinstance(obj.get("text"),str) or not isinstance(obj.get("spans"),dict):
                     raise ValueError("language_construction needs text and annotated spans")
                 language_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="procedure_trace":
+                if not isinstance(obj.get("input"),dict) or not isinstance(obj.get("steps"),list) or "expected_output" not in obj:
+                    raise ValueError("procedure_trace needs input, steps and expected_output")
+                if type(obj.get("negative",False)) is not bool: raise ValueError("negative must be boolean")
+                procedure_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type in ("relational_chain","relational_branching"):
                 if task_id in relational_task_ids:
                     raise ValueError("relational task_id must identify exactly one complete episode")
@@ -811,11 +818,25 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             "training_examples":list(result.training_examples),"validation_examples":list(result.validation_examples)})
         if result.status=="learned": language_learned.append(task_id)
         else: language_not_learned.append(task_id)
-    if not episodes and not language_learned:
+    procedure_learned=[]
+    procedure_not_learned=[]
+    procedure_reports=[]
+    for task_id,items in sorted(procedure_groups.items()):
+        examples=[]
+        for experience,obj in items:
+            examples.append({"experience_id":experience.experience_id,"group_id":experience.group_id,
+                "input":obj["input"],"steps":obj["steps"],"expected_output":obj["expected_output"],
+                "negative":obj.get("negative",False),"source_locator":experience.source_locator})
+        result=learn_trace_procedure(task_id,examples,store,
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id))
+        procedure_reports.append({"task_id":task_id,**result})
+        if result.get("status")=="learned": procedure_learned.append(task_id)
+        else: procedure_not_learned.append(task_id)
+    if not episodes and not language_learned and not procedure_learned:
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
             "rejected":rejected,"language_reports":language_reports,
             "supported_task_types":["arithmetic","nary_integer_expression","relational_chain",
-                "relational_branching","language_construction"],
+                "relational_branching","language_construction","procedure_trace"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
@@ -829,13 +850,15 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         next_episode=progress.next_episode
         total_episodes=progress.total_episodes
         completed=list(progress.completed)
-        learned=list(progress.learned)+language_learned
-        not_learned=list(progress.not_learned)+language_not_learned
+        learned=list(progress.learned)+language_learned+procedure_learned
+        not_learned=list(progress.not_learned)+language_not_learned+procedure_not_learned
         deferred=list(progress.deferred); invalid=list(progress.invalid); paused=progress.paused
     else:
         complete=True; next_episode=len(language_learned); total_episodes=len(language_groups)
-        completed=list(language_learned); learned=list(language_learned)
-        not_learned=list(language_not_learned); deferred=[]; invalid=[]; paused=False
+        completed=list(language_learned)+list(procedure_learned)
+        learned=list(language_learned)+list(procedure_learned)
+        not_learned=list(language_not_learned)+list(procedure_not_learned)
+        deferred=[]; invalid=[]; paused=False
     result={"status":"complete" if complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
         "episodes_total":total_episodes,"next_episode":next_episode,
@@ -844,6 +867,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         "invalid":invalid,"paused":paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
         "language_constructions":language_reports,
+        "induced_procedures":procedure_reports,
         "rejected":rejected,"execution":"on_device_only",
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
