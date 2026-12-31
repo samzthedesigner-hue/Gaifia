@@ -836,12 +836,18 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                     continue
                 raise ValueError("structured learning row must be a JSON object")
             task_type=str(obj.get("task_type",""))
-            task_id=str(obj.get("task_id",row.get("experience_id",""))).strip()
+            row_domain=str(row.get("domain","languages"))
+            default_task=("plain-text-corpus:"+row_domain
+                if task_type in ("","plain_text","plain_text_corpus") and isinstance(obj.get("text"),str)
+                else str(row.get("experience_id","")))
+            task_id=str(obj.get("task_id",default_task)).strip()
             if not task_id: raise ValueError("task_id is required")
             group_id=str(row.get("group_id",row["experience_id"]))
-            exp=Experience(str(row["experience_id"]),dataset_id,str(row.get("domain","")),
+            exp=Experience(str(row["experience_id"]),dataset_id,row_domain,
                 group_id,content,str(row["content_fingerprint"]),row.get("source_locator"))
-            if task_type=="arithmetic":
+            if task_type in ("","plain_text","plain_text_corpus") and isinstance(obj.get("text"),str):
+                text_groups.setdefault(task_id,[]).append((exp,{"text":obj["text"]}))
+            elif task_type=="arithmetic":
                 if not {"x","y","output"}.issubset(obj): raise ValueError("arithmetic row needs x, y and output")
                 arithmetic_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type=="nary_integer_expression":
