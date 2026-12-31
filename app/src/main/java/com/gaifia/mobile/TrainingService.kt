@@ -69,11 +69,7 @@ class TrainingService : Service() {
             assets.open("phone_training.py").use { input -> File(runtime,"phone_training.py").outputStream().use { input.copyTo(it) } }
             copyAssets("gaifia",File(runtime,"gaifia"))
             copyAssets("tests",File(runtime,"tests"))
-            if (!plan.exists()) {
-                assets.open("phone_full_training.json").use { input ->
-                    plan.outputStream().use { output -> input.copyTo(output) }
-                }
-            }
+            ensurePlan(plan)
             broadcast("Gaifia runtime initialised on this phone. Training compute is local.")
             val cycleDeadline = SystemClock.elapsedRealtime() + 40L * 60L * 1000L
             var safetyPaused = false
@@ -179,6 +175,21 @@ class TrainingService : Service() {
             val result=PythonBridge.export(this,state.absolutePath,plan.absolutePath,output.absolutePath,runtime.absolutePath)
             persistStatus("Final DUSCA package: $result")
         }.onFailure { persistStatus("Final package creation failed: ${it.message}") }
+    }
+
+    private fun ensurePlan(plan:File) {
+        val bundled=assets.open("phone_full_training.json").bufferedReader().use { it.readText() }
+        val bundledSchema=runCatching { JSONObject(bundled).optInt("schema",0) }.getOrDefault(0)
+        val localSchema=if(plan.isFile) runCatching {
+            JSONObject(plan.readText()).optInt("schema",0)
+        }.getOrDefault(0) else 0
+        if(!plan.isFile || localSchema<bundledSchema) {
+            val temporary=File(plan.parentFile,plan.name+".tmp")
+            temporary.writeText(bundled)
+            check(temporary.renameTo(plan) || run {
+                temporary.copyTo(plan,overwrite=true); temporary.delete(); plan.isFile
+            }) { "Could not atomically update the bundled training plan" }
+        }
     }
 
     private fun copyAssets(path:String,target:File) {
