@@ -167,10 +167,10 @@ class PhoneCognitiveCoordinator:
             domain=domain,context_refs=(source_ref,),allowed_operations=tuple(operations),
             success_conditions=("provenance_preserved","proposal_verified","shared_state_committed"),
             worker_budget={"max_steps":1000},
-            resource_ids=tuple(x.resource_id for x in sorted(self.dacs.catalogue.values(),
+            resource_ids=tuple([x.resource_id for x in sorted(self.dacs.catalogue.values(),
                 key=lambda x:x.resource_id)
                 if x.status=="active" and x.scope in {"global",domain}
-                and x.resource_id.startswith("staged:"))[:4])
+                and x.resource_id.startswith("staged:")][:4])
         shared={"dataset_id":dataset_id,"content":content,"source_locator":source_locator,"store":self.store}
         result=SequentialSpecialistCoordinator(self.registry,shared,dacs=self.dacs).execute(
             envelope,budget=budget or ResourceBudget(max_steps=10000,max_candidates=1000,max_records=1000))
