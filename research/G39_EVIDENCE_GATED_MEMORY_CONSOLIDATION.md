@@ -1,7 +1,7 @@
 # G39 — Evidence-Gated Memory Consolidation
 
 Date: 2026-12-28
-Status: Implemented; G39 v2 correctness fixes committed; awaiting CI verification.
+Status: Implemented and regression-verified in G0-G53 run 53012135465: 392 tests passed, with G19-G23 benchmarks and the G27 restart/resume experiment successful.
 
 ## Capability
 
