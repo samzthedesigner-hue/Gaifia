@@ -5,7 +5,9 @@ on:
     branches:
       - phone-full-training
     paths:
-      - "app/src/main/python/**"
+      - "app/**"
+      - "build.gradle"
+      - "settings.gradle"
       - ".github/workflows/phone-cognitive-tests.yml"
   pull_request:
     branches:
