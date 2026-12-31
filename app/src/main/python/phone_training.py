@@ -799,7 +799,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             continue
         pid="dataset:"+hashlib.sha256((dataset_id+"|"+task_id).encode()).hexdigest()
         episodes.append(NaryLearningEpisode(task_id,pid,train,valid,
-            Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id),
             max_operators=2))
 
     store=PersistentCognitiveStore(state/"cognitive-state.json")
