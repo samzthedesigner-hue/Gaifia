@@ -28,6 +28,10 @@ object PythonBridge {
         start(context)
         return Python.getModule("phone_training").callAttr("run_engine_regression").toString()
     }
+    fun dacsStatus(context: Context, statePath: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("dacs_status", statePath).toString()
+    }
     fun export(context: Context, statePath: String, planPath: String, outputPath: String): String {
         start(context)
         return Python.getModule("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath).toString()
