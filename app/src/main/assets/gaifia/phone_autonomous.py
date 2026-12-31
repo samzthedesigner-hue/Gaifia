@@ -21,7 +21,9 @@ from .lexical_learning import lexical_profile
 from .programming_analysis import analyze_python_source
 from .persistent_store import PersistentCognitiveStore
 from .dacs import DemandActivatedSubsystems
-from .cognitive_controller import CognitiveController
+from .cognitive_controller import CognitiveController, ControlStatus
+from .adaptive_planning import AdaptivePlanner, PlanCandidate
+from .memory_consolidation import MemoryConsolidator
 from .operation_catalog import build_core_operation_registry
 from .cognitive_workspace import CognitiveWorkspace, Intermediate
 from .specialist_workers import (
@@ -355,8 +357,11 @@ class PhoneCognitiveCoordinator:
 
     def __init__(self, store: PersistentCognitiveStore):
         self.store=store
-        self.controller=CognitiveController(store,build_core_operation_registry())
+        self.operation_registry=build_core_operation_registry()
+        self.controller=CognitiveController(store,self.operation_registry)
+        self.planner=AdaptivePlanner(self.operation_registry,store=store)
         self.workspace=CognitiveWorkspace(store)
+        self.consolidator=MemoryConsolidator(store,min_independent_episodes=3)
         self.dacs=DemandActivatedSubsystems(store.path.parent,
             warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
         self.cursor_path=store.path.parent/"dacs-cursors.json"
@@ -379,6 +384,72 @@ class PhoneCognitiveCoordinator:
         self.registry.register(WorkerSpec("50-memory",DOMAINS,("inspect_memory",),_memory_worker))
         self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
         self.registry.register(WorkerSpec("95-critic",DOMAINS,("audit_proposals",),_critic_worker))
+
+    def execute_trusted_plan(self, *, task_id:str, resolution, candidates,
+                             budget:ResourceBudget|None=None,
+                             target_output_kind:str|None=None)->dict:
+        """Run one explicit trusted plan through planner, controller and memory.
+
+        Specialist workers never supply executable graphs. The host must provide
+        typed PlanCandidate objects; the planner checks contracts, effects and
+        resource costs before the controller executes the selected graph.
+        """
+        if not isinstance(task_id,str) or not task_id.strip():
+            raise ValueError("cognitive task ID is required")
+        rows=tuple(candidates)
+        if any(not isinstance(row,PlanCandidate) for row in rows):
+            raise ValueError("only typed trusted PlanCandidate objects may be planned")
+        active_budget=budget or ResourceBudget()
+        decision=self.planner.select(rows,budget=active_budget,
+            target_output_kind=target_output_kind)
+        selected=decision.selected
+        graph=selected.graph if selected is not None else None
+        control=self.controller.run(task_id,resolution,graph,budget=active_budget)
+        outcome_record=None
+        if control.execution is not None and selected is not None:
+            outcome_record=self.planner.record_outcome(task_id=task_id,attempt=1,
+                plan_id=selected.plan_id,result=control.execution)
+        consolidation=()
+        if control.status is ControlStatus.EXECUTED and resolution.frame is not None:
+            family=resolution.frame.selected.task_family.value
+            consolidation=self.consolidator.consolidate(task_family=family)
+        workspace_id="phone-cognitive-task:"+task_id
+        workspace=self.workspace.current(workspace_id)
+        if workspace is None:
+            goal=(resolution.frame.selected.desired_outcome
+                  if resolution.frame is not None else "Resolve the supplied cognitive task")
+            workspace=self.workspace.create(workspace_id,goal or "Resolve the supplied cognitive task")
+        if workspace.status=="active":
+            intermediate=Intermediate("plan-decision:"+task_id,"adaptive_plan_decision",{
+                "planner_status":decision.status.value,
+                "selected_plan_id":selected.plan_id if selected else None,
+                "assessments":[{"plan_id":row.plan_id,"feasible":row.feasible,
+                    "reason":row.reason,"cost":(None if row.cost is None else {"steps":row.cost.steps,"candidates":row.cost.candidates,"records":row.cost.records,"nodes":row.cost.nodes,"depth":row.cost.depth})} for row in decision.assessments],
+                "controller_status":control.status.value,
+                "memory_record_id":control.memory_record_id,
+            },"phone_cognitive_coordinator")
+            workspace=self.workspace.update(workspace_id,
+                expected_revision=workspace.revision,intermediates=(intermediate,),
+                open_questions=() if control.status in (ControlStatus.EXECUTED,
+                    ControlStatus.REPLAYED,ControlStatus.BLOCKED,ControlStatus.ABSTAINED)
+                    else (control.reason,))
+            if control.status in (ControlStatus.EXECUTED,ControlStatus.REPLAYED,
+                                  ControlStatus.BLOCKED,ControlStatus.ABSTAINED):
+                workspace=self.workspace.close(workspace_id,expected_revision=workspace.revision)
+        return {
+            "task_id":task_id,"planner_status":decision.status.value,
+            "selected_plan_id":selected.plan_id if selected else None,
+            "assessments":[{"plan_id":row.plan_id,"feasible":row.feasible,
+                "reason":row.reason,"cost":(None if row.cost is None else {"steps":row.cost.steps,"candidates":row.cost.candidates,"records":row.cost.records,"nodes":row.cost.nodes,"depth":row.cost.depth})} for row in decision.assessments],
+            "controller_status":control.status.value,"controller_reason":control.reason,
+            "memory_record_id":control.memory_record_id,
+            "strategy_record_id":outcome_record.record_id if outcome_record else None,
+            "consolidation_candidates":[{"digest":row.pattern_digest,"status":row.status.value}
+                for row in consolidation],
+            "workspace_revision":workspace.revision,"workspace_status":workspace.status,
+            "durable_state_owner":"central_phone_cognitive_coordinator",
+            "worker_graph_execution":"forbidden",
+        }
 
     def _commit_dacs_cursors(self, task_id:str, pages:Mapping[str,Any]):
         if task_id in self.committed_tasks:
