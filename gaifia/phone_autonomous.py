@@ -108,7 +108,7 @@ def _language_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Reso
             "task_family":meaning.task_family.value,"subject":meaning.subject,
             "relation":meaning.relation,"object":meaning.object,
             "polarity":meaning.polarity,"source_text":str(shared["content"]),
-            "dacs_context":_dacs_summary(shared),
+            "dacs_context":_dacs_summary(shared,str(shared["content"])),
         }},
         "evidence_refs":list(task.context_refs),"assumptions":[],
         "unresolved":[],"proposed_changes":[],
@@ -126,7 +126,7 @@ def _programming_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: R
             "class_count":analysis.class_count,"call_count":analysis.call_count,
             "loop_count":analysis.loop_count,"conditional_count":analysis.conditional_count,
             "typed_relational_facts":list(analysis.facts),
-            "dacs_context":_dacs_summary(shared),
+            "dacs_context":_dacs_summary(shared,str(shared["content"])),
         }},
         "evidence_refs":list(task.context_refs),"assumptions":[],
         "unresolved":[],"proposed_changes":[],
@@ -139,7 +139,7 @@ def _lexical_worker(task:TaskEnvelope,shared:Mapping[str,Any],budget:ResourceBud
     if not profile['known_token_count']:
         return {'status':'abstained','result':None,'evidence_refs':list(task.context_refs),
             'assumptions':[],'unresolved':['no learned lexical evidence matched'],'proposed_changes':[]}
-    return {'status':'proposed','result':{'kind':'lexical_observation','payload':{**profile,'dacs_context':_dacs_summary(shared)}},
+    return {'status':'proposed','result':{'kind':'lexical_observation','payload':{**profile,'dacs_context':_dacs_summary(shared,str(shared["content"]))}},
         'evidence_refs':list(task.context_refs),'assumptions':[],
         'unresolved':[],'proposed_changes':[]}
 
@@ -153,7 +153,7 @@ def _inquiry_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Resou
             "question":"Which validated concept, relation or procedure does this observation support?",
             "trigger":"new_observation_requires_interpretation",
             "observation_digest":hashlib.sha256(content.encode("utf-8")).hexdigest(),
-            "dacs_context":_dacs_summary(shared),
+            "dacs_context":_dacs_summary(shared,str(shared["content"])),
         }},
         "evidence_refs":list(task.context_refs),"assumptions":[],
         "unresolved":["question is a candidate and has not been answered"],
