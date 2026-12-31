@@ -15,8 +15,8 @@ def learn_representation(task_id:str,examples:Iterable[Mapping[str,Any]],
                          store:PersistentCognitiveStore,provenance:Provenance,
                          budget:ResourceBudget|None=None)->dict:
     rows=tuple(dict(x) for x in examples)
-    if len(rows)<6:
-        return {"status":"rejected","reason":"at least six independent groups are required for train/validation/final-test"}
+    if len(rows)<10:
+        return {"status":"rejected","reason":"at least ten independent groups are required for train/validation/final-test"}
     experiences=[]; by_id={}
     for row in rows:
         eid=str(row.get("experience_id","")).strip()
@@ -41,9 +41,12 @@ def learn_representation(task_id:str,examples:Iterable[Mapping[str,Any]],
         return tuple(ConceptObservation(by_id[x.experience_id]["entity_id"],
             by_id[x.experience_id]["label"],by_id[x.experience_id]["features"])
             for x in partition)
-    result=evaluate_representation_with_sealed_test(
-        materialize(inner.training),materialize(inner.validation),materialize(outer.validation),
-        budget=budget or ResourceBudget(max_steps=2_000_000,max_candidates=100_000,max_records=100_000))
+    try:
+        result=evaluate_representation_with_sealed_test(
+            materialize(inner.training),materialize(inner.validation),materialize(outer.validation),
+            budget=budget or ResourceBudget(max_steps=2_000_000,max_candidates=100_000,max_records=100_000))
+    except Exception as exc:
+        return {"status":"not_learned","reason":"sealed representation evaluation rejected the partitions: "+str(exc)}
     if not result.complete:
         return {"status":"not_learned","reason":result.stop_reason or "representation evaluation incomplete",
             "accuracy":result.accuracy,"correct":result.correct,"total":result.total}
