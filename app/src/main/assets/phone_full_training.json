@@ -1,0 +1,977 @@
+{
+  "schema": 1,
+  "session_id": "gaifia-phone-full-training-v1",
+  "status": "approved",
+  "title": "Gaifia on-device developmental training curriculum",
+  "source": {
+    "source_id": "gaifia-authored-phone-curriculum",
+    "source_kind": "synthetic_generated",
+    "revision": "1",
+    "license": "CC0-1.0",
+    "provenance_note": "Synthetic exercises authored for local runtime verification. External data requires independent licence, provenance, quality, privacy and leakage review."
+  },
+  "gates": [
+    {
+      "id": "G0",
+      "name": "Trusted substrate",
+      "objective": "Typed state, provenance, budgets, persistence, audit and recovery"
+    },
+    {
+      "id": "G1",
+      "name": "P0 reasoning",
+      "objective": "Typed unification, positive Horn inference, proofs, incremental evaluation and budget stops"
+    },
+    {
+      "id": "G2",
+      "name": "Persistent cognitive state",
+      "objective": "Episodes, beliefs, concepts, provenance, dependencies and restart recovery"
+    },
+    {
+      "id": "G3",
+      "name": "Teach and transfer",
+      "objective": "Acquire examples, induce procedures, validate on disjoint held-out examples and replay after restart"
+    },
+    {
+      "id": "G4",
+      "name": "Compositional language",
+      "objective": "Controlled grammar interpretation, constructional examples, ambiguity and abstention"
+    },
+    {
+      "id": "G5",
+      "name": "Safe procedure learning",
+      "objective": "Procedure induction, counterexamples, independent validation, persistence and rollback"
+    },
+    {
+      "id": "G6",
+      "name": "Autonomous inquiry and representation development",
+      "objective": "Inquiry, specialist coordination, representation evaluation and monitored autonomy"
+    }
+  ],
+  "training_tracks": [
+    {
+      "id": "mathematics",
+      "status": "active_adapter",
+      "patterns": [
+        "worked_examples",
+        "contrastive_examples",
+        "composition",
+        "held_out_transfer",
+        "counterexamples",
+        "error_correction",
+        "progressive_consolidation"
+      ]
+    },
+    {
+      "id": "relational_reasoning",
+      "status": "active_adapter",
+      "patterns": [
+        "typed_facts",
+        "positive_negative_examples",
+        "chain_induction",
+        "branching_induction",
+        "entity_disjoint_validation",
+        "proof_replay"
+      ]
+    },
+    {
+      "id": "language",
+      "status": "limited_existing_frontend",
+      "patterns": [
+        "lexical_roles",
+        "controlled_constructions",
+        "negation",
+        "conditionals",
+        "ambiguity",
+        "abstention",
+        "context_shift"
+      ]
+    },
+    {
+      "id": "programming",
+      "status": "adapter_required",
+      "patterns": [
+        "syntax",
+        "semantics",
+        "types",
+        "state",
+        "algorithms",
+        "invariants",
+        "complexity",
+        "debugging",
+        "property_tests",
+        "sandboxed_validation"
+      ]
+    },
+    {
+      "id": "natural_sciences",
+      "status": "adapter_required",
+      "patterns": [
+        "observation_hypothesis",
+        "causal_models",
+        "measurement",
+        "units",
+        "prediction",
+        "counterexample",
+        "uncertainty"
+      ]
+    },
+    {
+      "id": "humanities_social_sciences",
+      "status": "adapter_required",
+      "patterns": [
+        "source_provenance",
+        "temporal_context",
+        "competing_explanations",
+        "evidence_quality",
+        "scope_and_exceptions"
+      ]
+    },
+    {
+      "id": "cross_domain_transfer",
+      "status": "adapter_required",
+      "patterns": [
+        "structural_alignment",
+        "analogy",
+        "representation_change",
+        "held_out_domain_transfer"
+      ]
+    }
+  ],
+  "episodes": [
+    {
+      "episode_id": "math-addition-generalization",
+      "procedure_id": "phone:math:addition",
+      "domain": "arithmetic",
+      "max_operators": 1,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "x": 2,
+          "y": 5,
+          "output": 7
+        },
+        {
+          "x": 4,
+          "y": 9,
+          "output": 13
+        },
+        {
+          "x": 7,
+          "y": 3,
+          "output": 10
+        },
+        {
+          "x": 8,
+          "y": 11,
+          "output": 19
+        },
+        {
+          "x": 12,
+          "y": 6,
+          "output": 18
+        },
+        {
+          "x": 15,
+          "y": 4,
+          "output": 19
+        }
+      ],
+      "validation": [
+        {
+          "x": 13,
+          "y": 17,
+          "output": 30
+        },
+        {
+          "x": 21,
+          "y": 34,
+          "output": 55
+        },
+        {
+          "x": 100,
+          "y": 37,
+          "output": 137
+        }
+      ]
+    },
+    {
+      "episode_id": "math-subtraction-generalization",
+      "procedure_id": "phone:math:subtraction",
+      "domain": "arithmetic",
+      "max_operators": 1,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "x": 9,
+          "y": 2,
+          "output": 7
+        },
+        {
+          "x": 13,
+          "y": 4,
+          "output": 9
+        },
+        {
+          "x": 20,
+          "y": 3,
+          "output": 17
+        },
+        {
+          "x": 31,
+          "y": 8,
+          "output": 23
+        },
+        {
+          "x": 45,
+          "y": 11,
+          "output": 34
+        },
+        {
+          "x": 62,
+          "y": 19,
+          "output": 43
+        }
+      ],
+      "validation": [
+        {
+          "x": 50,
+          "y": 19,
+          "output": 31
+        },
+        {
+          "x": 101,
+          "y": 37,
+          "output": 64
+        },
+        {
+          "x": 300,
+          "y": 125,
+          "output": 175
+        }
+      ]
+    },
+    {
+      "episode_id": "math-multiplication-generalization",
+      "procedure_id": "phone:math:multiplication",
+      "domain": "arithmetic",
+      "max_operators": 1,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "x": 2,
+          "y": 3,
+          "output": 6
+        },
+        {
+          "x": 4,
+          "y": 5,
+          "output": 20
+        },
+        {
+          "x": 7,
+          "y": 3,
+          "output": 21
+        },
+        {
+          "x": 8,
+          "y": 6,
+          "output": 48
+        },
+        {
+          "x": 9,
+          "y": 4,
+          "output": 36
+        },
+        {
+          "x": 12,
+          "y": 7,
+          "output": 84
+        }
+      ],
+      "validation": [
+        {
+          "x": 11,
+          "y": 13,
+          "output": 143
+        },
+        {
+          "x": 17,
+          "y": 19,
+          "output": 323
+        },
+        {
+          "x": 23,
+          "y": 8,
+          "output": 184
+        }
+      ]
+    },
+    {
+      "episode_id": "math-nary-summation",
+      "procedure_id": "phone:math:nary-sum",
+      "domain": "nary_integer_expression",
+      "max_operators": 2,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "inputs": [
+            1,
+            2,
+            3
+          ],
+          "output": 6
+        },
+        {
+          "inputs": [
+            4,
+            5,
+            6
+          ],
+          "output": 15
+        },
+        {
+          "inputs": [
+            7,
+            2,
+            8
+          ],
+          "output": 17
+        },
+        {
+          "inputs": [
+            9,
+            3,
+            5
+          ],
+          "output": 17
+        },
+        {
+          "inputs": [
+            11,
+            12,
+            13
+          ],
+          "output": 36
+        }
+      ],
+      "validation": [
+        {
+          "inputs": [
+            14,
+            15,
+            16
+          ],
+          "output": 45
+        },
+        {
+          "inputs": [
+            20,
+            7,
+            9
+          ],
+          "output": 36
+        }
+      ]
+    },
+    {
+      "episode_id": "math-nary-product",
+      "procedure_id": "phone:math:nary-product",
+      "domain": "nary_integer_expression",
+      "max_operators": 2,
+      "constants": [
+        -1,
+        0,
+        1,
+        2
+      ],
+      "training": [
+        {
+          "inputs": [
+            1,
+            2,
+            3
+          ],
+          "output": 6
+        },
+        {
+          "inputs": [
+            2,
+            3,
+            4
+          ],
+          "output": 24
+        },
+        {
+          "inputs": [
+            3,
+            4,
+            5
+          ],
+          "output": 60
+        },
+        {
+          "inputs": [
+            2,
+            5,
+            6
+          ],
+          "output": 60
+        },
+        {
+          "inputs": [
+            3,
+            5,
+            7
+          ],
+          "output": 105
+        }
+      ],
+      "validation": [
+        {
+          "inputs": [
+            4,
+            5,
+            6
+          ],
+          "output": 120
+        },
+        {
+          "inputs": [
+            2,
+            7,
+            9
+          ],
+          "output": 126
+        }
+      ]
+    },
+    {
+      "episode_id": "relational-grandparent-chain",
+      "procedure_id": "phone:relation:grandparent",
+      "domain": "relational_chain",
+      "target_predicate": "grandparent",
+      "min_body_length": 2,
+      "max_body_length": 2,
+      "training_facts": [
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "a",
+              "type_name": "person"
+            },
+            {
+              "name": "b",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "b",
+              "type_name": "person"
+            },
+            {
+              "name": "c",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "d",
+              "type_name": "person"
+            },
+            {
+              "name": "e",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "e",
+              "type_name": "person"
+            },
+            {
+              "name": "f",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "a",
+              "type_name": "person"
+            },
+            {
+              "name": "c",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "d",
+              "type_name": "person"
+            },
+            {
+              "name": "f",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "a",
+              "type_name": "person"
+            },
+            {
+              "name": "f",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "d",
+              "type_name": "person"
+            },
+            {
+              "name": "c",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "g",
+              "type_name": "person"
+            },
+            {
+              "name": "h",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "h",
+              "type_name": "person"
+            },
+            {
+              "name": "i",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "j",
+              "type_name": "person"
+            },
+            {
+              "name": "k",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "k",
+              "type_name": "person"
+            },
+            {
+              "name": "l",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "g",
+              "type_name": "person"
+            },
+            {
+              "name": "i",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "j",
+              "type_name": "person"
+            },
+            {
+              "name": "l",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "g",
+              "type_name": "person"
+            },
+            {
+              "name": "l",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "grandparent",
+          "arguments": [
+            {
+              "name": "j",
+              "type_name": "person"
+            },
+            {
+              "name": "i",
+              "type_name": "person"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "episode_id": "relational-sibling-branching",
+      "procedure_id": "phone:relation:sibling",
+      "domain": "relational_branching",
+      "target_predicate": "sibling",
+      "body_length": 3,
+      "max_variables": 3,
+      "training_facts": [
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p1",
+              "type_name": "person"
+            },
+            {
+              "name": "a1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p1",
+              "type_name": "person"
+            },
+            {
+              "name": "b1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p2",
+              "type_name": "person"
+            },
+            {
+              "name": "c1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p3",
+              "type_name": "person"
+            },
+            {
+              "name": "d1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "different",
+          "arguments": [
+            {
+              "name": "a1",
+              "type_name": "person"
+            },
+            {
+              "name": "b1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "different",
+          "arguments": [
+            {
+              "name": "c1",
+              "type_name": "person"
+            },
+            {
+              "name": "d1",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "training_positive": [
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "a1",
+              "type_name": "person"
+            },
+            {
+              "name": "b1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "c1",
+              "type_name": "person"
+            },
+            {
+              "name": "d1",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "training_negative": [
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "a1",
+              "type_name": "person"
+            },
+            {
+              "name": "c1",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "b1",
+              "type_name": "person"
+            },
+            {
+              "name": "d1",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_facts": [
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p4",
+              "type_name": "person"
+            },
+            {
+              "name": "a2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p4",
+              "type_name": "person"
+            },
+            {
+              "name": "b2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p5",
+              "type_name": "person"
+            },
+            {
+              "name": "c2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "parent",
+          "arguments": [
+            {
+              "name": "p6",
+              "type_name": "person"
+            },
+            {
+              "name": "d2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "different",
+          "arguments": [
+            {
+              "name": "a2",
+              "type_name": "person"
+            },
+            {
+              "name": "b2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "different",
+          "arguments": [
+            {
+              "name": "c2",
+              "type_name": "person"
+            },
+            {
+              "name": "d2",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_positive": [
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "a2",
+              "type_name": "person"
+            },
+            {
+              "name": "b2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "c2",
+              "type_name": "person"
+            },
+            {
+              "name": "d2",
+              "type_name": "person"
+            }
+          ]
+        }
+      ],
+      "validation_negative": [
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "a2",
+              "type_name": "person"
+            },
+            {
+              "name": "c2",
+              "type_name": "person"
+            }
+          ]
+        },
+        {
+          "predicate": "sibling",
+          "arguments": [
+            {
+              "name": "b2",
+              "type_name": "person"
+            },
+            {
+              "name": "d2",
+              "type_name": "person"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

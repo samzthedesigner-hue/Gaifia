@@ -1,0 +1,31 @@
+package com.gaifia.mobile
+
+import android.content.Context
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
+
+object PythonBridge {
+    @Synchronized fun start(context: Context) {
+        if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
+    }
+    fun inspect(context: Context): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("inspect_runtime").toString()
+    }
+    fun advance(context: Context, planPath: String, statePath: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("advance_training", planPath, statePath, 1).toString()
+    }
+    fun teach(context: Context, text: String, statePath: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("teach_controlled_text", text, statePath).toString()
+    }
+    fun consolidate(context: Context, statePath: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("consolidate", statePath).toString()
+    }
+    fun export(context: Context, statePath: String, planPath: String, outputPath: String): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath).toString()
+    }
+}

@@ -1,0 +1,120 @@
+package com.gaifia.mobile
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+class TrainingService : Service() {
+    companion object {
+        const val ACTION_START = "com.gaifia.mobile.START_TRAINING"
+        const val ACTION_PAUSE = "com.gaifia.mobile.PAUSE_TRAINING"
+        const val ACTION_STATUS = "com.gaifia.mobile.TRAINING_STATUS"
+        private const val CHANNEL = "gaifia_training"
+        private const val NOTIFICATION_ID = 7301
+    }
+    private val pauseRequested = AtomicBoolean(false)
+    @Volatile private var workerRunning = false
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    override fun onCreate() { super.onCreate(); createChannel() }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_PAUSE) {
+            if (!workerRunning) { stopSelf(startId); return START_NOT_STICKY }
+            pauseRequested.set(true)
+            broadcast("Pause requested. Current bounded episode will finish before checkpointing.")
+            return START_NOT_STICKY
+        }
+        if (!workerRunning) {
+            pauseRequested.set(false)
+            startForeground(NOTIFICATION_ID, notification("Preparing local cognitive runtime…"))
+            workerRunning = true
+            thread(name = "Gaifia-Local-Training") { runTraining(startId) }
+        }
+        return START_STICKY
+    }
+
+    private fun runTraining(startId: Int) {
+        val power = getSystemService(POWER_SERVICE) as PowerManager
+        wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Gaifia:Training")
+        try {
+            wakeLock?.acquire(6 * 60 * 60 * 1000L)
+            val plan = File(filesDir, "phone_full_training.json")
+            assets.open("phone_full_training.json").use { input ->
+                plan.outputStream().use { output -> input.copyTo(output) }
+            }
+            val state = File(filesDir, "gaifia-state").apply { mkdirs() }
+            broadcast("Gaifia runtime initialised on this phone. Training compute is local.")
+            var previous = -1
+            while (!pauseRequested.get()) {
+                val raw = PythonBridge.advance(this, plan.absolutePath, state.absolutePath)
+                val report = JSONObject(raw)
+                val next = report.optInt("next_episode", 0)
+                val total = report.optInt("total_episodes", 0)
+                val done = report.optBoolean("complete", false)
+                val learned = report.optJSONArray("learned")?.length() ?: 0
+                val notLearned = report.optJSONArray("not_learned")?.length() ?: 0
+                val deferred = report.optJSONArray("deferred")?.length() ?: 0
+                val invalid = report.optJSONArray("invalid")?.length() ?: 0
+                broadcast("Training episodes: $next/$total | promoted: $learned | rejected: $notLearned | deferred: $deferred | invalid: $invalid")
+                val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+                manager.notify(NOTIFICATION_ID, notification("Local training $next/$total"))
+                if (done) {
+                    broadcast("Executable curriculum completed. This does not mean all G0–G6 gates have passed.")
+                    break
+                }
+                if (deferred > 0 || invalid > 0 || next <= previous) {
+                    broadcast("Training paused safely at the current checkpoint. Review the training report.")
+                    break
+                }
+                previous = next
+            }
+            if (pauseRequested.get()) broadcast("Training paused at a durable episode boundary.")
+        } catch (e: Exception) {
+            broadcast("Training stopped safely: ${e.javaClass.simpleName}: ${e.message}")
+        } finally {
+            try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+            wakeLock = null
+            workerRunning = false
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
+        }
+    }
+
+    private fun broadcast(message: String) {
+        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra("message", message))
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(CHANNEL, "Gaifia local training",
+                NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Persistent status for on-device AI training"
+                setShowBadge(false)
+            }
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        }
+    }
+
+    private fun notification(text: String): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
+                      else Notification.Builder(this)
+        return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle("GAIFIA — On-device training")
+            .setContentText(text).setContentIntent(open).setOngoing(true).build()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
