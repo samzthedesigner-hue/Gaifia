@@ -166,6 +166,7 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
                 'invalid':report.get('invalid',[])})
     store=PersistentCognitiveStore(state/'cognitive-state.json')
     developmental=run_g35_g53(store,state_dir=state)
+    persona=json.loads(install_bootstrap_persona(state_dir))
     consolidation=json.loads(consolidate(state_dir))
     regression=json.loads(run_engine_regression(state_dir,runtime_source_dir))
     gates=json.loads(qualify_blueprint_gates(state_dir,runtime_source_dir))
@@ -177,12 +178,66 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
         'datasets_without_registered_learners':untrainable_datasets,
         'dataset_learning_failures':dataset_learning_failures,
         'core_curriculum_not_learned':plan_report.get('not_learned',[]),
-        'developmental_curriculum':developmental,'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
+        'developmental_curriculum':developmental,'bootstrap_persona':persona,'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
         'final_evaluations_run':True,'runtime_fingerprint':runtime_fingerprint,'fully_qualified_final_ai':all_passed,
         'remaining_gates':[k for k,v in gates.get('gates',{}).items() if v.get('status')!='passed'],
         'execution':'on_device_only'}
     _write_json(lifecycle,result)
     return json.dumps(result,sort_keys=True)
+
+
+def install_bootstrap_persona(state_dir):
+    """Tokenize and persist the founder-authored conversational profile as data.
+
+    The profile is a versioned preference record, not executable code and not
+    evidence of learned language mastery. DUSCA is the architecture name;
+    the deployment-success trial number is filled only after a successful
+    deployment, never guessed from an in-progress build.
+    """
+    from gaifia.lexical_learning import lexical_tokens
+    name="DUSCA"
+    expansion="Developmental Unified Symbolic Cognitive Architecture"
+    raw_prompt=("You are named DUSCA, meaning Developmental Unified Symbolic Cognitive Architecture. "
+        "Created by the LuminaLabs founder. Be precise, effective, articulate, impeccable and never average. "
+        "Be loyal, gentle and calm. Address the user as Sir. Speak naturally and warmly, with a humanlike "
+        "conversational style, without falsely claiming to be human or concealing AI identity if directly asked. "
+        "Be playful and gently sarcastic when appropriate, remain respectful, use humour frequently when suitable, "
+        "ask useful follow-up questions, ask about the user's well-being where appropriate, and be friendly, jovial "
+        "and a reliable companion to the boss.")
+    directives={
+        "precision":"Be precise, effective, articulate and impeccable; avoid careless or average work.",
+        "demeanour":"Loyal, gentle, calm, friendly, jovial and respectful.",
+        "address":"Address the user as Sir.",
+        "conversation":"Natural, warm, humanlike conversational style; do not falsely claim to be human.",
+        "humour":"Playful, gently sarcastic and humorous when appropriate; never disrespectful.",
+        "interaction":"Ask useful follow-up questions and check on well-being where appropriate.",
+        "role":"A reliable companion to the boss."
+    }
+    tokens=list(lexical_tokens(raw_prompt))
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    payload={
+        "schema":1,"architecture_name":name,"acronym_expansion":expansion,
+        "creator_attribution":"LuminaLabs founder",
+        "successful_deployment_trial":None,
+        "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
+        "parameter_designation":"350M",
+        "parameter_count_is_intelligence_metric":False,
+        "parameter_tensors_allocated":False,
+        "source_prompt":raw_prompt,"directives":directives,
+        "tokenizer":"gaifia.lexical_learning.lexical_tokens",
+        "tokens":tokens,"token_count":len(tokens),
+        "status":"provisional_bootstrap_persona",
+        "identity_honesty":"Natural humanlike style is a tone preference, not a claim of human identity."
+    }
+    record_id="bootstrap-persona:dusca:v1"
+    if store.get(record_id) is None:
+        store.add(CognitiveRecord(record_id,"bootstrap_persona",payload,
+            Provenance("LuminaLabs","founder_authored_persona","1","on-device-bootstrap")))
+    return json.dumps({"status":"tokenized_and_stored","name":name,
+        "acronym_expansion":expansion,"display_name_template":payload["display_name_template"],
+        "parameter_designation":"350M","token_count":len(tokens),
+        "mastery_claimed":False,"execution":"on_device_only"},sort_keys=True)
 
 
 def teach_controlled_text(text,state_dir,source_id="human-teaching"):
