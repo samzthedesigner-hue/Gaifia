@@ -92,3 +92,28 @@ class G15PersistentStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_add_appends_journal_without_rewriting_snapshot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"memory.json"
+            store=PersistentCognitiveStore(path)
+            store.add(record("base",{"value":1}))
+            snapshot=path.read_bytes()
+            store.add(record("child",{"value":2},("base",)))
+            self.assertEqual(path.read_bytes(),snapshot)
+            self.assertTrue(Path(str(path)+".journal").is_file())
+            reopened=PersistentCognitiveStore(path)
+            self.assertEqual(len(reopened.records()),2)
+
+    def test_recovery_discards_only_an_incomplete_final_journal_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"memory.json"
+            store=PersistentCognitiveStore(path)
+            store.add(record("base",{"value":1}))
+            store.add(record("child",{"value":2},("base",)))
+            journal=Path(str(path)+".journal")
+            with journal.open("ab") as stream:
+                stream.write(b'{"partial":')
+            reopened=PersistentCognitiveStore(path)
+            self.assertEqual(len(reopened.records()),2)
+            self.assertTrue(journal.read_bytes().endswith(b"\\n"))
