@@ -17,63 +17,63 @@ object PythonBridge {
     }
     fun inspect(context: Context): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("inspect_runtime").toString()
+        return module("phone_training").callAttr("inspect_runtime").toString()
     }
     fun inspectPlan(context: Context, planPath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("inspect_training_plan", planPath).toString()
+        return module("phone_training").callAttr("inspect_training_plan", planPath).toString()
     }
     fun advance(context: Context, planPath: String, statePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("advance_training", planPath, statePath, 1).toString()
+        return module("phone_training").callAttr("advance_training", planPath, statePath, 1).toString()
     }
     fun teach(context: Context, text: String, statePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("teach_controlled_text", text, statePath).toString()
+        return module("phone_training").callAttr("teach_controlled_text", text, statePath).toString()
     }
     fun consolidate(context: Context, statePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("consolidate", statePath).toString()
+        return module("phone_training").callAttr("consolidate", statePath).toString()
     }
     fun runRegression(context: Context, statePath: String, runtimeSourcePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("run_engine_regression", statePath, runtimeSourcePath).toString()
+        return module("phone_training").callAttr("run_engine_regression", statePath, runtimeSourcePath).toString()
     }
     fun qualifyGates(context: Context, statePath: String, runtimeSourcePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("qualify_blueprint_gates", statePath, runtimeSourcePath).toString()
+        return module("phone_training").callAttr("qualify_blueprint_gates", statePath, runtimeSourcePath).toString()
     }
     fun dacsStatus(context: Context, statePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("dacs_status", statePath).toString()
+        return module("phone_training").callAttr("dacs_status", statePath).toString()
     }
     fun reviewDataset(context: Context, filePath: String, statePath: String, datasetId: String,
                       domain: String, creator: String, licenseUrl: String, quality: Double,
                       provenance: String, reviewed: Boolean): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("review_and_stage_dataset",
+        return module("phone_training").callAttr("review_and_stage_dataset",
             filePath,statePath,datasetId,domain,creator,licenseUrl,quality,provenance,reviewed).toString()
     }
     fun addUserDataset(context: Context, filePath: String, statePath: String, datasetName: String,
                         domain: String, creator: String, licenseId: String, licenseUrl: String,
                         quality: Double, provenance: String, reviewed: Boolean, format: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("add_user_dataset",
+        return module("phone_training").callAttr("add_user_dataset",
             filePath,statePath,datasetName,domain,creator,licenseId,licenseUrl,quality,
             provenance,reviewed,format).toString()
     }
     fun trainStaged(context: Context, statePath: String, datasetId: String, localFilename: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("train_staged_dataset",
+        return module("phone_training").callAttr("train_staged_dataset",
             statePath,datasetId,localFilename,1).toString()
     }
     fun consumeStaged(context: Context, statePath: String, datasetId: String, localFilename: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("consume_staged_dataset",
+        return module("phone_training").callAttr("consume_staged_dataset",
             statePath,datasetId,localFilename).toString()
     }
     fun export(context: Context, statePath: String, planPath: String, outputPath: String, runtimeSourcePath: String): String {
         start(context)
-        return Python.getModule("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath, runtimeSourcePath).toString()
+        return module("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath, runtimeSourcePath).toString()
     }
 }
