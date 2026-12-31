@@ -260,6 +260,7 @@ class MainActivity : Activity() {
             status.text = "Token encrypted with Android Keystore. It is not logged or committed."
         })
         content.addView(button("DISCOVER DATASETS") { searchDatasets() })
+        content.addView(button("DISCOVER DATASETS ACROSS ALL DOMAINS") { searchAllDatasets() })
         datasetIdInput = EditText(this).apply {
             hint = "Dataset ID from results (owner/name)"
             setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
@@ -273,7 +274,10 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(17,38,65))
         }
         content.addView(datasetFileInput, matchWrap())
-        content.addView(button("DOWNLOAD REVIEWED JSONL — MAX 50 MiB") { downloadDataset() })
+        content.addView(TextView(this).apply {
+            text = "Hugging Face access is metadata-only: dataset cards, licences, revisions, tags and file manifests are cached locally. Dataset contents and model weights are never downloaded."
+            textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,8,0,12)
+        })
         datasetDomainInput = metadataField("Domain (e.g. mathematics, programming, natural_sciences)")
         content.addView(datasetDomainInput, matchWrap())
         datasetCreatorInput = metadataField("Dataset creator / owner")
@@ -381,20 +385,8 @@ class MainActivity : Activity() {
         val token = tokenStore.read()
         status.text = "Inspecting dataset metadata and immutable revision…"
         Thread {
-            val result = runCatching { HuggingFaceClient.inspect(id,token) }
+            val result = runCatching { HuggingFaceClient.inspect(id,token,java.io.File(filesDir,"hf-metadata-cache")) }
                 .getOrElse { "Dataset inspection failed: ${it.message}" }
-            runOnUiThread { status.text = result }
-        }.start()
-    }
-    private fun downloadDataset() {
-        val id = datasetIdInput.text.toString().trim()
-        val filename = datasetFileInput.text.toString().trim()
-        val token = tokenStore.read()
-        status.text = "Checking licence, revision, file listing and size before download…"
-        Thread {
-            val result = runCatching {
-                HuggingFaceClient.downloadReviewedJsonl(id,filename,token,java.io.File(filesDir,"gaifia-state/datasets/downloaded"))
-            }.getOrElse { "Dataset download blocked/failed: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
     }
@@ -403,11 +395,22 @@ class MainActivity : Activity() {
         val token = tokenStore.read()
         status.text = "Searching Hugging Face metadata…"
         Thread {
-            val result = runCatching { HuggingFaceClient.search(query, token) }
+            val result = runCatching { HuggingFaceClient.search(query, token, java.io.File(filesDir,"hf-metadata-cache")) }
                 .getOrElse { "Dataset discovery failed: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
     }
+    private fun searchAllDatasets() {
+        val token=tokenStore.read()
+        status.text="Querying Hugging Face dataset metadata across all configured domains. No payloads are downloaded…"
+        Thread {
+            val result=runCatching {
+                HuggingFaceClient.searchAllDomains(token,java.io.File(filesDir,"hf-metadata-cache"))
+            }.getOrElse { "Cross-domain metadata discovery failed: "+it.message }
+            runOnUiThread { status.text=result }
+        }.start()
+    }
+
     private fun saveRecoveryCheckpointNow() {
         status.text="Creating a hash-verified recovery archive…"
         Thread {
