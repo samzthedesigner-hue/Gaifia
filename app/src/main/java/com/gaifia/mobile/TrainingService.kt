@@ -48,7 +48,7 @@ class TrainingService : Service() {
         val power = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Gaifia:Training")
         try {
-            wakeLock?.acquire(6 * 60 * 60 * 1000L)
+            wakeLock?.acquire()
             val plan = File(filesDir, "phone_full_training.json")
             assets.open("phone_full_training.json").use { input ->
                 plan.outputStream().use { output -> input.copyTo(output) }
