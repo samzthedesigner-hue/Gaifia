@@ -155,6 +155,8 @@ def _learning_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Reso
     task_type="plain_text_corpus"
     if isinstance(value,Mapping):
         task_type=str(value.get("task_type","plain_text_corpus" if isinstance(value.get("text"),str) else ""))
+    elif task.domain in ("programming","software_engineering","computer_science"):
+        task_type="python_source"
     adapters={
         "arithmetic":"arithmetic_induction",
         "nary_integer_expression":"nary_induction",
@@ -310,6 +312,17 @@ def _critic_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Resour
                     if not page.get("sha256") or not page.get("version"):
                         rejected.append(worker_id+":dacs_page_provenance_missing")
                         break
+        elif kind=="learning_route":
+            approved={"arithmetic_induction","nary_induction","relational_learning",
+                "branching_relational_learning","language_construction_learning",
+                "validated_trace_induction","representation_learning","observed_fact_reasoning",
+                "static_programming_analysis","G47_G52_event_curriculum",
+                "G53_randomized_intervention_evaluation","lexical_distribution_learning"}
+            if (payload.get("adapter_id") not in approved
+                    or payload.get("promotion")!="not_authorized_by_router"
+                    or payload.get("execution")!="on_device_curriculum_only"):
+                rejected.append(worker_id+":unapproved_learning_route")
+                continue
         elif kind=="language_observation":
             if payload.get("source_text")!=content:
                 rejected.append(worker_id+":language_source_mismatch")
@@ -431,7 +444,7 @@ class PhoneCognitiveCoordinator:
             success_conditions=("provenance_preserved","proposal_verified","shared_state_committed"),
             worker_budget={"max_steps":1000},resource_ids=resource_ids,
             resource_cursors={key:self.dacs_cursors.get(key,0) for key in resource_ids})
-        shared={"dataset_id":dataset_id,"content":content,"source_locator":source_locator,"store":self.store}
+        shared={"dataset_id":dataset_id,"experience_id":experience_id,"content":content,"source_locator":source_locator,"store":self.store}
         result=SequentialSpecialistCoordinator(self.registry,shared,dacs=self.dacs).execute(
             envelope,budget=budget or ResourceBudget(max_steps=10000,max_candidates=1000,max_records=1000))
         accepted=[]
