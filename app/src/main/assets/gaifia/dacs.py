@@ -12,6 +12,10 @@ from pathlib import Path
 from typing import Any
 from .core import GaifiaError
 
+MAX_CATALOGUE_BYTES=16*1024*1024
+MAX_CATALOGUE_ENTRIES=10000
+MAX_VERIFIED_PAGE_RESOURCES=4096
+
 @dataclass(frozen=True, slots=True)
 class ResourceDescriptor:
     resource_id: str
@@ -25,15 +29,25 @@ class ResourceDescriptor:
     status: str = "active"
 
     def __post_init__(self):
-        if not all(x.strip() for x in (self.resource_id,self.relative_path,self.version,self.sha256,self.resource_type)):
+        identity=(self.resource_id,self.relative_path,self.version,self.sha256,
+                  self.resource_type,self.scope,self.status)
+        if not all(isinstance(value,str) and value.strip() for value in identity):
             raise GaifiaError("DACS descriptor identity fields are required")
-        if self.byte_size < 0 or len(self.sha256) != 64:
-            raise GaifiaError("invalid DACS byte size or digest")
-        if len(set(self.dependencies)) != len(self.dependencies):
+        if isinstance(self.byte_size,bool) or not isinstance(self.byte_size,int) or self.byte_size<0:
+            raise GaifiaError("invalid DACS byte size")
+        if len(self.sha256)!=64:
+            raise GaifiaError("invalid DACS SHA-256 digest")
+        try:
+            int(self.sha256,16)
+        except ValueError as exc:
+            raise GaifiaError("DACS SHA-256 digest must be hexadecimal") from exc
+        if len(set(self.dependencies))!=len(self.dependencies):
             raise GaifiaError("duplicate DACS dependencies")
+        if any(not isinstance(value,str) or not value.strip() for value in self.dependencies):
+            raise GaifiaError("DACS dependencies must be non-empty resource IDs")
 
 class DemandActivatedSubsystems:
-    VERSION = "1"
+    VERSION = "2"
     def __init__(self, root: str | Path, *, warm_limit_bytes: int = 16*1024*1024,
                  hot_limit_bytes: int = 4*1024*1024, max_depth: int = 16):
         if min(warm_limit_bytes,hot_limit_bytes,max_depth) < 1:
@@ -47,7 +61,11 @@ class DemandActivatedSubsystems:
         self.catalogue_path=self.root/"catalogue.json"
         if self.catalogue_path.exists():
             try:
+                if self.catalogue_path.stat().st_size>MAX_CATALOGUE_BYTES:
+                    raise GaifiaError("DACS metadata catalogue exceeds its byte limit")
                 rows=json.loads(self.catalogue_path.read_text(encoding="utf-8"))
+                if not isinstance(rows,list) or len(rows)>MAX_CATALOGUE_ENTRIES:
+                    raise GaifiaError("DACS metadata catalogue exceeds its entry limit")
                 for row in rows:
                     row["dependencies"]=tuple(row.get("dependencies",()))
                     descriptor=ResourceDescriptor(**row)
@@ -58,7 +76,7 @@ class DemandActivatedSubsystems:
             except (OSError,ValueError,TypeError,KeyError) as exc:
                 raise GaifiaError("DACS metadata catalogue is corrupt") from exc
         self.warm: OrderedDict[str,tuple[Any,int,str]]=OrderedDict()
-        self.hot: dict[str,tuple[Any,int,str]]={}
+        self.hot: OrderedDict[str,tuple[Any,int,str]]=OrderedDict()
         self.hot_bytes=0
         self.warm_bytes=0
         self.task_id: str | None=None
@@ -92,9 +110,34 @@ class DemandActivatedSubsystems:
             old=self.catalogue[descriptor.resource_id]
             if old != descriptor: raise GaifiaError("resource ID already has a different descriptor")
             return
+        if len(self.catalogue)>=MAX_CATALOGUE_ENTRIES:
+            raise GaifiaError("DACS metadata catalogue entry limit exceeded")
         self._validate_cold_descriptor(descriptor)
         self.catalogue[descriptor.resource_id]=descriptor
-        self._persist_catalogue()
+        try:
+            self._persist_catalogue()
+        except Exception:
+            del self.catalogue[descriptor.resource_id]
+            raise
+
+    def select_for_task(self, dataset_id: str, scope: str, *, limit: int = 2):
+        """Metadata-only routing to the task's own dataset partition.
+
+        Selection never reads payload bytes. Actual cold-to-warm/hot loading
+        occurs only when a worker explicitly requests a selected resource.
+        """
+        if not isinstance(dataset_id,str) or not dataset_id.strip():
+            raise GaifiaError("DACS task dataset ID is required")
+        if not isinstance(scope,str) or not scope.strip():
+            raise GaifiaError("DACS task scope is required")
+        if isinstance(limit,bool) or not isinstance(limit,int) or limit<1:
+            raise GaifiaError("DACS selection limit must be positive")
+        prefix="staged:"+dataset_id+":"
+        rows=[item for item in self.catalogue.values()
+              if item.status=="active" and item.scope in {"global",scope}
+              and item.resource_id.startswith(prefix)]
+        rows.sort(key=lambda item:(item.byte_size,item.resource_id))
+        return tuple(rows[:limit])
 
     def begin_task(self, task_id: str):
         if not task_id.strip(): raise GaifiaError("DACS task ID is required")
@@ -142,7 +185,9 @@ class DemandActivatedSubsystems:
         if resident_cost > self.warm_limit_bytes:
             raise GaifiaError("resource exceeds estimated in-memory residency limit; use JSONL paging")
         if resource_id in self.hot:
-            return copy.deepcopy(self.hot[resource_id][0])
+            value,size,digest=self.hot.pop(resource_id)
+            self.hot[resource_id]=(value,size,digest)
+            return copy.deepcopy(value)
         if resource_id in self.warm:
             value,size,digest=self.warm.pop(resource_id)
             self.warm[resource_id]=(value,size,digest)
@@ -232,7 +277,7 @@ class DemandActivatedSubsystems:
         cache_key=(resource_id,descriptor.version,descriptor.sha256,stat.st_mtime_ns,stat.st_size)
         verified=getattr(self,"_verified_pages",None)
         if verified is None:
-            self._verified_pages=set()
+            self._verified_pages=OrderedDict()
             verified=self._verified_pages
         if cache_key not in verified:
             digest=hashlib.sha256()
@@ -240,13 +285,18 @@ class DemandActivatedSubsystems:
                 for chunk in iter(lambda: source.read(64*1024),b""): digest.update(chunk)
             if digest.hexdigest()!=descriptor.sha256:
                 raise GaifiaError("cold JSONL integrity check failed")
-            verified.add(cache_key)
+            verified[cache_key]=None
+            while len(verified)>MAX_VERIFIED_PAGE_RESOURCES:
+                verified.popitem(last=False)
+        else:
+            verified.move_to_end(cache_key)
         if cursor > stat.st_size: raise GaifiaError("DACS page cursor is beyond end of resource")
         page_key=(f"{resource_id}#page:{descriptor.version}:{descriptor.sha256}:"
                   f"{stat.st_mtime_ns}:{stat.st_size}:{cursor}:{page_records}:"
                   f"{max_page_bytes}:{max_line_bytes}")
-        cached=self.hot.get(page_key)
+        cached=self.hot.pop(page_key,None)
         if cached is not None:
+            self.hot[page_key]=cached
             return copy.deepcopy(cached[0])
         cached=self.warm.pop(page_key,None)
         if cached is not None:
@@ -298,6 +348,8 @@ class DemandActivatedSubsystems:
                 "warm_entries":len(self.warm),"warm_bytes":self.warm_bytes,
                 "warm_limit_bytes":self.warm_limit_bytes,"hot_entries":len(self.hot),
                 "hot_bytes":self.hot_bytes,"hot_limit_bytes":self.hot_limit_bytes,
-                "active_task":self.task_id,"cold_payloads_preserved":True}
+                "active_task":self.task_id,"cold_payloads_preserved":True,
+                "metadata_only_catalogue":True,"catalogue_byte_limit":MAX_CATALOGUE_BYTES,
+                "catalogue_entry_limit":MAX_CATALOGUE_ENTRIES}
 
 __all__=["DemandActivatedSubsystems","ResourceDescriptor"]
