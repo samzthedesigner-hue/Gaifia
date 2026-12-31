@@ -39,7 +39,18 @@ The first local manifest exercises the existing end-to-end adapters:
 3. Typed relational chain induction with positive/negative examples and entity-disjoint validation.
 4. Connected branching relational induction with positive/negative examples and entity-disjoint validation.
 
-The shared relational-chain learner is exercised on synthetic programming-signature, physics, biology, history, geography, economics, law, environmental-science and social-science relation patterns. These are structural relational exercises, not complete subject-matter competence or semantic grounding. The app also exposes the existing controlled-language parser for provisional human teaching, persistent cognitive storage, evidence-gated memory consolidation, DACS, sequential specialist-worker contracts and an on-device regression runner.
+The shared relational-chain learner is exercised on synthetic programming-signature, physics, biology, history, geography, economics, law, environmental-science and social-science relation patterns. These are structural relational exercises, not complete subject-matter competence or semantic grounding. The app also exposes the existing controlled-language parser for provisional human teaching, persistent cognitive storage, evidence-gated memory consolidation, DACS, sequential specialist-worker contracts, G0-G6 gate-evidence tests and full on-device regression.
+
+## Training from approved external datasets
+
+The phone can discover Hugging Face dataset repositories, inspect their cards and immutable revisions, download a JSONL file under a 50 MiB cap, and send it through the human-review, G25 and G33 intake path. The normalizer preserves task metadata, source locators and leakage groups. DACS verifies source hashes and streams the normalized corpus without loading the entire file into RAM.
+
+The external training runner only accepts registered typed task formats:
+- `arithmetic`: task ID plus integer operands and expected result.
+- `nary_integer_expression`: task ID plus an operand list and expected result.
+- `relational_chain` and `relational_branching`: typed facts, positive/negative examples, and explicit disjoint validation evidence.
+
+Arithmetic and n-ary examples are split by group ID before induction. Relational tasks carry their own training and held-out partitions. Unrecognized task types are rejected or remain provisional observations; raw code is parsed as syntax data only and is never executed. Dataset download, normalization, or storage is not counted as learning. The app starts these external training sessions locally and persists separate resumable journals per dataset revision.
 
 ## Full blueprint gate policy
 
