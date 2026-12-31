@@ -560,8 +560,15 @@ def _run_user_intervention_curriculum(store: PersistentCognitiveStore):
             arms={}
             for arm in ("control","treated"):
                 row=p[arm]
-                events=tuple(ExperienceEvent(str(e["event_id"]),float(e["occurred_at"]),
-                    str(e["actor"]),str(e["action"])) for e in row["events"])
+                events_list=[]
+                for event in row["events"]:
+                    timestamp=event["occurred_at"]
+                    if (isinstance(timestamp,bool) or not isinstance(timestamp,(int,float))
+                            or int(timestamp)!=timestamp):
+                        raise ValueError("intervention event timestamp must be an integer")
+                    events_list.append(ExperienceEvent(str(event["event_id"]),int(timestamp),
+                        str(event["actor"]),str(event["action"])))
+                events=tuple(events_list)
                 arms[arm]=ExperienceEpisode(str(row["episode_id"]),row["label"],events)
             pair=InterventionPair(str(p["pair_id"]),str(p["intervention_id"]),
                 arms["control"],arms["treated"],p["randomized"])
