@@ -792,7 +792,9 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
 
     Supported source rows include plain-text lexical corpora, annotated language
     constructions, safe allowlisted procedure traces, arithmetic/n-ary examples,
-    and complete chain/branching relational episodes. Imported code is never executed.
+    relational episodes, typed proposition observations, static Python AST analysis,
+    representation examples, temporal/event episodes and randomized intervention
+    pairs. Imported code is never executed; unverified observations are not mastery.
     """
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
