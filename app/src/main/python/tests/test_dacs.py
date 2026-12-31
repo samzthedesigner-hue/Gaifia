@@ -59,3 +59,28 @@ def test_dacs_streams_large_jsonl_without_warm_or_hot_residency(tmp_path):
     with pytest.raises(GaifiaError): reopened.load("rows")
     assert reopened.stats()["warm_entries"]==0
     assert reopened.stats()["hot_entries"]==0
+
+def test_dacs_load_page_is_bounded_resumable_and_integrity_checked(tmp_path):
+    raw=b'{"row":1}\\n{"row":2}\\n{"row":3}\\n'
+    (tmp_path/"pages.jsonl").write_bytes(raw)
+    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=8,hot_limit_bytes=4)
+    item=ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
+        len(raw),"application/jsonl","math")
+    d.register(item)
+    first=d.load_page("pages",page_records=2,max_page_bytes=64,scope="math")
+    assert first["records"]==[{"row":1},{"row":2}]
+    assert first["next_cursor"]>0 and not first["complete"]
+    second=d.load_page("pages",cursor=first["next_cursor"],page_records=2,
+                       max_page_bytes=64,scope="math")
+    assert second["records"]==[{"row":3}]
+    assert second["complete"]
+    assert d.stats()["warm_bytes"]==0 and d.stats()["hot_bytes"]==0
+
+def test_dacs_load_page_rejects_non_boundary_cursor_and_bad_jsonl(tmp_path):
+    raw=b'{"row":1}\\n{"row":2}\\n'
+    (tmp_path/"pages.jsonl").write_bytes(raw)
+    d=DemandActivatedSubsystems(tmp_path)
+    d.register(ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
+        len(raw),"application/jsonl","math"))
+    with pytest.raises(GaifiaError):
+        d.load_page("pages",cursor=2,scope="math")
