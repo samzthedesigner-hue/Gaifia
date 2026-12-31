@@ -12,6 +12,7 @@ from typing import Any, Mapping
 from .core import CognitiveRecord, Provenance, ResourceBudget, stable_digest
 from .g25_curriculum import DOMAINS
 from .language_frontend import parse_controlled_utterance, ParseStatus
+from .language_learning import parse_with_learned_constructions
 from .programming_analysis import analyze_python_source
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import (
@@ -38,6 +39,15 @@ def _evidence_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Reso
 
 def _language_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
     budget.consume_steps()
+    learned=parse_with_learned_constructions(str(shared["content"]),shared["store"])
+    if learned.get("status")=="parsed":
+        meaning=learned["meaning"]
+        return {"status":"proposed","result":{"kind":"language_observation","payload":{
+            "construction":meaning["construction_id"],"speech_act":meaning["speech_act"],
+            "subject":meaning["slots"]["subject"],"relation":meaning["slots"]["relation"],
+            "object":meaning["slots"]["object"],"polarity":meaning["polarity"],
+            "source_text":str(shared["content"]),"learner":"validated_learned_construction"}},
+            "evidence_refs":list(task.context_refs),"assumptions":[],"unresolved":[],"proposed_changes":[]}
     parsed=parse_controlled_utterance(str(shared["content"]))
     if parsed.status is not ParseStatus.PARSED or parsed.meaning is None:
         return {"status":"abstained","result":None,"evidence_refs":list(task.context_refs),
@@ -125,7 +135,7 @@ class PhoneCognitiveCoordinator:
             domain=domain,context_refs=(source_ref,),allowed_operations=tuple(operations),
             success_conditions=("provenance_preserved","proposal_verified","shared_state_committed"),
             worker_budget={"max_steps":1000})
-        shared={"dataset_id":dataset_id,"content":content,"source_locator":source_locator}
+        shared={"dataset_id":dataset_id,"content":content,"source_locator":source_locator,"store":self.store}
         result=SequentialSpecialistCoordinator(self.registry,shared).execute(
             envelope,budget=budget or ResourceBudget(max_steps=10000,max_candidates=1000,max_records=1000))
         accepted=[]
