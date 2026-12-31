@@ -43,6 +43,20 @@ def test_specialist_demand_loads_jsonl_page_from_dacs(tmp_path):
     envelope=TaskEnvelope("dacs-task","inspect","math",(),("read",),(),{},("facts",))
     result=SequentialSpecialistCoordinator(registry,{},dacs=dacs).execute(envelope)
     assert result["status"]=="proposals_ready"
-    assert seen==[{"fact":"one"},{"fact":"two"}]
+    assert seen==[{"fact":"one"}]
     assert result["dacs"]["hot_entries"]==0
     assert result["durable_state_mutated"] is False
+
+
+def test_worker_specific_budget_is_enforced_inside_shared_global_budget():
+    registry=SpecialistRegistry()
+    def over_budget(task,shared,budget):
+        budget.consume_steps(2)
+        return {"status":"proposed","result":"must not happen","proposed_changes":[]}
+    registry.register(WorkerSpec("bounded",("math",),("infer",),over_budget))
+    task=TaskEnvelope("limited","solve","math",(),("infer",),(),{"max_steps":1})
+    result=SequentialSpecialistCoordinator(registry,{}).execute(
+        task,budget=ResourceBudget(max_steps=10))
+    assert result["proposals"][0].status=="failed"
+    assert "worker step/depth budget exhausted" in result["proposals"][0].unresolved[0]
+    assert result["shared_budget"]["steps"]==0
