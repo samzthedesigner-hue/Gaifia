@@ -86,15 +86,15 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(TextView(this).apply {
-            text = "GAIFIA"; textSize = 30f; setTextColor(Color.WHITE)
+            text = "DUSCA"; textSize = 30f; setTextColor(Color.WHITE)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         content.addView(TextView(this).apply {
-            text = "FULL AUTONOMOUS COGNITIVE TRAINING SYSTEM"; textSize = 11f
+            text = "DEVELOPMENTAL UNIFIED SYMBOLIC COGNITIVE ARCHITECTURE"; textSize = 11f
             setTextColor(Color.rgb(115,167,255))
         })
         content.addView(TextView(this).apply {
-            text = "One cognitive state • One learning system • Demand-activated workers\n350M nominal design target — intelligence is not parameter-count dependent"
+            text = "Created by the LuminaLabs founder • One cognitive state • One learning system • Demand-activated workers\n350M nominal design target — intelligence is not parameter-count dependent"
             textSize = 13f; setTextColor(Color.LTGRAY); setPadding(0,12,0,18)
         })
         status = TextView(this).apply {
@@ -510,7 +510,7 @@ class MainActivity : Activity() {
                 outputStream().use { output -> input.copyTo(output) }
             }
         }.absolutePath
-        val out = java.io.File(cacheDir,"Gaifia-Cognitive-Package.gaifia").absolutePath
+        val out = java.io.File(cacheDir,"DUSCA-350M-PENDING-TRIAL.gaifia").absolutePath
         Thread {
             val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
             val result = runCatching {
@@ -522,7 +522,7 @@ class MainActivity : Activity() {
                 pendingExport = out
                 val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE); type = "application/vnd.gaifia.cognitive-package+zip"
-                    putExtra(Intent.EXTRA_TITLE,"Gaifia-Cognitive-Package.gaifia")
+                    putExtra(Intent.EXTRA_TITLE,"DUSCA-350M-PENDING-TRIAL.gaifia")
                 }
                 startActivityForResult(picker,7303)
             }
