@@ -22,7 +22,7 @@ jobs:
       - name: Install pinned test dependencies
         run: python -m pip install --disable-pip-version-check -r requirements-test.txt
       - name: Run deterministic G0-G53 regression suite
-        run: python -m pytest -q
+        run: python -m pytest -q tests
       - name: Run paired G19 benchmark
         run: |
           python -c "from dataclasses import asdict; import json; from gaifia.multiworld_inquiry import run_multiworld_comparison; print(json.dumps([asdict(x) for x in run_multiworld_comparison().summaries], sort_keys=True))"
