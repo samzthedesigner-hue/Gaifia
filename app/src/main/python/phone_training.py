@@ -218,6 +218,13 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 if p.is_file():
                     z.write(p,"external-sessions/"+p.relative_to(external_root).as_posix())
                     external_session_count+=1
+        checkpoint_root=state/"checkpoints"
+        checkpoint_file_count=0
+        if checkpoint_root.exists():
+            for p in sorted(checkpoint_root.rglob("*")):
+                if p.is_file():
+                    z.write(p,"recovery-checkpoints/"+p.relative_to(checkpoint_root).as_posix())
+                    checkpoint_file_count+=1
         dataset_root=state/"datasets"
         dataset_file_count=0
         if dataset_root.exists():
@@ -245,6 +252,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "training_lifecycle_complete":training_lifecycle_complete,
             "external_session_files_included":external_session_count,
             "dataset_files_included":dataset_file_count,
+            "recovery_checkpoint_files_included":checkpoint_file_count,
             "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
             "blueprint_gate_status":gates.get("gates",{}),
