@@ -83,7 +83,7 @@ class MainActivity : Activity() {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         content.addView(TextView(this).apply {
-            text = "DEVELOPMENTAL UNIFIED SYMBOLIC COGNITIVE ARCHITECTURE"; textSize = 11f
+            text = "AUTONOMOUS DEVELOPMENTAL UNIFIED SYMBOLIC COGNITION"; textSize = 11f
             setTextColor(Color.rgb(115,167,255))
         })
         content.addView(TextView(this).apply {
