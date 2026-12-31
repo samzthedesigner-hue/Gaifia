@@ -241,6 +241,22 @@ class DemandActivatedSubsystems:
                 raise GaifiaError("cold JSONL integrity check failed")
             verified.add(cache_key)
         if cursor > stat.st_size: raise GaifiaError("DACS page cursor is beyond end of resource")
+        page_key=(f"{resource_id}#page:{descriptor.version}:{descriptor.sha256}:"
+                  f"{stat.st_mtime_ns}:{stat.st_size}:{cursor}:{page_records}:"
+                  f"{max_page_bytes}:{max_line_bytes}")
+        cached=self.hot.get(page_key)
+        if cached is not None:
+            return copy.deepcopy(cached[0])
+        cached=self.warm.pop(page_key,None)
+        if cached is not None:
+            rows,size,digest=cached
+            self.warm[page_key]=cached
+            if self.task_id is not None and size<=self.hot_limit_bytes:
+                while self.hot and self.hot_bytes+size>self.hot_limit_bytes:
+                    key=next(iter(self.hot))
+                    _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
+                self.hot[page_key]=(rows,size,digest); self.hot_bytes+=size
+            return copy.deepcopy(rows)
         with path.open("rb") as source:
             if cursor:
                 source.seek(cursor-1)
@@ -265,10 +281,8 @@ class DemandActivatedSubsystems:
                         raise GaifiaError("DACS JSONL record is invalid") from exc
             if used>self.hot_limit_bytes:
                 raise GaifiaError("DACS page exceeds shared hot-residency budget")
+            self._warm_put(page_key,rows,used,descriptor.sha256)
             if self.task_id is not None and used:
-                page_key=resource_id+"#page:"+str(cursor)
-                prior=self.hot.pop(page_key,None)
-                if prior: self.hot_bytes-=prior[1]
                 while self.hot and self.hot_bytes+used>self.hot_limit_bytes:
                     key=next(iter(self.hot))
                     _,removed,_=self.hot.pop(key); self.hot_bytes-=removed
