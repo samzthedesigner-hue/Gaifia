@@ -48,14 +48,14 @@ def test_dacs_catalogue_persists_across_restart(tmp_path):
     assert reopened.load("persisted")=={"v":7}
 
 def test_dacs_streams_large_jsonl_without_warm_or_hot_residency(tmp_path):
-    raw=b'{"row":1}\\n{"row":2}\\n'
+    raw=b'{"row":1}\n{"row":2}\n'
     (tmp_path/"rows.jsonl").write_bytes(raw)
     d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4,hot_limit_bytes=2)
     item=ResourceDescriptor("rows","rows.jsonl","r1",hashlib.sha256(raw).hexdigest(),
         len(raw),"application/jsonl","math")
     d.register(item)
     reopened=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=4,hot_limit_bytes=2)
-    assert list(reopened.stream_lines("rows",max_bytes=100,max_records=3,scope="math"))==[b'{"row":1}\\n',b'{"row":2}\\n']
+    assert list(reopened.stream_lines("rows",max_bytes=100,max_records=3,scope="math"))==[b'{"row":1}\n',b'{"row":2}\n']
     with pytest.raises(GaifiaError): reopened.load("rows")
     assert reopened.stats()["warm_entries"]==0
     assert reopened.stats()["hot_entries"]==0
