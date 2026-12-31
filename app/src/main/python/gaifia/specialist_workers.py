@@ -83,8 +83,8 @@ class SequentialSpecialistCoordinator:
                         raise GaifiaError("requested specialist resource is absent from DACS catalogue: "+resource_id)
                     if descriptor.resource_type.endswith("jsonl"):
                         resources[resource_id]=self.dacs.load_page(resource_id,
-                            cursor=envelope.resource_cursors.get(resource_id,0),page_records=64,
-                            max_page_bytes=512_000,max_line_bytes=256_000,
+                            cursor=envelope.resource_cursors.get(resource_id,0),page_records=1,
+                            max_page_bytes=64_000,max_line_bytes=64_000,
                             scope=envelope.domain,expected_version=descriptor.version)
                     else:
                         resources[resource_id]=self.dacs.load(resource_id,scope=envelope.domain)
