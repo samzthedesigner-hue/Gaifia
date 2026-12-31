@@ -127,6 +127,8 @@ class PersistentCognitiveStore:
         self._record_count=len(existing_records)
         self._record_bytes=sum(len(json.dumps(_record_data(r),ensure_ascii=False,
             separators=(",",":")).encode("utf-8")) for r in existing_records)
+        if self._record_count>self.MAX_RECORDS or self._record_bytes>self.MAX_STATE_BYTES:
+            raise GaifiaError("persisted cognitive state exceeds the configured phone memory budget")
 
     def get(self, record_id: str) -> CognitiveRecord | None:
         return self._store.get(record_id)
