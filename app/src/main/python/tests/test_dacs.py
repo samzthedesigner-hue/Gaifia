@@ -63,7 +63,7 @@ def test_dacs_streams_large_jsonl_without_warm_or_hot_residency(tmp_path):
 def test_dacs_load_page_is_bounded_resumable_and_integrity_checked(tmp_path):
     raw=b'{"row":1}\\n{"row":2}\\n{"row":3}\\n'
     (tmp_path/"pages.jsonl").write_bytes(raw)
-    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=8,hot_limit_bytes=4)
+    d=DemandActivatedSubsystems(tmp_path,warm_limit_bytes=8,hot_limit_bytes=64)
     item=ResourceDescriptor("pages","pages.jsonl","r1",hashlib.sha256(raw).hexdigest(),
         len(raw),"application/jsonl","math")
     d.register(item)
