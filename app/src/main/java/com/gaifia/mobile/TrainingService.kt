@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -21,11 +22,13 @@ class TrainingService : Service() {
         const val ACTION_START = "com.gaifia.mobile.START_TRAINING"
         const val ACTION_START_EXTERNAL = "com.gaifia.mobile.START_EXTERNAL_TRAINING"
         const val ACTION_PAUSE = "com.gaifia.mobile.PAUSE_TRAINING"
+        const val ACTION_STOP = "com.gaifia.mobile.STOP_TRAINING"
         const val ACTION_STATUS = "com.gaifia.mobile.TRAINING_STATUS"
         private const val CHANNEL = "gaifia_training"
         private const val NOTIFICATION_ID = 7301
     }
     private val pauseRequested = AtomicBoolean(false)
+    private val stopRequested = AtomicBoolean(false)
     @Volatile private var workerRunning = false
     private var wakeLock: PowerManager.WakeLock? = null
 
