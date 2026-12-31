@@ -94,6 +94,15 @@ Use `procedure_trace` for successful execution traces from known, trusted operat
 ```
 
 Near-miss rows set `negative:true` and carry an expected result that the trusted replay must reject, or a structurally different operation sequence. Imported code is never executed. Only a validated procedure record is committed, and execution is limited to the fixed trusted registry. This is the first safe trace-induction adapter, not unrestricted program synthesis.
+### Representation learning examples
+
+To train representation development, provide `representation_examples` rows with a stable entity ID, a boolean label, and a non-empty typed feature object. The adapter creates three group-disjoint partitions: training, validation/selection, and a sealed final test. The final test is never supplied to the representation selector. Only a complete sealed evaluation is stored as a validated provisional representation record.
+
+```json
+{"task_type":"representation_examples","task_id":"score-concept-v1","entity_id":"sample-17","label":true,"features":{"score":12,"baseline":1}}
+```
+
+At least ten independent groups are required, and each partition must contain both labels and a shared feature schema. A successful result records the validation and final-test digests, accuracy and error IDs. It does not grant execution permission or prove universal transfer.
 ## Safety and scope
 
 - Only these registered task types are consumed by the staged-data learner today.
