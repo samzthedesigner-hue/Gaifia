@@ -241,7 +241,7 @@ class MainActivity : Activity() {
     private fun reviewAndStageDataset() {
         val id=datasetIdInput.text.toString().trim()
         val filename=datasetFileInput.text.toString().trim().substringAfterLast("/")
-        val local=java.io.File(filesDir,"datasets/" + id.substringAfter("/") + "_" + filename)
+        val local=java.io.File(filesDir,"gaifia-state/datasets/downloaded/" + id.substringAfter("/") + "_" + filename)
         val domain=datasetDomainInput.text.toString().trim()
         val creator=datasetCreatorInput.text.toString().trim()
         val licenseUrl=datasetLicenseUrlInput.text.toString().trim()
@@ -289,7 +289,7 @@ class MainActivity : Activity() {
         status.text = "Checking licence, revision, file listing and size before download…"
         Thread {
             val result = runCatching {
-                HuggingFaceClient.downloadReviewedJsonl(id,filename,token,java.io.File(filesDir,"datasets"))
+                HuggingFaceClient.downloadReviewedJsonl(id,filename,token,java.io.File(filesDir,"gaifia-state/datasets/downloaded"))
             }.getOrElse { "Dataset download blocked/failed: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
