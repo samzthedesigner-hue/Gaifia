@@ -184,7 +184,7 @@ class TrainingService : Service() {
             copyAssets("gaifia",File(runtime,"gaifia")); copyAssets("tests",File(runtime,"tests"))
             val plan=File(filesDir,"phone_full_training.json")
             ensurePlan(plan)
-            val output=File(filesDir,"DUSCA-350M-PENDING-TRIAL.gaifia")
+            val output=File(filesDir,"DUSCA-PENDING-TRIAL-350M.gaifia")
             val result=PythonBridge.export(this,state.absolutePath,plan.absolutePath,output.absolutePath,runtime.absolutePath)
             persistStatus("Final DUSCA package: $result")
         }.onFailure { persistStatus("Final package creation failed: ${it.message}") }
