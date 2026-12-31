@@ -19,6 +19,7 @@ import kotlin.concurrent.thread
 class TrainingService : Service() {
     companion object {
         const val ACTION_START = "com.gaifia.mobile.START_TRAINING"
+        const val ACTION_START_EXTERNAL = "com.gaifia.mobile.START_EXTERNAL_TRAINING"
         const val ACTION_PAUSE = "com.gaifia.mobile.PAUSE_TRAINING"
         const val ACTION_STATUS = "com.gaifia.mobile.TRAINING_STATUS"
         private const val CHANNEL = "gaifia_training"
@@ -38,24 +39,33 @@ class TrainingService : Service() {
             return START_NOT_STICKY
         }
         if (!workerRunning) {
+            val externalId = if (intent?.action == ACTION_START_EXTERNAL) intent.getStringExtra("dataset_id") else null
+            val externalFile = if (intent?.action == ACTION_START_EXTERNAL) intent.getStringExtra("local_filename") else null
+            if (intent?.action == ACTION_START_EXTERNAL && (externalId.isNullOrBlank() || externalFile.isNullOrBlank())) {
+                broadcast("External training was not started: dataset identity is incomplete.")
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
             pauseRequested.set(false)
             startForeground(NOTIFICATION_ID, notification("Preparing local cognitive runtime…"))
             workerRunning = true
-            thread(name = "Gaifia-Local-Training") { runTraining(startId) }
+            thread(name = "Gaifia-Local-Training") { runTraining(startId, externalId, externalFile) }
         }
         return START_STICKY
     }
 
-    private fun runTraining(startId: Int) {
+    private fun runTraining(startId: Int, externalDatasetId: String? = null, externalFilename: String? = null) {
         val power = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Gaifia:Training")
         try {
             wakeLock?.acquire()
-            val plan = File(filesDir, "phone_full_training.json")
-            assets.open("phone_full_training.json").use { input ->
-                plan.outputStream().use { output -> input.copyTo(output) }
-            }
             val state = File(filesDir, "gaifia-state").apply { mkdirs() }
+            val plan = File(filesDir, "phone_full_training.json")
+            if (externalDatasetId == null && !plan.exists()) {
+                assets.open("phone_full_training.json").use { input ->
+                    plan.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
             broadcast("Gaifia runtime initialised on this phone. Training compute is local.")
             var previous = -1
             while (!pauseRequested.get()) {
@@ -64,23 +74,33 @@ class TrainingService : Service() {
                     broadcast("Training paused safely: $deviceHold. Resume when device conditions recover.")
                     break
                 }
-                val raw = PythonBridge.advance(this, plan.absolutePath, state.absolutePath)
+                val raw = if (externalDatasetId != null && externalFilename != null)
+                    PythonBridge.trainStaged(this,state.absolutePath,externalDatasetId,externalFilename)
+                else PythonBridge.advance(this,plan.absolutePath,state.absolutePath)
                 val report = JSONObject(raw)
                 val next = report.optInt("next_episode", 0)
                 val total = report.optInt("total_episodes", 0)
-                val done = report.optBoolean("complete", false)
+                val done = if (externalDatasetId != null) report.optString("status") == "complete"
+                    else report.optBoolean("complete", false)
                 val learned = report.optJSONArray("learned")?.length() ?: 0
                 val notLearned = report.optJSONArray("not_learned")?.length() ?: 0
                 val deferred = report.optJSONArray("deferred")?.length() ?: 0
                 val invalid = report.optJSONArray("invalid")?.length() ?: 0
-                broadcast("Training episodes: $next/$total | promoted: $learned | rejected: $notLearned | deferred: $deferred | invalid: $invalid")
+                val progressText = if (externalDatasetId != null)
+                    "Dataset learning: $next/$total | promoted: $learned | rejected: $notLearned"
+                else "Training episodes: $next/$total | promoted: $learned | rejected: $notLearned | deferred: $deferred | invalid: $invalid"
+                broadcast(progressText)
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, notification("Local training $next/$total"))
+                manager.notify(NOTIFICATION_ID, notification(if (externalDatasetId != null) "Dataset learning $next/$total" else "Local training $next/$total"))
                 if (done) {
-                    broadcast("Executable curriculum completed. This does not mean all G0–G6 gates have passed.")
+                    broadcast(if (externalDatasetId != null)
+                        "Registered dataset-learning session completed. Review held-out results and gate qualification."
+                        else "Executable curriculum completed. This does not mean all G0–G6 gates have passed.")
                     break
                 }
-                if (deferred > 0 || invalid > 0 || next <= previous) {
+                if (deferred > 0 || invalid > 0 ||
+                    (externalDatasetId != null && report.optString("status") == "no_trainable_records") ||
+                    next <= previous) {
                     broadcast("Training paused safely at the current checkpoint. Review the training report.")
                     break
                 }
