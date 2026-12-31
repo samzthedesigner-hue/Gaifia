@@ -793,7 +793,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         "normalization_rejected":normalization_rejected,"g33_rejected":len(intake.rejected),
         "status":"eligible_staged_not_learned"})
     (state/"full-training-lifecycle.json").unlink(missing_ok=True)
-    return json.dumps({"status":"eligible_staged_not_learned",
+    return json.dumps({"status":"eligible_staged_not_learned","dataset_id":dataset_id,
         "accepted_records":len(intake.experiences),"normalization_rejected":normalization_rejected,
         "g33_rejected":len(intake.rejected),"bytes":intake.bytes_read,
         "staged_resource_id":staged_id,"dacs":dacs.stats(),
