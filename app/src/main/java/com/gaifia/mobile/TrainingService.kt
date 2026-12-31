@@ -106,12 +106,12 @@ class TrainingService : Service() {
                 persistStatus(progressText)
                 broadcast(progressText)
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, notification("Gaifia training $next/$total"))
+                manager.notify(NOTIFICATION_ID, notification("DUSCA training $next/$total"))
                 if (done) {
                     lifecycleFinished = true
                     val remaining = report.optJSONArray("remaining_gates")
                     val message = if (lifecycleStatus == "qualified_complete")
-                        "Gaifia training and all blueprint qualification gates passed. Final package is being prepared."
+                        "DUSCA training and all blueprint qualification gates passed. Final package is being prepared."
                     else "Training data processing finished, but implementation/qualification is incomplete. Remaining gates: $remaining"
                     persistStatus(message); broadcast(message)
                     if (lifecycleStatus == "qualified_complete") createFinalPackage(state)
@@ -177,7 +177,7 @@ class TrainingService : Service() {
             if(!plan.exists()) assets.open("phone_full_training.json").use { input -> plan.outputStream().use { input.copyTo(it) } }
             val output=File(filesDir,"DUSCA-350M-PENDING-TRIAL.gaifia")
             val result=PythonBridge.export(this,state.absolutePath,plan.absolutePath,output.absolutePath,runtime.absolutePath)
-            persistStatus("Final Gaifia package: $result")
+            persistStatus("Final DUSCA package: $result")
         }.onFailure { persistStatus("Final package creation failed: ${it.message}") }
     }
 
@@ -223,7 +223,7 @@ class TrainingService : Service() {
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(CHANNEL, "Gaifia local training",
+            val channel = NotificationChannel(CHANNEL, "DUSCA local training",
                 NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Persistent status for on-device AI training"
                 setShowBadge(false)
