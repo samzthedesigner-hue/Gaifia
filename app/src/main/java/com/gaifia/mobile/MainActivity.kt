@@ -168,7 +168,7 @@ class MainActivity : Activity() {
         }
         content.addView(trainingStopPicker,matchWrap())
         content.addView(TextView(this).apply {
-            text="Automatic cycle: 40 minutes training → 20 minutes rest, repeating inside your daily time window. Checkpoints are committed at every training boundary."
+            text="Automatic cycle: 40 minutes training → 20 minutes rest, repeating inside your daily time window. Set start and stop to the same time for a full 24-hour window. Checkpoints are committed at every training boundary."
             textSize=12f;setTextColor(Color.LTGRAY);setPadding(0,8,0,8)
         })
         content.addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
