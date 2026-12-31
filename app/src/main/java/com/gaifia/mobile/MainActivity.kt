@@ -440,7 +440,7 @@ class MainActivity : Activity() {
         }.start()
     }
     private fun chooseCustomDatasetFile() {
-        val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type="*/*"; putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("text/plain","application/json","application/x-ndjson")) }
+        val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type="*/*"; putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("text/plain","application/json","application/x-ndjson","text/csv","text/tab-separated-values")) }
         startActivityForResult(intent,7404)
     }
 
@@ -460,7 +460,13 @@ class MainActivity : Activity() {
         val sourceFormat=if(choice==7402) "jsonl" else "text"
         val sourceFile=if(choice==7403) selectedCustomDatasetFile else null
         if(choice==7403 && sourceFile==null){status.text="Choose a dataset file first.";return}
+        if(sourceFile!=null && sourceFile.extension.lowercase() !in setOf("txt","text","jsonl","ndjson","csv","tsv")) {
+            status.text="Choose a UTF-8 text, JSONL, NDJSON, CSV or TSV dataset file."
+            return
+        }
+        if(sourceFile!=null && sourceFile.length()>50L*1024L*1024L){status.text="Dataset files are limited to 50 MiB.";return}
         if(choice!=7403 && customDatasetTextInput.text.isNullOrBlank()){status.text="Paste dataset content first.";return}
+        if(choice!=7403 && customDatasetTextInput.text.toString().toByteArray(Charsets.UTF_8).size>50*1024*1024){status.text="Pasted datasets are limited to 50 MiB.";return}
         val importFile=java.io.File(filesDir,"user_dataset_imports/$safe.input")
         status.text="Adding dataset to the local training library. Nothing is uploaded."
         Thread {
@@ -468,7 +474,7 @@ class MainActivity : Activity() {
                 importFile.parentFile?.mkdirs()
                 if(sourceFile!=null) sourceFile.inputStream().use { input -> importFile.outputStream().use { output -> input.copyTo(output) } }
                 else importFile.writeText(customDatasetTextInput.text.toString(),Charsets.UTF_8)
-                val format=if(sourceFile!=null && sourceFile.extension.equals("jsonl",true)) "jsonl" else sourceFormat
+                val format=if(sourceFile!=null && sourceFile.extension.lowercase() in setOf("jsonl","ndjson")) "jsonl" else sourceFormat
                 val raw=PythonBridge.addUserDataset(this,importFile.absolutePath,java.io.File(filesDir,"gaifia-state").absolutePath,name,domain,creator,license,licenseUrl,quality,provenance,reviewed,format)
                 org.json.JSONObject(raw)
             }
