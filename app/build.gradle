@@ -20,8 +20,8 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
     // Duplicate runtime Python modules as read-only APK assets for portable export.
-    // Keep the canonical Android test fixtures in src/main/assets/tests only.
-    sourceSets { main { assets.srcDir(fileTree('src/main/python') { exclude 'tests/**' }) } }
+    // Canonical test fixtures remain under src/main/assets/tests to avoid duplicates.
+    sourceSets { main { assets.srcDir('src/main/python') } }
     buildTypes {
         debug { applicationIdSuffix '.debug' }
         release { minifyEnabled false }
