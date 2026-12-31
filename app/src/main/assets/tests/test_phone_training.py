@@ -52,7 +52,7 @@ def test_unregistered_dataset_rows_are_not_claimed_as_training(tmp_path):
 def test_user_pasted_text_is_staged_as_observation_without_false_competence_claim(tmp_path):
     state=tmp_path/'state'; state.mkdir()
     source=tmp_path/'pasted.txt'
-    source.write_text('Water contains hydrogen.\\nThe Earth orbits the Sun.\\n',encoding='utf-8')
+    source.write_text('Water contains hydrogen.\nThe Earth orbits the Sun.\n',encoding='utf-8')
     result=json.loads(add_user_dataset(str(source),str(state),'my science notes','natural_sciences',
         'User supplied','CC0-1.0','https://creativecommons.org/publicdomain/zero/1.0/',
         0.9,'User supplied text; rights and safety checked',True,'text'))
@@ -103,7 +103,7 @@ def test_user_jsonl_language_dataset_learns_group_disjoint_construction(tmp_path
         rows.append(json.dumps({'task_type':'language_construction','task_id':'simple-transitive',
             'text':text,'spans':spans,'speech_act':'statement','polarity':True,
             'experience_id':eid,'group_id':group},sort_keys=True))
-    source.write_text('\\n'.join(rows)+'\\n',encoding='utf-8')
+    source.write_text('\n'.join(rows)+'\n',encoding='utf-8')
     result=json.loads(add_user_dataset(str(source),str(state),'language corpus','languages',
         'User supplied','CC0-1.0','https://creativecommons.org/publicdomain/zero/1.0/',
         0.95,'Annotated language construction examples; rights and safety reviewed',True,'jsonl'))
