@@ -233,3 +233,31 @@ def test_user_intervention_pair_dataset_reaches_g53_heldout_evaluation(tmp_path)
     assert not rejected,rejected
     assert len(results)==1
     assert results[0]['status']=='passed',results[0]
+
+
+def test_adusc_bootstrap_name_covers_full_stack_and_tokenizes_requested_prompt_losslessly(tmp_path):
+    from phone_training import install_bootstrap_persona
+    report=json.loads(install_bootstrap_persona(str(tmp_path)))
+    assert report["name"]=="ADUSC"
+    assert report["acronym_expansion"]=="Autonomous Developmental Unified Symbolic Cognition"
+    assert report["display_name_template"]=="ADUSC-{successful_deployment_trial}-350M"
+    assert report["parameter_designation"]=="350M CCU"
+    assert report["training_started"] is False
+    store=PersistentCognitiveStore(tmp_path/"cognitive-state.json")
+    record=store.get("bootstrap-persona:adusc:v2")
+    assert record is not None
+    payload=record.payload
+    assert payload["successful_deployment_trial"] is None
+    assert payload["capacity_equivalent"]["is_neural_parameter_count"] is False
+    assert len(payload["tokens"])==payload["token_count"]
+    assert len(payload["lossless_token_spans"])==payload["lossless_token_count"]
+    source=payload["source_prompt"]
+    covered={position for token in payload["lossless_token_spans"]
+             for position in range(token["start"],token["end"])}
+    assert all(char.isspace() or position in covered
+               for position,char in enumerate(source))
+    assert "LuminaLabs founder" in source
+    assert "Address the user as Sir" in source
+    assert "human companion" in source
+    assert "well-being" in source
+    assert payload["tokenization_status"]=="tokenized_not_trained"
