@@ -1,5 +1,7 @@
 # G48 — Label-Blind Temporal Motif Induction
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Research question
 
 Can Gaifia discover recurring ordered structures directly from event streams, instead of relying entirely on hand-authored scalar descriptors?
