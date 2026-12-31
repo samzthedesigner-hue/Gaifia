@@ -3,6 +3,7 @@ package com.gaifia.mobile
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -79,7 +80,7 @@ object HuggingFaceClient {
     }
 
     private fun saveCache(cacheDir:File,key:String,body:String):JSONObject {
-        val parsed=JSONObject(body)
+        val parsed=JSONTokener(body).nextValue()
         val row=JSONObject().put("cache_schema",1).put("cache_key",key)
             .put("fetched_at",System.currentTimeMillis()).put("payload",parsed)
         val target=cacheFile(cacheDir,key)
@@ -127,7 +128,7 @@ object HuggingFaceClient {
     fun search(query:String,token:String?,cacheDir:File):String {
         require(query.isNotBlank()) { "Enter a dataset topic." }
         val rows=renderRows(searchPayload(query,token,cacheDir,SEARCH_LIMIT)
-            .optJSONObject("payload")?.optJSONArray("items") ?: JSONArray(),query)
+            .optJSONArray("payload") ?: JSONArray(),query)
         return format(rows,"Hugging Face metadata search: "+query)
     }
 
@@ -137,7 +138,7 @@ object HuggingFaceClient {
             val tasks=domains.entries.map { entry ->
                 Callable {
                     val payload=searchPayload(entry.value,token,cacheDir,5)
-                    renderRows(payload.optJSONObject("payload")?.optJSONArray("items") ?: JSONArray(),entry.key)
+                    renderRows(payload.optJSONArray("payload") ?: JSONArray(),entry.key)
                 }
             }
             val results=executor.invokeAll(tasks,90L,TimeUnit.SECONDS)
