@@ -224,9 +224,10 @@ class PhoneCognitiveCoordinator:
             return {"status":"replayed","accepted_record_ids":payload.get("accepted_record_ids",[]),
                 "inquiry_candidate_ids":payload.get("inquiry_candidate_ids",[]),
                 "rejected":payload.get("rejected",[]),"worker_count":len(payload.get("worker_proposals",[])),
-                "audit_record_id":audit_id,"cognitive_controller_status":controller_result.status.value,
-            "cognitive_controller_record_id":controller_result.memory_record_id,
-            "durable_state_mutated_by_workers":False}
+                "audit_record_id":audit_id,
+                "cognitive_controller_status":payload.get("cognitive_controller",{}).get("status"),
+                "cognitive_controller_record_id":payload.get("cognitive_controller",{}).get("memory_record_id"),
+                "durable_state_mutated_by_workers":False}
         parsed_task=parse_controlled_utterance(content)
         controller_result=self.controller.run("phone-ingest:"+task_id,parsed_task.intent,
             graph=None,budget=ResourceBudget(max_steps=1000,max_candidates=100))
@@ -238,12 +239,12 @@ class PhoneCognitiveCoordinator:
         operations=["capture_evidence","generate_inquiry","profile_lexicon"]
         if domain not in ("programming","software_engineering","computer_science"):
             operations.append("parse_language")
-        if domain in ("programming","software_engineering"):
+        if domain in ("programming","software_engineering","computer_science","engineering",
+                      "mathematics","formal_sciences"):
             operations.append("analyze_source")
-        dataset_prefix="staged:"+dataset_id+":"
         eligible=[x for x in sorted(self.dacs.catalogue.values(),key=lambda x:x.resource_id)
             if x.status=="active" and x.scope in {"global",domain}
-            and x.resource_id.startswith(dataset_prefix)]
+            and x.resource_id.startswith("staged:")]
         if eligible:
             offset=int(task_id[-8:],16)%len(eligible)
             eligible=eligible[offset:]+eligible[:offset]
