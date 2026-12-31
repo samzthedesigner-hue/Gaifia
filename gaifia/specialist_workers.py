@@ -7,7 +7,8 @@ commit durable changes.
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping
-from .core import GaifiaError, ResourceBudget, stable_digest
+import time
+from .core import BudgetExceeded, GaifiaError, ResourceBudget, stable_digest
 from .dacs import DemandActivatedSubsystems
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +63,46 @@ class SpecialistRegistry:
         return tuple(sorted((w for w in self._workers.values() if domain in w.domains),
                             key=lambda w:w.worker_id))
 
+class _ScopedBudget:
+    """Per-worker limits delegated into one shared global budget."""
+    def __init__(self, global_budget: ResourceBudget, limits: Mapping[str, int]):
+        self.global_budget=global_budget
+        self.max_steps=min(global_budget.max_steps,int(limits.get("max_steps",global_budget.max_steps)))
+        self.max_candidates=min(global_budget.max_candidates,int(limits.get("max_candidates",global_budget.max_candidates)))
+        self.max_records=min(global_budget.max_records,int(limits.get("max_records",global_budget.max_records)))
+        self.max_depth=min(global_budget.max_depth,int(limits.get("max_depth",global_budget.max_depth)))
+        self.max_wall_seconds=global_budget.max_wall_seconds
+        self._started=time.monotonic()
+        self.steps_used=0
+        self.candidates_used=0
+        self.records_used=0
+
+    def _check_time(self):
+        if time.monotonic()-self._started>self.max_wall_seconds:
+            raise BudgetExceeded("specialist worker wall-time budget exhausted")
+
+    def consume_steps(self,amount:int=1,*,depth:int=0):
+        self._check_time()
+        if amount<0 or depth<0 or self.steps_used+amount>self.max_steps or depth>self.max_depth:
+            raise BudgetExceeded("specialist worker step/depth budget exhausted")
+        self.global_budget.consume_steps(amount,depth=depth)
+        self.steps_used+=amount
+
+    def consume_candidate(self,amount:int=1):
+        self._check_time()
+        if amount<0 or self.candidates_used+amount>self.max_candidates:
+            raise BudgetExceeded("specialist worker candidate budget exhausted")
+        self.global_budget.consume_candidate(amount)
+        self.candidates_used+=amount
+
+    def consume_record(self,amount:int=1):
+        self._check_time()
+        if amount<0 or self.records_used+amount>self.max_records:
+            raise BudgetExceeded("specialist worker record budget exhausted")
+        self.global_budget.consume_record(amount)
+        self.records_used+=amount
+
+
 class SequentialSpecialistCoordinator:
     """One-at-a-time delegation with one shared budget and proposal-only workers."""
     def __init__(self,registry: SpecialistRegistry,shared_state: Any, *, dacs: DemandActivatedSubsystems | None = None):
@@ -98,11 +139,11 @@ class SequentialSpecialistCoordinator:
             for spec in workers:
                 if not set(spec.operations).issubset(set(envelope.allowed_operations)):
                     continue
-                before=active.steps_used,active.candidates_used,active.records_used
+                scoped=_ScopedBudget(active,envelope.worker_budget)
                 try:
                     worker_context=dict(context) if isinstance(context,Mapping) else {"shared_state":context}
                     worker_context["__prior_proposals__"]=tuple(proposals)
-                    payload=spec.handler(envelope,worker_context,active)
+                    payload=spec.handler(envelope,worker_context,scoped)
                     if not isinstance(payload,Mapping): raise GaifiaError("worker must return a mapping")
                     changes=payload.get("proposed_changes",())
                     if not isinstance(changes,(list,tuple)): raise GaifiaError("proposed changes must be a sequence")
@@ -112,15 +153,15 @@ class SequentialSpecialistCoordinator:
                         "assumptions":tuple(payload.get("assumptions",())),
                         "unresolved":tuple(payload.get("unresolved",())),
                         "proposed_changes":tuple(changes),
-                        "resource_use":{"steps":active.steps_used-before[0],
-                        "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
+                        "resource_use":{"steps":scoped.steps_used,
+                        "candidates":scoped.candidates_used,"records":scoped.records_used}}
                     proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
                 except Exception as exc:
                     body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
                           "status":"failed","result":None,"evidence_refs":(),
                           "assumptions":(),"unresolved":(str(exc),),"proposed_changes":(),
-                          "resource_use":{"steps":active.steps_used-before[0],
-                          "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
+                          "resource_use":{"steps":scoped.steps_used,
+                          "candidates":scoped.candidates_used,"records":scoped.records_used}}
                     proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
         finally:
             if self.dacs is not None:
