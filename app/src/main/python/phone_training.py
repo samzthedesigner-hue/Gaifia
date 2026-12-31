@@ -2,7 +2,7 @@
 from __future__ import annotations
 import json, os, time, hashlib, zipfile, platform, tracemalloc
 from pathlib import Path
-from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord
+from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.g26_learning_cohort import LearningEpisode
 from gaifia.arithmetic_induction import ArithmeticExample
@@ -301,8 +301,16 @@ def recover_latest_checkpoint(state_dir):
         for rel,digest in files.items():
             if rel not in ('cognitive-state.json','training-session.json'): continue
             target=state/rel
-            try: valid=target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest()==digest
-            except OSError: valid=False
+            try:
+                if not target.is_file(): valid=False
+                elif rel=='cognitive-state.json':
+                    PersistentCognitiveStore(target).records(); valid=True
+                elif rel=='training-session.json':
+                    envelope=json.loads(target.read_text(encoding='utf-8')); payload=envelope.get('payload',{})
+                    valid=stable_digest(payload)==envelope.get('digest')
+                else:
+                    json.loads(target.read_text(encoding='utf-8')); valid=True
+            except Exception: valid=False
             if not valid: needs_restore=True
         if not needs_restore: return json.dumps({'status':'current_state_valid','restored':False,'checkpoint_id':info['checkpoint_id']},sort_keys=True)
         for rel,digest in files.items():
