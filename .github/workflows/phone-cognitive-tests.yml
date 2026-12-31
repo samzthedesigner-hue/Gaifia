@@ -91,3 +91,26 @@ jobs:
           assert '"G54"' not in source and "'G54'" not in source
           print("G35-G53 scope retained; no G54 stage added.")
           PY
+
+  android-debug-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout phone training branch
+        uses: actions/checkout@v4
+        with:
+          ref: phone-full-training
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Build Android debug APK
+        run: gradle --no-daemon :app:assembleDebug
