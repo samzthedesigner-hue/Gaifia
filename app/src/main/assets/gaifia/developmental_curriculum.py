@@ -17,7 +17,7 @@ from .core import (Atom, CognitiveRecord, Provenance, ResourceBudget,
 from .persistent_store import PersistentCognitiveStore
 
 
-STAGE_REVISION = "g35-g53-phone-curriculum-v3"
+STAGE_REVISION = "g35-g53-phone-curriculum-v4"
 
 STAGE_MODULES = {
     "G35": ("g35_operation_runtime",),
@@ -154,17 +154,46 @@ def _run_g35():
 def _run_g36():
     from .operation_catalog import build_core_operation_registry
     registry=build_core_operation_registry()
-    return bool(registry._entries), {"registered_operations":sorted(registry._entries)}
+    required={
+        "g1.forward_chain": ({"request":"inference_request"},"inference_summary"),
+        "g2.semi_naive": ({"request":"inference_request"},"inference_summary"),
+    }
+    checks={}
+    for operation_id,(inputs,output) in required.items():
+        entry=registry.get(operation_id)
+        if entry is None:
+            checks[operation_id]={"registered":False}
+            continue
+        spec,handler=entry
+        checks[operation_id]={
+            "registered":True,
+            "typed_inputs":dict(spec.input_kinds)==inputs,
+            "typed_output":spec.output_kind==output,
+            "trusted_handler":callable(handler),
+            "pure_effect":spec.effect.value=="pure",
+        }
+    passed=(set(registry._entries)==set(required)
+        and all(all(value for key,value in row.items() if key!="registered")
+                and row["registered"] for row in checks.values()))
+    return passed,{"registered_operations":sorted(registry._entries),"contract_checks":checks}
 
 
 def _run_g37(store):
-    from .cognitive_controller import CognitiveController
+    from .cognitive_controller import CognitiveController,ControlStatus
     from .operation_catalog import build_core_operation_registry
     from .language_frontend import parse_controlled_utterance
     parsed=parse_controlled_utterance("water contains hydrogen")
-    result=CognitiveController(store,build_core_operation_registry()).run(
-        "g37-bootstrap-episode",parsed.intent,graph=None,budget=ResourceBudget(max_steps=100))
-    return result.memory_record_id is not None and store.get(result.memory_record_id) is not None, result
+    controller=CognitiveController(store,build_core_operation_registry())
+    first=controller.run("g37-bootstrap-episode",parsed.intent,graph=None,
+        budget=ResourceBudget(max_steps=100))
+    durable=(first.memory_record_id is not None
+        and store.get(first.memory_record_id) is not None)
+    replay=controller.run("g37-bootstrap-episode",parsed.intent,graph=None,
+        budget=ResourceBudget(max_steps=100))
+    passed=(durable and replay.status is ControlStatus.REPLAYED
+        and replay.memory_record_id==first.memory_record_id)
+    return passed,{"first_status":first.status.value,"replay_status":replay.status.value,
+        "memory_record_id":first.memory_record_id,"durable_record_verified":durable}
 
 
 def _run_g38(store):
@@ -180,13 +209,73 @@ def _run_g38(store):
         open_questions=("Which assumptions still require evidence?",))
     updated=workspace.update(task_id,expected_revision=updated.revision,open_questions=())
     closed=workspace.close(task_id,expected_revision=updated.revision)
-    return closed.status=="closed", closed
+    reopened=CognitiveWorkspace(PersistentCognitiveStore(store.path)).current(task_id)
+    passed=(closed.status=="closed" and reopened is not None
+        and reopened.status=="closed" and reopened.revision==closed.revision
+        and reopened.open_questions==())
+    return passed,{"closed_revision":closed.revision,
+        "reopened_revision":reopened.revision if reopened else None,
+        "persisted_after_reopen":passed}
 
 
 def _run_g39(store):
-    from .memory_consolidation import MemoryConsolidator
-    rows=MemoryConsolidator(store,min_independent_episodes=3).consolidate()
-    return True, {"candidate_count":len(rows),"candidates":rows}
+    from .memory_consolidation import ConsolidationStatus,MemoryConsolidator
+    # Seed three independent, structurally identical successful episodes. This
+    # exercises the real evidence threshold and durable proposal path rather
+    # than treating an empty consolidation pass as a successful stage.
+    def episode(task_id,output_kind="integer"):
+        node_id="node-"+task_id
+        payload={
+            "task_id":task_id,"task_family":"g39_consolidation_acceptance",
+            "status":"executed",
+            "graph":{"nodes":[{"node_id":node_id,"operation_id":"g39.identity",
+                "inputs":{"value":{"kind":"integer","data_digest":"input-"+task_id}}}]},
+            "execution":{"trace":[{"status":"complete","node_id":node_id,
+                "operation_id":"g39.identity","operation_version":"1"}],
+                "outputs":{node_id:{"kind":output_kind,"data_digest":"output-"+task_id}}}
+        }
+        return CognitiveRecord("episode:"+task_id,"cognitive_episode",payload,
+            Provenance("g39-acceptance","synthetic_stage_episode","1",task_id))
+    for task_id in ("g39-independent-a","g39-independent-b","g39-independent-c"):
+        record=episode(task_id)
+        if store.get(record.record_id) is None:
+            store.add(record)
+    consolidator=MemoryConsolidator(store,min_independent_episodes=3)
+    first=consolidator.consolidate(task_family="g39_consolidation_acceptance")
+    initial=next((row for row in first
+        if row.status in (ConsolidationStatus.PROPOSED,ConsolidationStatus.DISPUTED)),None)
+    if initial is None or initial.record_id is None:
+        return False,{"phase":"independent_evidence","results":_plain(first),
+            "reason":"three independent matching episodes did not produce a consolidation record"}
+    proposal=store.get(initial.record_id)
+    if (proposal is None or proposal.payload.get("status")!=ConsolidationStatus.PROPOSED.value
+            or proposal.payload.get("promotion")!="not_authorized"
+            or proposal.payload.get("execution")!="not_authorized"):
+        return False,{"phase":"promotion_safety",
+            "reason":"the original three-episode proposal was missing or over-authorized"}
+    # A fourth structurally identical but outcome-conflicting episode must
+    # change the review state to disputed, never execute or silently promote.
+    conflict=episode("g39-independent-conflict","text")
+    if store.get(conflict.record_id) is None:
+        store.add(conflict)
+    second=consolidator.consolidate(task_family="g39_consolidation_acceptance")
+    disputed=next((row for row in second
+        if row.pattern_digest==initial.pattern_digest),None)
+    reviews=[row for row in store.records()
+        if row.kind=="consolidation_review"
+        and row.payload.get("pattern_digest")==initial.pattern_digest
+        and row.payload.get("status")==ConsolidationStatus.DISPUTED.value]
+    disputed_record=reviews[-1] if reviews else None
+    passed=(disputed is not None and disputed.status is ConsolidationStatus.DISPUTED
+        and disputed_record is not None
+        and disputed_record.payload.get("promotion")=="not_authorized"
+        and disputed_record.payload.get("execution")=="not_authorized")
+    return passed,{"independent_successes":len(proposal.payload.get("supporting_episode_ids",())),
+        "initial_proposal_status":proposal.payload.get("status"),
+        "conflict_status":disputed.status.value if disputed else "missing",
+        "proposal_promotion":proposal.payload.get("promotion"),
+        "conflict_promotion":disputed_record.payload.get("promotion") if disputed_record else None,
+        "conflict_execution":disputed_record.payload.get("execution") if disputed_record else None}
 
 
 def _run_g40(store):
