@@ -1270,10 +1270,6 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         learned=list(language_learned)+list(procedure_learned)+list(lexical_learned)+list(representation_learned)
         not_learned=list(language_not_learned)+list(procedure_not_learned)+list(lexical_not_learned)+list(representation_not_learned)
         deferred=[]; invalid=[]; paused=False
-    if proposition_observations:
-        not_learned.append("proposition_observations_pending_reasoning_and_independent_validation")
-    if programming_observations:
-        not_learned.append("programming_static_analysis_is_not_procedure_mastery")
     if event_observations:
         not_learned.append("event_episode_observations_pending_G47_G53_dataset_transfer")
     if intervention_pair_observations:
@@ -1293,6 +1289,9 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         "programming_static_analyses":len(programming_observations),
         "experience_episode_observations":len(event_observations),
         "intervention_pair_observations":len(intervention_pair_observations),
+        "provisional_observations_not_claimed_as_mastery":{
+            "propositions":len(proposition_observations),
+            "python_static_analyses":len(programming_observations)},
         "rejected":rejected,"execution":"on_device_only",
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
