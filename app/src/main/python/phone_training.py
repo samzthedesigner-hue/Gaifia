@@ -74,10 +74,12 @@ def _episodes(plan):
 def inspect_runtime():
     from gaifia import core, reasoning, incremental, induction, arithmetic_induction
     from gaifia import cognitive_controller, language_frontend, memory_consolidation
+    from gaifia import dacs, specialist_workers
     return json.dumps({"engine":"Gaifia symbolic developmental runtime","python":platform.python_version(),
         "modules":["G0 trusted substrate","G1 typed reasoning","G2 incremental inference","G3 relational induction",
         "G14 arithmetic induction","G15 persistent state","G17 procedure lifecycle","G24 unified learning",
-        "G27 resumable training","G28-G32 multi-domain adapters","G34-G37 intent/runtime/controller","G39 consolidation"],
+        "G27 resumable training","G28-G32 multi-domain adapters","G34-G37 intent/runtime/controller","G39 consolidation","DACS cold/warm/hot residency",
+        "shared-budget sequential specialist workers"],
         "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process"},sort_keys=True)
 
 def advance_training(plan_path,state_dir,max_episodes=1):
@@ -162,3 +164,9 @@ def run_engine_regression():
               "pytest_exit_code":code,"elapsed_seconds":round(time.monotonic()-started,3),
               "suite":"bundled Gaifia engine regression","execution":"on_device"}
     return json.dumps(result,sort_keys=True)
+
+def dacs_status(state_dir):
+    from gaifia.dacs import DemandActivatedSubsystems
+    manager=DemandActivatedSubsystems(Path(state_dir)/"resources",
+        warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    return json.dumps(manager.stats(),sort_keys=True)
