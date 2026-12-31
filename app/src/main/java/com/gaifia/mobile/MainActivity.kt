@@ -26,6 +26,21 @@ class MainActivity : Activity() {
     private lateinit var datasetQualityInput: EditText
     private lateinit var datasetProvenanceInput: EditText
     private lateinit var datasetReviewCheck: CheckBox
+    private lateinit var customDatasetNameInput: EditText
+    private lateinit var customDatasetTextInput: EditText
+    private lateinit var customDatasetDomainInput: EditText
+    private lateinit var customDatasetCreatorInput: EditText
+    private lateinit var customDatasetLicenseInput: EditText
+    private lateinit var customDatasetLicenseUrlInput: EditText
+    private lateinit var customDatasetQualityInput: EditText
+    private lateinit var customDatasetProvenanceInput: EditText
+    private lateinit var customDatasetReviewCheck: CheckBox
+    private lateinit var customDatasetFormatGroup: RadioGroup
+    private lateinit var customDatasetFileLabel: TextView
+    private var selectedCustomDatasetFile: java.io.File? = null
+    private lateinit var trainingScheduleEnabled: CheckBox
+    private lateinit var trainingStartPicker: TimePicker
+    private lateinit var trainingStopPicker: TimePicker
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             status.text = intent?.getStringExtra("message") ?: status.text
@@ -131,6 +146,78 @@ class MainActivity : Activity() {
             }.start()
         })
         content.addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+        content.addView(section("SETTINGS — COMPLETE TRAINING CYCLE"))
+        trainingScheduleEnabled = CheckBox(this).apply {
+            text = "Enable automatic daily training window"
+            setTextColor(Color.WHITE)
+            isChecked = getSharedPreferences("gaifia_training",MODE_PRIVATE).getBoolean("schedule_enabled",false)
+        }
+        content.addView(trainingScheduleEnabled,matchWrap())
+        content.addView(TextView(this).apply { text="Start time (AM)";setTextColor(Color.LTGRAY) })
+        trainingStartPicker = TimePicker(this).apply {
+            setIs24HourView(false)
+            val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
+            hour=prefs.getInt("start_hour",8); minute=prefs.getInt("start_minute",0)
+        }
+        content.addView(trainingStartPicker,matchWrap())
+        content.addView(TextView(this).apply { text="Stop time (PM)";setTextColor(Color.LTGRAY) })
+        trainingStopPicker = TimePicker(this).apply {
+            setIs24HourView(false)
+            val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
+            hour=prefs.getInt("stop_hour",20); minute=prefs.getInt("stop_minute",0)
+        }
+        content.addView(trainingStopPicker,matchWrap())
+        content.addView(TextView(this).apply {
+            text="Automatic cycle: 40 minutes training → 20 minutes rest, repeating inside your daily time window. Checkpoints are committed at every training boundary."
+            textSize=12f;setTextColor(Color.LTGRAY);setPadding(0,8,0,8)
+        })
+        content.addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
+        content.addView(button("START SCHEDULED TRAINING NOW") { startScheduledTrainingNow() })
+        content.addView(button("STOP ALL TRAINING AND SCHEDULING") { stopAllTraining() })
+
+        content.addView(section("SETTINGS — ADD YOUR OWN DATASETS"))
+        customDatasetNameInput = metadataField("Dataset name")
+        content.addView(customDatasetNameInput,matchWrap())
+        customDatasetDomainInput = metadataField("Domain: programming, mathematics, natural_sciences, languages, humanities, social_sciences, practical_skills, creative_skills")
+        customDatasetDomainInput.setText("mathematics")
+        content.addView(customDatasetDomainInput,matchWrap())
+        customDatasetCreatorInput = metadataField("Creator / rights holder")
+        customDatasetCreatorInput.setText("User supplied")
+        content.addView(customDatasetCreatorInput,matchWrap())
+        customDatasetLicenseInput = metadataField("Licence ID (e.g. CC0-1.0, CC-BY-4.0, MIT)")
+        customDatasetLicenseInput.setText("CC0-1.0")
+        content.addView(customDatasetLicenseInput,matchWrap())
+        customDatasetLicenseUrlInput = metadataField("Licence URL (HTTPS)")
+        customDatasetLicenseUrlInput.setText("https://creativecommons.org/publicdomain/zero/1.0/")
+        content.addView(customDatasetLicenseUrlInput,matchWrap())
+        customDatasetQualityInput = metadataField("Quality assessment (0.70–1.00)")
+        customDatasetQualityInput.setText("0.80")
+        content.addView(customDatasetQualityInput,matchWrap())
+        customDatasetProvenanceInput = metadataField("Provenance, rights and safety review notes")
+        content.addView(customDatasetProvenanceInput,matchWrap())
+        customDatasetFormatGroup = RadioGroup(this).apply { orientation=RadioGroup.HORIZONTAL }
+        val textChoice=RadioButton(this).apply { id=7401;text="Paste text";setTextColor(Color.WHITE);isChecked=true }
+        val jsonChoice=RadioButton(this).apply { id=7402;text="Paste JSONL";setTextColor(Color.WHITE) }
+        val fileChoice=RadioButton(this).apply { id=7403;text="Import file";setTextColor(Color.WHITE) }
+        customDatasetFormatGroup.addView(textChoice);customDatasetFormatGroup.addView(jsonChoice);customDatasetFormatGroup.addView(fileChoice)
+        content.addView(customDatasetFormatGroup,matchWrap())
+        customDatasetTextInput=EditText(this).apply {
+            hint="Paste your dataset here. One example per line; choose Paste JSONL for structured records."
+            minLines=5;gravity=android.view.Gravity.TOP
+            setTextColor(Color.WHITE);setHintTextColor(Color.GRAY)
+            setBackgroundColor(Color.rgb(17,38,65))
+        }
+        content.addView(customDatasetTextInput,matchWrap())
+        customDatasetFileLabel=TextView(this).apply { text="No dataset file selected";setTextColor(Color.LTGRAY) }
+        content.addView(customDatasetFileLabel,matchWrap())
+        content.addView(button("CHOOSE DATASET FILE") { chooseCustomDatasetFile() })
+        customDatasetReviewCheck=CheckBox(this).apply {
+            text="I have rights to use this dataset and reviewed it for personal data, unsafe content, benchmark leakage and executable payloads."
+            setTextColor(Color.LTGRAY)
+        }
+        content.addView(customDatasetReviewCheck,matchWrap())
+        content.addView(button("ADD DATASET TO GAIFIA TRAINING LIBRARY") { addCustomDataset() })
+
 
         content.addView(section("HUMAN TEACHING"))
         val teaching = EditText(this).apply {
