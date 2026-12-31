@@ -12,7 +12,8 @@ import os
 import time
 from typing import Any, Mapping
 
-from .core import CognitiveRecord, Provenance, ResourceBudget, stable_digest
+from .core import Atom, CognitiveRecord, Provenance, ResourceBudget, Term, TermKind, stable_digest
+from .reasoning import infer
 from .g25_curriculum import DOMAINS, fingerprint_text
 from .language_frontend import parse_controlled_utterance, ParseStatus
 from .language_learning import parse_with_learned_constructions
@@ -143,6 +144,61 @@ def _lexical_worker(task:TaskEnvelope,shared:Mapping[str,Any],budget:ResourceBud
         'evidence_refs':list(task.context_refs),'assumptions':[],
         'unresolved':[],'proposed_changes':[]}
 
+def _reasoning_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
+    """Run bounded P0 closure over previously observed, typed ground facts."""
+    store=shared["store"]
+    facts=[]
+    polarity_index={}
+    references=[]
+    for record in store.records()[-1000:]:
+        if record.kind!="proposition_observation":
+            continue
+        payload=record.payload
+        if payload.get("domain") not in (task.domain,"global"):
+            continue
+        try:
+            arguments=tuple(Term(str(value["name"]),TermKind(str(value.get("kind","constant"))),
+                str(value.get("type_name","entity"))) for value in payload["arguments"])
+            atom=Atom(str(payload["predicate"]),arguments,str(payload.get("context","default")))
+            facts.append(atom)
+            key=(atom.predicate,tuple((x.name,x.type_name) for x in atom.arguments),atom.context)
+            polarity_index.setdefault(key,set()).add(bool(payload.get("polarity",True)))
+            references.append(record.record_id)
+        except Exception:
+            continue
+    result=infer(tuple(facts),(),budget)
+    disputed=[stable_digest(key) for key,polarities in sorted(polarity_index.items(),key=lambda x:repr(x[0]))
+        if polarities=={True,False}]
+    return {"status":"proposed","result":{"kind":"reasoning_snapshot","payload":{
+        "domain":task.domain,"observed_fact_count":len(facts),
+        "unique_ground_fact_count":len(result.facts),"proof_count":len(result.proofs),
+        "inference_complete":result.complete,"stop_reason":result.stop_reason,
+        "disputed_belief_keys":disputed,"source_record_ids":references[:128],
+        "rules_applied":0,"promotion":"observations_only_without_validated_rules"}},
+        "evidence_refs":list(task.context_refs),"assumptions":[],
+        "unresolved":[],"proposed_changes":[]}
+
+
+def _memory_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
+    """Return bounded memory references; the worker never mutates durable state."""
+    records=shared["store"].records()[-1000:]
+    relevant=[]
+    counts={}
+    for record in records:
+        payload=record.payload
+        if payload.get("domain") not in (None,task.domain,"global") and payload.get("dataset_id")!=shared["dataset_id"]:
+            continue
+        budget.consume_steps()
+        counts[record.kind]=counts.get(record.kind,0)+1
+        relevant.append({"record_id":record.record_id,"kind":record.kind})
+    return {"status":"proposed","result":{"kind":"memory_context","payload":{
+        "domain":task.domain,"dataset_id":shared["dataset_id"],
+        "relevant_record_count":len(relevant),"record_kind_counts":counts,
+        "record_references":relevant[-128:],"durable_mutation":False}},
+        "evidence_refs":list(task.context_refs),"assumptions":[],
+        "unresolved":[],"proposed_changes":[]}
+
+
 def _inquiry_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
     budget.consume_steps()
     content=str(shared["content"])
@@ -159,6 +215,80 @@ def _inquiry_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: Resou
         "unresolved":["question is a candidate and has not been answered"],
         "proposed_changes":[],
     }
+
+
+def _critic_worker(task: TaskEnvelope, shared: Mapping[str, Any], budget: ResourceBudget):
+    """Verify preceding worker proposals before the controller permits commits."""
+    content=str(shared["content"])
+    expected_digest=hashlib.sha256(content.encode("utf-8")).hexdigest()
+    reviewed=[]
+    skipped=[]
+    rejected=[]
+    has_source=False
+    for proposal in shared.get("__prior_proposals__",()):
+        budget.consume_steps()
+        status=getattr(proposal,"status","failed")
+        worker_id=str(getattr(proposal,"worker_id","unknown"))
+        if status!="proposed":
+            skipped.append({"worker":worker_id,"status":status})
+            continue
+        if tuple(getattr(proposal,"evidence_refs",()))!=tuple(task.context_refs):
+            rejected.append(worker_id+":evidence_reference_mismatch")
+            continue
+        if getattr(proposal,"unresolved",()):
+            if worker_id=="90-inquiry":
+                skipped.append({"worker":worker_id,"status":"candidate_only"})
+                continue
+            rejected.append(worker_id+":unresolved_proposal")
+            continue
+        body=getattr(proposal,"result",None)
+        if not isinstance(body,Mapping) or not isinstance(body.get("payload"),Mapping):
+            rejected.append(worker_id+":unstructured_result")
+            continue
+        kind=str(body.get("kind",""))
+        payload=body["payload"]
+        if kind=="inquiry_candidate":
+            if not str(payload.get("question","")).strip():
+                rejected.append(worker_id+":empty_inquiry_candidate")
+                continue
+            skipped.append({"worker":worker_id,"status":"candidate_only"})
+            continue
+        if kind not in {"source_observation","language_observation",
+                "programming_structure_observation","lexical_observation",
+                "reasoning_snapshot","memory_context"}:
+            rejected.append(worker_id+":unsupported_proposal_kind")
+            continue
+        if kind=="source_observation":
+            if payload.get("content_sha256")!=expected_digest:
+                rejected.append(worker_id+":source_digest_mismatch")
+                continue
+            has_source=True
+            context=payload.get("dacs_context",{})
+            if isinstance(context,Mapping):
+                for page in context.get("pages",{}).values():
+                    if not page.get("sha256") or not page.get("version"):
+                        rejected.append(worker_id+":dacs_page_provenance_missing")
+                        break
+        elif kind=="language_observation":
+            if payload.get("source_text")!=content:
+                rejected.append(worker_id+":language_source_mismatch")
+                continue
+        elif kind=="programming_structure_observation":
+            if payload.get("source_sha256")!=expected_digest or payload.get("execution_performed") is True:
+                rejected.append(worker_id+":programming_source_or_execution_policy_mismatch")
+                continue
+        reviewed.append({"worker":worker_id,"kind":kind,"digest":getattr(proposal,"digest","")})
+    verified=has_source and not rejected
+    audit={"status":"verified" if verified else "rejected",
+        "source_digest":expected_digest,"reviewed_proposals":reviewed,
+        "skipped_optional_workers":skipped,"rejections":rejected,
+        "source_observation_present":has_source,"commit_authority":"coordinator_only"}
+    return {"status":"proposed","result":{"kind":"critic_audit","payload":audit},
+        "evidence_refs":list(task.context_refs),"assumptions":[],
+        "unresolved":[] if verified else list(rejected or ["source observation was not verified"]),
+        "proposed_changes":[]}
+
+
 
 
 class PhoneCognitiveCoordinator:
@@ -187,7 +317,10 @@ class PhoneCognitiveCoordinator:
             "programming","software_engineering","computer_science","engineering",
             "mathematics","formal_sciences"),("analyze_source",),_programming_worker))
         self.registry.register(WorkerSpec("30-lexical",DOMAINS,("profile_lexicon",),_lexical_worker))
+        self.registry.register(WorkerSpec("40-reasoning",DOMAINS,("reason_over_observations",),_reasoning_worker))
+        self.registry.register(WorkerSpec("50-memory",DOMAINS,("inspect_memory",),_memory_worker))
         self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
+        self.registry.register(WorkerSpec("95-critic",DOMAINS,("audit_proposals",),_critic_worker))
 
     def _commit_dacs_cursors(self, task_id:str, pages:Mapping[str,Any]):
         if task_id in self.committed_tasks:
@@ -236,7 +369,7 @@ class PhoneCognitiveCoordinator:
         if workspace_state is None:
             workspace_state=self.workspace.create(workspace_task_id,
                 "Interpret and validate source evidence for "+domain)
-        operations=["capture_evidence","generate_inquiry","profile_lexicon"]
+        operations=["capture_evidence","generate_inquiry","profile_lexicon","reason_over_observations","inspect_memory","audit_proposals"]
         if domain not in ("programming","software_engineering","computer_science"):
             operations.append("parse_language")
         if domain in ("programming","software_engineering","computer_science","engineering",
