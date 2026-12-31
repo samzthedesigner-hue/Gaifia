@@ -1,0 +1,73 @@
+name: Gaifia Phone Cognitive Acceptance
+
+on:
+  push:
+    branches:
+      - phone-full-training
+    paths:
+      - "app/src/main/python/**"
+      - ".github/workflows/phone-cognitive-tests.yml"
+  pull_request:
+    branches:
+      - phone-full-training
+    paths:
+      - "app/src/main/python/**"
+      - ".github/workflows/phone-cognitive-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gaifia-phone-cognitive-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-cognitive-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout phone training branch
+        uses: actions/checkout@v4
+        with:
+          ref: phone-full-training
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install test runner
+        run: python -m pip install --upgrade pytest
+
+      - name: Compile cognitive engine and test sources
+        env:
+          PYTHONPATH: app/src/main/python
+        run: |
+          python -m compileall -q app/src/main/python/gaifia
+          python -m compileall -q app/src/main/python/phone_training.py
+          python -m compileall -q app/src/main/python/tests
+
+      - name: Run full cognitive regression suite
+        env:
+          PYTHONPATH: app/src/main/python
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m pytest -q --disable-warnings --maxfail=1 app/src/main/python/tests
+
+      - name: Verify no G54+ stage was introduced
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          source = Path("app/src/main/python/gaifia/developmental_curriculum.py").read_text()
+          tree = ast.parse(source)
+          names = set()
+          for node in ast.walk(tree):
+              if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                  names.add(node.name)
+          stages = [f"G{i}" for i in range(35, 54)]
+          assert all(stage in source for stage in stages)
+          assert '"G54"' not in source and "'G54'" not in source
+          print("G35-G53 scope retained; no G54 stage added.")
+          PY
