@@ -1,5 +1,7 @@
 # G49 — Symbol-Invariant Temporal Role-Pattern Induction
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Research question
 
 Can recurring event structure transfer when action symbols are renamed, without supplying a domain-specific translation dictionary?
