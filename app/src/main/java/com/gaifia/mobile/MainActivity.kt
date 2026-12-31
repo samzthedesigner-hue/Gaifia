@@ -313,7 +313,11 @@ class MainActivity : Activity() {
         }.absolutePath
         val out = java.io.File(cacheDir,"gaifia-cognitive-package.zip").absolutePath
         Thread {
-            val result = runCatching { PythonBridge.export(this,state,plan,out) }
+            val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
+            val result = runCatching {
+                copyRuntimeAssets(runtimeSource)
+                PythonBridge.export(this,state,plan,out,runtimeSource.absolutePath)
+            }
             runOnUiThread {
                 if (result.isFailure) { status.text = "Export failed: ${result.exceptionOrNull()?.message}"; return@runOnUiThread }
                 pendingExport = out
@@ -325,6 +329,33 @@ class MainActivity : Activity() {
             }
         }.start()
     }
+    private fun copyRuntimeAssets(destination: java.io.File) {
+        destination.mkdirs()
+        assets.open("phone_training.py").use { input ->
+            java.io.File(destination,"phone_training.py").outputStream().use { output -> input.copyTo(output) }
+        }
+        copyAssetDirectory("gaifia",java.io.File(destination,"gaifia"))
+        copyAssetDirectory("tests",java.io.File(destination,"tests"))
+    }
+
+    private fun copyAssetDirectory(assetPath: String, destination: java.io.File) {
+        destination.mkdirs()
+        val children = assets.list(assetPath) ?: emptyArray()
+        for (child in children) {
+            val childAsset = "$" + "assetPath/$" + "child"
+            val nested = assets.list(childAsset) ?: emptyArray()
+            val target = java.io.File(destination,child)
+            if (nested.isNotEmpty()) {
+                copyAssetDirectory(childAsset,target)
+            } else {
+                target.parentFile?.mkdirs()
+                assets.open(childAsset).use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+        }
+    }
+
     private var pendingExport: String? = null
     @Deprecated("Document picker callback retained for API 24 compatibility")
     override fun onActivityResult(requestCode: Int,resultCode: Int,data: Intent?) {
