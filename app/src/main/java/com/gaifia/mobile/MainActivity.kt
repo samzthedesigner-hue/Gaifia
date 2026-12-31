@@ -168,6 +168,8 @@ class MainActivity : Activity() {
         })
         content.addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
         content.addView(button("START NOW (WITHIN THE SAVED TIME WINDOW)") { startScheduledTrainingNow() })
+        content.addView(button("PAUSE TRAINING") { pauseTraining() })
+        content.addView(button("RESUME TRAINING") { resumeTraining() })
         content.addView(button("STOP ALL TRAINING AND SCHEDULING") { stopAllTraining() })
         content.addView(button("SAVE RECOVERY CHECKPOINT NOW") { saveRecoveryCheckpointNow() })
         content.addView(button("VERIFY / RESTORE LAST CHECKPOINT") { recoverLastCheckpoint() })
@@ -431,6 +433,16 @@ class MainActivity : Activity() {
         status.text=if(trainingScheduleEnabled.isChecked) "Training schedule saved: 40 minutes training, 20 minutes rest, repeating inside your daily window." else "Automatic schedule disabled. Manual training remains available."
     }
     private fun startScheduledTrainingNow() { trainingScheduleEnabled.isChecked=true; saveTrainingSchedule(); TrainingScheduler.startNow(this) }
+    private fun pauseTraining() {
+        startService(Intent(this,TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE))
+        status.text="Pause requested. The current bounded episode will finish and the checkpoint will be preserved."
+    }
+    private fun resumeTraining() {
+        trainingScheduleEnabled.isChecked=true
+        saveTrainingSchedule()
+        TrainingScheduler.startNow(this)
+        status.text="Resume requested. Training will continue from the saved checkpoint inside the configured window."
+    }
     private fun stopAllTraining() { trainingScheduleEnabled.isChecked=false; getSharedPreferences("gaifia_training",MODE_PRIVATE).edit().putBoolean("schedule_enabled",false).apply(); TrainingScheduler.cancel(this); startService(Intent(this,TrainingService::class.java).setAction(TrainingService.ACTION_STOP)); status.text="Training stop requested. Checkpoint recovery is retained; automatic scheduling is disabled." }
 
     private fun exportPackage() {
