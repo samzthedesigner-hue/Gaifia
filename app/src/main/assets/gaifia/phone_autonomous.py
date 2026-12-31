@@ -20,6 +20,8 @@ from .lexical_learning import lexical_profile
 from .programming_analysis import analyze_python_source
 from .persistent_store import PersistentCognitiveStore
 from .dacs import DemandActivatedSubsystems
+from .cognitive_controller import CognitiveController
+from .operation_catalog import build_core_operation_registry
 from .specialist_workers import (
     SequentialSpecialistCoordinator, SpecialistRegistry, TaskEnvelope, WorkerSpec,
 )
@@ -136,6 +138,7 @@ class PhoneCognitiveCoordinator:
 
     def __init__(self, store: PersistentCognitiveStore):
         self.store=store
+        self.controller=CognitiveController(store,build_core_operation_registry())
         self.dacs=DemandActivatedSubsystems(store.path.parent,
             warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
         self.cursor_path=store.path.parent/"dacs-cursors.json"
@@ -189,7 +192,12 @@ class PhoneCognitiveCoordinator:
             return {"status":"replayed","accepted_record_ids":payload.get("accepted_record_ids",[]),
                 "inquiry_candidate_ids":payload.get("inquiry_candidate_ids",[]),
                 "rejected":payload.get("rejected",[]),"worker_count":len(payload.get("worker_proposals",[])),
-                "audit_record_id":audit_id,"durable_state_mutated_by_workers":False}
+                "audit_record_id":audit_id,"cognitive_controller_status":controller_result.status.value,
+            "cognitive_controller_record_id":controller_result.memory_record_id,
+            "durable_state_mutated_by_workers":False}
+        parsed_task=parse_controlled_utterance(content)
+        controller_result=self.controller.run("phone-ingest:"+task_id,parsed_task.intent,
+            graph=None,budget=ResourceBudget(max_steps=1000,max_candidates=100))
         operations=["capture_evidence","generate_inquiry","profile_lexicon"]
         if domain not in ("programming","software_engineering","computer_science"):
             operations.append("parse_language")
@@ -265,6 +273,8 @@ class PhoneCognitiveCoordinator:
             "worker_proposals":[{"worker":x.worker_id,"digest":x.digest,"status":x.status} for x in result["proposals"]],
             "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids,"rejected":rejected,
             "shared_budget":result.get("shared_budget",{}),
+            "cognitive_controller":{"status":controller_result.status.value,
+                "memory_record_id":controller_result.memory_record_id,"reason":controller_result.reason},
             "durable_state_mutated_by_workers":False,"controller_committed":True}
         if self.store.get(audit_id) is None:
             self.store.add(CognitiveRecord(audit_id,"coordinator_audit",audit_payload,
