@@ -493,10 +493,11 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
     if not raw.strip(): raise ValueError('dataset is empty')
     safe=''.join(c.lower() if c.isalnum() else '-' for c in dataset_name.strip())[:48].strip('-')
     if not safe: raise ValueError('dataset name must contain letters or numbers')
-    dataset_id='user/'+safe
+    import_key=str(int(time.time()))
+    dataset_id='user/'+safe+'-'+import_key
     target_dir=Path(state_dir)/'datasets'/'downloaded'
     target_dir.mkdir(parents=True,exist_ok=True)
-    target=target_dir/(safe+'.jsonl')
+    target=target_dir/(safe+'-'+import_key+'.jsonl')
     rows=[]
     for index,line in enumerate(raw.splitlines(),1):
         if not line.strip(): continue
@@ -516,8 +517,11 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
         'revision':'user-import-1','license':license_id.strip(),
         'filename':source.name,'origin':'user_supplied_local','source_format':source_format})
     source_url='https://local.invalid/user-provided/'+safe
-    return review_and_stage_dataset(str(target),state_dir,dataset_id,domain,creator,license_url,
-        quality_score,provenance_note,human_review_confirmed,source_url=source_url)
+    result=json.loads(review_and_stage_dataset(str(target),state_dir,dataset_id,domain,creator,license_url,
+        quality_score,provenance_note,human_review_confirmed,source_url=source_url))
+    if result.get('status')=='eligible_staged_not_learned':
+        (Path(state_dir)/'full-training-lifecycle.json').unlink(missing_ok=True)
+    return json.dumps(result,sort_keys=True)
 
 
 def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
