@@ -411,7 +411,7 @@ class MainActivity : Activity() {
                 importFile.parentFile?.mkdirs()
                 if(sourceFile!=null) sourceFile.inputStream().use { input -> importFile.outputStream().use { output -> input.copyTo(output) } }
                 else importFile.writeText(customDatasetTextInput.text.toString(),Charsets.UTF_8)
-                val format=if(sourceFile!=null && sourceFile.extension.lowercase() in setOf("jsonl","ndjson")) "jsonl" else sourceFormat
+                val format=if(sourceFile!=null) when(sourceFile.extension.lowercase()) { "jsonl","ndjson" -> "jsonl"; "csv" -> "csv"; "tsv" -> "tsv"; else -> "text" } else sourceFormat
                 val raw=PythonBridge.addUserDataset(this,importFile.absolutePath,java.io.File(filesDir,"gaifia-state").absolutePath,name,domain,creator,license,licenseUrl,quality,provenance,reviewed,format)
                 org.json.JSONObject(raw)
             }
