@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 from .core import GaifiaError, ResourceBudget, stable_digest
+from .dacs import DemandActivatedSubsystems
 
 @dataclass(frozen=True, slots=True)
 class TaskEnvelope:
@@ -18,11 +19,14 @@ class TaskEnvelope:
     allowed_operations: tuple[str,...]
     success_conditions: tuple[str,...]
     worker_budget: Mapping[str,int]
+    resource_ids: tuple[str,...] = ()
     def __post_init__(self):
         if not all(x.strip() for x in (self.task_id,self.goal,self.domain)):
             raise GaifiaError("task envelope identity and goal are required")
         if len(set(self.context_refs))!=len(self.context_refs):
             raise GaifiaError("duplicate context references")
+        if len(set(self.resource_ids))!=len(self.resource_ids):
+            raise GaifiaError("duplicate DACS resource references")
 
 @dataclass(frozen=True, slots=True)
 class WorkerProposal:
@@ -56,42 +60,67 @@ class SpecialistRegistry:
 
 class SequentialSpecialistCoordinator:
     """One-at-a-time delegation with one shared budget and proposal-only workers."""
-    def __init__(self,registry: SpecialistRegistry,shared_state: Any):
-        self.registry=registry; self.shared_state=shared_state
+    def __init__(self,registry: SpecialistRegistry,shared_state: Any, *, dacs: DemandActivatedSubsystems | None = None):
+        self.registry=registry; self.shared_state=shared_state; self.dacs=dacs
+
     def execute(self,envelope: TaskEnvelope,*,budget: ResourceBudget | None=None):
         active=budget or ResourceBudget()
         workers=self.registry.candidates(envelope.domain)
         if not workers:
             return {"status":"unknown","reason":"no specialist is registered for this domain","proposals":[]}
-        proposals=[]
-        for spec in workers:
-            if not set(spec.operations).issubset(set(envelope.allowed_operations)):
-                continue
-            before=active.steps_used,active.candidates_used,active.records_used
+        context=self.shared_state
+        if self.dacs is not None:
+            self.dacs.begin_task(envelope.task_id)
             try:
-                payload=spec.handler(envelope,self.shared_state,active)
-                if not isinstance(payload,Mapping): raise GaifiaError("worker must return a mapping")
-                changes=payload.get("proposed_changes",())
-                if not isinstance(changes,(list,tuple)): raise GaifiaError("proposed changes must be a sequence")
-                body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
-                    "status":str(payload.get("status","proposed")),"result":payload.get("result"),
-                    "evidence_refs":tuple(payload.get("evidence_refs",())),
-                    "assumptions":tuple(payload.get("assumptions",())),
-                    "unresolved":tuple(payload.get("unresolved",())),
-                    "proposed_changes":tuple(changes),
-                    "resource_use":{"steps":active.steps_used-before[0],
-                    "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
-                proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
-            except Exception as exc:
-                body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
-                      "status":"failed","result":None,"evidence_refs":(),
-                      "assumptions":(),"unresolved":(str(exc),),"proposed_changes":(),
-                      "resource_use":{"steps":active.steps_used-before[0],
-                      "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
-                proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
+                resources={}
+                for resource_id in envelope.resource_ids:
+                    descriptor=self.dacs.catalogue.get(resource_id)
+                    if descriptor is None:
+                        raise GaifiaError("requested specialist resource is absent from DACS catalogue: "+resource_id)
+                    if descriptor.resource_type.endswith("jsonl"):
+                        resources[resource_id]=self.dacs.load_page(resource_id,page_records=128,
+                            max_page_bytes=1_000_000,scope=envelope.domain)
+                    else:
+                        resources[resource_id]=self.dacs.load(resource_id,scope=envelope.domain)
+                context=dict(self.shared_state) if isinstance(self.shared_state,Mapping) else {"shared_state":self.shared_state}
+                context["__dacs_resources__"]=resources
+            except Exception:
+                self.dacs.end_task()
+                raise
+        proposals=[]
+        try:
+            for spec in workers:
+                if not set(spec.operations).issubset(set(envelope.allowed_operations)):
+                    continue
+                before=active.steps_used,active.candidates_used,active.records_used
+                try:
+                    payload=spec.handler(envelope,context,active)
+                    if not isinstance(payload,Mapping): raise GaifiaError("worker must return a mapping")
+                    changes=payload.get("proposed_changes",())
+                    if not isinstance(changes,(list,tuple)): raise GaifiaError("proposed changes must be a sequence")
+                    body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
+                        "status":str(payload.get("status","proposed")),"result":payload.get("result"),
+                        "evidence_refs":tuple(payload.get("evidence_refs",())),
+                        "assumptions":tuple(payload.get("assumptions",())),
+                        "unresolved":tuple(payload.get("unresolved",())),
+                        "proposed_changes":tuple(changes),
+                        "resource_use":{"steps":active.steps_used-before[0],
+                        "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
+                    proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
+                except Exception as exc:
+                    body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
+                          "status":"failed","result":None,"evidence_refs":(),
+                          "assumptions":(),"unresolved":(str(exc),),"proposed_changes":(),
+                          "resource_use":{"steps":active.steps_used-before[0],
+                          "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
+                    proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
+        finally:
+            if self.dacs is not None:
+                self.dacs.end_task()
         return {"status":"proposals_ready" if proposals else "permission_or_operation_blocked",
                 "proposals":proposals,"shared_budget":{"steps":active.steps_used,
                 "candidates":active.candidates_used,"records":active.records_used},
+                "dacs":self.dacs.stats() if self.dacs is not None else None,
                 "durable_state_mutated":False}
 
 __all__=["SequentialSpecialistCoordinator","SpecialistRegistry","TaskEnvelope","WorkerProposal","WorkerSpec"]
