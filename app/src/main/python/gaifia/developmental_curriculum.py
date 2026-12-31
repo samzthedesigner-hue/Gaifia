@@ -449,6 +449,58 @@ def _run_user_event_curriculum(store: PersistentCognitiveStore):
     return rows,rejected
 
 
+def _run_user_intervention_curriculum(store: PersistentCognitiveStore):
+    from .experience_representation import ExperienceEpisode,ExperienceEvent
+    from .intervention_sensitivity import InterventionPair,evaluate_intervention_sensitivity
+    grouped={}; rejected=[]
+    for record in store.records():
+        if record.kind!="intervention_pair_observation": continue
+        p=record.payload
+        key=(str(p.get("dataset_id","")),str(p.get("task_id","")))
+        partition=str(p.get("partition",""))
+        if not all(key) or partition not in ("training","validation","final_test"):
+            rejected.append(record.record_id+":invalid_identity_or_partition"); continue
+        try:
+            arms={}
+            for arm in ("control","treated"):
+                row=p[arm]
+                events=tuple(ExperienceEvent(str(e["event_id"]),float(e["occurred_at"]),
+                    str(e["actor"]),str(e["action"])) for e in row["events"])
+                arms[arm]=ExperienceEpisode(str(row["episode_id"]),row["label"],events)
+            pair=InterventionPair(str(p["pair_id"]),str(p["intervention_id"]),
+                arms["control"],arms["treated"],p["randomized"])
+            grouped.setdefault(key,{"training":[],"validation":[],"final_test":[]})[partition].append(pair)
+        except Exception as exc:
+            rejected.append(record.record_id+":"+type(exc).__name__+":"+str(exc))
+    rows=[]
+    for key,parts in sorted(grouped.items()):
+        if not all(parts[name] for name in ("training","validation","final_test")):
+            rejected.append(str(key)+":missing_intervention_partition"); continue
+        if any(not any(pair.treated.label for pair in parts[name])
+               or not any(not pair.treated.label for pair in parts[name])
+               for name in ("training","validation","final_test")):
+            rejected.append(str(key)+":each_intervention_partition_requires_positive_and_negative_outcomes")
+            continue
+        try:
+            result=evaluate_intervention_sensitivity(tuple(parts["training"]),
+                tuple(parts["validation"]),tuple(parts["final_test"]),
+                budget=ResourceBudget(max_steps=200000,max_candidates=200000,max_records=50000))
+            status="passed" if result.complete and result.evaluation is not None else "incomplete"
+            payload={"dataset_id":key[0],"task_id":key[1],"status":status,
+                "result":_plain(result),"result_digest":stable_digest(_plain(result)),
+                "pairs_training":len(parts["training"]),"pairs_validation":len(parts["validation"]),
+                "pairs_final_test":len(parts["final_test"]),"promotion":"provisional_only"}
+            rid="dataset-intervention-curriculum:"+stable_digest(key)
+            if store.get(rid) is None:
+                store.add(CognitiveRecord(rid,"dataset_intervention_stage_result",payload,
+                    Provenance(key[0],"user_randomized_intervention_curriculum","1",key[1])))
+            rows.append(payload)
+        except Exception as exc:
+            rows.append({"dataset_id":key[0],"task_id":key[1],"status":"incomplete",
+                "error":type(exc).__name__,"detail":str(exc)})
+    return rows,rejected
+
+
 def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
     """Execute ordered developmental work and persist each stage outcome."""
     results={}
@@ -508,12 +560,15 @@ def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
         for stage in ("G51","G52","G53"):
             commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
     user_event_results,user_event_rejections=_run_user_event_curriculum(store)
+    user_intervention_results,user_intervention_rejections=_run_user_intervention_curriculum(store)
     passed=all(row["status"]=="passed" for row in results.values()) and len(results)==19
     report={"schema":2,"target":"G35-G53","stage_count":len(results),
         "passed_count":sum(1 for row in results.values() if row["status"]=="passed"),
         "all_stages_passed":passed,"stages":results,
         "user_event_curricula":user_event_results,
         "user_event_rejections":user_event_rejections,
+        "user_intervention_curricula":user_intervention_results,
+        "user_intervention_rejections":user_intervention_rejections,
         "execution":"android_local_only",
         "training_data":"bounded CC0 synthetic developmental episodes plus validated user event partitions"}
     if state_dir:
