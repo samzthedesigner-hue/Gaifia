@@ -1265,7 +1265,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         not_learned=list(progress.not_learned)+language_not_learned+procedure_not_learned+lexical_not_learned+representation_not_learned
         deferred=list(progress.deferred); invalid=list(progress.invalid); paused=progress.paused
     else:
-        complete=True; next_episode=len(language_learned)+len(procedure_learned)+len(lexical_learned)+len(representation_learned); total_episodes=len(language_groups)+len(procedure_groups)+len(text_groups)+len(representation_groups)
+        complete=True; next_episode=len(language_learned)+len(procedure_learned)+len(lexical_learned)+len(representation_learned); total_episodes=len(language_groups)+len(procedure_groups)+len(text_groups)+len(representation_groups)+len(proposition_groups)+len(programming_groups)+len(experience_episode_groups)+len(intervention_pair_groups)
         completed=list(language_learned)+list(procedure_learned)+list(lexical_learned)+list(representation_learned)
         learned=list(language_learned)+list(procedure_learned)+list(lexical_learned)+list(representation_learned)
         not_learned=list(language_not_learned)+list(procedure_not_learned)+list(lexical_not_learned)+list(representation_not_learned)
