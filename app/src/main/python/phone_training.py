@@ -18,6 +18,7 @@ from gaifia.g25_curriculum import DatasetMetadata, Experience, assess_dataset, I
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.programming_analysis import analyze_python_source
+from gaifia.language_learning import learn_language_construction
 
 _PHONE_STATE_LOCK=threading.RLock()
 
@@ -100,7 +101,6 @@ def inspect_runtime():
 def advance_training(plan_path,state_dir,max_episodes=1):
     plan=_read_plan(plan_path); episodes=_episodes(plan)
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
-    store=PersistentCognitiveStore(state/"cognitive-state.json")
     budget=ResourceBudget(max_steps=20000000,max_depth=128,max_candidates=500000,
                           max_records=100000,max_wall_seconds=120.0)
     cpu=time.process_time()
@@ -698,6 +698,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     revision=str(source_meta.get("revision","unknown"))
     arithmetic_groups={}
     nary_groups={}
+    language_groups={}
     relational_episodes=[]
     relational_task_ids=set()
     rejected=[]
@@ -722,6 +723,10 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
                 if not isinstance(obj.get("inputs"),list) or "output" not in obj:
                     raise ValueError("n-ary row needs inputs[] and output")
                 nary_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="language_construction":
+                if not isinstance(obj.get("text"),str) or not isinstance(obj.get("spans"),dict):
+                    raise ValueError("language_construction needs text and annotated spans")
+                language_groups.setdefault(task_id,[]).append((exp,obj))
             elif task_type in ("relational_chain","relational_branching"):
                 if task_id in relational_task_ids:
                     raise ValueError("relational task_id must identify exactly one complete episode")
@@ -791,25 +796,55 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
             max_operators=2))
 
-    if not episodes:
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    language_learned=[]
+    language_not_learned=[]
+    language_reports=[]
+    for task_id,items in sorted(language_groups.items()):
+        examples=[]
+        for experience,obj in items:
+            examples.append({"experience_id":experience.experience_id,"group_id":experience.group_id,
+                "text":obj["text"],"spans":obj["spans"],"speech_act":obj.get("speech_act","statement"),
+                "polarity":obj.get("polarity",True),"source_locator":experience.source_locator})
+        result=learn_language_construction(task_id,examples,store,
+            Provenance(dataset_id,str(source_meta.get("origin","huggingface_dataset")),revision,"task:"+task_id))
+        language_reports.append({"task_id":task_id,"status":result.status,"reason":result.reason,
+            "training_examples":list(result.training_examples),"validation_examples":list(result.validation_examples)})
+        if result.status=="learned": language_learned.append(task_id)
+        else: language_not_learned.append(task_id)
+    if not episodes and not language_learned:
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
-            "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
-            "relational_chain","relational_branching"],
+            "rejected":rejected,"language_reports":language_reports,
+            "supported_task_types":["arithmetic","nary_integer_expression","relational_chain",
+                "relational_branching","language_construction"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
     store=PersistentCognitiveStore(state/"cognitive-state.json")
     budget=ResourceBudget(max_steps=100_000_000,max_depth=128,max_candidates=2_000_000,
         max_records=100_000,max_wall_seconds=7200.0)
-    progress=run_training_session(store,journal,session_id,episodes,
-        max_episodes=max_episodes,budget_per_episode=budget)
-    result={"status":"complete" if progress.complete else "paused_or_in_progress",
+    if episodes:
+        progress=run_training_session(store,journal,session_id,episodes,
+            max_episodes=max_episodes,budget_per_episode=budget)
+        complete=progress.complete
+        next_episode=progress.next_episode
+        total_episodes=progress.total_episodes
+        completed=list(progress.completed)
+        learned=list(progress.learned)+language_learned
+        not_learned=list(progress.not_learned)+language_not_learned
+        deferred=list(progress.deferred); invalid=list(progress.invalid); paused=progress.paused
+    else:
+        complete=True; next_episode=len(language_learned); total_episodes=len(language_groups)
+        completed=list(language_learned); learned=list(language_learned)
+        not_learned=list(language_not_learned); deferred=[]; invalid=[]; paused=False
+    result={"status":"complete" if complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
-        "episodes_total":progress.total_episodes,"next_episode":progress.next_episode,
-        "completed":list(progress.completed),"learned":list(progress.learned),
-        "not_learned":list(progress.not_learned),"deferred":list(progress.deferred),
-        "invalid":list(progress.invalid),"paused":progress.paused,
+        "episodes_total":total_episodes,"next_episode":next_episode,
+        "completed":completed,"learned":learned,
+        "not_learned":not_learned,"deferred":deferred,
+        "invalid":invalid,"paused":paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
+        "language_constructions":language_reports,
         "rejected":rejected,"execution":"on_device_only",
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
