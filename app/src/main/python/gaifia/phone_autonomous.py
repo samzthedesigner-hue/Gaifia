@@ -7,6 +7,9 @@ cognitive store. Imported source is always treated as data.
 from __future__ import annotations
 
 import hashlib
+import json
+import os
+import time
 from typing import Any, Mapping
 
 from .core import CognitiveRecord, Provenance, ResourceBudget, stable_digest
@@ -139,7 +142,9 @@ class PhoneCognitiveCoordinator:
         result=SequentialSpecialistCoordinator(self.registry,shared).execute(
             envelope,budget=budget or ResourceBudget(max_steps=10000,max_candidates=1000,max_records=1000))
         accepted=[]
+        inquiry_ids=[]
         rejected=[]
+        language_parsed=False
         for proposal in result["proposals"]:
             body=proposal.result
             if proposal.status!="proposed" or not isinstance(body,Mapping):
@@ -148,10 +153,32 @@ class PhoneCognitiveCoordinator:
             if proposal.evidence_refs!=(source_ref,):
                 rejected.append({"worker":proposal.worker_id,"reason":"evidence reference mismatch"})
                 continue
+            kind=body.get("kind"); payload=body.get("payload")
+            if kind=="inquiry_candidate":
+                if language_parsed or not isinstance(payload,dict): continue
+                queue=self.store.path.parent/"inquiry-queue.jsonl"
+                candidate_id="inquiry:"+hashlib.sha256((dataset_id+"|"+experience_id).encode()).hexdigest()
+                exists=False
+                if queue.is_file():
+                    for line in queue.read_text(encoding="utf-8").splitlines()[-1000:]:
+                        try:
+                            if json.loads(line).get("candidate_id")==candidate_id: exists=True; break
+                        except ValueError: continue
+                if not exists and (not queue.exists() or queue.stat().st_size<10*1024*1024):
+                    candidate={"candidate_id":candidate_id,"status":"open","autonomy_level":"A1_candidate_only",
+                        "question":payload.get("question"),"trigger":payload.get("trigger"),
+                        "dataset_id":dataset_id,"source_locator":source_locator,
+                        "observation_digest":payload.get("observation_digest"),
+                        "execution_permission":"none","created_at_ns":time.time_ns()}
+                    queue.parent.mkdir(parents=True,exist_ok=True)
+                    with queue.open("a",encoding="utf-8") as stream:
+                        stream.write(json.dumps(candidate,sort_keys=True,ensure_ascii=False)+"\n")
+                        stream.flush(); os.fsync(stream.fileno())
+                    inquiry_ids.append(candidate_id)
+                continue
             if proposal.unresolved:
                 rejected.append({"worker":proposal.worker_id,"reason":"unresolved proposal"})
                 continue
-            kind=body.get("kind"); payload=body.get("payload")
             if kind not in ("source_observation","language_observation","programming_structure_observation"):
                 rejected.append({"worker":proposal.worker_id,"reason":"proposal kind is not promotable"})
                 continue
@@ -164,16 +191,17 @@ class PhoneCognitiveCoordinator:
                 self.store.add(CognitiveRecord(record_id,kind,payload,
                     Provenance(dataset_id,source_kind,revision,source_locator)))
             accepted.append(record_id)
+            if kind=="language_observation": language_parsed=True
         audit_id="phone-coordinator-audit:"+hashlib.sha256(task_id.encode()).hexdigest()
         audit_payload={"coordinator_version":self.VERSION,"task_id":task_id,
             "worker_proposals":[{"worker":x.worker_id,"digest":x.digest,"status":x.status} for x in result["proposals"]],
-            "accepted_record_ids":accepted,"rejected":rejected,
+            "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids,"rejected":rejected,
             "shared_budget":result.get("shared_budget",{}),
             "durable_state_mutated_by_workers":False,"controller_committed":True}
         if self.store.get(audit_id) is None:
             self.store.add(CognitiveRecord(audit_id,"coordinator_audit",audit_payload,
                 Provenance(dataset_id,"phone_coordinator",self.VERSION,source_locator)))
-        return {"status":"committed" if accepted else "observation_only",
-            "accepted_record_ids":accepted,"rejected":rejected,
+        return {"status":"committed" if accepted or inquiry_ids else "observation_only",
+            "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids,"rejected":rejected,
             "worker_count":len(result["proposals"]),"shared_budget":result.get("shared_budget",{}),
             "audit_record_id":audit_id,"durable_state_mutated_by_workers":False}
