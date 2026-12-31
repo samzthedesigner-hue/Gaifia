@@ -242,9 +242,10 @@ class PhoneCognitiveCoordinator:
         if domain in ("programming","software_engineering","computer_science","engineering",
                       "mathematics","formal_sciences"):
             operations.append("analyze_source")
+        dataset_prefix="staged:"+dataset_id+":"
         eligible=[x for x in sorted(self.dacs.catalogue.values(),key=lambda x:x.resource_id)
             if x.status=="active" and x.scope in {"global",domain}
-            and x.resource_id.startswith("staged:")]
+            and x.resource_id.startswith(dataset_prefix)]
         if eligible:
             offset=int(task_id[-8:],16)%len(eligible)
             eligible=eligible[offset:]+eligible[:offset]
