@@ -1,5 +1,7 @@
 # G47 — Experience-to-Representation Construction
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465 (392 tests passed).
+
 ## Question
 
 Can Gaifia derive a useful representation from ordered experience records, rather than receiving a precomputed feature table? G47 tests this narrow step with event episodes.
