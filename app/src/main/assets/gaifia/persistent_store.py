@@ -65,6 +65,9 @@ def _decode_snapshot(raw: str) -> CognitiveStore:
             raise GaifiaError("snapshot is missing records or digest")
         if stable_digest(records) != digest:
             raise GaifiaError("snapshot integrity check failed")
+        if "journal_digest" in envelope and envelope["journal_digest"] != stable_digest({
+                "records":records,"journal_sequence":int(envelope.get("journal_sequence",0))}):
+            raise GaifiaError("snapshot journal sequence integrity check failed")
 
         pending = []
         for item in records:
