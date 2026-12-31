@@ -199,6 +199,7 @@ class MainActivity : Activity() {
         content.addView(datasetReviewCheck, matchWrap())
         content.addView(button("VALIDATE WITH G25/G33 AND STAGE — DO NOT TRAIN") { reviewAndStageDataset() })
         content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
+        content.addView(button("TRAIN STAGED DATASET ON THIS PHONE") { startStagedDatasetTraining() })
         content.addView(section("TRAINING RULES"))
         content.addView(TextView(this).apply {
             text = "Gaifia executes its Python cognitive engines locally. Dataset discovery is not ingestion. Every source requires licence, provenance, schema, quality, privacy and leakage review. Only registered learning adapters can train. Unsupported domains remain incomplete. No pretrained weights, external LLM core, cloud trainer or generated-code execution."
@@ -263,6 +264,22 @@ class MainActivity : Activity() {
             }.getOrElse { "Dataset staging rejected: ${it.message}" }
             runOnUiThread { status.text=result }
         }.start()
+    }
+
+    private fun startStagedDatasetTraining() {
+        val id = datasetIdInput.text.toString().trim()
+        val filename = datasetFileInput.text.toString().trim().substringAfterLast("/")
+        if (id.isBlank() || filename.isBlank()) {
+            status.text = "Enter the dataset ID and exact JSONL filename first."
+            return
+        }
+        val localFilename = id.substringAfter("/") + "_" + filename
+        val intent = Intent(this,TrainingService::class.java)
+            .setAction(TrainingService.ACTION_START_EXTERNAL)
+            .putExtra("dataset_id",id)
+            .putExtra("local_filename",localFilename)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        status.text = "Starting registered-adapter training from staged data. All computation remains on this phone."
     }
 
     private fun consumeStagedDataset() {
