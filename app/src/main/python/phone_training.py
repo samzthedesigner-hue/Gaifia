@@ -344,8 +344,11 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
                     row={}
                 elif isinstance(source_row,dict):
                     row=source_row
-                    content=row.get("content")
-                    if not isinstance(content,str) or not content.strip():
+                    preferred=("code","source_code","content","text","sentence","question","problem",
+                               "prompt","instruction","description","completion","solution")
+                    content=next((row.get(key) for key in preferred
+                                  if isinstance(row.get(key),str) and row.get(key).strip()),None)
+                    if content is None:
                         content=json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
                 else:
                     content=json.dumps(source_row,sort_keys=True,ensure_ascii=False,separators=(",",":"))
@@ -360,7 +363,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
                 if eid is None:
                     eid=hashlib.sha256(dataset_id.encode()+b"|"+str(line_no).encode()+raw_line).hexdigest()
                 group=None
-                for key in ("group_id","repo_id","repository","project","problem_id","task_id","source","url"):
+                for key in ("group_id","repo_id","repository","repo","project","problem_id","task_id","source","url"):
                     candidate=row.get(key)
                     if isinstance(candidate,str) and candidate.strip():
                         group=candidate.strip(); break
