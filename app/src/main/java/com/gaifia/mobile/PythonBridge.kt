@@ -24,6 +24,10 @@ object PythonBridge {
         start(context)
         return Python.getModule("phone_training").callAttr("consolidate", statePath).toString()
     }
+    fun runRegression(context: Context): String {
+        start(context)
+        return Python.getModule("phone_training").callAttr("run_engine_regression").toString()
+    }
     fun export(context: Context, statePath: String, planPath: String, outputPath: String): String {
         start(context)
         return Python.getModule("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath).toString()
