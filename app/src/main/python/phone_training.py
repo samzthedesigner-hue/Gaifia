@@ -115,7 +115,13 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     lifecycle=state/'full-training-lifecycle.json'
     prior=json.loads(lifecycle.read_text(encoding='utf-8')) if lifecycle.exists() else {}
-    if prior.get('final_evaluations_run'): return json.dumps(prior,sort_keys=True)
+    runtime_root=Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent
+    runtime_digest=hashlib.sha256()
+    for source in [runtime_root/'phone_training.py',*sorted((runtime_root/'gaifia').glob('*.py')),*sorted((runtime_root/'tests').glob('*.py'))]:
+        if source.is_file(): runtime_digest.update(source.relative_to(runtime_root).as_posix().encode()); runtime_digest.update(source.read_bytes())
+    runtime_fingerprint=runtime_digest.hexdigest()
+    if prior.get('final_evaluations_run') and prior.get('runtime_fingerprint')==runtime_fingerprint:
+        return json.dumps(prior,sort_keys=True)
     plan_report=json.loads(advance_training(plan_path,state_dir,max_episodes))
     if not plan_report.get('complete',False):
         result={**plan_report,'phase':'core_curriculum','lifecycle_status':'training'}
@@ -138,7 +144,7 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
     result={'phase':'final_evaluation','lifecycle_status':'qualified_complete' if all_passed else 'implementation_incomplete',
         'core_curriculum_complete':True,'registered_datasets_processed':len(staged),
         'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
-        'final_evaluations_run':True,'fully_qualified_final_ai':all_passed,
+        'final_evaluations_run':True,'runtime_fingerprint':runtime_fingerprint,'fully_qualified_final_ai':all_passed,
         'remaining_gates':[k for k,v in gates.get('gates',{}).items() if v.get('status')!='passed'],
         'execution':'on_device_only'}
     _write_json(lifecycle,result)
@@ -193,7 +199,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
     hashes={}
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl",
+        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl","full-training-lifecycle.json","training-notifications.jsonl","dataset-training-rejections.jsonl",
                      "latest-training-report.json","latest-external-training-report.json",
                      "latest-regression-report.json","gate-qualification.json","catalogue.json"):
             p=state/name
@@ -220,7 +226,9 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 hashes[rel]=hashlib.sha256(raw).hexdigest()
                 z.writestr("runtime/"+rel,raw)
         manifest={
-            "schema":2,"project":"Gaifia","format":"portable-cognitive-checkpoint",
+            "schema":3,"project":"Gaifia","format":"gaifia-cognitive-package",
+            "package_extension":".gaifia","learned_parameters":"validated symbolic cognitive state, concepts, procedures, representations and indexes",
+            "neural_weight_tensors":"not_applicable_to_the_selected_symbolic_architecture",
             "nominal_parameter_target":350000000,
             "parameter_count_is_intelligence_metric":False,
             "neural_parameter_tensor_allocated":False,
@@ -493,7 +501,7 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
     if not raw.strip(): raise ValueError('dataset is empty')
     safe=''.join(c.lower() if c.isalnum() else '-' for c in dataset_name.strip())[:48].strip('-')
     if not safe: raise ValueError('dataset name must contain letters or numbers')
-    import_key=str(int(time.time()))
+    import_key=str(time.time_ns())
     dataset_id='user/'+safe+'-'+import_key
     target_dir=Path(state_dir)/'datasets'/'downloaded'
     target_dir.mkdir(parents=True,exist_ok=True)
