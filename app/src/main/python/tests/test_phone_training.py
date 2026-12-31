@@ -113,3 +113,36 @@ def test_user_jsonl_language_dataset_learns_group_disjoint_construction(tmp_path
     assert 'simple-transitive' in report['learned']
     store=PersistentCognitiveStore(state/'cognitive-state.json')
     assert any(row.kind=='language_construction' for row in store.records())
+
+
+def test_staged_procedure_trace_dataset_learns_only_allowlisted_replayable_steps(tmp_path):
+    dataset='local/procedure-traces'
+    rows=[]
+    groups=[f'g{i}' for i in range(16)]
+    ranked=sorted(groups,key=lambda key:hashlib.sha256(key.encode()).hexdigest())
+    validation=set(ranked[:4])
+    for index,group in enumerate(groups):
+        negative=group in validation and index%2==0
+        a=index+2; b=index+3; actual=a+b
+        rows.append({'experience_id':f'trace-{index}','dataset_id':dataset,
+            'domain':'programming','group_id':group,
+            'content':json.dumps({'task_type':'procedure_trace','task_id':'add-two',
+                'input':{'left':a,'right':b},
+                'steps':[{'operation_id':'add_int','inputs':{'left':'$input.left','right':'$input.right'},
+                    'observed_output':actual}],
+                'expected_output':actual+(1 if negative else 0),'negative':negative},sort_keys=True),
+            'content_fingerprint':'0'*64,'source_locator':f'traces.jsonl#L{index+1}'})
+    # Set the held-out partition to contain both positive and negative examples.
+    for index,group in enumerate(ranked[:4]):
+        row=next(x for x in rows if x['group_id']==group)
+        obj=json.loads(row['content']); obj['negative']=(index%2==1)
+        obj['expected_output']=obj['input']['left']+obj['input']['right']+(1 if obj['negative'] else 0)
+        row['content']=json.dumps(obj,sort_keys=True)
+    for row in rows:
+        row['content_fingerprint']=hashlib.sha256(row['content'].encode()).hexdigest()
+    state,filename=_stage_rows(tmp_path,dataset,rows)
+    report=json.loads(train_staged_dataset(str(state),dataset,filename,1))
+    assert report['status']=='complete',report
+    assert 'add-two' in report['learned']
+    store=PersistentCognitiveStore(state/'cognitive-state.json')
+    assert any(row.kind=='trace_induced_procedure' for row in store.records())
