@@ -318,7 +318,8 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl","full-training-lifecycle.json","training-notifications.jsonl","dataset-training-rejections.jsonl","inquiry-queue.jsonl",
                      "latest-training-report.json","latest-external-training-report.json",
-                     "latest-regression-report.json","gate-qualification.json","catalogue.json"):
+                     "latest-regression-report.json","gate-qualification.json","catalogue.json",
+                     "dacs-cursors.json","developmental-curriculum-g35-g53.json"):
             p=state/name
             if p.exists(): z.write(p,"cognitive-state/"+name)
         external_root=state/"external-sessions"
@@ -357,13 +358,21 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 hashes[rel]=hashlib.sha256(raw).hexdigest()
                 z.writestr("runtime/"+rel,raw)
         manifest={
-            "schema":3,"project":"Gaifia","format":"gaifia-cognitive-package",
+            "schema":4,"project":"Gaifia","architecture_name":"DUSCA",
+            "architecture_acronym_expansion":"Developmental Unified Symbolic Cognitive Architecture",
+            "created_by":"LuminaLabs founder","successful_deployment_trial":None,
+            "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
+            "parameter_designation":"350M","format":"gaifia-cognitive-package",
             "package_extension":".gaifia","learned_parameters":"validated symbolic cognitive state, concepts, procedures, representations and indexes",
             "neural_weight_tensors":"not_applicable_to_the_selected_symbolic_architecture",
             "nominal_parameter_target":350000000,
             "parameter_count_is_intelligence_metric":False,
             "neural_parameter_tensor_allocated":False,
             "architecture":"resource-bounded developmental symbolic cognitive system",
+            "architecture_name":"DUSCA",
+            "architecture_acronym_expansion":"Developmental Unified Symbolic Cognitive Architecture",
+            "successful_deployment_trial":None,
+            "display_name_template":"DUSCA-{successful_deployment_trial}-350M",
             "training_location":"android_local_device_only",
             "core_curriculum_session_complete":session_complete,
             "training_lifecycle_complete":training_lifecycle_complete,
