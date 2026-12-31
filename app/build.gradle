@@ -26,6 +26,8 @@ android {
         release { minifyEnabled false }
     }
 }
+dependencies { implementation 'androidx.work:work-runtime-ktx:2.10.0' }
+
 chaquopy {
     defaultConfig {
         version = '3.11'
