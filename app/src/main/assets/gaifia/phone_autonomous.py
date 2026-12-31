@@ -138,6 +138,14 @@ class PhoneCognitiveCoordinator:
         self.store=store
         self.dacs=DemandActivatedSubsystems(store.path.parent,
             warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+        self.cursor_path=store.path.parent/"dacs-cursors.json"
+        try:
+            cursor_state=json.loads(self.cursor_path.read_text(encoding="utf-8"))
+        except (OSError,ValueError):
+            cursor_state={}
+        self.dacs_cursors={str(k):int(v) for k,v in cursor_state.get("cursors",{}).items()
+            if isinstance(v,int) and not isinstance(v,bool) and v>=0}
+        self.committed_tasks=set(cursor_state.get("committed_tasks",[]))
         self.registry=SpecialistRegistry()
         self.registry.register(WorkerSpec("00-evidence",DOMAINS,("capture_evidence",),_evidence_worker))
         self.registry.register(WorkerSpec("10-language",("languages","humanities","social_sciences","natural_sciences"),
@@ -146,6 +154,23 @@ class PhoneCognitiveCoordinator:
             ("analyze_source",),_programming_worker))
         self.registry.register(WorkerSpec("30-lexical",DOMAINS,("profile_lexicon",),_lexical_worker))
         self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
+
+    def _commit_dacs_cursors(self, task_id:str, pages:Mapping[str,Any]):
+        if task_id in self.committed_tasks:
+            return
+        updated=dict(self.dacs_cursors)
+        for resource_id,page in pages.items():
+            if isinstance(page,Mapping) and isinstance(page.get("next_cursor"),int):
+                updated[resource_id]=page["next_cursor"]
+        committed=set(self.committed_tasks); committed.add(task_id)
+        payload={"schema":1,"cursors":updated,"committed_tasks":sorted(committed)}
+        self.cursor_path.parent.mkdir(parents=True,exist_ok=True)
+        temporary=self.cursor_path.with_suffix(".tmp")
+        with temporary.open("w",encoding="utf-8") as stream:
+            stream.write(json.dumps(payload,sort_keys=True,separators=(",",":")))
+            stream.flush(); os.fsync(stream.fileno())
+        os.replace(temporary,self.cursor_path)
+        self.dacs_cursors=updated; self.committed_tasks=committed
 
     def ingest(self, *, dataset_id:str, domain:str, experience_id:str, content:str,
                source_locator:str, revision:str, source_kind:str='user_or_dataset_source',
@@ -157,20 +182,31 @@ class PhoneCognitiveCoordinator:
             raise ValueError("source identity and content are required")
         source_ref=dataset_id+":"+source_locator
         task_id="ingest:"+hashlib.sha256((dataset_id+"|"+experience_id).encode()).hexdigest()
+        audit_id="phone-coordinator-audit:"+hashlib.sha256(task_id.encode()).hexdigest()
+        prior_audit=self.store.get(audit_id)
+        if prior_audit is not None:
+            payload=prior_audit.payload
+            return {"status":"replayed","accepted_record_ids":payload.get("accepted_record_ids",[]),
+                "inquiry_candidate_ids":payload.get("inquiry_candidate_ids",[]),
+                "rejected":payload.get("rejected",[]),"worker_count":len(payload.get("worker_proposals",[])),
+                "audit_record_id":audit_id,"durable_state_mutated_by_workers":False}
         operations=["capture_evidence","generate_inquiry","profile_lexicon"]
         if domain in ("languages","humanities","social_sciences","natural_sciences"):
             operations.append("parse_language")
         if domain in ("programming","software_engineering"):
             operations.append("analyze_source")
+        eligible=[x for x in sorted(self.dacs.catalogue.values(),key=lambda x:x.resource_id)
+            if x.status=="active" and x.scope in {"global",domain} and x.resource_id.startswith("staged:")]
+        if eligible:
+            offset=int(task_id[-8:],16)%len(eligible)
+            eligible=eligible[offset:]+eligible[:offset]
+        resource_ids=tuple(x.resource_id for x in eligible[:2])
         envelope=TaskEnvelope(task_id=task_id,
             goal="interpret one untrusted source observation and propose evidence-linked records",
             domain=domain,context_refs=(source_ref,),allowed_operations=tuple(operations),
             success_conditions=("provenance_preserved","proposal_verified","shared_state_committed"),
-            worker_budget={"max_steps":1000},
-            resource_ids=tuple([x.resource_id for x in sorted(self.dacs.catalogue.values(),
-                key=lambda x:x.resource_id)
-                if x.status=="active" and x.scope in {"global",domain}
-                and x.resource_id.startswith("staged:")][:2])
+            worker_budget={"max_steps":1000},resource_ids=resource_ids,
+            resource_cursors={key:self.dacs_cursors.get(key,0) for key in resource_ids})
         shared={"dataset_id":dataset_id,"content":content,"source_locator":source_locator,"store":self.store}
         result=SequentialSpecialistCoordinator(self.registry,shared,dacs=self.dacs).execute(
             envelope,budget=budget or ResourceBudget(max_steps=10000,max_candidates=1000,max_records=1000))
@@ -225,7 +261,6 @@ class PhoneCognitiveCoordinator:
                     Provenance(dataset_id,source_kind,revision,source_locator)))
             accepted.append(record_id)
             if kind=="language_observation": language_parsed=True
-        audit_id="phone-coordinator-audit:"+hashlib.sha256(task_id.encode()).hexdigest()
         audit_payload={"coordinator_version":self.VERSION,"task_id":task_id,
             "worker_proposals":[{"worker":x.worker_id,"digest":x.digest,"status":x.status} for x in result["proposals"]],
             "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids,"rejected":rejected,
@@ -234,6 +269,8 @@ class PhoneCognitiveCoordinator:
         if self.store.get(audit_id) is None:
             self.store.add(CognitiveRecord(audit_id,"coordinator_audit",audit_payload,
                 Provenance(dataset_id,"phone_coordinator",self.VERSION,source_locator)))
+        if accepted or inquiry_ids:
+            self._commit_dacs_cursors(task_id,result.get("dacs_pages",{}))
         return {"status":"committed" if accepted or inquiry_ids else "observation_only",
             "accepted_record_ids":accepted,"inquiry_candidate_ids":inquiry_ids,"rejected":rejected,
             "worker_count":len(result["proposals"]),"shared_budget":result.get("shared_budget",{}),
