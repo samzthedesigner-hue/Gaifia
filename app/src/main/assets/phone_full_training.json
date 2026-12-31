@@ -3248,5 +3248,22 @@
       ],
       "status": "blocked_until_gates_pass"
     }
-  ]
+  ],
+  "design_targets": {
+    "nominal_parameter_target": 350000000,
+    "parameter_count_is_intelligence_metric": false,
+    "intelligence_basis": [
+      "validated_learning",
+      "reasoning_and_proof_quality",
+      "abstraction_and_representation",
+      "held_out_transfer",
+      "procedural_mastery",
+      "memory_reliability",
+      "inquiry_quality",
+      "resource_efficiency"
+    ],
+    "neural_parameter_tensor_allocated": false,
+    "architecture": "resource-bounded developmental symbolic cognitive system",
+    "note": "350M is a nominal design target only. Gaifia does not allocate 350M dummy weights or use parameter count as a proxy for intelligence."
+  }
 }
