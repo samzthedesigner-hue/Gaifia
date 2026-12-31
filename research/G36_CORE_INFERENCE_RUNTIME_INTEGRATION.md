@@ -1,6 +1,6 @@
 # G36 — Core inference engines connected to the shared runtime
 
-**Status:** Implemented; CI verification pending.  
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465: 392 tests passed, with G19-G23 benchmarks and the G27 restart/resume experiment successful.  
 **Date:** 2026-12-28
 
 ## Implemented
