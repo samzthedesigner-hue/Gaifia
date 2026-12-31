@@ -148,14 +148,10 @@ class PhoneCognitiveCoordinator:
         self.committed_tasks=set(cursor_state.get("committed_tasks",[]))
         self.registry=SpecialistRegistry()
         self.registry.register(WorkerSpec("00-evidence",DOMAINS,("capture_evidence",),_evidence_worker))
-        self.registry.register(WorkerSpec("10-language",(
-            "languages","linguistics","humanities","history","geography","social_sciences",
-            "economics","psychology","education","natural_sciences","physics","chemistry",
-            "biology","earth_sciences","health_knowledge","medicine","creative_arts","arts_literature"),
-            ("parse_language",),_language_worker))
+        self.registry.register(WorkerSpec("10-language",DOMAINS,("parse_language",),_language_worker))
         self.registry.register(WorkerSpec("20-programming",(
-            "programming","software_engineering","computer_science","engineering","mathematics"),
-            ("analyze_source",),_programming_worker))
+            "programming","software_engineering","computer_science","engineering",
+            "mathematics","formal_sciences"),("analyze_source",),_programming_worker))
         self.registry.register(WorkerSpec("30-lexical",DOMAINS,("profile_lexicon",),_lexical_worker))
         self.registry.register(WorkerSpec("90-inquiry",DOMAINS,("generate_inquiry",),_inquiry_worker))
 
@@ -195,7 +191,7 @@ class PhoneCognitiveCoordinator:
                 "rejected":payload.get("rejected",[]),"worker_count":len(payload.get("worker_proposals",[])),
                 "audit_record_id":audit_id,"durable_state_mutated_by_workers":False}
         operations=["capture_evidence","generate_inquiry","profile_lexicon"]
-        if domain in ("languages","humanities","social_sciences","natural_sciences"):
+        if domain not in ("programming","software_engineering","computer_science"):
             operations.append("parse_language")
         if domain in ("programming","software_engineering"):
             operations.append("analyze_source")
