@@ -19,8 +19,6 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = '17' }
-    // Duplicate the exact source tree as read-only APK assets for portable export.
-    sourceSets { main { assets.srcDir('src/main/python') } }
     buildTypes {
         debug { applicationIdSuffix '.debug' }
         release { minifyEnabled false }

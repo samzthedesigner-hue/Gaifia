@@ -654,7 +654,7 @@ def run_g35_g53(store: PersistentCognitiveStore, *, state_dir=None) -> dict:
             commit(stage,False,{"error":type(exc).__name__,"detail":str(exc)})
     if not (already_passed("G45") and already_passed("G46")):
         try:
-            g45,g46,results_45_46=_run_g45_g46()
+            (g45,g46),results_45_46=_run_g45_g46()
             commit("G45",g45,results_45_46[0]); commit("G46",g46,results_45_46[1])
         except Exception as exc:
             commit("G45",False,{"error":type(exc).__name__,"detail":str(exc)})
