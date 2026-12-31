@@ -37,7 +37,11 @@ class TrainingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_PAUSE || intent?.action == ACTION_STOP) {
             if (!workerRunning) { stopSelf(startId); return START_NOT_STICKY }
-            if (intent.action == ACTION_STOP) stopRequested.set(true)
+            if (intent.action == ACTION_STOP) {
+                stopRequested.set(true)
+                getSharedPreferences("gaifia_training",MODE_PRIVATE).edit().putBoolean("schedule_enabled",false).apply()
+                TrainingScheduler.cancel(this)
+            }
             pauseRequested.set(true)
             broadcast("Stop/pause requested. Finishing the current bounded episode and preserving its checkpoint.")
             return START_NOT_STICKY
