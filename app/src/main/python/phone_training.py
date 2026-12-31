@@ -129,6 +129,7 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
     manager=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
     staged=sorted((x for x in manager.catalogue.values() if x.resource_id.startswith('staged:') and x.status=='active'),key=lambda x:x.resource_id)
     untrainable_datasets=[]
+    dataset_learning_failures=[]
     for descriptor in staged:
         parts=descriptor.resource_id.split(':',2)
         if len(parts)!=3: continue
@@ -142,13 +143,21 @@ def advance_full_training(plan_path,state_dir,max_episodes=1,runtime_source_dir=
         if report.get('status')=='no_trainable_records':
             untrainable_datasets.append(dataset_id)
             _append_jsonl(state/'dataset-training-rejections.jsonl',report)
+        elif report.get('not_learned') or report.get('deferred') or report.get('invalid'):
+            dataset_learning_failures.append({'dataset_id':dataset_id,
+                'not_learned':report.get('not_learned',[]),'deferred':report.get('deferred',[]),
+                'invalid':report.get('invalid',[])})
     consolidation=json.loads(consolidate(state_dir))
     regression=json.loads(run_engine_regression(state_dir,runtime_source_dir))
     gates=json.loads(qualify_blueprint_gates(state_dir,runtime_source_dir))
-    all_passed=regression.get('status')=='passed' and gates.get('all_gates_passed') is True and not untrainable_datasets
+    all_passed=(regression.get('status')=='passed' and gates.get('all_gates_passed') is True
+        and not untrainable_datasets and not dataset_learning_failures and not plan_report.get('not_learned')
+        and not plan_report.get('deferred') and not plan_report.get('invalid'))
     result={'phase':'final_evaluation','lifecycle_status':'qualified_complete' if all_passed else 'implementation_incomplete',
         'core_curriculum_complete':True,'registered_datasets_processed':len(staged),
         'datasets_without_registered_learners':untrainable_datasets,
+        'dataset_learning_failures':dataset_learning_failures,
+        'core_curriculum_not_learned':plan_report.get('not_learned',[]),
         'consolidation':consolidation,'regression':regression,'gate_qualification':gates,
         'final_evaluations_run':True,'runtime_fingerprint':runtime_fingerprint,'fully_qualified_final_ai':all_passed,
         'remaining_gates':[k for k,v in gates.get('gates',{}).items() if v.get('status')!='passed'],
@@ -194,7 +203,8 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         envelope=json.loads(session_path.read_text(encoding="utf-8"))
         payload=envelope.get("payload",{})
         session_complete=(payload.get("next_episode")==payload.get("total_episodes")
-                          and not payload.get("invalid") and not payload.get("deferred"))
+                          and not payload.get("invalid") and not payload.get("deferred")
+                          and not payload.get("not_learned"))
     lifecycle_path=state/"full-training-lifecycle.json"
     lifecycle=json.loads(lifecycle_path.read_text(encoding="utf-8")) if lifecycle_path.exists() else {}
     training_lifecycle_complete=lifecycle.get("lifecycle_status")=="qualified_complete"
