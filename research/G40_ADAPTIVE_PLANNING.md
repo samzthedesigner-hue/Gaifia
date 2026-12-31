@@ -1,5 +1,7 @@
 # G40 — Deterministic adaptive plan selection and revision
 
+**Status:** Implemented and regression-verified in G0-G53 run 53012135465: 392 tests passed, with G19-G23 benchmarks and the G27 restart/resume experiment successful.
+
 ## Purpose
 
 G40 adds a bounded planning substrate over G35's trusted operation registry. It can compare a finite set of caller-supplied operation graphs, reject invalid or unauthorized candidates, estimate declared costs, choose a feasible candidate deterministically, and recommend an untried alternative after an incomplete execution.
