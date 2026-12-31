@@ -221,6 +221,53 @@ def run_engine_regression(state_dir=None):
         _write_json(Path(state_dir)/"latest-regression-report.json",result)
     return json.dumps(result,sort_keys=True)
 
+
+def qualify_blueprint_gates(state_dir):
+    """Run stage-specific tests and record conservative G0-G6 qualification.
+
+    G4-G6 remain partial until the missing broad-language, general procedure
+    discovery, and integrated autonomous-control acceptance criteria exist.
+    A green unit-test subset cannot silently promote a research stage to pass.
+    """
+    import pytest
+    root=Path(__file__).resolve().parent/"tests"
+    groups={
+        "G0":["test_g0_substrate.py","test_g15_persistent_store.py"],
+        "G1":["test_g1_reasoning.py","test_g2_incremental.py","test_g3_induction.py"],
+        "G2":["test_g15_persistent_store.py","test_g16_procedure_memory.py","test_g37_cognitive_controller.py","test_cognitive_workspace.py"],
+        "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py"],
+        "G4":["test_language_frontend.py"],
+        "G5":["test_g17_procedure_lifecycle.py","test_g24_learning_cycle.py","test_g29_nary_learning_cycle.py","test_g31_relational_learning.py","test_g32_branching_learning.py"],
+        "G6":["test_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"]
+    }
+    scope_complete={"G0":True,"G1":True,"G2":True,"G3":True,
+        "G4":False,"G5":False,"G6":False}
+    reasons={
+        "G4":"Controlled grammar is implemented; broad compositional English acquisition and held-out language transfer are not yet complete.",
+        "G5":"Validated arithmetic and relational procedure induction exist; general trace segmentation, code procedure discovery and full meta-procedure mastery remain incomplete.",
+        "G6":"Inquiry, representation and worker components have tests; full autonomous integration, arbitration and end-to-end scoped autonomy remain incomplete."
+    }
+    gates={}
+    for gate,files in groups.items():
+        missing=[name for name in files if not (root/name).is_file()]
+        if missing:
+            code=2
+            detail="missing acceptance tests: "+", ".join(missing)
+        else:
+            code=int(pytest.main(["-q","--disable-warnings","--maxfail=1"]+[str(root/name) for name in files]))
+            detail="stage test subset passed" if code==0 else "stage test subset failed"
+        passed=(code==0 and scope_complete[gate])
+        gates[gate]={"tests":files,"test_exit_code":code,
+            "tests_passed":code==0,"scope_complete":scope_complete[gate],
+            "status":"passed" if passed else ("partial" if code==0 else "failed"),
+            "reason":detail if code!=0 else reasons.get(gate,detail)}
+    result={"schema":1,"execution":"on_device_only","gates":gates,
+        "all_gates_passed":all(x["status"]=="passed" for x in gates.values()),
+        "nominal_parameter_target":350000000,
+        "parameter_count_is_intelligence_metric":False}
+    _write_json(Path(state_dir)/"gate-qualification.json",result)
+    return json.dumps(result,sort_keys=True)
+
 def dacs_status(state_dir):
     from gaifia.dacs import DemandActivatedSubsystems
     manager=DemandActivatedSubsystems(Path(state_dir),
