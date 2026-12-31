@@ -314,6 +314,35 @@ class MainActivity : Activity() {
     }
     private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 6 }
 
+    // These workflows are intentionally deferred. The current implementation pass
+    // prepares identity data and metadata-only dataset discovery, not training schedules
+    // or dataset ingestion/training launches.
+    private fun saveTrainingSchedule() {
+        status.text = "Automatic training scheduling is deferred. No schedule was saved and no training was started."
+    }
+
+    private fun startScheduledTrainingNow() {
+        status.text = "Scheduled training is deferred pending the separate training design. No training was started."
+    }
+
+    private fun stopAllTraining() {
+        stopService(Intent(this, TrainingService::class.java))
+        getSharedPreferences("gaifia_training", MODE_PRIVATE).edit().clear().apply()
+        status.text = "Local training service stopped and schedule preferences cleared."
+    }
+
+    private fun chooseCustomDatasetFile() {
+        status.text = "Custom dataset file import is deferred. Hugging Face discovery currently caches metadata only."
+    }
+
+    private fun addCustomDataset() {
+        status.text = "Dataset ingestion is deferred. No dataset content was imported."
+    }
+
+    private fun startExternalTraining() {
+        status.text = "Dataset-driven training is deferred. No training was launched."
+    }
+
     private fun showTrainingPlan() {
         val plan = java.io.File(filesDir,"phone_full_training.json").apply {
             if (!exists()) assets.open("phone_full_training.json").use { input ->
