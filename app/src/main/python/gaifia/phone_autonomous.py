@@ -424,7 +424,7 @@ class PhoneCognitiveCoordinator:
                 "planner_status":decision.status.value,
                 "selected_plan_id":selected.plan_id if selected else None,
                 "assessments":[{"plan_id":row.plan_id,"feasible":row.feasible,
-                    "reason":row.reason,"cost":_plain(row.cost)} for row in decision.assessments],
+                    "reason":row.reason,"cost":(None if row.cost is None else {"steps":row.cost.steps,"candidates":row.cost.candidates,"records":row.cost.records,"nodes":row.cost.nodes,"depth":row.cost.depth})} for row in decision.assessments],
                 "controller_status":control.status.value,
                 "memory_record_id":control.memory_record_id,
             },"phone_cognitive_coordinator")
@@ -440,7 +440,7 @@ class PhoneCognitiveCoordinator:
             "task_id":task_id,"planner_status":decision.status.value,
             "selected_plan_id":selected.plan_id if selected else None,
             "assessments":[{"plan_id":row.plan_id,"feasible":row.feasible,
-                "reason":row.reason,"cost":_plain(row.cost)} for row in decision.assessments],
+                "reason":row.reason,"cost":(None if row.cost is None else {"steps":row.cost.steps,"candidates":row.cost.candidates,"records":row.cost.records,"nodes":row.cost.nodes,"depth":row.cost.depth})} for row in decision.assessments],
             "controller_status":control.status.value,"controller_reason":control.reason,
             "memory_record_id":control.memory_record_id,
             "strategy_record_id":outcome_record.record_id if outcome_record else None,
