@@ -20,6 +20,7 @@ class BranchingRelationalLearningEpisode:
     provenance: Provenance
     body_length: int = 3
     max_variables: int = 3
+    domain: str = "relational_branching"
 
 @dataclass(frozen=True, slots=True)
 class BranchingRelationalLearningResult:
@@ -54,7 +55,7 @@ def run_branching_relational_learning_cycle(store: PersistentCognitiveStore,
         raise GaifiaError("target predicate leakage in facts")
     budget=budget or ResourceBudget(max_steps=2_000_000,max_candidates=100_000,max_records=10_000,max_wall_seconds=15)
     experience_id="experience:"+episode.procedure_id
-    payload={"schema":1,"domain":"relational_branching","target_predicate":episode.target_predicate,
+    payload={"schema":1,"domain":episode.domain,"target_predicate":episode.target_predicate,
       "training_facts":[adapter._atom(a) for a in episode.training_facts],
       "training_positive":[adapter._atom(a) for a in episode.training_positive],
       "training_negative":[adapter._atom(a) for a in episode.training_negative],
