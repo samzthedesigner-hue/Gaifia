@@ -35,10 +35,11 @@ class TrainingService : Service() {
     override fun onCreate() { super.onCreate(); createChannel() }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_PAUSE) {
+        if (intent?.action == ACTION_PAUSE || intent?.action == ACTION_STOP) {
             if (!workerRunning) { stopSelf(startId); return START_NOT_STICKY }
+            if (intent.action == ACTION_STOP) stopRequested.set(true)
             pauseRequested.set(true)
-            broadcast("Pause requested. Current bounded episode will finish before checkpointing.")
+            broadcast("Stop/pause requested. Finishing the current bounded episode and preserving its checkpoint.")
             return START_NOT_STICKY
         }
         if (!workerRunning) {
@@ -50,6 +51,7 @@ class TrainingService : Service() {
                 return START_NOT_STICKY
             }
             pauseRequested.set(false)
+            stopRequested.set(false)
             startForeground(NOTIFICATION_ID, notification("Preparing local cognitive runtime…"))
             workerRunning = true
             thread(name = "Gaifia-Local-Training") { runTraining(startId, externalId, externalFile) }
