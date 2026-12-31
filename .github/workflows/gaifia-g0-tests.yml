@@ -1,6 +1,8 @@
 name: Gaifia G0-G53 regression tests
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 
