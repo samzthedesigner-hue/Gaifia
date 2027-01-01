@@ -85,6 +85,29 @@ def test_runtime_portable_state_round_trip(tmp_path):
     assert restored_store.get("portable-semantic") is not None
     assert restored_runtime.memory_view("semantic")[0].record_id == "portable-semantic"
 
+def test_runtime_resolves_discourse_and_learns_explicit_correction(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    runtime.run_text("water-first", "Water is cold.")
+    corrected = runtime.run_text("water-correction", "No, water is not cold.")
+    assert corrected.context_resolution.status.value == "correction"
+    assert corrected.correction_report is not None
+    assert corrected.correction_report.active_support_count == 1
+    corrections = [
+        row for row in runtime.memory_view("lexical")
+        if row.kind == "language_correction"
+    ]
+    assert len(corrections) == 1
+    assert corrections[0].payload["corrected_text"] == "water is not cold."
+
+def test_runtime_asks_when_discourse_antecedent_is_ambiguous(tmp_path):
+    runtime, _, _, _ = _runtime(tmp_path)
+    runtime.run_text("water", "Water is cold.")
+    runtime.run_text("air", "Air is warm.")
+    result = runtime.run_text("ambiguous-pronoun", "It is not hot.")
+    assert result.status == "needs_information"
+    assert result.context_resolution.status.value == "needs_clarification"
+    assert "unique recent antecedent" in result.reason
+
 
 
 def test_unified_runtime_activates_only_relevant_resource_and_executes(tmp_path):
