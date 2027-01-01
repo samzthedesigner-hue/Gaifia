@@ -1299,7 +1299,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     from gaifia.g33_stream_intake import read_jsonl_experiences
     pin=RemoteDatasetPin(dataset_id,revision,config,split)
     if human_review_confirmed is not True:
-        raise ValueError("explicit rights, safety, privacy, benchmark and quality review is required")
+        raise ValueError("explicit safety, rights, privacy, benchmark-contamination and quality review is required")
     if not isinstance(max_records,int) or isinstance(max_records,bool) or not 1<=max_records<=5000:
         raise ValueError("max_records must be within 1..5000")
     if not isinstance(page_size,int) or isinstance(page_size,bool) or not 1<=page_size<=100:
