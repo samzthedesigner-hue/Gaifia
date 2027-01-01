@@ -125,16 +125,20 @@ class MainActivity : Activity() {
         pageNames.forEachIndexed { index, label ->
             navigation.addView(Button(this).apply {
                 text = label
-                textSize = 10f
+                textSize = 11f
                 isAllCaps = false
+                minWidth = 0
                 setTextColor(Color.WHITE)
                 setBackgroundColor(Color.rgb(27,65,111))
                 setOnClickListener { showPage(index) }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = 3
+            }, LinearLayout.LayoutParams(dp(112), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = dp(5)
             })
         }
-        root.addView(navigation, matchWrap())
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(navigation)
+        }, matchWrap())
         pageHost = FrameLayout(this)
         root.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
@@ -543,7 +547,7 @@ class MainActivity : Activity() {
         setOnClickListener { action() }
         layoutParams = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 8 }
     }
-    private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 6 }
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()\n    private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 6 }
 
     private fun saveTrainingSchedule() {
         val startHour = trainingStartPicker.hour
