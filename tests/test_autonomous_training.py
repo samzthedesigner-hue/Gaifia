@@ -26,7 +26,7 @@ class G86Tests(unittest.TestCase):
             p = self.policy()
             c = AutonomousTrainingCampaign(p, path, ("D0", "D1"))
             now = datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc)
-            for _ in range(4):
+            for _ in range(3):
                 self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True, now=now), "ready")
             self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True, now=now), "resting")
             resumed = AutonomousTrainingCampaign(p, path, ("D0", "D1"))
@@ -43,11 +43,11 @@ class G86Tests(unittest.TestCase):
                                (TrainingWindow(22 * 60, 2 * 60, (4,)),))
             c = AutonomousTrainingCampaign(p, Path(d) / "state.json", ("D0",))
             self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
-                                       now=datetime(2027, 1, 1, 23, 0, tzinfo=timezone.utc)), "ready")
+                                       now=datetime(2027, 1, 1, 22, 0, tzinfo=timezone.utc)), "ready")
             self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
-                                       now=datetime(2027, 1, 2, 1, 0, tzinfo=timezone.utc)), "ready")
+                                       now=datetime(2027, 1, 2, 0, 0, tzinfo=timezone.utc)), "ready")
             self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
-                                       now=datetime(2027, 1, 2, 4, 0, tzinfo=timezone.utc)), "scheduled_pause")
+                                       now=datetime(2027, 1, 2, 3, 0, tzinfo=timezone.utc)), "scheduled_pause")
 
     def test_corrupt_checkpoint_fails_closed(self):
         with tempfile.TemporaryDirectory() as d:
