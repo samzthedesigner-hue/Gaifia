@@ -1,0 +1,162 @@
+"""G0-G60 external-data adapters for validated language and code-structure tasks.
+
+These adapters consume bounded, provenance-bound rows from the same DACS stream
+as the existing arithmetic/relational learners. They do not use neural weights,
+execute imported code, or claim broad language/programming mastery.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+from gaifia.core import CognitiveRecord, GaifiaError, Provenance, stable_digest
+from gaifia.dacs import DemandActivatedSubsystems
+from gaifia.g25_curriculum import Experience, split_experiences
+from gaifia.language_frontend import ParseStatus, parse_controlled_utterance
+from gaifia.programming_analysis import analyze_python_source
+from gaifia.persistent_store import PersistentCognitiveStore
+
+
+def _expected_language(obj):
+    fields = ("construction", "speech_act", "task_family", "subject", "relation",
+              "object", "polarity", "question_kind", "target", "action")
+    return {key: obj.get(key) for key in fields}
+
+
+def _actual_language(parsed):
+    meaning = parsed.meaning
+    if meaning is None:
+        return None
+    return {
+        "construction": meaning.construction,
+        "speech_act": meaning.speech_act.value,
+        "task_family": meaning.task_family.value,
+        "subject": meaning.subject,
+        "relation": meaning.relation,
+        "object": meaning.object,
+        "polarity": meaning.polarity,
+        "question_kind": meaning.question_kind,
+        "target": meaning.target,
+        "action": meaning.action,
+    }
+
+
+def _program_counts(source):
+    result = analyze_python_source(source)
+    return {"node_count": result.node_count, "function_count": result.function_count,
+            "class_count": result.class_count, "call_count": result.call_count,
+            "loop_count": result.loop_count, "conditional_count": result.conditional_count}
+
+
+def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename):
+    """Run validated auxiliary adapters over the same DACS-verified staged file.
+
+    language_construction rows are grammar-supervision/evaluation examples.
+    python_structure rows are static syntax-analysis supervision/evaluation.
+    Each task is split by source group before validation. Only a task whose
+    held-out rows all match is promoted to durable validated competence records.
+    """
+    state = Path(state_dir)
+    meta = None
+    for path in (state / "datasets" / "staged").glob("*.metadata.json"):
+        try:
+            candidate = json.loads(path.read_text(encoding="utf-8"))
+            if candidate.get("dataset_id") == dataset_id:
+                meta = candidate
+                break
+        except (OSError, ValueError):
+            continue
+    if meta is None:
+        raise GaifiaError("dataset provenance metadata is missing")
+    revision = str(meta.get("revision", "unknown"))
+    dacs = DemandActivatedSubsystems(state, warm_limit_bytes=8*1024*1024,
+                                     hot_limit_bytes=2*1024*1024)
+    resource_id = "staged:" + dataset_id + ":" + local_filename
+    groups = {"language_construction": {}, "python_structure": {}}
+    rejected = []
+    for line_no, raw in enumerate(dacs.stream_lines(resource_id, max_bytes=50*1024*1024,
+                    max_records=5000, max_line_bytes=1_000_000), 1):
+        try:
+            row = json.loads(raw.decode("utf-8"))
+            obj = json.loads(row["content"])
+            kind = obj.get("task_type")
+            if kind not in groups:
+                continue
+            task_id = str(obj.get("task_id", "")).strip()
+            if not task_id:
+                raise ValueError("task_id is required")
+            exp = Experience(str(row["experience_id"]), dataset_id,
+                str(row.get("domain", "")), str(row.get("group_id", row["experience_id"])),
+                row["content"], str(row["content_fingerprint"]), row.get("source_locator"))
+            groups[kind].setdefault(task_id, []).append((exp, obj, row))
+        except Exception as exc:
+            rejected.append(f"{line_no}:{type(exc).__name__}:{exc}")
+
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    reports = []
+    for kind, tasks in groups.items():
+        for task_id, items in sorted(tasks.items()):
+            if len(items) < 4:
+                reports.append({"task_id": task_id, "adapter": kind, "status": "insufficient_examples"})
+                continue
+            split = split_experiences((x[0] for x in items), validation_fraction=0.25,
+                                      max_records=5000)
+            by_id = {x[0].experience_id: x for x in items}
+            if not split.training or not split.validation:
+                reports.append({"task_id": task_id, "adapter": kind, "status": "invalid_split"})
+                continue
+            mismatches = []
+            digests = []
+            for exp in split.training + split.validation:
+                _, obj, row = by_id[exp.experience_id]
+                if kind == "language_construction":
+                    parsed = parse_controlled_utterance(str(obj.get("utterance", "")))
+                    actual = _actual_language(parsed) if parsed.status is ParseStatus.PARSED else None
+                    expected = _expected_language(obj)
+                    if actual != expected:
+                        mismatches.append(exp.experience_id)
+                    else:
+                        digests.append(stable_digest({"input": obj["utterance"], "meaning": actual}))
+                else:
+                    try:
+                        actual = _program_counts(str(obj.get("source", "")))
+                    except Exception:
+                        actual = None
+                    expected = obj.get("expected", {})
+                    if actual != expected:
+                        mismatches.append(exp.experience_id)
+                    else:
+                        digests.append(stable_digest({"source": hashlib.sha256(
+                            str(obj["source"]).encode()).hexdigest(), "structure": actual}))
+            passed = not mismatches
+            report = {"task_id": task_id, "adapter": kind,
+                "status": "validated" if passed else "held_out_mismatch",
+                "training_count": len(split.training), "validation_count": len(split.validation),
+                "mismatches": mismatches, "evidence_digest": stable_digest(sorted(digests))}
+            reports.append(report)
+            if not passed:
+                continue
+            provenance = Provenance(dataset_id, "huggingface_dataset",
+                                    revision, "task:" + task_id)
+            rid = "validated-dataset-competence:" + hashlib.sha256(
+                (dataset_id + "|" + revision + "|" + kind + "|" + task_id).encode()).hexdigest()
+            payload = {"schema": 1, "adapter": kind, "task_id": task_id,
+                "dataset_id": dataset_id, "revision": revision,
+                "training_ids": [x.experience_id for x in split.training],
+                "validation_ids": [x.experience_id for x in split.validation],
+                "evidence_digest": report["evidence_digest"],
+                "scope": ("validated examples within Gaifia's existing controlled grammar"
+                          if kind == "language_construction"
+                          else "validated Python AST structural analysis; no code execution")}
+            existing = store.get(rid)
+            if existing is None:
+                store.add(CognitiveRecord(rid, "validated_dataset_competence", payload, provenance))
+            elif existing.kind != "validated_dataset_competence" or existing.payload != payload:
+                raise GaifiaError("existing validated competence conflicts with pinned dataset")
+    return {"adapter_reports": reports, "rejected": rejected,
+            "validated_tasks": sum(x["status"] == "validated" for x in reports),
+            "scope_warning": "These adapters validate bounded grammar and static-code-analysis tasks; they do not establish general language or programming mastery."}
+
+
+__all__ = ["train_auxiliary_dataset_adapters"]
