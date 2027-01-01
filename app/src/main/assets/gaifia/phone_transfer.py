@@ -18,7 +18,11 @@ def _term(raw: Any, *, variable: bool) -> Term:
             or not isinstance(type_name, str) or not type_name.strip()
             or len(type_name) > 128):
         raise ValueError("transfer term name and type_name are required")
-    return Term(name.strip(),
+    normalized_name = name.strip()
+    # Normalize lowercase JSON variable names to the symbolic engine convention.
+    if variable and not normalized_name[0].isupper():
+        normalized_name = normalized_name[0].upper() + normalized_name[1:]
+    return Term(normalized_name,
                 kind=TermKind.VARIABLE if variable else TermKind.CONSTANT,
                 type_name=type_name.strip())
 
