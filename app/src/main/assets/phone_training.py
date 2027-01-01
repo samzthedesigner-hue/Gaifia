@@ -812,6 +812,8 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         "revision":revision,"config":config,"split":split,
         "rows_received":len(normalized_lines),
         "rows_accepted":len(intake.experiences),
+        "g33_rejected":list(intake.rejected),
+        "provider_license_id":provider.get("license_id"),
         "bytes_received":sum(len(x) for x in normalized_lines),
         "start_offset":start_offset,"next_offset":last_report.next_offset,
         "checkpoint_advanced":advanced,"persisted_corpus":False,
