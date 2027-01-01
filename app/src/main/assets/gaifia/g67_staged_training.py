@@ -5,7 +5,7 @@ The coordinator commits only after the corresponding held-out gate passes.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
