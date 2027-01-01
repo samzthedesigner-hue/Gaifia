@@ -83,6 +83,9 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertNotIn("held_out_acquisition", report.gate_evidence.metrics)
             self.assertEqual(report.split_manifest_digest, split.digest)
             self.assertEqual(len(report.candidate_state_digest), 64)
+            # Candidate learning is isolated: blocked D0 cannot mutate live memory.
+            self.assertIsNone(store.get("foundation-source:" + task.procedure_id))
+            self.assertIsNone(store.get(task.procedure_id))
 
     def test_rejects_test_entity_leakage_before_mutating_cognitive_memory(self):
         split, task, sealed = make_fixture()
