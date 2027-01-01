@@ -216,6 +216,12 @@ class UnifiedCognitiveRuntime:
                 task_id, resolution, graph, budget=active_budget,
             )
             if control.status is ControlStatus.EXECUTED:
+                current_workspace = self.workspace.current(task_id)
+                if current_workspace is not None and current_workspace.open_questions:
+                    self.workspace.update(
+                        task_id, expected_revision=current_workspace.revision,
+                        open_questions=(),
+                    )
                 family = None
                 if resolution.frame is not None:
                     family = resolution.frame.selected.task_family.value
