@@ -130,6 +130,10 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     from gaifia.language_frontend import parse_controlled_utterance
     if not isinstance(persist_bindings,bool):
         raise ValueError("persist_bindings must be a boolean consent value")
+    if not isinstance(utterance,str) or not utterance.strip() or len(utterance)>512:
+        raise ValueError("utterance must contain 1..512 characters")
+    if not isinstance(bindings_json,str) or len(bindings_json.encode("utf-8"))>64*1024:
+        raise ValueError("typed evidence JSON must be text within 64 KiB")
     state=Path(state_dir)
     state.mkdir(parents=True,exist_ok=True)
     try:
@@ -146,8 +150,10 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
         if kind=="knowledge_resource" and isinstance(value,dict) and not is_why:
             topic=value.get("topic")
             definition=value.get("definition")
-            if not isinstance(topic,str) or not topic.strip() or not isinstance(definition,str) or not definition.strip():
-                raise ValueError("knowledge_resource requires non-empty topic and definition")
+            if (not isinstance(topic,str) or not topic.strip() or len(topic)>256
+                    or not isinstance(definition,str) or not definition.strip()
+                    or len(definition)>8192):
+                raise ValueError("knowledge_resource requires a topic <=256 chars and definition <=8192 chars")
             typed[kind]=(CognitiveValue(kind,{"topic":topic.strip(),"definition":definition.strip()},
                                         ("explicit_phone_input",)),)
         elif kind=="causal_model" and isinstance(value,dict) and is_why:
