@@ -152,3 +152,12 @@ if __name__ == "__main__":
         self.assertEqual(code.meaning.task_family, TaskFamily.CREATE)
         self.assertEqual(research.status, ParseStatus.PARSED)
         self.assertEqual(research.meaning.task_family, TaskFamily.INVESTIGATE)
+
+
+    def test_lexical_yes_no_questions_support_inflected_auxiliaries_and_relations(self):
+        result = parse_controlled_utterance("Does a plant contain chlorophyll?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.speech_act, SpeechAct.QUESTION)
+        self.assertEqual(result.meaning.relation, "contains")
+        self.assertEqual(result.meaning.subject, "a plant")
+        self.assertEqual(result.meaning.object, "chlorophyll")
