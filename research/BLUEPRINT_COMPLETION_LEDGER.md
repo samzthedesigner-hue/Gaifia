@@ -268,3 +268,5 @@ Run 2 remains open. Broad natural-language comprehension, broader developmental 
 - These latest G42/G43 integration changes have not yet been executed by CI because all workflows are intentionally manual-only. The latest historical full regression remains 536 passing tests on an earlier commit; it must not be represented as verification of this final merged tree.
 
 Run 2 remains open. Broad natural-language comprehension, wider learning domains and general-purpose transfer, independent evaluator attestation, and representative-device performance/endurance qualification are still not established.
+
+- Final release gate hardening: the manual Android release workflow now compares every root Gaifia module against both Android mirrors and every root test against the bundled Android test mirror byte-for-byte before building. Any missing, extra, or divergent file stops the release.
