@@ -173,8 +173,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                 corrected_text=runtime_utterance,
                 context_key="controlled-language-dialogue",
                 provenance=Provenance(
-                    "phone-correction-event:"+uuid.uuid4().hex,
-                    "user_correction",revision="1",
+                    "phone-user", "user_correction", revision="1",
                 ),
             )
         next_index=max((int(row.payload.get("turn_index",0)) for row in prior_turns),default=0)+1
