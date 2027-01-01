@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 import time
-from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
+from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, canonical_json, stable_digest
 from .g34_intent_frame import IntentResolution, PermissionScope, ResolutionStatus, SpeechAct, TaskFamily
 from .g35_operation_runtime import ExecutionPolicy, ExecutionResult, ExecutionStatus, OperationEffect, OperationGraph, OperationRegistry, execute_graph
 from .persistent_store import PersistentCognitiveStore
@@ -93,6 +93,27 @@ def _execution_data(result: ExecutionResult) -> dict:
             "detail": row.detail,
         } for row in result.trace],
     }
+
+
+def _replay_outputs(result: ExecutionResult | None) -> dict:
+    """Persist small JSON-safe pure outputs so idempotent replay can return them."""
+    if result is None:
+        return {}
+    outputs = {}
+    total_bytes = 0
+    for key, value in sorted(result.outputs.items()):
+        payload = {"kind": value.kind, "data": value.data,
+                   "provenance": list(value.provenance)}
+        try:
+            encoded = canonical_json(payload).encode("utf-8")
+        except (TypeError, ValueError):
+            continue
+        if len(encoded) > 16 * 1024 or total_bytes + len(encoded) > 32 * 1024:
+            continue
+        outputs[key] = payload
+        total_bytes += len(encoded)
+    return outputs
+
 
 def _has_incomplete_payload(result: ExecutionResult) -> bool:
     """Catch handlers that return a partial domain result inside a completed dispatch."""
@@ -192,6 +213,7 @@ class CognitiveController:
                           "wall_seconds": max(0.0, time.monotonic() - active_budget._started)},
             },
             "execution": _execution_data(execution) if execution is not None else None,
+            "replay_outputs": _replay_outputs(execution),
         }
         self.store.add(CognitiveRecord(
             record_id=record_id, kind="cognitive_episode", payload=payload,
