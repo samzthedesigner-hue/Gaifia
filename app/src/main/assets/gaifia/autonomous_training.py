@@ -46,6 +46,9 @@ class CampaignPolicy:
     windows: tuple[TrainingWindow, ...]
     burst_seconds: int = 2400
     rest_seconds: int = 1200
+    thermal_recovery_seconds: int = 1500
+    thermal_burst_seconds: int = 2700
+    thermal_rest_seconds: int = 1200
     max_stage_attempts: int = 3
     stop_after_stages: int | None = None
 
@@ -59,7 +62,9 @@ class CampaignPolicy:
         if not self.windows:
             raise CampaignError("at least one allowed training window is required")
         if self.burst_seconds != 2400 or self.rest_seconds != 1200:
-            raise CampaignError("the mandatory training cadence is 40 minutes active / 20 minutes rest")
+            raise CampaignError("the mandatory normal cadence is 40 minutes active / 20 minutes rest")
+        if (self.thermal_recovery_seconds, self.thermal_burst_seconds, self.thermal_rest_seconds) != (1500, 2700, 1200):
+            raise CampaignError("thermal policy must be 25 minutes recovery followed by 45/20 cycles")
         if self.max_stage_attempts < 1:
             raise CampaignError("max_stage_attempts must be positive")
 
@@ -72,6 +77,7 @@ class StageOutcome:
     metrics: Mapping[str, float]
     next_state: Mapping[str, Any] = field(default_factory=dict)
     reason: str = ""
+    progress_state: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if len(self.candidate_digest) != 64 or any(c not in "0123456789abcdef" for c in self.candidate_digest):
@@ -158,6 +164,9 @@ class AutonomousTrainingCampaign:
             "campaign_id": policy.campaign_id, "timezone": policy.timezone_name,
             "windows": [asdict(x) for x in policy.windows],
             "burst_seconds": policy.burst_seconds, "rest_seconds": policy.rest_seconds,
+            "thermal_recovery_seconds": policy.thermal_recovery_seconds,
+            "thermal_burst_seconds": policy.thermal_burst_seconds,
+            "thermal_rest_seconds": policy.thermal_rest_seconds,
             "stage_order": self.stage_order,
         })
         if self.path.exists():
@@ -169,6 +178,7 @@ class AutonomousTrainingCampaign:
                 "campaign_id": policy.campaign_id, "policy_digest": self._policy_digest,
                 "status": "configured", "stage_index": 0, "stage_attempts": {},
                 "phase": "active", "phase_started_utc": None, "rest_until_utc": None,
+                "thermal_mode": False, "thermal_events": 0, "stage_progress": {},
                 "active_seconds": 0.0, "last_tick_utc": None, "metrics": [],
                 "events": [], "candidate_state": {}, "tuning_history": [],
             }
@@ -213,6 +223,28 @@ class AutonomousTrainingCampaign:
         self._save("tuning_accepted" if accepted else "tuning_rejected", row)
         return accepted
 
+    def notify_thermal_throttle(self, *, now: datetime | None = None, reason: str = "Android thermal throttling") -> str:
+        """Persist an immediate thermal hold; the in-progress stage cursor is retained."""
+        instant = now or datetime.now(timezone.utc)
+        if instant.tzinfo is None:
+            raise CampaignError("now must be timezone-aware")
+        self.state["thermal_mode"] = True
+        self.state["thermal_events"] = int(self.state.get("thermal_events", 0)) + 1
+        self.state["phase"] = "thermal_recovery"
+        self.state["rest_until_utc"] = (
+            instant + timedelta(seconds=self.policy.thermal_recovery_seconds)
+        ).isoformat()
+        self.state["active_seconds"] = 0.0
+        self.state["status"] = "thermal_recovery"
+        self._save("thermal_recovery_started", {
+            "seconds": self.policy.thermal_recovery_seconds,
+            "reason": reason,
+            "thermal_event": self.state["thermal_events"],
+            "stage": self.current_stage,
+            "stage_progress_preserved": bool(self.state.get("stage_progress")),
+        })
+        return "thermal_recovery"
+
     def advance(self, runner: Callable[[str, float, Mapping[str, Any]], StageOutcome],
                 production_qualifier: Callable[[Mapping[str, Any]], bool],
                 *, now: datetime | None = None) -> str:
@@ -227,14 +259,18 @@ class AutonomousTrainingCampaign:
             raise CampaignError("now must be timezone-aware")
         if self.state["status"] in ("failed_safe", "production_ready", "stopped"):
             return self.state["status"]
-        if self.state["phase"] == "rest":
+        if self.state["phase"] in ("rest", "thermal_recovery"):
             rest_until = datetime.fromisoformat(self.state["rest_until_utc"])
             if instant < rest_until:
-                return "resting"
+                return "thermal_recovery" if self.state["phase"] == "thermal_recovery" else "resting"
+            completed_phase = self.state["phase"]
             self.state["phase"] = "active"
             self.state["phase_started_utc"] = None
             self.state["active_seconds"] = 0.0
-            self._save("mandatory_rest_completed", {})
+            self.state["rest_until_utc"] = None
+            self._save("thermal_recovery_completed" if completed_phase == "thermal_recovery"
+                       else "mandatory_rest_completed",
+                       {"thermal_mode": bool(self.state.get("thermal_mode", False))})
         if not _window_open(self.policy, instant):
             self.state["status"] = "scheduled_pause"
             self._save("outside_training_window", {})
@@ -248,15 +284,23 @@ class AutonomousTrainingCampaign:
             self.state["status"] = "failed_safe"
             self._save("production_qualification_failed", {})
             return "failed_safe"
-        remaining = self.policy.burst_seconds - float(self.state["active_seconds"])
+        burst_seconds = (self.policy.thermal_burst_seconds if self.state.get("thermal_mode")
+                         else self.policy.burst_seconds)
+        rest_seconds = (self.policy.thermal_rest_seconds if self.state.get("thermal_mode")
+                        else self.policy.rest_seconds)
+        remaining = burst_seconds - float(self.state["active_seconds"])
         if remaining <= 0:
             self.state["phase"] = "rest"
-            self.state["rest_until_utc"] = (instant + timedelta(seconds=self.policy.rest_seconds)).isoformat()
+            self.state["rest_until_utc"] = (instant + timedelta(seconds=rest_seconds)).isoformat()
             self.state["status"] = "resting"
-            self._save("mandatory_rest_started", {"seconds": self.policy.rest_seconds})
+            self._save("mandatory_rest_started", {
+                "seconds": rest_seconds, "mode": "thermal_45_20" if self.state.get("thermal_mode") else "normal_40_20"
+            })
             return "resting"
         self.state["status"] = "training"
-        outcome = runner(stage, remaining, self.state["candidate_state"])
+        runner_state = dict(self.state["candidate_state"])
+        runner_state["__gaifia_stage_progress__"] = dict(self.state.get("stage_progress", {}))
+        outcome = runner(stage, remaining, runner_state)
         if not isinstance(outcome, StageOutcome) or outcome.stage != stage:
             self.state["status"] = "failed_safe"
             self._save("invalid_stage_outcome", {"expected": stage})
@@ -279,10 +323,12 @@ class AutonomousTrainingCampaign:
             self._save("invalid_training_duration", {"remaining": remaining, "reported": duration})
             return "failed_safe"
         self.state["active_seconds"] += float(duration)
+        self.state["stage_progress"] = dict(outcome.progress_state)
         self.record_metrics(outcome.metrics, kind="training", at=instant)
         if gate_passed:
             # Promote candidate state only after typed evidence satisfies its gate.
             self.state["candidate_state"] = dict(outcome.next_state)
+            self.state["stage_progress"] = {}
             self.state["stage_index"] += 1
             self.state["stage_attempts"][stage] = 0
             self._save("stage_gate_passed", {"stage": stage,
@@ -298,11 +344,13 @@ class AutonomousTrainingCampaign:
                 self.state["status"] = "failed_safe"
                 self._save("stage_retry_limit_reached", {"stage": stage})
                 return "failed_safe"
-        if self.state["active_seconds"] >= self.policy.burst_seconds:
+        if self.state["active_seconds"] >= burst_seconds:
             self.state["phase"] = "rest"
-            self.state["rest_until_utc"] = (instant + timedelta(seconds=self.policy.rest_seconds)).isoformat()
+            self.state["rest_until_utc"] = (instant + timedelta(seconds=rest_seconds)).isoformat()
             self.state["status"] = "resting"
-            self._save("mandatory_rest_started", {"seconds": self.policy.rest_seconds})
+            self._save("mandatory_rest_started", {
+                "seconds": rest_seconds, "mode": "thermal_45_20" if self.state.get("thermal_mode") else "normal_40_20"
+            })
         else:
             self.state["status"] = "ready"
             self._save("quantum_committed", {"stage": stage, "active_seconds": duration})
