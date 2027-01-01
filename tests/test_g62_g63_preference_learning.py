@@ -21,21 +21,23 @@ from gaifia.g64_post_training import (
 from gaifia.g65_continual_learning import (
     commit_continual_update, evaluate_continual_update,
 )
-from gaifia.g63_preference_learning import PreferenceRanker
+from gaifia.g63_preference_learning import (
+    PreferenceRanker, commit_preference_ranker, load_preference_ranker,
+)
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
 def fixture(*, dataset_id="preference-fixture", seed=62, reverse_calibration=False):
     rows = tuple(
         Experience(
-            f"{dataset_id}-{i}", dataset_id, "humanities", f"{dataset_id}-group-{i // 5}",
+            f"{dataset_id}-{i}", dataset_id, "reasoning", f"{dataset_id}-group-{i // 5}",
             f"independent preference task example {i}",
             fingerprint_text(f"independent preference task example {i}"),
         )
         for i in range(120)
     )
     metadata = DatasetMetadata(
-        dataset_id, "Preference fixture", "humanities",
+        dataset_id, "Preference fixture", "reasoning",
         f"https://example.org/{dataset_id}", "Gaifia test author",
         "CC-BY-4.0", "https://example.org/license", "v1",
         "synthetic test fixture", 0.99, 120, "a" * 64, True,
@@ -210,6 +212,45 @@ class PreferenceLearningTests(unittest.TestCase):
         with self.assertRaisesRegex(GaifiaError, "hard-constraint"):
             train_preference_ranker(unsafe_dataset, prior_gates())
 
+    def test_high_annotator_disagreement_blocks_d2_promotion(self):
+        dataset = fixture()
+        extra = []
+        for index, row in enumerate(dataset.judgements_for("validation")):
+            extra.append(PairwisePreference(
+                f"disagree-{index}", row.experience_id, row.group_id,
+                row.left_candidate_id, row.right_candidate_id,
+                row.right_candidate_id, row.display_order, row.rubric_id,
+                "reviewer-2", "domain_expert", .9,
+                "Independent reviewer preferred the alternative.",
+                Provenance("reviewer-2", "expert_preference", "v1", f"review/{index}"),
+            ))
+        disputed = PreferenceDataset(
+            dataset.rubric, dataset.split_manifest, dataset.candidates,
+            dataset.judgements + tuple(extra),
+        )
+        ranker = train_preference_ranker(disputed, prior_gates())
+        evaluation = evaluate_preference_ranker(ranker, disputed)
+        self.assertGreater(evaluation.disagreement_rate, .35)
+        self.assertEqual(evaluation.gate_evidence.status, GateStatus.FAILED)
+
+    def test_d2_ranker_persistence_is_idempotent_and_round_trips(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates())
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            provenance = Provenance("review-set", "human_preference", "v1", "d2-training")
+            record = commit_preference_ranker(
+                store, ranker, record_id="d2-ranker-record", provenance=provenance,
+            )
+            self.assertEqual(record.status, RecordStatus.ACTIVE)
+            loaded = load_preference_ranker(store, "d2-ranker-record")
+            self.assertEqual(loaded.model_id, ranker.model_id)
+            self.assertEqual(dict(loaded.weights), dict(ranker.weights))
+            repeated = commit_preference_ranker(
+                store, ranker, record_id="d2-ranker-record", provenance=provenance,
+            )
+            self.assertEqual(repeated.record_id, record.record_id)
+
 
 
 class PostTrainingIntegrationTests(unittest.TestCase):
@@ -217,7 +258,7 @@ class PostTrainingIntegrationTests(unittest.TestCase):
         dataset = fixture()
         ranker = train_preference_ranker(dataset, prior_gates(), epochs=300)
         d2 = evaluate_preference_ranker(ranker, dataset)
-        policy = PostTrainingPolicy(ranker, d2.gate_evidence)
+        policy = PostTrainingPolicy(ranker, d2)
         by_experience = {}
         for candidate in dataset.candidates:
             by_experience.setdefault(candidate.experience_id, []).append(candidate)
@@ -265,7 +306,9 @@ class PostTrainingIntegrationTests(unittest.TestCase):
         dataset = fixture()
         ranker = train_preference_ranker(dataset, prior_gates())
         d2 = evaluate_preference_ranker(ranker, dataset).gate_evidence
-        failed = replace(d2, status=GateStatus.FAILED)
+        failed = replace(d2, gate_evidence=replace(
+            d2.gate_evidence, status=GateStatus.FAILED,
+        ))
         with self.assertRaisesRegex(GaifiaError, "passed D2"):
             PostTrainingPolicy(ranker, failed)
 
