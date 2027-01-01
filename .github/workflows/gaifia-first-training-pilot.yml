@@ -1,4 +1,4 @@
-name: Gaifia manual lifecycle validation
+name: Gaifia first training pilot
 
 on:
   workflow_dispatch:
