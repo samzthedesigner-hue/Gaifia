@@ -45,12 +45,17 @@ class AdapterSpec:
     decode: Adapter
 
     def __post_init__(self) -> None:
-        if not self.format_id.strip() or not self.adapter_version.strip():
+        if (not isinstance(self.format_id, str) or not self.format_id.strip()
+                or not isinstance(self.adapter_version, str) or not self.adapter_version.strip()):
             raise GaifiaError("adapter identity and version are required")
-        if self.schema_version < 1:
+        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version < 1:
             raise GaifiaError("adapter schema version must be positive")
-        if not self.supported_domains or len(set(self.supported_domains)) != len(self.supported_domains):
+        domains = tuple(self.supported_domains)
+        if not domains or any(not isinstance(x, str) or not x for x in domains) or len(set(domains)) != len(domains):
             raise GaifiaError("adapter must declare unique supported domains")
+        object.__setattr__(self, "supported_domains", domains)
+        if not callable(self.decode):
+            raise GaifiaError("adapter decoder must be callable"
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,13 +115,15 @@ class CurriculumAdapterRegistry:
         spec = self.get(format_id, schema_version)
         if request.metadata.domain not in spec.supported_domains:
             raise GaifiaError("adapter does not support dataset domain")
-        if request.max_records <= 0 or request.max_line_bytes <= 0 or request.max_total_bytes <= 0:
-            raise GaifiaError("adapter request budgets must be positive")
+        for limit in (request.max_records, request.max_line_bytes, request.max_total_bytes):
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+                raise GaifiaError("adapter request budgets must be positive integers")
         output = spec.decode(request)
         if not isinstance(output, AdapterOutput):
             raise GaifiaError("adapter returned an invalid output type")
-        if any(not isinstance(item, Experience) for item in output.experiences):
-            raise GaifiaError("adapter returned a non-Experience record")
+        if not isinstance(output.experiences, tuple) or any(
+                not isinstance(item, Experience) for item in output.experiences):
+            raise GaifiaError("adapter returned an invalid Experience collection")
         if output.stream_sha256 != request.expected_stream_sha256:
             raise GaifiaError("adapter output stream digest mismatch")
         split = build_split_manifest(
