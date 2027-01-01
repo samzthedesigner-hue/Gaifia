@@ -138,7 +138,7 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 - Integrated the envelope into the existing Android portable checkpoint export/import flow. Import validates the envelope against the raw cognitive snapshot and the runtime source hashes before restoring state; runtime source is verified but never installed or executed. A regression also verifies that imported typed memory can feed the native planner offline; full held-out inference after import remains open.
 - Portable checkpoints now exclude dataset corpora, raw external training-session journals and provider-stream cursors. Provider credentials are not exported; credential-like fields inside cognitive records are rejected. A destination device must re-pin the provider dataset and re-enter any required token.
 - Added round-trip, tamper, incompatible-version, overwrite-protection, byte-limit, credential-exclusion and full checkpoint-package tests.
-- G0–G60 regression on commit 6d12bb43977bfc830900b6805d2817e2abffd122: 511 passed.
+- G0–G60 regression on commit 9c5005a13a6b538200835b8414bfdc64fe21293d: 513 passed.
 - Android arm64 build, lazy-page lifecycle tests, APK verification and artifact upload succeeded on commit 2f7a38affd8d235f8f88d2034a273aa21571308f. A later checkpoint-import confirmation UI change is awaiting its own build.
 
 ### Relearning and transfer gate
@@ -159,7 +159,7 @@ Run 2 remains in progress; no claim of broad natural-language or general program
 
 ### Cooperative cancellation
 - Added cancellation state and reason propagation to the shared ResourceBudget. The next step/candidate/record consumption raises BudgetExceeded, allowing planner and operation loops to stop cooperatively without consuming further budget.
-- Added cancellation and invalid-reason regression tests. This does not yet establish complete Android background-service cancellation or every specialist-worker failure-isolation path.
+- Added cancellation and invalid-reason regression tests. This does not yet establish complete Android background-service cancellation or bounded-parallel worker isolation.
 - G0–G60 regression on commit 6d12bb43977bfc830900b6805d2817e2abffd122: 511 passed.
 
 
@@ -171,3 +171,9 @@ Run 2 remains in progress; no claim of broad natural-language or general program
 - Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on commit 17d57f8d93b1250aae705bb8d5d566651f72d26e.
 
 Run 2 is still open: broad language comprehension, wider transfer and developmental learning, concurrent state consistency, and target-device performance/endurance qualification remain unproven.
+
+### Sequential specialist-worker failure isolation
+- A failing worker now yields a failed proposal without preventing later permitted workers from running.
+- A shared-budget cancellation yields a cancelled proposal and stops subsequent delegation. Workers remain proposal-only; the coordinator reports no durable-state mutation.
+- Regression verifies both paths. Bounded parallel execution and concurrent shared-state consistency remain open.
+- G0–G60 regression on commit 9c5005a13a6b538200835b8414bfdc64fe21293d: 513 passed.
