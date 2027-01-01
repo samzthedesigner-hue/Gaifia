@@ -44,3 +44,21 @@ class CodeSourceBatchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_code_batch_rejects_rows_from_another_project_or_revision(self):
+        pin = CodeSourcePin("github", "owner/repo", "a" * 40, "MIT",
+                            "https://github.com/owner/repo")
+        review = ProviderReview(
+            "owner/repo", pin.revision, "MIT", "owner", "review-3",
+            True, True, True, True, True,
+        )
+        row = {
+            "provider": "github", "repository": "other/repo",
+            "revision": pin.revision, "license_id": "MIT",
+            "path": "main.py", "language": "python",
+            "source": "print(1)", "sha256": hashlib.sha256(b"print(1)").hexdigest(),
+            "group_id": "other/repo",
+        }
+        with self.assertRaisesRegex(GaifiaError, "not bound to the reviewed"):
+            prepare_code_source_batch(pin=pin, source_rows=[row], review=review)
