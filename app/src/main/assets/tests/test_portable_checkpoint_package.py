@@ -17,6 +17,9 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
     dataset_dir = state / "datasets" / "staged"
     dataset_dir.mkdir(parents=True)
     (dataset_dir / "corpus.jsonl").write_text('{"raw":"dataset"}\n', encoding="utf-8")
+    session_dir = state / "external-sessions"
+    session_dir.mkdir()
+    (session_dir / "raw-session.json").write_text('{"raw_training_rows":[1,2,3]}', encoding="utf-8")
     runtime = tmp_path / "runtime"
     (runtime / "gaifia").mkdir(parents=True)
     (runtime / "tests").mkdir()
