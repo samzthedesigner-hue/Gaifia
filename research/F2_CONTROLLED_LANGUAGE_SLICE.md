@@ -11,7 +11,12 @@ parses explicit construction patterns into typed meaning records. The current
 inventory is now supplied through an extensible, bounded `LanguageLexicon`
 rather than a single fixed relation/action set:
 
-- relational propositions with open-class argument phrases and multiword relation patterns;\n- common inflected relation forms normalized to canonical relation labels;\n- lexical-verb yes/no questions using do/does/did auxiliaries;\n- an expanded task-action inventory for investigation, computation, creation, transformation and retrieval;\n- caller-supplied domain vocabulary additions without editing parser code;\n- training-only induction of relation patterns from explicitly annotated subject/relation/object examples, held-out validation, durable lexicon records and runtime reload through the shared cognitive store;
+- relational propositions with open-class argument phrases and multiword relation patterns;
+- common inflected relation forms normalized to canonical relation labels;
+- lexical-verb yes/no questions using do/does/did auxiliaries;
+- an expanded task-action inventory for investigation, computation, creation, transformation and retrieval;
+- caller-supplied domain vocabulary additions without editing parser code;
+- training-only induction of relation patterns from explicitly annotated subject/relation/object examples, held-out validation, durable lexicon records and runtime reload through the shared cognitive store;
 - scoped positive/negative propositions;
 - wh-questions and yes/no questions;
 - explicit request constructions (explain, describe, define, why, compare,
