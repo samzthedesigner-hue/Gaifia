@@ -42,7 +42,7 @@ class StagedTrainingManifest:
     parent_state_digest: str
 
     def __post_init__(self) -> None:
-        TrainingRunManifest(
+        validated = TrainingRunManifest(
             self.run_id, TrainingStage.FOUNDATIONAL_ACQUISITION,
             self.curriculum_digest, self.learner_version, self.evaluator_version,
             self.split_manifest_digest, self.configuration, self.seed,
@@ -50,21 +50,16 @@ class StagedTrainingManifest:
         )
         if not _valid_digest(self.parent_state_digest):
             raise GaifiaError("staged training requires an initial parent-state digest")
-        object.__setattr__(self, "configuration", MappingProxyType(dict(self.configuration)))
-        object.__setattr__(self, "budgets", MappingProxyType(dict(self.budgets)))
+        object.__setattr__(self, "configuration", validated.configuration)
+        object.__setattr__(self, "budgets", validated.budgets)
 
     @property
     def digest(self) -> str:
+        base = self.stage_manifest(
+            TrainingStage.FOUNDATIONAL_ACQUISITION, self.parent_state_digest,
+        )
         return stable_digest({
-            "run_id": self.run_id,
-            "curriculum_digest": self.curriculum_digest,
-            "learner_version": self.learner_version,
-            "evaluator_version": self.evaluator_version,
-            "split_manifest_digest": self.split_manifest_digest,
-            "configuration": dict(self.configuration),
-            "seed": self.seed,
-            "budgets": dict(self.budgets),
-            "parent_state_digest": self.parent_state_digest,
+            "base_manifest_digest": base.digest,
             "stage_order": [stage.value for stage in STAGE_ORDER],
         })
 
