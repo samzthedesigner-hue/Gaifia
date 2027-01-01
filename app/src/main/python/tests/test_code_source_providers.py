@@ -57,3 +57,60 @@ def test_code_file_to_curriculum_row_preserves_pin_and_digest():
     assert row["provider"] == "github"
     assert row["revision"] == "d" * 40
     assert row["sha256"] == file.sha256
+
+
+def test_codeberg_pin_uses_public_metadata_and_explicit_license_review():
+    from unittest.mock import patch
+    from gaifia.code_source_providers import pin_codeberg_repository
+    with patch("gaifia.code_source_providers._json", side_effect=[
+        {"default_branch": "main", "html_url": "https://codeberg.org/owner/repo"},
+        [{"sha": "e" * 40}],
+    ]):
+        pin = pin_codeberg_repository(
+            "owner/repo", reviewed_license_id="MIT", approved_licenses={"MIT"},
+        )
+    assert pin.provider == "codeberg"
+    assert pin.revision == "e" * 40
+
+
+def test_github_large_repository_fallback_walks_directories_when_tree_truncated():
+    from unittest.mock import patch
+    from gaifia.code_source_providers import list_github_source_files
+    pin = CodeSourcePin("github", "owner/repo", "f" * 40, "MIT",
+                        "https://github.com/owner/repo")
+    with patch("gaifia.code_source_providers._json", side_effect=[
+        {"truncated": True, "tree": []},
+        [{"type": "dir", "path": "src"}, {"type": "file", "path": "README.md"}],
+        [{"type": "file", "path": "src/main.py"}],
+    ]):
+        paths = list_github_source_files(pin)
+    assert paths == ("README.md", "src/main.py")
+
+
+def test_gitlab_repository_listing_uses_bounded_pagination():
+    from unittest.mock import patch
+    from gaifia.code_source_providers import list_gitlab_source_files
+    pin = CodeSourcePin("gitlab", "group/project", "a" * 40, "MIT",
+                        "https://gitlab.com/group/project")
+    with patch("gaifia.code_source_providers._json_list", side_effect=[
+        [{"type": "blob", "path": "src/a.py"},
+         {"type": "blob", "path": "src/b.py"}],
+        [{"type": "blob", "path": "src/c.py"}],
+    ]):
+        paths = list_gitlab_source_files(pin, project_id=123, per_page=2, max_pages=4)
+    assert paths == ("src/a.py", "src/b.py", "src/c.py")
+
+
+def test_software_heritage_origin_resolution_follows_snapshot_to_directory():
+    from unittest.mock import patch
+    from gaifia.code_source_providers import resolve_software_heritage_origin
+    with patch("gaifia.code_source_providers._request", return_value=(
+        b'[{"status":"full","snapshot":"' + b"a"*40 + b'"}]'
+    )), patch("gaifia.code_source_providers._json", side_effect=[
+        {"branches": {"HEAD": {"target_type": "revision", "target": "b" * 40}}},
+        {"directory": "c" * 40},
+    ]):
+        result = resolve_software_heritage_origin("https://github.com/owner/repo")
+    assert result["snapshot"] == "swh:1:snp:" + "a" * 40
+    assert result["revision"] == "swh:1:rev:" + "b" * 40
+    assert result["directory"] == "swh:1:dir:" + "c" * 40
