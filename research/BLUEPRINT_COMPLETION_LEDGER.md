@@ -479,3 +479,11 @@ The founder believes the authoritative Gaifia blueprint PDF requirements are now
 ### Evaluation reference expansion
 
 The architecture-lifecycle document now also enumerates conventional Transformer training-time diagnostics and test families for pretraining, SFT, preference optimization/RLHF, safety, tool use and pre-release qualification, plus architecture-specific evaluation patterns for CNN, recurrent, encoder-decoder, graph, diffusion, reinforcement-learning, evolutionary, continual and associative/memory systems. These remain comparative test-design references. Gaifia must use native metrics where conventional loss/perplexity is undefined; benchmark scores cannot be substituted for capability evidence.
+
+## G86 — autonomous training campaign orchestration (implementation in progress)
+
+- Added `gaifia/autonomous_training.py` and byte-identical Android Chaquopy/assets mirrors, plus mirrored regression tests.
+- Implemented timezone-aware recurring/overnight windows, fixed 40-minute active / 20-minute rest cadence, restart-persistent phase state, atomic digest-verified campaign checkpointing, separate training/evaluation/operations telemetry, bounded single-parameter canary tuning, typed G55 gate-evidence checks, retry limits, and fail-safe production-qualification callback.
+- Failed stage candidates are quarantined and are not promoted into the committed candidate state.
+- This is an orchestration kernel, not a complete integration with every D0–D5 learner, the Android foreground service, or the final production evaluator. The production qualifier remains an injected contract and must be connected to the full release qualification suite. G85 D0 calibration, independent held-out acquisition, and compositional-transfer blockers remain open.
+- Qualification is pending the complete Python regression, Android lifecycle/build, and exact mirror-integrity workflow. Do not mark autonomous full training or production readiness complete until those checks and real learner/evaluator integration pass.
