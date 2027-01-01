@@ -63,3 +63,19 @@ def test_budget_cancellation_stops_later_specialists():
     assert budget.cancelled is True
     assert result["durable_state_mutated"] is False
 
+def test_sequential_workers_receive_isolated_shared_state_copies():
+    state={"counter":0}
+    observed=[]
+    registry=SpecialistRegistry()
+    def mutate(task,shared,budget):
+        observed.append(shared["counter"])
+        shared["counter"]+=1
+        return {"status":"proposed","result":shared["counter"]}
+    registry.register(WorkerSpec("a",("math",),("infer",),mutate))
+    registry.register(WorkerSpec("b",("math",),("infer",),mutate))
+    envelope=TaskEnvelope("t5","solve","math",(),("infer",),(),{})
+    result=SequentialSpecialistCoordinator(registry,state).execute(envelope)
+    assert observed==[0,0]
+    assert state=={"counter":0}
+    assert result["durable_state_mutated"] is False
+
