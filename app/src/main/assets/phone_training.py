@@ -114,6 +114,82 @@ def inspect_memory_views(state_dir):
     report["architecture"]="six logical views over one authoritative store"
     return json.dumps(report,sort_keys=True)
 
+def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None):
+    """Run one phone text task through the unified cognitive controller.
+
+    The phone UI accepts only explicit typed knowledge-resource evidence; the
+    controlled-language frontend still decides whether the utterance is
+    understood. No external model or network call is involved.
+    """
+    from gaifia.cognitive_runtime import UnifiedCognitiveRuntime
+    from gaifia.operation_catalog import build_core_operation_registry
+    from gaifia.g35_operation_runtime import CognitiveValue, OperationSpec
+    from gaifia.dacs import DemandActivatedSubsystems
+    from gaifia.core import ResourceBudget
+    state=Path(state_dir)
+    state.mkdir(parents=True,exist_ok=True)
+    try:
+        supplied=json.loads(bindings_json or "{}")
+    except (TypeError,ValueError) as exc:
+        raise ValueError("typed evidence must be valid JSON") from exc
+    if not isinstance(supplied,dict):
+        raise ValueError("typed evidence must be a JSON object")
+    typed={}
+    for kind,value in supplied.items():
+        if kind!="knowledge_resource" or not isinstance(value,dict):
+            raise ValueError("phone runtime currently accepts only knowledge_resource typed evidence")
+        topic=value.get("topic")
+        definition=value.get("definition")
+        if not isinstance(topic,str) or not topic.strip() or not isinstance(definition,str) or not definition.strip():
+            raise ValueError("knowledge_resource requires non-empty topic and definition")
+        typed[kind]=(CognitiveValue(kind,{"topic":topic.strip(),"definition":definition.strip()},
+                                    ("explicit_phone_input",)),)
+    registry=build_core_operation_registry()
+    def explain(inputs,budget):
+        resource=inputs["resource"].data
+        if not isinstance(resource,dict):
+            raise ValueError("knowledge resource must be a structured object")
+        topic=str(resource.get("topic","")).strip()
+        definition=str(resource.get("definition","")).strip()
+        if not topic or not definition:
+            raise ValueError("knowledge resource is missing topic or definition")
+        return CognitiveValue("answer",{
+            "topic":topic,"text":definition,
+            "evidence_provenance":list(inputs["resource"].provenance),
+        })
+    registry.register(OperationSpec(
+        "knowledge.explain","1","explain",
+        {"resource":"knowledge_resource"},"answer",estimated_steps=1,
+    ),explain)
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    dacs=DemandActivatedSubsystems(state)
+    runtime=UnifiedCognitiveRuntime(store,registry,dacs)
+    stable_task_id=task_id or ("phone-task:"+hashlib.sha256(
+        utterance.strip().lower().encode("utf-8")).hexdigest()[:20])
+    result=runtime.run_text(
+        stable_task_id,utterance,bindings=typed,goal=utterance,
+        target_output_kind="answer",
+        budget=ResourceBudget(max_steps=10000,max_depth=64,max_candidates=256,
+                              max_records=10000,max_wall_seconds=5.0),
+    )
+    answer=None
+    if result.control is not None and result.control.execution is not None:
+        for value in result.control.execution.outputs.values():
+            if isinstance(value,CognitiveValue) and value.kind=="answer":
+                answer=value.data
+    questions=([question.text for question in result.inquiry.questions]
+               if result.inquiry is not None else [])
+    return json.dumps({
+        "task_id":result.task_id,"status":result.status,"reason":result.reason,
+        "plan_id":(result.plan.selected.plan_id
+                   if result.plan is not None and result.plan.selected is not None else None),
+        "inquiry_questions":questions,"answer":answer,
+        "resource_ids":list(result.resource_ids),
+        "execution_authority":"unified_cognitive_runtime",
+        "external_llm_used":False,
+    },sort_keys=True)
+
+
 def forget_cognitive_record(state_dir,record_id):
     """Selectively retract one cognitive record and dispute its dependents.
 
