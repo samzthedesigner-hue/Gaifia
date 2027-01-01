@@ -1,4 +1,4 @@
-"""G85: crash-recoverable, cross-process training run control.
+"""G84: crash-recoverable, cross-process training run control.
 
 The lock is local-filesystem scoped. Checkpoints are atomic, digest-verified and
 bound to an immutable run manifest. This coordinates desktop and Android
