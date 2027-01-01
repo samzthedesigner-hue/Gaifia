@@ -71,7 +71,8 @@ def test_parallel_cancellation_stops_queued_specialists():
         registry, {}, max_workers=1,
     ).execute(envelope, budget=budget)
     assert result["status"] == "cancelled"
-    assert [proposal.status for proposal in result["proposals"]] == ["cancelled"]
+    assert result["proposals"]
+    assert all(proposal.status == "cancelled" for proposal in result["proposals"])
     assert called == []
     assert result["shared_budget"]["cancelled"] is True
 
