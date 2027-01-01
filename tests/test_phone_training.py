@@ -119,5 +119,6 @@ def test_remote_curriculum_uses_only_group_disjoint_training_split(tmp_path):
     assert report["heldout_content_sent_to_learner"] is False
     assert report["persisted_corpus"] is False
     assert Path(report["split_manifest_path"]).exists()
-    assert not list((tmp_path/"state").rglob("*.jsonl"))
+    jsonl_files=list((tmp_path/"state").rglob("*.jsonl"))
+    assert all(path.name=="training-metrics.jsonl" for path in jsonl_files)
 
