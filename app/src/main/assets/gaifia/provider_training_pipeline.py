@@ -18,7 +18,7 @@ from .provider_curriculum import (
     ProviderDatasetCard, ProviderReview, normalize_provider_rows,
 )
 from .remote_dataset_stream import (
-    RemoteDatasetPin, stream_huggingface_rows_resumable,
+    RemoteDatasetPin, stream_huggingface_rows_resumable, verify_remote_revision,
 )
 from .source_dataset_adapters import adapt_source_rows
 
@@ -50,8 +50,7 @@ def prepare_provider_batch(
     # Provider metadata is inspected by the caller and bound again here.
     from .remote_dataset_stream import inspect_huggingface_dataset
     card_data = inspect_huggingface_dataset(dataset_id, token=token)
-    if card_data.get("revision") != revision:
-        raise GaifiaError("provider head revision changed; requested immutable revision is not current")
+    verify_remote_revision(pin, token=token)
     card = ProviderDatasetCard(
         dataset_id, revision, str(card_data.get("license_id") or ""),
         bool(card_data.get("gated")), bool(card_data.get("private")),
