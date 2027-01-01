@@ -56,3 +56,12 @@ uncertainty, real multi-domain learner coverage, independent evaluator
 provisioning and target-phone endurance remain open. A dataset adapter does not
 create a learner; every capability needs a registered learner and held-out
 evidence.
+
+## Closeout status update — 2027-01-01
+
+- Batch 1 provider pinning, bounded intake, source adapters and the G83-to-G67 orchestration boundary exist in code. The boundary deliberately refuses to launch unless a builder supplies real learner-backed episodes and all six D0-D5 runners. It is not a complete usable curriculum by itself. GSM8K is restricted to explicit arithmetic equations; MBPP is static AST-shape analysis only, not program correctness or programming mastery.
+- Batch 2 item 4 now includes desktop process locking, manifest-bound monotonic run checkpoints, Android app-private process locking, checkpoint-safe service controls, and the normal/thermal cadence policy. This is implemented in code but awaits fresh CI and physical-device verification; desktop and Android still do not share one fully unified campaign coordinator.
+- Batch 2 item 5 remains open: G85 executes the current G58/G59 D0 path but blocks promotion until independent calibration, held-out acquisition and compositional-transfer evidence exist. G67 is a transactional D0-D5 coordinator, but real registered D0-D5 stage runners and learner-backed data construction are not yet supplied or wired to the Android service.
+- Batch 2 item 6 is only a synthetic arithmetic pilot profile. It is not the requested broad provider-data launch profile. Real immutable dataset revisions, licences, source-family splits, modality-aligned audio/video annotations and independent evaluator pins must be reviewed and frozen before a broad campaign can launch.
+
+Do not treat a successful training-service start, a provider batch, a staged manifest, or a pilot profile as proof that the requested broad training campaign has launched or acquired the target capabilities.
