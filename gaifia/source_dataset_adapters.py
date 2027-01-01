@@ -113,8 +113,12 @@ def adapt_source_rows(dataset_id: str, source_format: str,
         if not isinstance(row, dict):
             rejected.append(f"{index}:row_not_object")
             continue
+        source_row = row.get("row", row)
+        if not isinstance(source_row, dict):
+            rejected.append(f"{index}:row_payload_not_object")
+            continue
         try:
-            normalized = decoder(row, dataset_id, index)
+            normalized = decoder(source_row, dataset_id, index)
             encoded = __import__("json").dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
             if len(encoded) > max_row_bytes:
                 raise GaifiaError("normalized row exceeds byte limit")
