@@ -7,12 +7,21 @@ import unittest
 from gaifia.autonomous_training import (
     AutonomousTrainingCampaign, CampaignError, CampaignPolicy, StageOutcome, TrainingWindow,
 )
+from gaifia.g55_training_contract import GateEvidence, GateStatus, gate_by_id
 
 
 def outcome(stage, seconds=600, passed=True):
-    return StageOutcome(stage, passed, "a" * 64,
-                        {"active_seconds": seconds, "acquisition_success": .8},
-                        "b" * 64, {"stage": stage}, "" if passed else "held-out gate blocked")
+    gate_ids = {"D0": "D0_FOUNDATION", "D1": "D1_GUIDED", "D2": "D2_PREFERENCE",
+                "D3": "D3_POST", "D4": "D4_CONTINUAL", "D5": "D5_QUALIFICATION"}
+    gate = gate_by_id(gate_ids[stage])
+    metrics = {name: .8 for name in gate.required_metrics}
+    metrics["active_seconds"] = seconds
+    evidence = GateEvidence(
+        gate.gate_id, GateStatus.PASSED if passed else GateStatus.FAILED,
+        metrics, max(10, gate.minimum_examples), "c" * 64, True, "b" * 64,
+    )
+    return StageOutcome(stage, "a" * 64, evidence, {"active_seconds": seconds},
+                        {"stage": stage}, "" if passed else "held-out gate blocked")
 
 
 class G86Tests(unittest.TestCase):
