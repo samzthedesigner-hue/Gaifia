@@ -111,6 +111,62 @@ def _mbpp(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
     }
 
 
+def _programming_task(
+    row: dict[str, Any], dataset_id: str, index: int,
+    *, default_language: str | None = None,
+) -> dict[str, Any]:
+    eid, group, prompt = _identity(row, dataset_id, index)
+    solution = row.get("reference_solution") or row.get("canonical_solution") or row.get("code") or row.get("solution")
+    tests = row.get("tests") or row.get("test_list") or row.get("test")
+    if isinstance(tests, str) and tests.strip():
+        tests = [tests]
+    language = row.get("language") or default_language
+    if not isinstance(solution, str) or not solution.strip():
+        raise GaifiaError("programming task requires a reference solution")
+    if not isinstance(language, str) or not language.strip():
+        raise GaifiaError("programming task requires an explicit language")
+    if (not isinstance(tests, list) or not tests
+            or any(not ((isinstance(test, str) and test.strip())
+                        or isinstance(test, dict)) for test in tests)):
+        raise GaifiaError("programming task requires source-provided test cases")
+    payload = {
+        "task_type": "programming_task", "task_id": str(row.get("task_id") or eid),
+        "prompt": prompt, "language": language.strip(),
+        "reference_solution": solution,
+        "tests": tests,
+        "source_reference": str(row.get("source_reference") or f"{dataset_id}/row/{eid}"),
+    }
+    return {
+        "experience_id": eid, "group_id": group,
+        "source_locator": str(row.get("source_locator") or f"{dataset_id}/row/{index}"),
+        "content": payload,
+    }
+
+
+def _algorithmic_task(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
+    eid, group, problem = _identity(row, dataset_id, index)
+    algorithm = row.get("algorithm") or row.get("approach")
+    complexity = row.get("complexity") or row.get("time_complexity")
+    tests = row.get("test_cases") or row.get("tests")
+    source_reference = row.get("source_reference") or f"{dataset_id}/row/{eid}"
+    if not isinstance(algorithm, str) or not algorithm.strip():
+        raise GaifiaError("algorithmic task requires a source-provided algorithm description")
+    if not isinstance(complexity, str) or not complexity.strip():
+        raise GaifiaError("algorithmic task requires a source-provided complexity annotation")
+    if not isinstance(tests, list) or not tests:
+        raise GaifiaError("algorithmic task requires source-provided test cases")
+    return {
+        "experience_id": eid, "group_id": group,
+        "source_locator": str(row.get("source_locator") or f"{dataset_id}/row/{index}"),
+        "content": {
+            "task_type": "algorithmic_task", "task_id": str(row.get("task_id") or eid),
+            "problem": problem, "algorithm": algorithm.strip(),
+            "complexity": complexity.strip(), "test_cases": tests,
+            "source_reference": str(source_reference),
+        },
+    }
+
+
 def _typed_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
     """Pass through explicitly annotated multimodal/language task records.
 
@@ -190,7 +246,7 @@ def adapt_source_rows(dataset_id: str, source_format: str,
     supported_formats = {
         "gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1",
         "hf_document_text", "hf_narrative_text", "hf_poetry_text",
-        "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",
+        "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",\n        "mbpp_programming_task", "human_eval_programming_task",\n        "programming_task_v1", "algorithmic_task_v1",
     }
     if source_format not in supported_formats:
         raise GaifiaError("unregistered source-specific adapter")
@@ -199,7 +255,7 @@ def adapt_source_rows(dataset_id: str, source_format: str,
     if isinstance(max_row_bytes, bool) or not 1 <= max_row_bytes <= 1_000_000:
         raise GaifiaError("max_row_bytes must be in 1..1000000")
     decoder = {"gsm8k": _gsm8k, "mbpp": _mbpp,
-               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1}.get(source_format)
+               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1,\n               "mbpp_programming_task": lambda row, did, i: _programming_task(row, did, i, default_language="python"),\n               "human_eval_programming_task": lambda row, did, i: _programming_task(row, did, i, default_language="python"),\n               "programming_task_v1": _programming_task,\n               "algorithmic_task_v1": _algorithmic_task}.get(source_format)
     if source_format.startswith("hf_"):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise GaifiaError("HF text/media adapters require a pinned 40-character revision")
