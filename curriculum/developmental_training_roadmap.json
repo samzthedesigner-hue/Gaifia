@@ -96,8 +96,9 @@
     "G82 bounded revision-pinned provider streaming through source adapters and G77-G80 intake",
     "G83 provider-to-D0-D5 staged curriculum orchestration with manifest binding and required learner runners",
     "G84 executable GSM8K-to-G14 arithmetic learner bridge with group-disjoint held-out validation and test",
-    "G85 shared desktop/Android training run contract, process locking, durable checkpoint recovery and status",
-    "G86 reproducible CPU/arm64 launch profile with owner-pinned data and resume contract"
+    "G86 reproducible CPU/arm64 launch profile with owner-pinned data and resume contract",
+    "G84 shared desktop/Android training run contract, process locking, durable checkpoint recovery and status",
+    "G85 real D0-D5 learner lifecycle integration with held-out stage evidence, rollback and continual replay"
   ],
   "current_pilot_limit": "G84 adds an executable G14 arithmetic learner bridge from accepted GSM8K typed rows, with source-family-disjoint train/validation/test partitions. This is narrow arithmetic procedure induction only. MBPP remains static AST shape; no program correctness learner. Full D0-D5 requires real evidence-producing stage runners and is not qualified. General prose understanding and broad domain competence are not claimed.",
   "implemented_milestones": [
@@ -115,8 +116,8 @@
     "G82",
     "G83",
     "G84",
-    "G85",
-    "G86"
+    "G86",
+    "G84"
   ],
   "milestone_status": {
     "G55": "implemented_and_verified_in_full_regression",
@@ -148,8 +149,8 @@
     "G81": "implemented_qualification_pending_narrow_source_formats",
     "G82": "implemented_qualification_pending_cursor_stream_no_corpus_download",
     "G83": "orchestration_boundary_implemented_real_learner_curriculum_builder_required",
-    "G84": "implemented_qualification_pending_narrow_arithmetic_learner",
-    "G85": "implemented_branch_ci_pending",
+    "G84": "implemented_branch_ci_pending",
+    "G85": "not_complete_registered_learners_and_stage_runners_required",
     "G86": "implemented_owner_dataset_pins_required"
   },
   "training_expansion_batches": {
@@ -168,7 +169,7 @@
         "G85",
         "G86"
       ],
-      "status": "implementation_pushed_qualification_pending"
+      "status": "G84_G86_implemented_G85_lifecycle_integration_open"
     }
   }
 }
