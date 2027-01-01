@@ -8,14 +8,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import os
+from pathlib import Path
 import re
+import tempfile
 import time
 from typing import Any, Iterator
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from .core import GaifiaError
+from .core import GaifiaError, stable_digest
 
 _HF_DATASET_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
@@ -54,6 +57,106 @@ class RemoteStreamReport:
     persisted_corpus: bool = False
     next_offset: int = 0
 
+
+
+@dataclass(frozen=True, slots=True)
+class RemoteStreamCheckpoint:
+    """Small restart-safe cursor; never contains dataset rows or corpus bytes."""
+    pin: RemoteDatasetPin
+    next_offset: int = 0
+    rows_acknowledged: int = 0
+
+    def __post_init__(self) -> None:
+        if (isinstance(self.next_offset, bool) or not isinstance(self.next_offset, int)
+                or self.next_offset < 0):
+            raise GaifiaError("checkpoint next_offset must be a non-negative integer")
+        if (isinstance(self.rows_acknowledged, bool)
+                or not isinstance(self.rows_acknowledged, int)
+                or self.rows_acknowledged < 0):
+            raise GaifiaError("checkpoint rows_acknowledged must be a non-negative integer")
+        if self.rows_acknowledged > self.next_offset:
+            raise GaifiaError("checkpoint acknowledged rows cannot exceed provider offset")
+
+    def save(self, path: str | os.PathLike[str]) -> None:
+        target = Path(path)
+        body = {
+            "schema": 1,
+            "dataset_id": self.pin.dataset_id,
+            "revision": self.pin.revision,
+            "config": self.pin.config,
+            "split": self.pin.split,
+            "next_offset": self.next_offset,
+            "rows_acknowledged": self.rows_acknowledged,
+        }
+        envelope = {**body, "digest": stable_digest(body)}
+        target.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(prefix="." + target.name + ".", suffix=".tmp",
+                                         dir=target.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(envelope, stream, sort_keys=True, separators=(",", ":"))
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, target)
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+            raise
+
+    @classmethod
+    def load(cls, path: str | os.PathLike[str],
+             pin: RemoteDatasetPin) -> "RemoteStreamCheckpoint":
+        target = Path(path)
+        if not target.exists():
+            return cls(pin)
+        try:
+            envelope = json.loads(target.read_text(encoding="utf-8"))
+            if not isinstance(envelope, dict) or envelope.get("schema") != 1:
+                raise GaifiaError("unsupported remote stream checkpoint schema")
+            body = {key: envelope[key] for key in (
+                "schema", "dataset_id", "revision", "config", "split",
+                "next_offset", "rows_acknowledged")}
+            if envelope.get("digest") != stable_digest(body):
+                raise GaifiaError("remote stream checkpoint integrity check failed")
+            expected = (pin.dataset_id, pin.revision, pin.config, pin.split)
+            actual = tuple(body[key] for key in ("dataset_id", "revision", "config", "split"))
+            if actual != expected:
+                raise GaifiaError("remote stream checkpoint belongs to a different dataset pin")
+            return cls(pin, body["next_offset"], body["rows_acknowledged"])
+        except GaifiaError:
+            raise
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise GaifiaError("invalid remote stream checkpoint") from exc
+
+
+def stream_huggingface_rows_resumable(
+    pin: RemoteDatasetPin,
+    checkpoint_path: str | os.PathLike[str],
+    *,
+    max_records: int = 500,
+    page_size: int = 50,
+    max_page_bytes: int = 2_000_000,
+    timeout: float = 20.0,
+) -> Iterator[tuple[dict[str, Any], RemoteStreamReport]]:
+    """Resume from a durable cursor and acknowledge each row after consumer advance.
+
+    The checkpoint advances only when the consumer requests the next item,
+    giving at-least-once replay if a process stops between receiving and
+    acknowledging a row. A crash therefore cannot silently skip an unconsumed
+    row. Only cursor metadata is persisted.
+    """
+    checkpoint = RemoteStreamCheckpoint.load(checkpoint_path, pin)
+    for row, report in stream_huggingface_rows(
+        pin, max_records=max_records, page_size=page_size,
+        max_page_bytes=max_page_bytes, timeout=timeout,
+        start_offset=checkpoint.next_offset,
+    ):
+        yield row, report
+        checkpoint = RemoteStreamCheckpoint(
+            pin, report.next_offset, checkpoint.rows_acknowledged + 1)
+        checkpoint.save(checkpoint_path)
 
 def _get_json(url: str, *, timeout: float, max_response_bytes: int) -> tuple[dict[str, Any], int]:
     request = Request(url, headers={
@@ -165,5 +268,6 @@ def stream_huggingface_rows(
             break
 
 
-__all__ = ["RemoteDatasetPin", "RemoteStreamReport",
-           "stream_huggingface_rows", "verify_remote_revision"]
+__all__ = ["RemoteDatasetPin", "RemoteStreamCheckpoint", "RemoteStreamReport",
+           "stream_huggingface_rows", "stream_huggingface_rows_resumable",
+           "verify_remote_revision"]
