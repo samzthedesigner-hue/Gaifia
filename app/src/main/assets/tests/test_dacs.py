@@ -59,3 +59,15 @@ def test_dacs_streams_large_jsonl_without_warm_or_hot_residency(tmp_path):
     with pytest.raises(GaifiaError): reopened.load("rows")
     assert reopened.stats()["warm_entries"]==0
     assert reopened.stats()["hot_entries"]==0
+
+
+def test_dacs_stream_rejects_oversized_line_with_bounded_read(tmp_path):
+    raw=b'{"ok":true}\\n' + b'x'*4096 + b'\\n'
+    (tmp_path/"bounded.jsonl").write_bytes(raw)
+    d=DemandActivatedSubsystems(tmp_path)
+    d.register(ResourceDescriptor("bounded","bounded.jsonl","1",
+        hashlib.sha256(raw).hexdigest(),len(raw),"application/jsonl"))
+    stream=d.stream_lines("bounded",max_bytes=8192,max_records=10,max_line_bytes=128)
+    assert next(stream)==b'{"ok":true}\\n'
+    with pytest.raises(GaifiaError,match="line budget"):
+        next(stream)
