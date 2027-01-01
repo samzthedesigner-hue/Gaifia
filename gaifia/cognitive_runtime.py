@@ -63,7 +63,7 @@ class UnifiedCognitiveRuntime:
         dacs: DemandActivatedSubsystems,
         *,
         workers: SequentialSpecialistCoordinator | None = None,
-        max_graph_nodes: int = 16,
+        max_graph_nodes: int = 32,
     ):
         self.store = store
         self.registry = registry
@@ -132,7 +132,7 @@ class UnifiedCognitiveRuntime:
                 else:
                     candidates = synthesize_plan_candidates(
                         self.registry, task_family, bindings or {},
-                        max_nodes=self.controller.max_graph_nodes,
+                        max_nodes=min(self.controller.max_graph_nodes, 16),
                     )
             else:
                 candidates = (plan_candidates(active_resources)
