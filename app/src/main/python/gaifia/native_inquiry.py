@@ -48,11 +48,18 @@ def generate_native_inquiry(
     if not specs:
         return InquiryResult("no_operation", task_family, (), (),
                              "No registered safe operation supports this task family.")
-    available = set(bindings)
     ranked = []
     for spec in specs:
-        missing = tuple((name, kind) for name, kind in sorted(spec.input_kinds.items())
-                        if kind not in available or not bindings.get(kind))
+        # Each typed value can satisfy one required input slot. Merely having
+        # one value of a kind must not satisfy two operands of the same kind.
+        available_counts = {kind: len(tuple(values)) for kind, values in bindings.items()}
+        missing_rows = []
+        for name, kind in sorted(spec.input_kinds.items()):
+            if available_counts.get(kind, 0) > 0:
+                available_counts[kind] -= 1
+            else:
+                missing_rows.append((name, kind))
+        missing = tuple(missing_rows)
         ranked.append((len(missing), spec.operation_id, missing))
     minimum = min(item[0] for item in ranked)
     best = tuple(item for item in ranked if item[0] == minimum)
