@@ -254,7 +254,7 @@ def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
         "G0":["test_g0_substrate.py","test_g15_persistent_store.py"],
         "G1":["test_g1_reasoning.py","test_g2_incremental.py","test_g3_induction.py"],
         "G2":["test_g15_persistent_store.py","test_g16_procedure_memory.py","test_g37_cognitive_controller.py","test_cognitive_workspace.py"],
-        "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py"],
+        "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py","test_phone_training.py"],
         "G4":["test_language_frontend.py"],
         "G5":["test_g17_procedure_lifecycle.py","test_g24_learning_cycle.py","test_g29_nary_learning_cycle.py","test_g31_relational_learning.py","test_g32_branching_learning.py"],
         "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"]
@@ -301,7 +301,7 @@ def inspect_training_plan(plan_path):
         "episode_domains":sorted(set(x["domain"] for x in plan.get("episodes",[])))},sort_keys=True)
 
 def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,license_url,
-                             quality_score,provenance_note,human_review_confirmed):
+                             quality_score,provenance_note,human_review_confirmed,source_url=None):
     """G25/G33 metadata gate plus DACS streaming and generic JSONL normalization."""
     source_file=Path(file_path)
     if not source_file.is_file(): raise ValueError("downloaded dataset file not found")
@@ -324,7 +324,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
     license_id=license_map.get(license_raw,license_raw)
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     metadata=DatasetMetadata(dataset_id=dataset_id,title=source_file.name,domain=domain,
-        source_url="https://huggingface.co/datasets/"+dataset_id,creator=creator,
+        source_url=source_url or ("https://huggingface.co/datasets/"+dataset_id),creator=creator,
         license_id=license_id,license_url=license_url,
         version=str(details.get("revision","unknown")),provenance_note=provenance_note,
         quality_score=float(quality_score),record_count=raw_count,
@@ -448,6 +448,43 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
         "message":"Normalized and validated experiences are staged only. They have not yet been consumed by a domain learner."},sort_keys=True)
 
 
+def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,license_url,
+                     quality_score,provenance_note,human_review_confirmed,source_format='text'):
+    """Admit a user-selected local text/JSONL file without network access."""
+    source=Path(file_path)
+    if not source.is_file(): raise ValueError('selected dataset file does not exist')
+    if source.stat().st_size>50*1024*1024: raise ValueError('user dataset exceeds 50 MiB limit')
+    raw=source.read_text(encoding='utf-8-sig')
+    if not raw.strip(): raise ValueError('dataset is empty')
+    safe=''.join(c.lower() if c.isalnum() else '-' for c in dataset_name.strip())[:48].strip('-')
+    if not safe: raise ValueError('dataset name must contain letters or numbers')
+    dataset_id='user/'+safe
+    target_dir=Path(state_dir)/'datasets'/'downloaded'
+    target_dir.mkdir(parents=True,exist_ok=True)
+    target=target_dir/(safe+'.jsonl')
+    rows=[]
+    for index,line in enumerate(raw.splitlines(),1):
+        if not line.strip(): continue
+        if source_format=='jsonl':
+            try:
+                json.loads(line)
+                rows.append(line)
+                continue
+            except json.JSONDecodeError:
+                raise ValueError('selected JSONL contains an invalid JSON line '+str(index))
+        rows.append(json.dumps({'text':line},ensure_ascii=False,sort_keys=True))
+    if not rows: raise ValueError('dataset has no non-empty records')
+    encoded='\n'.join(rows)+'\n'
+    if len(encoded.encode('utf-8'))>50*1024*1024: raise ValueError('normalized user dataset exceeds 50 MiB')
+    target.write_text(encoded,encoding='utf-8')
+    _write_json(target.with_name(target.name+'.metadata.json'),{
+        'revision':'user-import-1','license':license_id.strip(),
+        'filename':source.name,'origin':'user_supplied_local','source_format':source_format})
+    source_url='https://local.invalid/user-provided/'+safe
+    return review_and_stage_dataset(str(target),state_dir,dataset_id,domain,creator,license_url,
+        quality_score,provenance_note,human_review_confirmed,source_url=source_url)
+
+
 def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     """Train only through registered, typed adapters over DACS-verified staged data.
 
@@ -565,7 +602,15 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
             max_operators=2))
 
+    from phone_training_adapters import train_auxiliary_dataset_adapters
+    auxiliary = train_auxiliary_dataset_adapters(state, dataset_id, local_filename)
     if not episodes:
+        if auxiliary["validated_tasks"]:
+            result = {"status":"auxiliary_adapters_complete","dataset_id":dataset_id,
+                "execution":"on_device_only", **auxiliary}
+            _write_json(state/"latest-external-training-report.json",result)
+            _append_jsonl(state/"training-metrics.jsonl",result)
+            return json.dumps(result,sort_keys=True)
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
             "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
             "relational_chain","relational_branching"],
@@ -584,7 +629,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         "not_learned":list(progress.not_learned),"deferred":list(progress.deferred),
         "invalid":list(progress.invalid),"paused":progress.paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
-        "rejected":rejected,"execution":"on_device_only",
+        "rejected":rejected,"execution":"on_device_only","auxiliary_adapters":auxiliary,
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
     _append_jsonl(state/"training-metrics.jsonl",result)
