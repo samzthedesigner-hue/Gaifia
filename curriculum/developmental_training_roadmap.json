@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "framework": "Gaifia Developmental Training and Evaluation Framework",
-  "status": "specification_only_initial_roadmap",
+  "status": "implementation_in_progress",
   "architecture_constraints": {
     "one_autonomous_controller": true,
     "one_shared_cognitive_state": true,
@@ -89,5 +89,25 @@
     "G67 end-to-end staged run",
     "G68 independent qualification"
   ],
-  "current_pilot_limit": "synthetic arithmetic only; not broad pretraining, fine-tuning, RLHF, or post-training"
+  "current_pilot_limit": "synthetic arithmetic only; no broad-domain acquisition or learner. G55/G56 contracts exist but have not yet been CI-verified.",
+  "implemented_milestones": [
+    "G55",
+    "G56"
+  ],
+  "milestone_status": {
+    "G55": "implemented_contract_and_tests_ci_not_yet_verified",
+    "G56": "implemented_dataset_pinning_and_three_way_group_disjoint_split_ci_not_yet_verified",
+    "G57": "not_started",
+    "G58": "not_started",
+    "G59": "not_started",
+    "G60": "not_started",
+    "G61": "not_started",
+    "G62": "not_started",
+    "G63": "not_started",
+    "G64": "not_started",
+    "G65": "not_started",
+    "G66": "not_started",
+    "G67": "not_started",
+    "G68": "not_started"
+  }
 }
