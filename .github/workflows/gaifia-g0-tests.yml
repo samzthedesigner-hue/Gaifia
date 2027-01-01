@@ -14,6 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Full deterministic regression suite covers implemented tests through G59, followed by paired evidence benchmarks.
+# Sealed evaluation reports completed cases only when its resource budget interrupts.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
