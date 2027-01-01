@@ -1,0 +1,38 @@
+# Gaifia provider expansion implementation
+
+**Scope:** Gaifia's dataset acquisition and language-learning front end only. No Chromium application source, repository, package, manifest, or workflow is modified by this work.
+
+## Implemented in this slice
+
+- `gaifia.dataset_provider_registry` catalogs cross-domain learning sources and modalities, including Hugging Face, GitHub, GitLab, Software Heritage, Bitbucket, Codeberg, SourceHut, Wikidata, WordNet, Wikipedia, OpenStax, PMC, arXiv, OpenAlex, Project Gutenberg, Common Voice, LibriSpeech, VoxPopuli, Clotho, AudioSet, VATEX, WebVid, World Bank, NASA and NOAA.
+- Hugging Face dataset search now returns bounded metadata candidates (ID, immutable revision when available, licence, tags, gated/private flags and downloads). Existing revision-pinned Dataset Viewer streaming remains the only implemented HF row-stream path.
+- GitHub and GitLab adapters support bounded repository/project discovery, immutable commit pinning, and selected-file retrieval. Software Heritage supports bounded origin discovery and content-SWHID retrieval.
+- Retrieved code files can be converted into `code_source_v1` rows and passed through the same G77 provenance/licence/review/deduplication/byte-budget intake as HF rows. Only explicitly approved licences are accepted; paths, file size, UTF-8 content, content digest and credential-like secrets are checked. No source code is executed.
+- G77 recognizes a `code_artifact` record carrying provider, repository, immutable revision, licence, path, language, source and SHA-256. This preserves source material; it is not yet a code-mastery learner.
+- The HF discovery catalogue now contains search seeds across language, facts, dialogue, stories, poetry, programming, mathematics, logic, science, audio/speech, video, vision/OCR, geography/history and scientific data. These are discovery candidates, not licence approvals or training-ready claims.
+- The English front end now has an extensible bounded `LanguageLexicon`, a larger relation/action inventory, multiword relation patterns, inflected relation forms, and lexical-verb yes/no questions. Tests cover custom domain vocabulary and new constructions.
+
+## Provider implementation boundary
+
+| Provider family | Current implementation |
+|---|---|
+| Hugging Face | Metadata search, revision inspection, bounded resumable row streaming; only registered source adapters can normalize rows |
+| GitHub | Repository search, licence review, immutable commit pinning, bounded selected-file fetch |
+| GitLab | Project search, licence review, immutable commit pinning, bounded selected-file fetch |
+| Software Heritage | Origin search and content-SWHID fetch; an origin/snapshot-to-file traversal and automated original-licence resolution remain outstanding |
+| Bitbucket, Codeberg, SourceHut | Catalogued discovery targets; provider-specific API adapters remain outstanding |
+| Wikidata, WordNet, Wikipedia, OpenStax, PMC, arXiv, OpenAlex, Gutenberg, World Bank, NASA, NOAA | Catalogued domain sources; dedicated fetch/normalization adapters remain outstanding |
+| Common Voice, LibriSpeech, VoxPopuli, Clotho, AudioSet, VATEX, WebVid | Catalogued audio/video sources; release-specific media fetchers, licence/consent review, modality-aligned manifests and actual audio/video learners remain outstanding |
+
+## Critical remaining work
+
+1. Add provider-specific metadata, revision and bounded content adapters for the catalogued non-HF knowledge/science/literature/audio/video sources.
+2. Add source-family-aware licence resolution for each code file, including repository history and SWH origin provenance. Never infer permission from public access.
+3. Build robust programming curriculum adapters beyond static Python AST-shape statistics: multi-language parsing, algorithm/problem decomposition, specification interpretation, test reasoning, debugging, refactoring, architecture, dependency/API use, and isolated execution-based evaluation. Execution must be sandboxed; the current source adapters do not run code.
+4. Build actual learners and held-out evaluations for language, code, factual/knowledge graph, dialogue, narrative/poetry, science, audio and video. Dataset availability and schema acceptance do not equal learned competence.
+5. Expand English grammar through data-backed lexical/construction acquisition: determiners, number, tense/aspect, modality, quantification, argument roles, passives, coordination, subordination, discourse, reference, pragmatics, paraphrase and ambiguity. The current front end remains a conservative constructional slice and must abstain outside its measured coverage.
+6. Connect all reviewed providers to the G83-to-G67 developmental runner only after the matching domain learners and D0-D5 stage callbacks are real and independently evaluated.
+
+## Training-readiness statement
+
+No broad-domain training run is claimed by this implementation. The first real run must be launched only after the provider, dataset revision, licence review, learner, split manifest, stage runners, checkpoint/resume path and resource profile are all present. A successful metadata search or accepted record count is not a training success.
