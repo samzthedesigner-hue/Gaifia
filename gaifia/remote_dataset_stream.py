@@ -19,6 +19,11 @@ from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from .core import GaifiaError, stable_digest
+from .g25_curriculum import DatasetMetadata
+from .g57_curriculum_adapters import (
+    AdapterRequest, CurriculumAdapterRegistry, PreparedCurriculum,
+    default_curriculum_registry,
+)
 
 _HF_DATASET_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")
 _REVISION = re.compile(r"^[0-9a-f]{40}$")
@@ -158,6 +163,114 @@ def stream_huggingface_rows_resumable(
         checkpoint = RemoteStreamCheckpoint(
             pin, report.next_offset, checkpoint.rows_acknowledged + 1)
         checkpoint.save(checkpoint_path)
+
+@dataclass(frozen=True, slots=True)
+class RemoteStreamDigest:
+    dataset_id: str
+    revision: str
+    config: str
+    split: str
+    rows: int
+    canonical_bytes: int
+    stream_sha256: str
+    provider_bytes_received: int
+
+
+def _canonical_jsonl(row: dict[str, Any]) -> bytes:
+    try:
+        return (json.dumps(
+            row, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        ) + "\n").encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise GaifiaError("remote row is not canonical JSON data") from exc
+
+
+def compute_huggingface_stream_digest(
+    pin: RemoteDatasetPin,
+    *,
+    max_records: int = 500,
+    page_size: int = 50,
+    max_page_bytes: int = 2_000_000,
+    max_total_bytes: int = 20_000_000,
+    timeout: float = 20.0,
+    token: str | None = None,
+) -> RemoteStreamDigest:
+    """Compute the canonical JSONL digest in memory without writing a corpus."""
+    if isinstance(max_total_bytes, bool) or not isinstance(max_total_bytes, int) or max_total_bytes <= 0:
+        raise GaifiaError("max_total_bytes must be positive")
+    digest = __import__("hashlib").sha256()
+    rows = canonical_bytes = provider_bytes = 0
+    for row, report in stream_huggingface_rows(
+        pin, max_records=max_records, page_size=page_size,
+        max_page_bytes=max_page_bytes, timeout=timeout, token=token,
+    ):
+        encoded = _canonical_jsonl(row)
+        canonical_bytes += len(encoded)
+        if canonical_bytes > max_total_bytes:
+            raise GaifiaError("remote canonical stream exceeded total byte budget")
+        digest.update(encoded)
+        rows += 1
+        provider_bytes = report.bytes_received
+    return RemoteStreamDigest(
+        pin.dataset_id, pin.revision, pin.config, pin.split,
+        rows, canonical_bytes, digest.hexdigest(), provider_bytes,
+    )
+
+
+def prepare_huggingface_curriculum(
+    pin: RemoteDatasetPin,
+    metadata: DatasetMetadata,
+    *,
+    registry: CurriculumAdapterRegistry | None = None,
+    format_id: str = "jsonl",
+    schema_version: int = 1,
+    seed: int = 0,
+    max_records: int = 500,
+    max_page_bytes: int = 2_000_000,
+    max_total_bytes: int = 20_000_000,
+    timeout: float = 20.0,
+    token: str | None = None,
+) -> PreparedCurriculum:
+    """Stream a pinned provider split through G57 without saving corpus bytes.
+
+    The metadata fingerprint must be the canonical JSONL digest returned by
+    compute_huggingface_stream_digest for this exact dataset/config/split/revision.
+    The adapter still enforces reviewed schema, licensing and group-level splits.
+    """
+    if not isinstance(pin, RemoteDatasetPin) or not isinstance(metadata, DatasetMetadata):
+        raise GaifiaError("remote curriculum requires a typed pin and dataset metadata")
+    if metadata.dataset_id != pin.dataset_id or metadata.version != pin.revision:
+        raise GaifiaError("dataset metadata does not match the immutable remote pin")
+    if isinstance(max_records, bool) or not isinstance(max_records, int) or max_records < 3:
+        raise GaifiaError("max_records must be at least three")
+    if metadata.item_count > max_records:
+        raise GaifiaError("dataset exceeds the bounded in-memory curriculum record limit")
+    if isinstance(max_total_bytes, bool) or not isinstance(max_total_bytes, int) or max_total_bytes <= 0:
+        raise GaifiaError("max_total_bytes must be positive")
+
+    def lines() -> Iterator[bytes]:
+        total = 0
+        for row, _ in stream_huggingface_rows(
+            pin, max_records=max_records, page_size=50,
+            max_page_bytes=max_page_bytes, timeout=timeout, token=token,
+        ):
+            encoded = _canonical_jsonl(row)
+            total += len(encoded)
+            if total > max_total_bytes:
+                raise GaifiaError("remote curriculum exceeded total byte budget")
+            yield encoded
+
+    request = AdapterRequest(
+        metadata, lines(), metadata.content_fingerprint,
+        max_records=max_records, max_line_bytes=max_page_bytes,
+        max_total_bytes=max_total_bytes,
+    )
+    selected_registry = registry or default_curriculum_registry()
+    return selected_registry.prepare(
+        request, format_id=format_id, schema_version=schema_version, seed=seed,
+    )
+
 
 def _get_json(url: str, *, timeout: float, max_response_bytes: int, token: str | None = None) -> tuple[dict[str, Any], int]:
     request = Request(url, headers={
