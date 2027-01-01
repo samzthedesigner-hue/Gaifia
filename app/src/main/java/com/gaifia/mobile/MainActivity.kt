@@ -6,6 +6,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.net.Uri
+import java.util.Calendar
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -172,7 +176,7 @@ class MainActivity : Activity() {
         }
         content.addView(trainingStopPicker,matchWrap())
         content.addView(TextView(this).apply {
-            text="Automatic cycle: 40 minutes training → 20 minutes rest, repeating inside your daily time window. Checkpoints are committed at every training boundary."
+            text="Training starts and stops within the saved daily window. Each learning episode commits a durable checkpoint; Android thermal, memory and battery safeguards can pause the run."
             textSize=12f;setTextColor(Color.LTGRAY);setPadding(0,8,0,8)
         })
         content.addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
@@ -338,33 +342,107 @@ class MainActivity : Activity() {
     }
     private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 6 }
 
-    // These workflows are intentionally deferred. The current implementation pass
-    // prepares identity data and metadata-only dataset discovery, not training schedules
-    // or dataset ingestion/training launches.
     private fun saveTrainingSchedule() {
-        status.text = "Automatic training scheduling is deferred. No schedule was saved and no training was started."
+        val startHour = trainingStartPicker.hour
+        val startMinute = trainingStartPicker.minute
+        val stopHour = trainingStopPicker.hour
+        val stopMinute = trainingStopPicker.minute
+        if (startHour == stopHour && startMinute == stopMinute) {
+            status.text = "Choose different start and stop times for the daily training window."
+            return
+        }
+        getSharedPreferences("gaifia_training", MODE_PRIVATE).edit()
+            .putBoolean("schedule_enabled", trainingScheduleEnabled.isChecked)
+            .putInt("start_hour", startHour).putInt("start_minute", startMinute)
+            .putInt("stop_hour", stopHour).putInt("stop_minute", stopMinute).apply()
+        if (trainingScheduleEnabled.isChecked) {
+            TrainingScheduleReceiver.schedule(this, startHour, startMinute, stopHour, stopMinute)
+            status.text = "Daily training window saved. Android will attempt to start and pause Gaifia at the selected times."
+        } else {
+            TrainingScheduleReceiver.cancel(this)
+            status.text = "Automatic training schedule disabled. Manual training remains available."
+        }
     }
 
     private fun startScheduledTrainingNow() {
-        status.text = "Scheduled training is deferred pending the separate training design. No training was started."
+        val prefs = getSharedPreferences("gaifia_training", MODE_PRIVATE)
+        if (!prefs.getBoolean("schedule_enabled", false)) {
+            status.text = "Enable and save the daily training window first."
+            return
+        }
+        startTraining()
     }
 
     private fun stopAllTraining() {
+        TrainingScheduleReceiver.cancel(this)
         stopService(Intent(this, TrainingService::class.java))
         getSharedPreferences("gaifia_training", MODE_PRIVATE).edit().clear().apply()
-        status.text = "Local training service stopped and schedule preferences cleared."
+        trainingScheduleEnabled.isChecked = false
+        status.text = "Training stopped and all scheduled start/stop alarms cancelled."
     }
 
     private fun chooseCustomDatasetFile() {
-        status.text = "Custom dataset file import is deferred. Hugging Face discovery currently caches metadata only."
+        val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "application/json", "application/x-ndjson"))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(picker, 7304)
     }
 
     private fun addCustomDataset() {
-        status.text = "Dataset ingestion is deferred. No dataset content was imported."
+        val source = selectedCustomDatasetFile
+        val name = customDatasetNameInput.text.toString().trim()
+        val domain = customDatasetDomainInput.text.toString().trim()
+        val creator = customDatasetCreatorInput.text.toString().trim()
+        val licenseId = customDatasetLicenseInput.text.toString().trim()
+        val licenseUrl = customDatasetLicenseUrlInput.text.toString().trim()
+        val quality = customDatasetQualityInput.text.toString().toDoubleOrNull() ?: 0.0
+        val provenance = customDatasetProvenanceInput.text.toString().trim()
+        val reviewed = customDatasetReviewCheck.isChecked
+        val format = if (customDatasetFormatGroup.checkedRadioButtonId == 7402) "jsonl" else "text"
+        if (source == null || !source.isFile) { status.text = "Choose a dataset file first."; return }
+        if (name.isBlank() || domain.isBlank() || creator.isBlank() || licenseId.isBlank() ||
+            licenseUrl.isBlank() || provenance.isBlank() || !reviewed || quality !in 0.70..1.0) {
+            status.text = "Complete dataset provenance/licence fields, set quality to 0.70–1.00, and confirm your safety/rights review."
+            return
+        }
+        status.text = "Importing the selected file through G25/G33 governance and DACS staging…"
+        Thread {
+            val result = runCatching {
+                PythonBridge.addUserDataset(this, source.absolutePath,
+                    java.io.File(filesDir,"gaifia-state").absolutePath, name, domain, creator,
+                    licenseId, licenseUrl, quality, provenance, reviewed, format)
+            }.getOrElse { "Dataset import rejected: ${it.message}" }
+            runOnUiThread {
+                status.text = result
+                val safe = name.lowercase().map { if (it.isLetterOrDigit()) it else '-' }
+                    .joinToString("").trim('-').take(48).trim('-')
+                if (result.contains("eligible_staged_not_learned") && safe.isNotBlank()) {
+                    datasetIdInput.setText("user/$safe")
+                    datasetFileInput.setText("$safe.jsonl")
+                    status.append("\nDataset is staged, not yet learned. Use START / RESUME TRAINING FROM STAGED DATASET to begin.")
+                }
+            }
+        }.start()
     }
 
     private fun startExternalTraining() {
-        status.text = "Dataset-driven training is deferred. No training was launched."
+        val datasetId = datasetIdInput.text.toString().trim()
+        val entered = datasetFileInput.text.toString().trim().substringAfterLast("/")
+        val filename = if (datasetId.startsWith("user/")) entered
+            else datasetId.substringAfter("/") + "_" + entered
+        if (datasetId.isBlank() || entered.isBlank()) {
+            status.text = "Enter the staged dataset ID and exact source filename first."
+            return
+        }
+        val intent = Intent(this, TrainingService::class.java)
+            .setAction(TrainingService.ACTION_START_EXTERNAL)
+            .putExtra("dataset_id", datasetId)
+            .putExtra("local_filename", filename)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        status.text = "Starting registered-adapter training from the staged dataset on this phone…"
     }
 
     private fun showTrainingPlan() {
@@ -562,6 +640,29 @@ class MainActivity : Activity() {
                 java.io.FileInputStream(source).use { input -> input.copyTo(output) }
             }
             status.text = "Portable cognitive-state package exported. Runtime source remains in the APK."
+        } else if (requestCode==7304 && resultCode==RESULT_OK && data?.data!=null) {
+            val uri = data.data!!
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            Thread {
+                val copied = runCatching {
+                    val targetDir = java.io.File(filesDir,"gaifia-imports").apply { mkdirs() }
+                    val displayName = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (cursor.moveToFirst() && index >= 0) cursor.getString(index) else null
+                    } ?: "dataset-${System.currentTimeMillis()}.txt"
+                    val target = java.io.File(targetDir, displayName.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        target.outputStream().use { output -> input.copyTo(output) }
+                    } ?: error("Cannot open selected file")
+                    target
+                }
+                runOnUiThread {
+                    if (copied.isSuccess) {
+                        selectedCustomDatasetFile = copied.getOrNull()
+                        customDatasetFileLabel.text = "Selected: ${selectedCustomDatasetFile?.name}"
+                    } else status.text = "File import failed: ${copied.exceptionOrNull()?.message}"
+                }
+            }.start()
         }
     }
 }
