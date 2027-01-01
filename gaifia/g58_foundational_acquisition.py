@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Literal
 
-from .core import Atom, GaifiaError, Provenance, ResourceBudget
+from .core import Atom, CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
 from .g25_curriculum import DOMAINS
 from .g31_relational_learning_cycle import (
     RelationalLearningEpisode, RelationalLearningResult,
@@ -34,6 +34,7 @@ class FoundationalEvidence:
     facts: tuple[Atom, ...]
     positive: tuple[Atom, ...]
     negative: tuple[Atom, ...] = ()
+    source_locator: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.experience_id, str) or not self.experience_id.strip():
@@ -179,6 +180,40 @@ def run_foundational_acquisition(
     results: list[FoundationalTaskResult] = []
     for task in rows:
         _validate_task_against_split(task, split_manifest)
+        source_payload = {
+            "schema": 1, "dataset_id": pin.dataset_id,
+            "dataset_version": pin.version,
+            "dataset_fingerprint": pin.content_fingerprint,
+            "split_manifest_digest": split_manifest.digest,
+            "task_id": task.task_id, "domain": task.domain,
+            "family": task.family, "target_predicate": task.target_predicate,
+            "training_evidence": [
+                {"experience_id": row.experience_id, "group_id": row.group_id,
+                 "source_locator": row.source_locator,
+                 "annotation_digest": stable_digest({
+                     "facts": row.facts, "positive": row.positive, "negative": row.negative})}
+                for row in task.training
+            ],
+            "validation_evidence": [
+                {"experience_id": row.experience_id, "group_id": row.group_id,
+                 "source_locator": row.source_locator,
+                 "annotation_digest": stable_digest({
+                     "facts": row.facts, "positive": row.positive, "negative": row.negative})}
+                for row in task.validation
+            ],
+        }
+        source_record_id = "foundation-source:" + task.procedure_id
+        existing_source = store.get(source_record_id)
+        if existing_source is not None:
+            if (existing_source.kind != "foundation_source_manifest"
+                    or existing_source.payload != source_payload
+                    or existing_source.provenance != provenance):
+                raise GaifiaError("existing foundational source manifest differs from resume input")
+        else:
+            if budget is not None:
+                budget.consume_record()
+            store.add(CognitiveRecord(source_record_id,
+                "foundation_source_manifest", source_payload, provenance))
         train_facts = tuple(atom for row in task.training for atom in row.facts)
         train_positive = tuple(atom for row in task.training for atom in row.positive)
         train_negative = tuple(atom for row in task.training for atom in row.negative)
