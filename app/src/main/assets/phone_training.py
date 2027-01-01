@@ -930,6 +930,28 @@ def dacs_status(state_dir):
         warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
     return json.dumps(manager.stats(),sort_keys=True)
 
+def training_status(state_dir):
+    """Read-only status for the active or most recently checkpointed run."""
+    state=Path(state_dir)
+    names=("run-checkpoint.json","external-run-checkpoint.json",
+           "latest-training-report.json","latest-external-training-report.json",
+           "latest-remote-training-report.json")
+    reports={}
+    for name in names:
+        path=state/name
+        if path.is_file():
+            try: reports[name]=json.loads(path.read_text(encoding="utf-8"))
+            except (OSError,ValueError): reports[name]={"status":"unreadable"}
+    lock=state/"training-process.lock"
+    lock_owner=None
+    if lock.exists():
+        try: lock_owner=json.loads(lock.read_text(encoding="utf-8"))
+        except (OSError,ValueError): lock_owner={"status":"unreadable"}
+    return json.dumps({"state_directory_exists":state.is_dir(),
+        "process_lock_present":lock.exists(),"process_lock":lock_owner,
+        "reports":reports,"resume_policy":"same manifest and state directory required",
+        "remote_corpus_persisted":False},sort_keys=True)
+
 def inspect_training_plan(plan_path):
     plan=_read_plan(plan_path)
     return json.dumps({"session_id":plan["session_id"],"gates":plan.get("gates",[]),
