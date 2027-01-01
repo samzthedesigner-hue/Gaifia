@@ -167,6 +167,32 @@ class PersistentCognitiveStore:
         self._commit(staged)
         return updated
 
+    def add_and_replace_status(
+        self, record: CognitiveRecord, changes: dict[str, RecordStatus]
+    ) -> dict[str, CognitiveRecord]:
+        """Atomically add a revision and transition prior records in one snapshot."""
+        if not isinstance(record, CognitiveRecord):
+            raise GaifiaError("revision must be a CognitiveRecord")
+        if self._store.get(record.record_id) is not None:
+            raise GaifiaError(f"record already exists: {record.record_id}")
+        if not isinstance(changes, dict) or not changes:
+            raise GaifiaError("status changes must be a non-empty mapping")
+        if record.record_id in changes:
+            raise GaifiaError("new revision cannot also be a status-change target")
+        if any(not isinstance(key, str) or not key for key in changes):
+            raise GaifiaError("status change record IDs must be non-empty strings")
+        if any(not isinstance(value, RecordStatus) for value in changes.values()):
+            raise GaifiaError("status changes must use RecordStatus values")
+        missing = sorted(key for key in changes if self._store.get(key) is None)
+        if missing:
+            raise GaifiaError("unknown records in status change: " + ", ".join(missing))
+        staged = self._clone(self._store)
+        staged.add(record)
+        updated = {key: staged.replace_status(key, value)
+                   for key, value in sorted(changes.items())}
+        self._commit(staged)
+        return updated
+
     def restore(self, snapshot: str) -> None:
         """Validate a prior snapshot fully before atomically replacing current state."""
         staged = _decode_snapshot(snapshot)
