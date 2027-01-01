@@ -246,7 +246,9 @@ def adapt_source_rows(dataset_id: str, source_format: str,
     supported_formats = {
         "gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1",
         "hf_document_text", "hf_narrative_text", "hf_poetry_text",
-        "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",\n        "mbpp_programming_task", "human_eval_programming_task",\n        "programming_task_v1", "algorithmic_task_v1",
+        "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",
+        "mbpp_programming_task", "human_eval_programming_task",
+        "programming_task_v1", "algorithmic_task_v1",
     }
     if source_format not in supported_formats:
         raise GaifiaError("unregistered source-specific adapter")
@@ -255,7 +257,11 @@ def adapt_source_rows(dataset_id: str, source_format: str,
     if isinstance(max_row_bytes, bool) or not 1 <= max_row_bytes <= 1_000_000:
         raise GaifiaError("max_row_bytes must be in 1..1000000")
     decoder = {"gsm8k": _gsm8k, "mbpp": _mbpp,
-               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1,\n               "mbpp_programming_task": lambda row, did, i: _programming_task(row, did, i, default_language="python"),\n               "human_eval_programming_task": lambda row, did, i: _programming_task(row, did, i, default_language="python"),\n               "programming_task_v1": _programming_task,\n               "algorithmic_task_v1": _algorithmic_task}.get(source_format)
+               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1,
+               "mbpp_programming_task": lambda row, did, i: _programming_task(row, did, i, default_language="python"),
+               "human_eval_programming_task": lambda row, did, i: _programming_task(row, did, i, default_language="python"),
+               "programming_task_v1": _programming_task,
+               "algorithmic_task_v1": _algorithmic_task}.get(source_format)
     if source_format.startswith("hf_"):
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
             raise GaifiaError("HF text/media adapters require a pinned 40-character revision")
