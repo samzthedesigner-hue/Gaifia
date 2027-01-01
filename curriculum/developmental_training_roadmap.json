@@ -89,7 +89,7 @@
     "G67 end-to-end staged run",
     "G68 independent qualification"
   ],
-  "current_pilot_limit": "G58/G59 now support curated, provenance-bound structured relational acquisition and sealed held-out evaluation through G31/G32. The current representation remains relational; arbitrary raw-language learning, calibrated uncertainty, and broad general-domain competence remain outstanding. G60 adds typed, reviewer-corrected guided demonstrations over the same bounded relational learner; this remains a structured SFT-equivalent pilot, not broad language instruction following.",
+  "current_pilot_limit": "G58/G59 now support curated, provenance-bound structured relational acquisition and sealed held-out evaluation through G31/G32. The current representation remains relational; arbitrary raw-language learning, calibrated uncertainty, and broad general-domain competence remain outstanding. G60 adds typed, reviewer-corrected guided demonstrations over the same bounded relational learner; this remains a structured SFT-equivalent pilot, not broad language instruction following. External resource links can be submitted from Android into an inert review inbox; automatic website crawling and arbitrary-content learning are not implemented.",
   "implemented_milestones": [
     "G55",
     "G56",
@@ -104,7 +104,7 @@
     "G57": "implemented_and_verified_in_full_regression",
     "G58": "implemented_and_verified_in_full_regression",
     "G59": "implemented_and_verified_in_GitHub_Actions_run_410_435_tests_and_all_benchmarks_passed",
-    "G60": "implemented_pending_full_regression_verification",
+    "G60": "implemented_and_verified_in_GitHub_Actions_run_433_440_tests_and_all_benchmarks_passed",
     "G61": "not_started",
     "G62": "not_started",
     "G63": "not_started",
