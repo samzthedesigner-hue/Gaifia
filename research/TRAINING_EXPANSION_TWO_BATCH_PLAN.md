@@ -71,3 +71,10 @@ Do not treat a successful training-service start, a provider batch, a staged man
 - G85 now has a narrow, fail-closed G67 D0 adapter (`gaifia/g67_d0_adapter.py`, mirrored to Android). It verifies stage/split identity and carries only the genuine G85 gate result. It explicitly blocks promotion while the candidate snapshot remains isolated and non-exportable.
 - G67 resumable progress dataclass import corrected in all three source copies.
 - D1-D5 real runner integration, candidate-state handoff, provider-to-learner domain breadth, and CI/device qualification remain unfinished. No full developmental training run has been launched.
+
+
+### G67 concrete D1-D5 runner adapters — 2027-01-01
+- Added `gaifia/g67_d1_d2_adapters.py` (root and Android mirrors). D1 adapter invokes G60 guided-training callback and the actual G61 held-out dialogue evaluator; D2 invokes G63 human-preference ranker training and held-out evaluation; D3 invokes G64 hard-gated post-training evaluation; D4 invokes G65 new-skill/replay evaluation with rollback and resource checks; D5 accepts only typed sealed cross-domain qualification evidence. Every stage requires an explicit workload/snapshot callback; no fake dataset, default pass, or auto-generated evaluator exists.
+- Added `assemble_d0_d5_runner_registry`, which requires six explicit callbacks and returns the exact G67 stage mapping. D0 is still supplied through the separate G85 adapter.
+- Added root and Android asset tests for D5 evidence handling and complete registry requirements.
+- These are execution adapters, not a ready-made complete training campaign: reviewed workload providers, durable candidate-state snapshots, real modality-specific datasets and actual D5 evaluator still must be supplied. G68 independent human Ed25519 release attestation remains a separate release gate.
