@@ -1,4 +1,4 @@
-"""G85 executable D0 bridge tests: real acquisition, sealed evaluation, no fake pass."""
+"""G85 D0 tests: isolated candidate acquisition, sealed evaluation and fail-closed promotion."""
 import tempfile
 import unittest
 from dataclasses import replace
