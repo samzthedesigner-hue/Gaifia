@@ -170,7 +170,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                 if (not all(isinstance(item,str) and item.strip()
                             for item in (cause,effect,mechanism))
                         or len(cause)>256 or len(effect)>256 or len(mechanism)>1000
-                        or not isinstance(evidence_id,str) or len(evidence_id)>128):
+                        or not isinstance(evidence_id,str) or not evidence_id.strip() or len(evidence_id)>128):
                     raise ValueError("causal_model edge fields are invalid")
                 checked.append({"cause":cause.strip(),"effect":effect.strip(),
                                 "mechanism":mechanism.strip(),"evidence_id":evidence_id})
