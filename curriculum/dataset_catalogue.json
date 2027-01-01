@@ -639,5 +639,96 @@
       "space",
       "social_reasoning"
     ]
+  },
+  "discovery_candidates": {
+    "provider": "huggingface",
+    "status": "metadata_discovery_only_not_approval",
+    "rule": "Each candidate must be found on the Hub, pinned to a commit, and individually reviewed for exact licence, source lineage, schema, privacy, safety, group split and task suitability. Candidate names are search seeds, not assertions that the current revision exists or is usable.",
+    "domains": {
+      "language": [
+        "Salesforce/wikitext",
+        "HuggingFaceFW/fineweb-edu",
+        "wikimedia/wikipedia"
+      ],
+      "facts": [
+        "natural_questions",
+        "trivia_qa",
+        "fever",
+        "wiki_qa",
+        "hotpot_qa"
+      ],
+      "conversations": [
+        "daily_dialog",
+        "OpenAssistant/oasst1",
+        "empathetic_dialogues",
+        "blended_skill_talk",
+        "multi_woz_v22"
+      ],
+      "stories": [
+        "allenai/cosmos_qa",
+        "roc_stories",
+        "tiny_stories",
+        "WritingPrompts"
+      ],
+      "poetry": [
+        "merve/poetry",
+        "poem_sentiment"
+      ],
+      "programming": [
+        "Muennighoff/mbpp",
+        "bigcode/the-stack-v2",
+        "codeparrot/github-code",
+        "code_search_net",
+        "google/code_x_glue_cc_code_to_text"
+      ],
+      "mathematics": [
+        "openai/gsm8k",
+        "hendrycks/competition_math",
+        "nvidia/OpenMathInstruct-1",
+        "AI-MO/NuminaMath-CoT"
+      ],
+      "logic": [
+        "allenai/logiqa",
+        "reclor",
+        "allenai/abduction_and_commonsense"
+      ],
+      "science": [
+        "allenai/sciq",
+        "allenai/openbookqa",
+        "ai2_arc",
+        "pubmed_qa",
+        "allenai/qasc"
+      ],
+      "audio_speech": [
+        "mozilla-foundation/common_voice_17_0",
+        "openslr/librispeech_asr",
+        "facebook/voxpopuli",
+        "clotho",
+        "speech_commands"
+      ],
+      "video": [
+        "HuggingFaceM4/WebVid",
+        "HuggingFaceM4/Video-MME",
+        "VATEX",
+        "ActivityNet_Captions",
+        "youcook2"
+      ],
+      "image_vision_ocr": [
+        "HuggingFaceM4/COCO",
+        "lmms-lab/DocVQA",
+        "HuggingFaceM4/ChartQA",
+        "visual_genome"
+      ],
+      "geography_history": [
+        "wikidata",
+        "natural_earth",
+        "world_bank"
+      ],
+      "science_data": [
+        "nasa",
+        "noaa",
+        "pubmed_central_oa"
+      ]
+    }
   }
 }
