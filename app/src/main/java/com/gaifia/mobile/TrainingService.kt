@@ -38,7 +38,7 @@ class TrainingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STATUS_REQUEST -> { publishPersistedStatus(); stopSelf(startId); return START_NOT_STICKY }
+            ACTION_STATUS_REQUEST -> { publishPersistedStatus(); if (!workerRunning) stopSelf(startId); return START_NOT_STICKY }
             ACTION_PAUSE, ACTION_STOP_AFTER_CHECKPOINT -> {
                 if (Build.VERSION.SDK_INT >= 26) {
                     startForeground(NOTIFICATION_ID, notification("Applying checkpoint-safe training control…"))
@@ -60,12 +60,34 @@ class TrainingService : Service() {
             }
         }
         if (!workerRunning) {
-            val externalId = if (intent?.action == ACTION_START_EXTERNAL) intent.getStringExtra("dataset_id") else null
-            val externalFile = if (intent?.action == ACTION_START_EXTERNAL) intent.getStringExtra("local_filename") else null
-            if (intent?.action == ACTION_START_EXTERNAL && (externalId.isNullOrBlank() || externalFile.isNullOrBlank())) {
-                publish("blocked", "External training was not started: dataset identity is incomplete.")
+            val saved = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val restoringAfterProcessDeath = intent == null
+            val savedState = saved.getString("state", "idle")
+            if (restoringAfterProcessDeath && savedState !in setOf("starting", "running")) {
                 stopSelf(startId)
                 return START_NOT_STICKY
+            }
+            val savedExternal = restoringAfterProcessDeath && saved.getString("run_kind", "local") == "external"
+            val externalId = when {
+                intent?.action == ACTION_START_EXTERNAL -> intent.getStringExtra("dataset_id")
+                savedExternal -> saved.getString("dataset_id", null)
+                else -> null
+            }
+            val externalFile = when {
+                intent?.action == ACTION_START_EXTERNAL -> intent.getStringExtra("local_filename")
+                savedExternal -> saved.getString("local_filename", null)
+                else -> null
+            }
+            if ((intent?.action == ACTION_START_EXTERNAL || savedExternal) && (externalId.isNullOrBlank() || externalFile.isNullOrBlank())) {
+                publish("blocked", "External training was not resumed: saved dataset identity is incomplete.")
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            if (intent?.action == ACTION_START_EXTERNAL) {
+                saved.edit().putString("run_kind", "external").putString("dataset_id", externalId)
+                    .putString("local_filename", externalFile).commit()
+            } else if (intent?.action == ACTION_START) {
+                saved.edit().putString("run_kind", "local").remove("dataset_id").remove("local_filename").commit()
             }
             pauseRequested.set(false)
             stopAfterCheckpoint.set(false)
