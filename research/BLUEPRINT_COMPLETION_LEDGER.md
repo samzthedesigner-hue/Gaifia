@@ -136,7 +136,7 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 ### Portable cognitive-state qualification progress
 - Added a schema-3 portable-state envelope around the authoritative cognitive store, with engine-compatibility metadata, nested integrity digests and atomic restore.
 - Integrated the envelope into the existing Android portable checkpoint export/import flow. Import validates the envelope against the raw cognitive snapshot and the runtime source hashes before restoring state; runtime source is verified but never installed or executed.
-- Portable checkpoints now exclude dataset corpora and raw external training-session journals. Provider credentials are not exported; credential-like fields inside cognitive records are rejected.
+- Portable checkpoints now exclude dataset corpora, raw external training-session journals and provider-stream cursors. Provider credentials are not exported; credential-like fields inside cognitive records are rejected. A destination device must re-pin the provider dataset and re-enter any required token.
 - Added round-trip, tamper, incompatible-version, overwrite-protection, byte-limit, credential-exclusion and full checkpoint-package tests.
 - G0–G60 regression on commit 40f2ebc1d0353c1fd76cfdf11cd91d4b3852686e: 505 passed.
 - Android arm64 build, lazy-page lifecycle tests, APK verification and artifact upload succeeded on commit 2f7a38affd8d235f8f88d2034a273aa21571308f. A later checkpoint-import confirmation UI change is awaiting its own build.
