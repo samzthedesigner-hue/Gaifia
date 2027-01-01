@@ -100,6 +100,8 @@ def synthesize_plan_candidates(
                         if depth < max_nodes and len(candidates) < max_candidates:
                             next_states.append((graph_nodes, new_kinds,
                                                 used_ops | {spec.operation_id}))
+                            if len(next_states) >= max_candidates * 8:
+                                return tuple(candidates[key] for key in sorted(candidates))
                         if len(candidates) >= max_candidates:
                             return tuple(candidates[key] for key in sorted(candidates))
         states = next_states
