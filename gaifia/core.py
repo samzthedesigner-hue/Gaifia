@@ -11,6 +11,7 @@ from enum import Enum
 import hashlib
 import json
 import time
+import threading
 from typing import Any, Iterable
 
 
@@ -133,6 +134,7 @@ class ResourceBudget:
     cancelled: bool = False
     cancel_reason: str | None = None
     _started: float = field(default_factory=time.monotonic, repr=False)
+    _lock: Any = field(default_factory=threading.RLock, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if min(self.max_steps, self.max_depth, self.max_candidates,
@@ -142,8 +144,9 @@ class ResourceBudget:
     def cancel(self, reason: str = "task cancelled") -> None:
         if not isinstance(reason, str) or not reason.strip():
             raise GaifiaError("cancellation reason must be non-empty text")
-        self.cancelled = True
-        self.cancel_reason = reason.strip()
+        with self._lock:
+            self.cancelled = True
+            self.cancel_reason = reason.strip()
 
     def _check_time(self) -> None:
         if self.cancelled:
@@ -151,29 +154,41 @@ class ResourceBudget:
         if time.monotonic() - self._started > self.max_wall_seconds:
             raise BudgetExceeded("wall-time budget exhausted")
 
+    def snapshot_usage(self) -> dict[str, int | bool]:
+        with self._lock:
+            return {
+                "steps": self.steps_used,
+                "candidates": self.candidates_used,
+                "records": self.records_used,
+                "cancelled": self.cancelled,
+            }
+
     def consume_steps(self, amount: int = 1, *, depth: int = 0) -> None:
         if amount < 0 or depth < 0:
             raise GaifiaError("consumption and depth must be non-negative")
-        self._check_time()
-        if depth > self.max_depth or self.steps_used + amount > self.max_steps:
-            raise BudgetExceeded("step/depth budget exhausted")
-        self.steps_used += amount
+        with self._lock:
+            self._check_time()
+            if depth > self.max_depth or self.steps_used + amount > self.max_steps:
+                raise BudgetExceeded("step/depth budget exhausted")
+            self.steps_used += amount
 
     def consume_candidate(self, amount: int = 1) -> None:
         if amount < 0:
             raise GaifiaError("candidate amount must be non-negative")
-        self._check_time()
-        if self.candidates_used + amount > self.max_candidates:
-            raise BudgetExceeded("candidate budget exhausted")
-        self.candidates_used += amount
+        with self._lock:
+            self._check_time()
+            if self.candidates_used + amount > self.max_candidates:
+                raise BudgetExceeded("candidate budget exhausted")
+            self.candidates_used += amount
 
     def consume_record(self, amount: int = 1) -> None:
         if amount < 0:
             raise GaifiaError("record amount must be non-negative")
-        self._check_time()
-        if self.records_used + amount > self.max_records:
-            raise BudgetExceeded("record budget exhausted")
-        self.records_used += amount
+        with self._lock:
+            self._check_time()
+            if self.records_used + amount > self.max_records:
+                raise BudgetExceeded("record budget exhausted")
+            self.records_used += amount
 
 
 class BudgetExceeded(GaifiaError):
