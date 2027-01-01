@@ -166,22 +166,38 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     if context_result.status in {ContextStatus.RESOLVED,ContextStatus.CORRECTION}:
         previous_turn=discourse.turns[-2] if len(discourse.turns)>=2 else None
         if context_result.status is ContextStatus.CORRECTION and previous_turn is not None:
-            correction_id="user-correction:"+uuid.uuid4().hex
-            UserCorrectionMemory(store).learn(
-                record_id=correction_id,
-                source_text=previous_turn.resolved_text,
-                corrected_text=runtime_utterance,
-                context_key="controlled-language-dialogue",
-                provenance=Provenance(
-                    "phone-user", "user_correction", revision="1",
-                ),
-            )
+            correction_key=json.dumps({
+                "task_id":str(task_id or ""),
+                "source":previous_turn.resolved_text,
+                "corrected":runtime_utterance,
+            },sort_keys=True,separators=(",",":"))
+            correction_id="user-correction:"+hashlib.sha256(
+                correction_key.encode("utf-8")
+            ).hexdigest()[:24]
+            if store.get(correction_id) is None:
+                UserCorrectionMemory(store).learn(
+                    record_id=correction_id,
+                    source_text=previous_turn.resolved_text,
+                    corrected_text=runtime_utterance,
+                    context_key="controlled-language-dialogue",
+                    provenance=Provenance(
+                        "phone-user", "user_correction", revision="1",
+                    ),
+                )
         next_index=max((int(row.payload.get("turn_index",0)) for row in prior_turns),default=0)+1
-        store.add(CognitiveRecord(
-            "discourse-turn:"+uuid.uuid4().hex,"discourse_turn",
-            {"text":utterance,"resolved_text":runtime_utterance,"turn_index":next_index},
-            Provenance("phone-user","user_input",revision="1"),
-        ))
+        turn_key=json.dumps({
+            "task_id":str(task_id or ""),
+            "text":utterance,
+            "resolved_text":runtime_utterance,
+            "previous":previous_turn.resolved_text if previous_turn is not None else "",
+        },sort_keys=True,separators=(",",":"))
+        turn_id="discourse-turn:"+hashlib.sha256(turn_key.encode("utf-8")).hexdigest()[:24]
+        if store.get(turn_id) is None:
+            store.add(CognitiveRecord(
+                turn_id,"discourse_turn",
+                {"text":utterance,"resolved_text":runtime_utterance,"turn_index":next_index},
+                Provenance("phone-user","user_input",revision="1"),
+            ))
     parsed_utterance=parse_controlled_utterance(runtime_utterance)
     is_why=(parsed_utterance.meaning is not None
             and parsed_utterance.meaning.question_kind=="why")
