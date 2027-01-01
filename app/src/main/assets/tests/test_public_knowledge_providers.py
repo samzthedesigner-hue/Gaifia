@@ -19,7 +19,11 @@ class PublicKnowledgeProviderTests(unittest.TestCase):
                     "id": "Q42$statement1", "rank": "normal",
                     "mainsnak": {"snaktype": "value", "datavalue": {"value": {"id": "Q350"}}},
                     "qualifiers": {"P580": [{"datavalue": {"value": "+1952-03-11T00:00:00Z"}}]},
-                    "references": [{"snaks": {"P248": [{"datavalue": {"value": {"id": "Q123"}}]}}}],
+                    "references": [
+                        {"snaks": {"P248": [
+                            {"datavalue": {"value": {"id": "Q123"}}}
+                        ]}}
+                    ],
                 }],
                 "P999": [{
                     "id": "Q42$unreferenced",
