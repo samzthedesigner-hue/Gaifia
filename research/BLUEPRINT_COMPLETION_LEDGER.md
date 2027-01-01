@@ -98,7 +98,7 @@ Run 1 is limited to the first implementation wave. The remaining blueprint work 
 ### Provider-native acquisition and learning
 - Added revision-pinned Hugging Face dataset-server pagination with bounded pages, strict response-byte limits, record limits, optional bearer-token authorization, and metadata-only dataset-card inspection.
 - The remote learner verifies the provider's current immutable revision and requires the submitted licence ID to match the provider dataset card before reading rows. Explicit safety/privacy/benchmark/rights review is required before any provider request.
-- Integrated provider rows directly into G25/G33-governed typed curriculum intake and registered on-device learners. The current remote adapter accepts structured curriculum rows with experience_id, group_id, and JSON content; it does not claim unrestricted raw-text learning.
+- Integrated provider rows directly into G25/G33-governed typed curriculum intake and registered on-device learners, including arithmetic/n-ary/relational tasks and the controlled-language/Python-structure auxiliary adapters. The remote adapter accepts structured curriculum rows with experience_id, group_id, and JSON content; it does not claim unrestricted raw-text learning.
 - Remote slices are bounded to 500 rows from the Android UI, at most 2 MiB per provider page and 50 MiB total in-memory per slice. No dataset corpus file is written. A small integrity-protected cursor stores only dataset pin and offsets; it advances only after the corresponding learning session completes, so interrupted sessions replay the same slice rather than silently skipping unconsumed data.
 - Removed the Android full-file Hugging Face JSONL download path and replaced it with a direct provider-stream-and-train action. Local user-selected dataset imports remain separately supported.
 
@@ -138,5 +138,5 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 - Integrated the envelope into the existing Android portable checkpoint export/import flow. Import validates the envelope against the raw cognitive snapshot and the runtime source hashes before restoring state; runtime source is verified but never installed or executed.
 - Portable checkpoints now exclude dataset corpora and raw external training-session journals. Provider credentials are not exported; credential-like fields inside cognitive records are rejected.
 - Added round-trip, tamper, incompatible-version, overwrite-protection, byte-limit, credential-exclusion and full checkpoint-package tests.
-- G0–G60 regression on commit 8adac237dbae6141043a03a7e2467f2dc6e1e405: 493 passed.
+- G0–G60 regression on commit ef2e456588a06f8f5e2854a005f90754a7372264: 495 passed.
 - Android arm64 build and APK verification are still running for the corresponding package changes; no pass is claimed yet.
