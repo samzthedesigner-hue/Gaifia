@@ -178,3 +178,17 @@ def test_phone_runtime_explains_only_explicit_bounded_causal_paths(tmp_path):
     assert result["external_llm_used"] is False
 
 
+
+def test_phone_runtime_replays_prior_answer_without_losing_realized_text(tmp_path):
+    state = tmp_path / "state"
+    supplied = json.dumps({"knowledge_resource": {
+        "topic": "gravity", "definition": "Mass attracts mass.",
+    }})
+    first = json.loads(run_cognitive_text(state, "Explain gravity", supplied))
+    replay = json.loads(run_cognitive_text(state, "Explain gravity", supplied))
+    assert first["status"] == "executed"
+    assert replay["status"] == "replayed"
+    assert replay["answer"] == first["answer"]
+    assert replay["answer_text"] == first["answer_text"]
+
+
