@@ -209,3 +209,41 @@ def test_phone_cognitive_task_input_limits(tmp_path):
         run_cognitive_text(str(tmp_path / "long-definition"),
                            "explain photosynthesis", oversized)
 
+
+def test_phone_runtime_computes_bounded_counterfactual_from_structural_equations(tmp_path):
+    state = tmp_path / "state"
+    first = json.loads(run_cognitive_text(state, "What if rain were absent?"))
+    assert first["status"] == "needs_information"
+    assert any("causal_model" in question for question in first["inquiry_questions"])
+    model = json.dumps({"causal_model": {
+        "variables": [
+            {"name": "rain", "value": True},
+            {"name": "runoff", "value": True},
+            {"name": "wet ground", "value": True},
+        ],
+        "equations": [
+            {"effect": "runoff", "parents": ["rain"],
+             "operator": "all", "evidence_id": "eq-runoff"},
+            {"effect": "wet ground", "parents": ["runoff"],
+             "operator": "all", "evidence_id": "eq-wet-ground"},
+        ],
+    }})
+    result = json.loads(run_cognitive_text(
+        state, "What if rain were absent?", model,
+        task_id=first["continuation_id"],
+    ))
+    assert result["status"] == "executed"
+    assert result["answer"]["baseline"] == {
+        "rain": True, "runoff": True, "wet ground": True,
+    }
+    assert result["answer"]["counterfactual"] == {
+        "rain": False, "runoff": False, "wet ground": False,
+    }
+    assert result["answer"]["changed_variables"] == [
+        "rain", "runoff", "wet ground",
+    ]
+    assert result["answer"]["evidence_ids"] == ["eq-runoff", "eq-wet-ground"]
+    assert "runoff=false" in result["answer_text"]
+    assert result["external_llm_used"] is False
+
+
