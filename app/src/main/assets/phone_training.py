@@ -142,7 +142,48 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
         raise ValueError("typed evidence must be valid JSON") from exc
     if not isinstance(supplied,dict):
         raise ValueError("typed evidence must be a JSON object")
-    parsed_utterance=parse_controlled_utterance(utterance)
+    from gaifia.g69_contextual_language import BoundedDiscourseContext, ContextStatus
+    from gaifia.g70_user_correction_learning import UserCorrectionMemory
+    from gaifia.core import RecordStatus
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    discourse=BoundedDiscourseContext()
+    prior_turns=sorted(
+        (row for row in store.records(status=RecordStatus.ACTIVE)
+         if row.kind=="discourse_turn" and isinstance(row.payload.get("text"),str)),
+        key=lambda row:int(row.payload.get("turn_index",0)),
+    )[-discourse.max_turns:]
+    for row in prior_turns:
+        discourse.add(row.payload["text"])
+    context_result=discourse.add(utterance)
+    if context_result.status is ContextStatus.NEEDS_CLARIFICATION:
+        return json.dumps({
+            "status":"needs_information",
+            "reason":context_result.reason,
+            "inquiry_questions":["Which recent subject does the reference in your message mean?"],
+            "external_llm_used":False,
+        },sort_keys=True)
+    runtime_utterance=context_result.resolved_text or utterance
+    if context_result.status in {ContextStatus.RESOLVED,ContextStatus.CORRECTION}:
+        previous_turn=discourse.turns[-2] if len(discourse.turns)>=2 else None
+        if context_result.status is ContextStatus.CORRECTION and previous_turn is not None:
+            correction_id="user-correction:"+uuid.uuid4().hex
+            UserCorrectionMemory(store).learn(
+                record_id=correction_id,
+                source_text=previous_turn.resolved_text,
+                corrected_text=runtime_utterance,
+                context_key="controlled-language-dialogue",
+                provenance=Provenance(
+                    "phone-correction-event:"+uuid.uuid4().hex,
+                    "user_correction",revision="1",
+                ),
+            )
+        next_index=max((int(row.payload.get("turn_index",0)) for row in prior_turns),default=0)+1
+        store.add(CognitiveRecord(
+            "discourse-turn:"+uuid.uuid4().hex,"discourse_turn",
+            {"text":utterance,"resolved_text":runtime_utterance,"turn_index":next_index},
+            Provenance("phone-user","user_input",revision="1"),
+        ))
+    parsed_utterance=parse_controlled_utterance(runtime_utterance)
     is_why=(parsed_utterance.meaning is not None
             and parsed_utterance.meaning.question_kind=="why")
     is_counterfactual=(parsed_utterance.meaning is not None
@@ -387,7 +428,6 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
             "knowledge.explain","1","explain",
             {"resource":"knowledge_resource"},"answer",estimated_steps=1,
         ),explain)
-    store=PersistentCognitiveStore(state/"cognitive-state.json")
     knowledge_persisted=False
     if persist_bindings and "causal_model" in typed:
         raise ValueError("causal model persistence is not enabled yet; leave save unchecked")
@@ -459,7 +499,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
         and isinstance(row.payload.get("cognitive_value"),dict)
     ]
     task_context=json.dumps({
-        "utterance":utterance.strip().lower(),
+        "utterance":runtime_utterance.strip().lower(),
         "typed_bindings":binding_context,
         "active_knowledge":active_knowledge,
     },sort_keys=True,separators=(",",":"),ensure_ascii=False)
@@ -472,7 +512,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     # previous needs_information response, not the public utterance ID.
     stable_task_id=task_id or (external_task_id+":ctx:"+context_digest)
     result=runtime.run_text(
-        stable_task_id,utterance,bindings=typed,goal=utterance,
+        stable_task_id,runtime_utterance,bindings=typed,goal=runtime_utterance,
         target_output_kind="answer",
         budget=ResourceBudget(max_steps=10000,max_depth=64,max_candidates=256,
                               max_records=10000,max_wall_seconds=5.0),
