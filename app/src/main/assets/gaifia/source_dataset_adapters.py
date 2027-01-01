@@ -138,8 +138,11 @@ def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[st
     if not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]):
         raise GaifiaError("code source row requires a SHA-256 content digest")
     source = row["source"]
-    if len(source.encode("utf-8")) > 250_000 or "\\x00" in source:
+    source_bytes = source.encode("utf-8")
+    if len(source_bytes) > 250_000 or "\\x00" in source:
         raise GaifiaError("code source file exceeds size limit or contains binary data")
+    if hashlib.sha256(source_bytes).hexdigest() != row["sha256"]:
+        raise GaifiaError("code source content digest does not match supplied SHA-256")
     experience_id = row.get("experience_id") or f"{dataset_id}:{row['revision']}:{row['path']}"
     group_id = row.get("group_id") or row.get("repository")
     if not isinstance(group_id, str) or not group_id.strip():
@@ -163,10 +166,12 @@ def adapt_source_rows(dataset_id: str, source_format: str,
                       rows: Iterable[dict[str, Any]], *, max_records: int = 500,
                       max_row_bytes: int = 1_000_000) -> tuple[tuple[dict[str, Any], ...], tuple[str, ...]]:
     """Convert a bounded HF row iterator into G77 canonical typed records."""
+    if not isinstance(dataset_id, str):
+        raise GaifiaError("dataset identity must be text")
     valid_identity = (re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+){1,4}", dataset_id)
                       if source_format == "code_source_v1" else
                       re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", dataset_id))
-    if not isinstance(dataset_id, str) or not valid_identity:
+    if not valid_identity:
         raise GaifiaError("dataset identity must be a valid provider/project path")
     if source_format not in {"gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1"}:
         raise GaifiaError("unregistered source-specific adapter")
