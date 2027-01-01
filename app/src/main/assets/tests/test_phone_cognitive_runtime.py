@@ -276,3 +276,73 @@ def test_phone_runtime_rejects_counterfactual_model_with_false_baseline(tmp_path
     assert "baseline contradicts" in result["reason"]
 
 
+
+def test_phone_runtime_validates_cross_domain_analogy_without_auto_promotion(tmp_path):
+    state = tmp_path / "state"
+    first = json.loads(run_cognitive_text(state, "Explain analogy transfer"))
+    assert first["status"] == "needs_information"
+    assert any("transfer_request" in question for question in first["inquiry_questions"])
+    request = json.dumps({"transfer_request": {
+        "source_domain_id": "biology", "target_domain_id": "economics",
+        "target_context": "economy", "source_id": "reviewed-dataset",
+        "revision": "rev-7", "license": "CC-BY-4.0",
+        "source_rule": {
+            "rule_id": "bio-rule",
+            "head": {"predicate": "eats", "arguments": [
+                {"name": "x", "type_name": "animal"},
+                {"name": "y", "type_name": "food"},
+            ]},
+            "body": [
+                {"predicate": "hungry", "arguments": [
+                    {"name": "x", "type_name": "animal"},
+                ]},
+                {"predicate": "available", "arguments": [
+                    {"name": "y", "type_name": "food"},
+                ]},
+            ],
+        },
+        "target_rule": {
+            "rule_id": "econ-rule",
+            "head": {"predicate": "consumes", "arguments": [
+                {"name": "x", "type_name": "person"},
+                {"name": "y", "type_name": "product"},
+            ]},
+            "body": [
+                {"predicate": "needs", "arguments": [
+                    {"name": "x", "type_name": "person"},
+                ]},
+                {"predicate": "available", "arguments": [
+                    {"name": "y", "type_name": "product"},
+                ]},
+            ],
+        },
+        "examples": [
+            {"case_id": "positive", "expected": True, "facts": [
+                {"predicate": "needs", "arguments": [
+                    {"name": "alice", "type_name": "person"},
+                ]},
+                {"predicate": "available", "arguments": [
+                    {"name": "apple", "type_name": "product"},
+                ]},
+            ]},
+            {"case_id": "negative", "expected": False, "facts": [
+                {"predicate": "needs", "arguments": [
+                    {"name": "bob", "type_name": "person"},
+                ]},
+            ]},
+        ],
+    }})
+    result = json.loads(run_cognitive_text(
+        state, "Explain analogy transfer", request,
+        task_id=first["continuation_id"],
+    ))
+    assert result["status"] == "executed"
+    report = result["answer"]["transfer_report"]
+    assert result["answer"]["validated"] is True
+    assert report["cases_examined"] == 2
+    assert report["correct_cases"] == 2
+    assert report["transfer_score"] == 1.0
+    assert report["promotion"] == "not_performed"
+    assert "2/2 target cases" in result["answer_text"]
+
+
