@@ -206,6 +206,10 @@ def run_foundational_acquisition(
                      "facts": row.facts, "positive": row.positive, "negative": row.negative})}
                 for row in task.validation
             ],
+            "training_entities": sorted({term.name for row in task.training
+                for atom in row.facts + row.positive + row.negative for term in atom.arguments}),
+            "validation_entities": sorted({term.name for row in task.validation
+                for atom in row.facts + row.positive + row.negative for term in atom.arguments}),
         }
         source_record_id = "foundation-source:" + task.procedure_id
         existing_source = store.get(source_record_id)
