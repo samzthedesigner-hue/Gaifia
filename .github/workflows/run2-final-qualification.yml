@@ -1,0 +1,92 @@
+name: Run 2 final qualification
+
+on:
+  push:
+    branches:
+      - run2-final-qualification
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: run2-qualification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-test.txt
+      - name: Install pinned test dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements-test.txt
+      - name: Verify source and Android mirrors
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          pairs = (
+              (Path("gaifia"), Path("app/src/main/python/gaifia")),
+              (Path("gaifia"), Path("app/src/main/assets/gaifia")),
+              (Path("tests"), Path("app/src/main/assets/tests")),
+          )
+          total = 0
+          for source, mirror in pairs:
+              left = {p.relative_to(source).as_posix(): p for p in source.rglob("*") if p.is_file()}
+              right = {p.relative_to(mirror).as_posix(): p for p in mirror.rglob("*") if p.is_file()}
+              if left.keys() != right.keys():
+                  raise SystemExit(
+                      f"mirror file-set mismatch {mirror}: "
+                      f"missing={sorted(left.keys()-right.keys())}, "
+                      f"extra={sorted(right.keys()-left.keys())}"
+                  )
+              for name, path in left.items():
+                  if path.read_bytes() != right[name].read_bytes():
+                      raise SystemExit(f"mirror mismatch: {mirror / name}")
+              total += len(left)
+          print(f"PASS: {total} source/test mirror files match byte-for-byte")
+          PY
+      - name: Run complete Python regression suite
+        env:
+          PYTHONPATH: app/src/main/python:.
+        run: python -m pytest -q tests
+
+  android-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Install Android SDK components
+        shell: bash
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -n "$SDKMANAGER"
+          (yes || true) | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Run Android lifecycle tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Build arm64 APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify APK package and ABI
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.gaifia.mobile.debug'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "native-code: 'arm64-v8a'"
+          sha256sum "$APK"
