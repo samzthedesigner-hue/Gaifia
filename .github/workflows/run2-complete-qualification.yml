@@ -60,7 +60,7 @@ jobs:
               checked += len(left)
           print(f"PASS: {checked} source/test files match across all Android mirrors")
           PY
-      - name: Run complete G0-G84 Python regression and verify bounded G84 arithmetic learner
+      - name: Run complete Python regression including G87 native memory and verify bounded G84 arithmetic learner
         env:
           PYTHONPATH: app/src/main/python:.
         run: python -m pytest -q tests
