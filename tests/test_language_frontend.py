@@ -117,3 +117,38 @@ class ControlledLanguageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_expanded_relation_inventory_parses_multiword_relations(self):
+        result = parse_controlled_utterance("Chlorophyll is part of a plant cell.")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.relation, "part_of")
+        self.assertEqual(result.meaning.subject, "Chlorophyll")
+        self.assertEqual(result.meaning.object, "a plant cell")
+
+    def test_expanded_relation_inventory_normalizes_inflected_verbs(self):
+        result = parse_controlled_utterance("Rain caused flooding.")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.relation, "causes")
+
+    def test_learned_lexicon_can_extend_domain_vocabulary_without_code_changes(self):
+        from gaifia.language_frontend import LanguageLexicon
+        lexicon = LanguageLexicon(
+            relation_patterns=LanguageLexicon().relation_patterns + (
+                (("orchestrates",), "orchestrates"),
+            ),
+            action_forms=LanguageLexicon().action_forms,
+        )
+        result = parse_controlled_utterance(
+            "The scheduler orchestrates worker tasks.", lexicon=lexicon,
+        )
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.relation, "orchestrates")
+
+    def test_expanded_action_inventory_routes_code_and_research_requests(self):
+        code = parse_controlled_utterance("Implement a bounded parser")
+        research = parse_controlled_utterance("Investigate the evidence")
+        self.assertEqual(code.status, ParseStatus.PARSED)
+        self.assertEqual(code.meaning.task_family, TaskFamily.CREATE)
+        self.assertEqual(research.status, ParseStatus.PARSED)
+        self.assertEqual(research.meaning.task_family, TaskFamily.INVESTIGATE)
