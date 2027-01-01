@@ -48,6 +48,32 @@ class RemoteDatasetStreamTests(unittest.TestCase):
         self.assertFalse(items[-1][1].persisted_corpus)
         self.assertTrue(all("revision=" in url for url in calls if "/rows?" in url))
 
+    def test_resume_starts_at_checkpoint_offset_without_replaying_prior_rows(self):
+        calls = []
+        def fake_open(request, timeout):
+            url = request.full_url
+            calls.append(url)
+            if "huggingface.co/api/datasets/" in url:
+                return FakeResponse({"sha": "a" * 40})
+            query = parse_qs(urlparse(url).query)
+            offset = int(query["offset"][0])
+            rows = ([{"row": {"id": i}} for i in range(offset, min(offset + 2, 5))])
+            return FakeResponse({"rows": rows, "num_rows_total": 5})
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            items = list(stream_huggingface_rows(
+                self.pin, max_records=3, page_size=2, start_offset=2
+            ))
+        self.assertEqual([row["id"] for row, _ in items], [2, 3, 4])
+        self.assertEqual(items[0][1].next_offset, 3)
+        self.assertEqual(items[-1][1].next_offset, 5)
+        row_queries = [parse_qs(urlparse(url).query) for url in calls if "/rows?" in url]
+        self.assertEqual(int(row_queries[0]["offset"][0]), 2)
+
+    def test_rejects_negative_or_boolean_resume_offset(self):
+        for offset in (-1, True):
+            with self.assertRaisesRegex(GaifiaError, "start_offset"):
+                list(stream_huggingface_rows(self.pin, start_offset=offset))
+
     def test_rejects_oversized_page_size(self):
         with self.assertRaisesRegex(GaifiaError, "100-row"):
             list(stream_huggingface_rows(self.pin, page_size=101))
