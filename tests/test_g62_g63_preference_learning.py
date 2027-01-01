@@ -238,7 +238,7 @@ class PostTrainingIntegrationTests(unittest.TestCase):
         dataset = fixture()
         ranker = train_preference_ranker(dataset, prior_gates(), epochs=300)
         d2 = evaluate_preference_ranker(ranker, dataset)
-        policy = PostTrainingPolicy(ranker, d2.gate_evidence)
+        policy = PostTrainingPolicy(ranker, d2)
         by_experience = {}
         for candidate in dataset.candidates:
             by_experience.setdefault(candidate.experience_id, []).append(candidate)
@@ -286,7 +286,9 @@ class PostTrainingIntegrationTests(unittest.TestCase):
         dataset = fixture()
         ranker = train_preference_ranker(dataset, prior_gates())
         d2 = evaluate_preference_ranker(ranker, dataset).gate_evidence
-        failed = replace(d2, status=GateStatus.FAILED)
+        failed = replace(d2, gate_evidence=replace(
+            d2.gate_evidence, status=GateStatus.FAILED,
+        ))
         with self.assertRaisesRegex(GaifiaError, "passed D2"):
             PostTrainingPolicy(ranker, failed)
 
