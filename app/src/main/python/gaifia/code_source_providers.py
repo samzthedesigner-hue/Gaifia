@@ -537,7 +537,8 @@ def fetch_software_heritage_content(pin: CodeSourcePin, *, max_file_bytes: int =
 
 __all__ = [
     "CodeSourceFile", "CodeSourcePin", "code_file_to_curriculum_row", "discover_github_repositories",
-    "discover_codeberg_repositories", "pin_codeberg_repository", "fetch_codeberg_file", "list_codeberg_source_files",\n    "discover_gitlab_projects", "list_github_source_files", "list_gitlab_source_files", "fetch_github_file", "fetch_gitlab_file",
+    "discover_codeberg_repositories", "pin_codeberg_repository", "fetch_codeberg_file", "list_codeberg_source_files",
+    "discover_gitlab_projects", "list_github_source_files", "list_gitlab_source_files", "fetch_github_file", "fetch_gitlab_file",
     "discover_software_heritage_origins", "resolve_software_heritage_origin", "list_software_heritage_directory", "fetch_software_heritage_content", "pin_github_repository",
     "pin_gitlab_project",
 ]
