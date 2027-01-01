@@ -345,3 +345,13 @@ These additions close implementation slices for contextual language, correction 
 - Mirrored the new modules and focused source-adapter tests across root, Chaquopy Python and Android assets. Qualification workflow now triggers on the Batch 1 branch and includes the new regression test.
 - Important limitation: G83 requires a curriculum builder that maps accepted typed rows into real learner-specific episodes and split manifests. It does not fabricate missing domain learners. The currently supported GSM8K/MBPP adapters are narrow and do not establish general language or programming competence.
 - Implementation commits are pushed to the Batch 1 branch and included in PR #7. CI, complete mirror verification, Android build and device tests have not yet been run/verified for this updated head; do not mark the batch qualified yet.
+
+
+### G84 — real GSM8K-to-G14 learner bridge (implementation pushed; qualification pending)
+
+- Added a concrete bridge from G82/G77 typed arithmetic experiences into the existing G14 bounded expression-induction learner.
+- Builds deterministic source-family-disjoint train, validation and test partitions without inspecting answers for split assignment; requires at least five independent groups and rejects duplicate IDs/input pairs.
+- Learns only within G14's explicit integer expression grammar, rejects ambiguous/no-fit/incomplete induction, and reports held-out validation and test accuracy separately.
+- Mirrored module and tests into root, Chaquopy Python and Android assets.
+- Scope is intentionally narrow: this is a genuine arithmetic procedure-learning path, not natural-language comprehension or broad mathematical reasoning. MBPP remains a static syntax/AST structural task with no executable correctness learner. D0–D5 orchestration still requires registered, evidence-producing runners for every stage; no stage gate is fabricated or marked passed.
+- G0–G83 qualification had passed both Python regression/mirror integrity and Android lifecycle/arm64 APK jobs on commit 876e936. G84 introduced a new qualification run; its result is pending.
