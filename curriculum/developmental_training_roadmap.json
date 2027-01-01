@@ -92,12 +92,13 @@
   "current_pilot_limit": "synthetic arithmetic only; no broad-domain acquisition or learner. G55/G56 contracts exist but have not yet been CI-verified.",
   "implemented_milestones": [
     "G55",
-    "G56"
+    "G56",
+    "G57"
   ],
   "milestone_status": {
     "G55": "implemented_contract_and_tests_ci_not_yet_verified",
     "G56": "implemented_dataset_pinning_and_three_way_group_disjoint_split_ci_not_yet_verified",
-    "G57": "not_started",
+    "G57": "implemented_allowlisted_typed_jsonl_adapter_and_split_pipeline_ci_not_yet_verified",
     "G58": "not_started",
     "G59": "not_started",
     "G60": "not_started",
