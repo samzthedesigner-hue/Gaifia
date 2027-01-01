@@ -153,3 +153,28 @@ def test_phone_forget_relearn_and_recompute_dependency_cycle(tmp_path):
     assert reopened.get("dependent-procedure-v2").status is RecordStatus.ACTIVE
 
 
+
+def test_phone_runtime_explains_only_explicit_bounded_causal_paths(tmp_path):
+    state = tmp_path / "state"
+    first = json.loads(run_cognitive_text(
+        state, "Why rain causes wet ground?",
+    ))
+    assert first["status"] == "needs_information"
+    assert any("causal_model" in question for question in first["inquiry_questions"])
+    model = json.dumps({"causal_model": {"edges": [
+        {"cause": "rain", "effect": "runoff",
+         "mechanism": "Rainfall produces surface runoff.", "evidence_id": "ev-1"},
+        {"cause": "runoff", "effect": "wet ground",
+         "mechanism": "Runoff saturates the ground.", "evidence_id": "ev-2"},
+    ]}})
+    result = json.loads(run_cognitive_text(
+        state, "Why rain causes wet ground?", model,
+        task_id=first["task_id"],
+    ))
+    assert result["status"] == "executed"
+    assert result["answer"]["path"] == ["rain", "runoff", "wet ground"]
+    assert result["answer"]["evidence_ids"] == ["ev-1", "ev-2"]
+    assert "Runoff saturates the ground" in result["answer_text"]
+    assert result["external_llm_used"] is False
+
+
