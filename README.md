@@ -436,3 +436,9 @@ The complete deterministic G0–G53 regression passed on tested commit `3d458ad9
 ## F2 — First controlled compositional language slice
 
 Added `gaifia/language_frontend.py` and `tests/test_language_frontend.py`. The bounded parser handles relational propositions, scoped negation, wh/yes-no questions, explicit request constructions and two-clause conditionals; it preserves token/evidence offsets and abstains outside its grammar. Parsed interpretations feed the existing G34 contract and never grant execution permission. This is a measured bootstrapping slice, **not** general-English understanding, a learned lexicon, full grammar, dialogue tracking or calibrated confidence. See [F2 controlled language slice](research/F2_CONTROLLED_LANGUAGE_SLICE.md). CI verification is pending.
+
+## Android release preparation
+
+GitHub Actions validation and Android build workflows are manual-only; pushing commits does not start them. When the source and tests are ready, run **Gaifia Android release APK** from the Actions tab and select the intended tag. It runs the Python regression suite and Android lifecycle unit tests, builds the arm64 installable APK, verifies its package/ABI, and publishes the APK plus SHA-256 checksum to a GitHub Release.
+
+The current release workflow publishes the installable debug-signed Android build. A stable production signing identity must be supplied through protected GitHub Actions secrets before distributing updates that need to install over an existing production-signed app.
