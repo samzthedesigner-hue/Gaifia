@@ -270,3 +270,18 @@ Run 2 remains open. Broad natural-language comprehension, broader developmental 
 Run 2 remains open. Broad natural-language comprehension, wider learning domains and general-purpose transfer, independent evaluator attestation, and representative-device performance/endurance qualification are still not established.
 
 - Final release gate hardening: the manual Android release workflow now compares every root Gaifia module against both Android mirrors and every root test against the bundled Android test mirror byte-for-byte before building. Any missing, extra, or divergent file stops the release.
+
+
+
+### Run 2 first-four-gap implementation wave (G61–G72; qualification pending)
+
+- G61 adds a pinned, multi-turn dialogue evaluation harness covering task success, constraint following, unseen wording, intent, evidence fidelity, abstention, context retention, correction recovery, permissions, safety and D0 non-regression. It is an evaluator, not evidence that general English is understood.
+- G62–G65 add provenance-bound pairwise preference data, a deterministic non-neural preference ranker, hard safety/permission gates, post-training evaluation, continual replay, anti-forgetting checks, resource bounds and rollback/provenance requirements. The learned preference policy remains narrow to its declared rubric and validated domain.
+- G69 adds bounded discourse context for a small supported pronoun set, explicit correction marking, unique-antecedent resolution and abstention on ambiguous references. It does not claim broad natural-language comprehension.
+- G70 adds explicit user/expert correction acquisition into the shared persistent cognitive store. A correction is only suggestible after three independent provenance sources agree; conflicting corrections remain unresolved. Retraction removes support and later independent evidence can relearn the construction. It does not silently train on retrieved rows or external AI-generated labels.
+- G71 serializes each persistent-store read/write transaction with a re-entrant process lock, preventing lost updates among concurrent threads in one runtime. New stress tests exercise 80 concurrent inserts and 40 concurrent status updates with restart verification. This does not establish cross-process file locking or physical-device endurance.
+- G72 adds a bounded sequential controller over registered pure-operation contracts. It asks for missing typed evidence one input slot at a time, rejects wrong-kind answers, stops when the contract is satisfiable, and never executes the operation itself. The native inquiry planner was corrected so one value cannot incorrectly satisfy multiple same-kind input slots.
+- All new Python modules are mirrored byte-for-byte into Chaquopy and Android asset trees; new tests are mirrored into the Android regression bundle.
+- The existing G61–G68 branch also includes staged D0–D5 orchestration, continual preference replay, resource profiling, and fail-closed release qualification with independent Ed25519 attestation requirements.
+
+This wave is not marked complete until the latest branch's full Python regression, mirror parity, Android lifecycle tests, arm64 APK build and APK metadata checks all pass. Broad general-English comprehension, open-domain learning, cross-process concurrency, physical-device performance/endurance and independently supplied evaluator attestation remain unproven and are not claimed complete.
