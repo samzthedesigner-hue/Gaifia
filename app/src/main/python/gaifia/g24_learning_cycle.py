@@ -13,7 +13,7 @@ from .arithmetic_induction import (
     ArithmeticExample, induce_arithmetic_procedures,
 )
 from .core import (
-    CognitiveRecord, GaifiaError, Provenance, ResourceBudget,
+    CognitiveRecord, GaifiaError, Provenance, RecordStatus, ResourceBudget,
 )
 from .persistent_store import PersistentCognitiveStore
 from .procedure_lifecycle import (
@@ -157,7 +157,7 @@ def run_arithmetic_learning_cycle(
         if prediction != example.output:
             reopened.replace_status(
                 procedure_id,
-                __import__("gaifia.core", fromlist=["RecordStatus"]).RecordStatus.RETRACTED,
+                RecordStatus.RETRACTED,
             )
             stages.append("post_restart_replay_failed")
             return LearningCycleResult(
