@@ -57,8 +57,8 @@ class G56DataGovernanceTests(unittest.TestCase):
 
     def test_source_mismatch_and_duplicate_content_are_rejected(self):
         bad_source = replace(rows()[0], dataset_id="other-dataset")
-        duplicate = replace(rows()[1], content=rows()[0].content,
-                            content_fingerprint=rows()[0].content_fingerprint)
+        duplicate = replace(rows()[1], content=rows()[2].content,
+                            content_fingerprint=rows()[2].content_fingerprint)
         manifest = build_split_manifest(metadata(), (bad_source, duplicate, *rows()[2:]))
         self.assertTrue(any("source_or_required_field_mismatch" in x
                             for x in manifest.rejected))
