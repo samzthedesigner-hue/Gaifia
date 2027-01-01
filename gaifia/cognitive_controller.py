@@ -14,6 +14,8 @@ from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, cano
 from .g34_intent_frame import IntentResolution, PermissionScope, ResolutionStatus, SpeechAct, TaskFamily
 from .g35_operation_runtime import ExecutionPolicy, ExecutionResult, ExecutionStatus, OperationEffect, OperationGraph, OperationRegistry, execute_graph
 from .persistent_store import PersistentCognitiveStore
+from .adaptive_planning import AdaptivePlanner, PlanDecision, PlanStatus
+from .native_planning import derive_typed_bindings, synthesize_plan_candidates
 
 class ControlStatus(str, Enum):
     EXECUTED = "executed"
@@ -145,6 +147,23 @@ def _has_incomplete_payload(result: ExecutionResult) -> bool:
             return True
     return False
 
+def _planner_data(decision: PlanDecision | None) -> dict | None:
+    if decision is None:
+        return None
+    return {
+        "status": decision.status.value,
+        "reason": decision.reason,
+        "selected_plan_id": decision.selected.plan_id if decision.selected else None,
+        "assessments": [{
+            "plan_id": row.plan_id,
+            "graph_digest": row.graph_digest,
+            "cost": asdict(row.cost) if row.cost is not None else None,
+            "feasible": row.feasible,
+            "reason": row.reason,
+        } for row in decision.assessments],
+    }
+
+
 class CognitiveController:
     """One transparent control loop over intent, trusted operations and memory.
 
@@ -161,12 +180,17 @@ class CognitiveController:
 
     def run(self, task_id: str, resolution: IntentResolution,
             graph: OperationGraph | None = None, *,
-            budget: ResourceBudget | None = None) -> CognitiveControlResult:
+            budget: ResourceBudget | None = None,
+            planner_decision: PlanDecision | None = None) -> CognitiveControlResult:
         if not task_id or not task_id.strip():
             raise GaifiaError("task_id must be non-empty")
+        if planner_decision is not None and not isinstance(planner_decision, PlanDecision):
+            raise GaifiaError("planner decision must be a typed native planning result")
         intent, graph_data = _intent_data(resolution), _graph_data(graph)
+        planner_data = _planner_data(planner_decision)
         request_digest = stable_digest({"controller_version": self.VERSION,
-                                        "intent": intent, "graph": graph_data})
+                                        "intent": intent, "graph": graph_data,
+                                        "planner": planner_data})
         record_id = "episode:" + task_id
         prior = self.store.get(record_id)
         if prior is not None:
@@ -193,7 +217,11 @@ class CognitiveController:
             elif candidate.speech_act in {SpeechAct.STATEMENT, SpeechAct.SUGGESTION, SpeechAct.QUOTED_CONTENT}:
                 status, reason = ControlStatus.BLOCKED, "this speech act does not request execution"
             elif graph is None:
-                status, reason = ControlStatus.ABSTAINED, "no trusted operation graph was supplied by a planner"
+                status, reason = ControlStatus.ABSTAINED, (
+                    "native planner: " + planner_decision.reason
+                    if planner_decision is not None
+                    else "no trusted operation graph was supplied by a planner"
+                )
             elif len(graph.nodes) > self.max_graph_nodes:
                 status, reason = ControlStatus.DEFERRED, "operation graph exceeds the controller node limit"
             else:
@@ -220,8 +248,8 @@ class CognitiveController:
             "request_digest": request_digest,
             "task_family": (resolution.frame.selected.task_family.value
                             if resolution.frame else TaskFamily.UNKNOWN.value),
-            "intent": intent, "graph": graph_data, "status": status.value,
-            "reason": reason,
+            "intent": intent, "graph": graph_data, "planner": planner_data,
+            "status": status.value, "reason": reason,
             "budget": {
                 "limits": {"steps": active_budget.max_steps,
                            "candidates": active_budget.max_candidates,
@@ -240,6 +268,57 @@ class CognitiveController:
             record_id=record_id, kind="cognitive_episode", payload=payload,
             provenance=Provenance(task_id, "cognitive_control_episode", revision=self.VERSION)))
         return CognitiveControlResult(task_id, status, reason, record_id, execution)
+
+    def run_autonomous(
+        self,
+        task_id: str,
+        resolution: IntentResolution,
+        *,
+        resources: Mapping[str, object] | None = None,
+        budget: ResourceBudget | None = None,
+        max_candidates: int = 64,
+        target_output_kind: str | None = None,
+    ) -> CognitiveControlResult:
+        """Derive typed bindings, synthesize a bounded plan, then use canonical G35 execution.
+
+        This is native plan generation over trusted operation contracts. It is
+        not unrestricted language understanding or code generation. Ambiguous,
+        unknown, action and non-execution speech acts still abstain or block.
+        """
+        if not isinstance(resolution, IntentResolution):
+            raise GaifiaError("autonomous control requires a typed intent resolution")
+        if (resolution.frame is None or resolution.status is not ResolutionStatus.RESOLVED
+                or resolution.frame.requires_clarification
+                or resolution.frame.selected.ambiguity_notes
+                or resolution.frame.selected.task_family in {TaskFamily.UNKNOWN, TaskFamily.ACT}
+                or resolution.frame.selected.speech_act in {
+                    SpeechAct.STATEMENT, SpeechAct.SUGGESTION, SpeechAct.QUOTED_CONTENT,
+                }):
+            return self.run(task_id, resolution, None, budget=budget)
+        active_budget = budget or ResourceBudget()
+        bindings = derive_typed_bindings(
+            self.store, resources,
+            max_records=max(1, active_budget.max_records),
+            max_values=max(1, active_budget.max_candidates),
+        )
+        candidates = synthesize_plan_candidates(
+            self.registry, resolution.frame.selected.task_family.value, bindings,
+            max_nodes=self.max_graph_nodes,
+            max_candidates=max(1, min(max_candidates, active_budget.max_candidates)),
+            allowed_effects=frozenset({OperationEffect.PURE}),
+        )
+        planner = AdaptivePlanner(
+            self.registry, max_nodes=self.max_graph_nodes,
+            allowed_effects=frozenset({OperationEffect.PURE}), store=self.store,
+        )
+        decision = planner.select(
+            candidates, budget=active_budget, target_output_kind=target_output_kind,
+        )
+        selected_graph = decision.selected.graph if decision.status is PlanStatus.SELECTED else None
+        return self.run(
+            task_id, resolution, selected_graph, budget=active_budget,
+            planner_decision=decision,
+        )
 
     def recall_episodes(self, *, task_family: TaskFamily | None = None,
                         limit: int = 20):
