@@ -451,3 +451,26 @@ These capabilities must emerge from Gaifia's shared controller, cognitive state,
 Each capability needs a mechanism map, staged implementation, measurable acceptance criteria, adversarial and failure tests, held-out transfer tests, and resource-bounded qualification. Do not claim parity with Mythos or frontier systems without direct, reproducible evidence.
 
 Reference: `research/MYTHOS_CAPABILITY_REPRODUCTION_ROADMAP.md`.
+
+## Additional post-blueprint research — autonomous training and architecture lifecycle (2027-01-01)
+
+The founder has directed that the newly identified training automation and transferable model-lifecycle research be documented. The following specifications are now recorded:
+
+- `research/AUTONOMOUS_TRAINING_LIFECYCLE_AND_ORCHESTRATION.md`: unattended campaign state machine; conventional pretraining/SFT/preference-alignment stages mapped to Gaifia-native developmental learning; honest loss-versus-native-metric reporting; automatic bounded parameter tuning with canary evaluation and rollback; mandatory 40-minute training / 20-minute rest cadence; timezone-aware daily scheduling windows; atomic checkpoints; interruption/recovery/replay; stage gates and production qualification.
+- `research/MODEL_ARCHITECTURE_TRAINING_LIFECYCLES_AND_TRANSFER.md`: Transformer lifecycle as a reference only, plus CNN, RNN/LSTM/GRU, encoder-decoder, GNN, diffusion, JEPA, reinforcement learning, evolutionary optimization, reservoir, associative/memory-based, neuro-symbolic and continual-learning lifecycles. It identifies transferable data, evaluation, optimization, reliability and deployment practices without changing Gaifia's core architecture.
+- `research/MYTHOS_CAPABILITY_REPRODUCTION_ROADMAP.md`: native capability development milestones G61+ and their qualification approach.
+
+### Training automation constraints
+
+- Once the owner starts a preflight-approved campaign, ordinary stage progression, monitoring, parameter adjustment, checkpointing, recovery and gate decisions are intended to run without routine user intervention.
+- The 40/20 cadence is campaign-wide and cannot be bypassed by parallel learners. Thermal/resource safeguards may extend rest or pause; they cannot shorten mandatory rest.
+- Training is permitted only inside configured timezone-aware daily windows. At window closure, the system checkpoints at a safe boundary; rest time continues in real time; the next training burst waits until both the rest deadline and an allowed window are active.
+- Differentiable auxiliary learners may report real training/validation losses and gradient diagnostics. Gaifia-native non-gradient learners must report objective-specific acquisition, held-out transfer, calibration, retention, correction, anti-forgetting and resource metrics; no synthetic scalar loss may be invented.
+- The pipeline may use SFT/RLHF/DPO lifecycle concepts as references, but Gaifia must not adopt a Transformer objective or require external AI teachers/raters. Native preference learning is conditional on genuine preference data and held-out evaluation.
+- No production-ready claim is allowed until the exact release candidate passes functional, sealed-evaluation, safety/security, recovery, offline, packaging and representative-device resource gates.
+
+These documents are specifications, not implementation evidence. They do not establish that the unattended pipeline, automatic tuning, 40/20 scheduler, arbitrary daily-window scheduler or production qualification is already implemented.
+
+### Blueprint status reconciliation
+
+The founder believes the authoritative Gaifia blueprint PDF requirements are now covered without stubs and has directed work to proceed to the newly documented post-blueprint programme. The last repository evidence in this ledger still lists specific blueprint acceptance items as open, including G85/D0-D5 genuine learner integration, independent evaluator attestation, broad held-out developmental evidence, complete lifecycle/recovery qualification and physical Android qualification. Therefore, this ledger does not silently mark those items complete: the owner's direction to proceed with research documentation is recorded, while formal blueprint closure remains evidence-dependent and must be reconciled against the exact final implementation/test results before any production-readiness claim.
