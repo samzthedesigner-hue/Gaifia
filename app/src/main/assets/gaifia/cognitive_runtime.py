@@ -29,6 +29,29 @@ from .native_inquiry import InquiryResult, generate_native_inquiry
 
 
 @dataclass(frozen=True, slots=True)
+def _meaning_payload(meaning):
+    if meaning is None:
+        return None
+    span = getattr(meaning, "source_span", None)
+    condition = getattr(meaning, "condition", None)
+    consequence = getattr(meaning, "consequence", None)
+    return {
+        "construction": meaning.construction,
+        "speech_act": getattr(meaning.speech_act, "value", str(meaning.speech_act)),
+        "task_family": getattr(meaning.task_family, "value", str(meaning.task_family)),
+        "subject": meaning.subject,
+        "relation": meaning.relation,
+        "object": meaning.object,
+        "polarity": meaning.polarity,
+        "question_kind": meaning.question_kind,
+        "action": meaning.action,
+        "target": meaning.target,
+        "condition": _meaning_payload(condition),
+        "consequence": _meaning_payload(consequence),
+        "source_span": ({"start": span.start, "end": span.end} if span else None),
+    }
+
+
 class RuntimeResult:
     task_id: str
     status: str
@@ -99,9 +122,15 @@ class UnifiedCognitiveRuntime:
         """
         from .language_frontend import parse_controlled_utterance
         parsed = parse_controlled_utterance(utterance)
+        native_bindings = dict(bindings or {})
+        if parsed.meaning is not None:
+            native_bindings["language_meaning"] = (
+                CognitiveValue("language_meaning", _meaning_payload(parsed.meaning),
+                               ("controlled_language_parser",)),
+            )
         return self.run(
             task_id, parsed.intent, None,
-            bindings=bindings,
+            bindings=native_bindings,
             resource_requirements=resource_requirements,
             goal=goal or utterance,
             worker_envelope=worker_envelope,
