@@ -1,6 +1,6 @@
 # G59 — Sealed foundational evaluation
 
-**Status:** Implemented; full regression verification pending.
+**Status:** Implemented and verified. GitHub Actions run 410 passed all 435 repository tests and every configured benchmark/session step.
 
 ## Implemented
 - Evaluates active G31/G32 procedures against evidence anchored only to G56's held-out test IDs.
