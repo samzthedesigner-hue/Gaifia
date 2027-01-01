@@ -66,6 +66,10 @@ class SequentialSpecialistCoordinator:
         if not workers:
             return {"status":"unknown","reason":"no specialist is registered for this domain","proposals":[]}
         proposals=[]
+        try:
+            shared_snapshot = _snapshot_shared_state(self.shared_state)
+        except Exception as exc:
+            raise GaifiaError("specialist workers require a copyable read-only shared-state snapshot") from exc
         for spec in workers:
             if active.cancelled:
                 break
@@ -73,7 +77,7 @@ class SequentialSpecialistCoordinator:
                 continue
             before=active.steps_used,active.candidates_used,active.records_used
             try:
-                payload=spec.handler(envelope,self.shared_state,active)
+                payload=spec.handler(envelope,copy.deepcopy(shared_snapshot),active)
                 if not isinstance(payload,Mapping): raise GaifiaError("worker must return a mapping")
                 changes=payload.get("proposed_changes",())
                 if not isinstance(changes,(list,tuple)): raise GaifiaError("proposed changes must be a sequence")
@@ -180,6 +184,12 @@ class _ReadOnlyStoreSnapshot:
         return tuple(sorted(rows, key=lambda record: record.record_id))
 
 
+def _snapshot_shared_state(shared_state):
+    if callable(getattr(shared_state, "records", None)):
+        return _ReadOnlyStoreSnapshot(shared_state.records())
+    return copy.deepcopy(shared_state)
+
+
 class BoundedParallelSpecialistCoordinator:
     """Optional bounded parallel delegation with isolated read-only state copies."""
     def __init__(self, registry: SpecialistRegistry, shared_state: Any,
@@ -200,10 +210,7 @@ class BoundedParallelSpecialistCoordinator:
             return {"status": "permission_or_operation_blocked", "proposals": [],
                     "durable_state_mutated": False}
         try:
-            if callable(getattr(self.shared_state, "records", None)):
-                shared_snapshot = _ReadOnlyStoreSnapshot(self.shared_state.records())
-            else:
-                shared_snapshot = copy.deepcopy(self.shared_state)
+            shared_snapshot = _snapshot_shared_state(self.shared_state)
         except Exception as exc:
             raise GaifiaError("parallel workers require a copyable read-only shared-state snapshot") from exc
 
