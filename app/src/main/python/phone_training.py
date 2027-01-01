@@ -194,6 +194,12 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     """
     state=Path(state_dir); out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
     plan=_read_plan(plan_path)
+    from gaifia.portable_state import export_portable_state
+    cognitive_store=PersistentCognitiveStore(state/"cognitive-state.json")
+    portable_fd,portable_name=tempfile.mkstemp(prefix="gaifia-portable-",suffix=".json")
+    os.close(portable_fd)
+    portable_path=Path(portable_name)
+    portable_report=export_portable_state(cognitive_store,portable_path)
     report_path=state/"latest-training-report.json"
     report=json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
     session_path=state/"training-session.json"
@@ -212,8 +218,11 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     source_files.extend(sorted((runtime_root/"gaifia").glob("*.py")))
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
     hashes={}
-    with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl",
+    try:
+      with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+        z.writestr("cognitive-state/cognitive-state.json",cognitive_store.snapshot())
+        z.write(portable_path,"cognitive-state/portable-state.json")
+        for name in ("training-session.json","training-metrics.jsonl",
                      "latest-training-report.json","latest-external-training-report.json",
                      "latest-regression-report.json","gate-qualification.json","catalogue.json"):
             p=state/name
@@ -225,13 +234,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 if p.is_file():
                     z.write(p,"external-sessions/"+p.relative_to(external_root).as_posix())
                     external_session_count+=1
-        dataset_root=state/"datasets"
         dataset_file_count=0
-        if dataset_root.exists():
-            for p in sorted(dataset_root.rglob("*")):
-                if p.is_file():
-                    z.write(p,"datasets/"+p.relative_to(dataset_root).as_posix())
-                    dataset_file_count+=1
         z.write(plan_path,"curriculum/phone_full_training.json")
         for source in source_files:
             if source.is_file():
@@ -248,7 +251,11 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "training_location":"android_local_device_only",
             "session_complete":session_complete,
             "external_session_files_included":external_session_count,
-            "dataset_files_included":dataset_file_count,
+            "dataset_files_included":0,
+            "dataset_corpora_included":False,
+            "portable_state_included":True,
+            "portable_state_schema":1,
+            "portable_state_digest":portable_report["package_digest"],
             "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
             "blueprint_gate_status":gates.get("gates",{}),
@@ -261,9 +268,12 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 acceptance gate and held-out evaluations to pass."
         }
         z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
+    finally:
+        try: portable_path.unlink()
+        except FileNotFoundError: pass
     return json.dumps({"path":str(out),"session_complete":session_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
-        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
+        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint",\n        "portable_state_included":True,"dataset_corpora_included":False},sort_keys=True)
 
 def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                             max_uncompressed_bytes=268435456,max_entries=5000):
