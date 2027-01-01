@@ -187,6 +187,8 @@ def evaluate_foundational_procedure(
         fn += len(positives - derived)
         fp += len(negatives & derived)
         tn += len(negatives - derived)
+        processed += 1
+        evaluated_groups.add(row.group_id)
 
     total = tp + fp + tn + fn
     accuracy = _ratio(tp + tn, total)
