@@ -1020,35 +1020,42 @@ class MainActivity : Activity() {
             status.text = "Portable cognitive-state package exported. Runtime source remains in the APK."
         } else if (requestCode==7305 && resultCode==RESULT_OK && data?.data!=null) {
             val uri=data.data!!
-            Thread {
-                val result=runCatching {
-                    val target=java.io.File(cacheDir,"gaifia-import-candidate.zip")
-                    contentResolver.openInputStream(uri)?.use { input ->
-                        target.outputStream().use { output ->
-                            val buffer=ByteArray(64*1024)
-                            var total=0L
-                            while (true) {
-                                val count=input.read(buffer)
-                                if (count<0) break
-                                total+=count
-                                require(total<=268435456L) { "Checkpoint exceeds 256 MiB import limit" }
-                                output.write(buffer,0,count)
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Restore cognitive checkpoint?")
+                .setMessage("This replaces the current durable cognitive state. The package is integrity-checked first. Continue?")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Replace and restore") { _, _ ->
+                    Thread {
+                        val result=runCatching {
+                            val target=java.io.File(cacheDir,"gaifia-import-candidate.zip")
+                            contentResolver.openInputStream(uri)?.use { input ->
+                                target.outputStream().use { output ->
+                                    val buffer=ByteArray(64*1024)
+                                    var total=0L
+                                    while (true) {
+                                        val count=input.read(buffer)
+                                        if (count<0) break
+                                        total+=count
+                                        require(total<=268435456L) { "Checkpoint exceeds 256 MiB import limit" }
+                                        output.write(buffer,0,count)
+                                    }
+                                }
+                            } ?: error("Cannot open selected checkpoint")
+                            PythonBridge.importPackage(
+                                this,target.absolutePath,
+                                java.io.File(filesDir,"gaifia-state").absolutePath
+                            )
+                        }
+                        runOnUiThread {
+                            status.text=if(result.isSuccess) {
+                                "Checkpoint import: ${result.getOrNull()}"
+                            } else {
+                                "Checkpoint import failed: ${result.exceptionOrNull()?.message}"
                             }
                         }
-                    } ?: error("Cannot open selected checkpoint")
-                    PythonBridge.importPackage(
-                        this,target.absolutePath,
-                        java.io.File(filesDir,"gaifia-state").absolutePath
-                    )
+                    }.start()
                 }
-                runOnUiThread {
-                    status.text=if(result.isSuccess) {
-                        "Checkpoint import: ${result.getOrNull()}"
-                    } else {
-                        "Checkpoint import failed: ${result.exceptionOrNull()?.message}"
-                    }
-                }
-            }.start()
+                .show()
         } else if (requestCode==7304 && resultCode==RESULT_OK && data?.data!=null) {
             val uri = data.data!!
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
