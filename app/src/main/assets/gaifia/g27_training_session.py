@@ -5,7 +5,7 @@ next episode. This orchestrates the registered arithmetic, n-ary expression, rel
 """
 from __future__ import annotations
 from dataclasses import asdict, dataclass
-import json, os, tempfile, time
+import json, os, tempfile, time, fcntl
 from pathlib import Path
 from typing import Iterable
 from .core import BudgetExceeded, GaifiaError, ResourceBudget, stable_digest
@@ -114,7 +114,7 @@ def _save(path: Path, payload: dict) -> None:
     _atomic_write(path, json.dumps(envelope, sort_keys=True,
                                    separators=(",", ":"), allow_nan=False))
 
-def run_training_session(store: PersistentCognitiveStore,
+def _run_training_session_unlocked(store: PersistentCognitiveStore,
                          session_path: str | os.PathLike[str],
                          session_id: str, episodes: Iterable[LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode | BranchingRelationalLearningEpisode], *,
                          max_episodes: int | None = None,
@@ -239,5 +239,53 @@ def run_training_session(store: PersistentCognitiveStore,
         tuple(state["completed"]), tuple(state["learned"]),
         tuple(state["not_learned"]), tuple(state["deferred"]),
         tuple(state["invalid"]), state["next_episode"] < len(rows))
+
+
+def run_training_session(store: PersistentCognitiveStore,
+                         session_path: str | os.PathLike[str],
+                         session_id: str,
+                         episodes: Iterable[LearningEpisode | NaryLearningEpisode | RelationalLearningEpisode | BranchingRelationalLearningEpisode], *,
+                         max_episodes: int | None = None,
+                         budget_per_episode: ResourceBudget | None = None,
+                         lock_timeout_seconds: float = 30.0) -> SessionProgress:
+    """Run one writer per journal; competing processes wait or fail closed.
+
+    The OS releases the advisory lock after crashes, so stale lock files never
+    block recovery. The journal remains the source of truth, not the lock file.
+    """
+    if (isinstance(lock_timeout_seconds, bool)
+            or not isinstance(lock_timeout_seconds, (int, float))
+            or lock_timeout_seconds < 0):
+        raise GaifiaError("lock_timeout_seconds must be non-negative")
+    journal = Path(session_path)
+    lock_path = journal.with_name(journal.name + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    if lock_path.is_symlink():
+        raise GaifiaError("training session lock cannot be a symbolic link")
+    flags = os.O_CREAT | os.O_RDWR
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(lock_path, flags, 0o600)
+    except OSError as exc:
+        raise GaifiaError("training session lock could not be opened safely") from exc
+    try:
+        deadline = time.monotonic() + float(lock_timeout_seconds)
+        while True:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise GaifiaError("training session is already active; lock wait timed out")
+                time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
+        return _run_training_session_unlocked(
+            store, journal, session_id, episodes, max_episodes=max_episodes,
+            budget_per_episode=budget_per_episode)
+    finally:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        finally:
+            os.close(descriptor)
 
 __all__ = ["SessionProgress", "run_training_session"]
