@@ -32,6 +32,9 @@ from .native_planning import derive_typed_bindings, synthesize_plan_candidates
 from .native_inquiry import InquiryResult, generate_native_inquiry
 from .g69_contextual_language import BoundedDiscourseContext, ContextResolution, ContextStatus
 from .g70_user_correction_learning import CorrectionLearningReport, UserCorrectionMemory
+from .g72_autonomous_inquiry import (
+    AutonomousInquiryReport, run_typed_inquiry_loop as _run_typed_inquiry_loop,
+)
 
 
 def _meaning_payload(meaning):
@@ -108,6 +111,20 @@ class UnifiedCognitiveRuntime:
         self.memory = SharedCognitiveMemory(store)
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
+
+    def run_typed_inquiry(
+        self,
+        task_family: str,
+        initial_bindings: Mapping[str, tuple[CognitiveValue, ...]],
+        answer_provider: Callable,
+        *,
+        max_questions: int = 8,
+    ) -> AutonomousInquiryReport:
+        """Run the bounded G72 question/answer loop without executing an operation."""
+        return _run_typed_inquiry_loop(
+            self.registry, task_family, initial_bindings, answer_provider,
+            max_questions=max_questions,
+        )
 
     def export_portable_state(self, destination, *, max_bytes: int = DEFAULT_MAX_BYTES) -> dict:
         return _export_portable_state(self.store, destination, max_bytes=max_bytes)
