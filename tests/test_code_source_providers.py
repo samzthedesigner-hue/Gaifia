@@ -62,10 +62,9 @@ def test_code_file_to_curriculum_row_preserves_pin_and_digest():
 def test_codeberg_pin_uses_public_metadata_and_explicit_license_review():
     from unittest.mock import patch
     from gaifia.code_source_providers import pin_codeberg_repository
-    with patch("gaifia.code_source_providers._json", side_effect=[
-        {"default_branch": "main", "html_url": "https://codeberg.org/owner/repo"},
-        [{"sha": "e" * 40}],
-    ]):
+    with patch("gaifia.code_source_providers._json",
+               return_value={"default_branch": "main", "html_url": "https://codeberg.org/owner/repo"}), \
+         patch("gaifia.code_source_providers._json_list", return_value=[{"sha": "e" * 40}]):
         pin = pin_codeberg_repository(
             "owner/repo", reviewed_license_id="MIT", approved_licenses={"MIT"},
         )
@@ -78,11 +77,11 @@ def test_github_large_repository_fallback_walks_directories_when_tree_truncated(
     from gaifia.code_source_providers import list_github_source_files
     pin = CodeSourcePin("github", "owner/repo", "f" * 40, "MIT",
                         "https://github.com/owner/repo")
-    with patch("gaifia.code_source_providers._json", side_effect=[
-        {"truncated": True, "tree": []},
-        [{"type": "dir", "path": "src"}, {"type": "file", "path": "README.md"}],
-        [{"type": "file", "path": "src/main.py"}],
-    ]):
+    with patch("gaifia.code_source_providers._json", return_value={"truncated": True, "tree": []}), \
+         patch("gaifia.code_source_providers._json_list", side_effect=[
+             [{"type": "dir", "path": "src"}, {"type": "file", "path": "README.md"}],
+             [{"type": "file", "path": "src/main.py"}],
+         ]):
         paths = list_github_source_files(pin)
     assert paths == ("README.md", "src/main.py")
 
