@@ -22,6 +22,8 @@ import android.widget.FrameLayout
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    @Volatile private var pendingCognitiveTaskId: String? = null
+    @Volatile private var pendingCognitiveUtterance: String? = null
     private lateinit var tokenStore: SecureTokenStore
     private lateinit var tokenInput: EditText
     private lateinit var searchInput: EditText
@@ -236,13 +238,27 @@ class MainActivity : Activity() {
                 status.text = "Enter a cognitive task first."
             } else {
                 runStatus("Interpreting and executing through the shared cognitive runtime…") {
-                    PythonBridge.runCognitiveText(
+                    val continuationId = if (pendingCognitiveUtterance == utterance)
+                        pendingCognitiveTaskId else null
+                    val response = PythonBridge.runCognitiveText(
                         this@MainActivity,
                         java.io.File(filesDir,"gaifia-state").absolutePath,
                         utterance,
                         cognitiveBindings.text.toString(),
+                        continuationId,
                         persistCognitiveEvidence.isChecked,
                     )
+                    runCatching { org.json.JSONObject(response) }.onSuccess { payload ->
+                        val returnedTaskId = payload.optString("task_id").takeIf { it.isNotBlank() }
+                        if (payload.optString("status") == "needs_information" && returnedTaskId != null) {
+                            pendingCognitiveTaskId = returnedTaskId
+                            pendingCognitiveUtterance = utterance
+                        } else if (pendingCognitiveUtterance == utterance) {
+                            pendingCognitiveTaskId = null
+                            pendingCognitiveUtterance = null
+                        }
+                    }
+                    response
                 }
             }
         })
