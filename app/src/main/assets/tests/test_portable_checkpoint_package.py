@@ -44,6 +44,7 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
         assert manifest["schema"] == 3
         assert manifest["dataset_files_included"] == 0
         assert manifest["portable_state_included"] is True
+        assert manifest["remote_stream_cursors_included"] is False
 
     target = tmp_path / "target-state"
     imported = json.loads(import_cognitive_package(str(package), str(target)))
