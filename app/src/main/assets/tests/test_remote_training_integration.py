@@ -75,3 +75,44 @@ def test_remote_training_requires_explicit_review(tmp_path):
         assert "explicit safety" in str(exc)
     else:
         raise AssertionError("unreviewed remote dataset must be rejected")
+
+def test_remote_language_adapter_trains_directly_from_bounded_provider_rows(tmp_path):
+    revision = "b" * 40
+    utterances = ["cats are animals", "dogs are animals",
+                  "birds are animals", "fish are animals"]
+    def fake_open(request, timeout):
+        url = request.full_url
+        if "/api/datasets/" in url:
+            return FakeResponse({"id": "owner/language", "sha": revision,
+                                 "cardData": {"license": "cc0-1.0"}})
+        rows = []
+        for i, utterance in enumerate(utterances, 1):
+            content = json.dumps({
+                "task_type": "language_construction", "task_id": "simple-relations",
+                "utterance": utterance, "construction": "relational-proposition",
+                "speech_act": "statement", "task_family": "learn",
+                "subject": utterance.split()[0], "relation": "are",
+                "object": " ".join(utterance.split()[2:]), "polarity": True,
+                "question_kind": None, "target": None, "action": None,
+            }, sort_keys=True)
+            rows.append({"row": {
+                "experience_id": f"lang-{i}", "group_id": f"lang-group-{i}",
+                "content": content, "source_locator": f"rows/{i}",
+            }})
+        return FakeResponse({"rows": rows, "num_rows_total": len(rows)})
+
+    with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+        result = json.loads(train_remote_dataset(
+            str(tmp_path), "owner/language", revision, "default", "train",
+            "language", "Test Creator", "CC0-1.0",
+            "https://creativecommons.org/publicdomain/zero/1.0/",
+            0.9, "Reviewed controlled grammar examples", True,
+            max_records=4, page_size=4, max_episodes=1,
+        ))
+    assert result["status"] == "auxiliary_adapters_complete"
+    assert result["auxiliary_adapters"]["validated_tasks"] == 1
+    assert result["remote_stream"]["checkpoint_advanced"] is True
+    assert result["remote_stream"]["persisted_corpus"] is False
+    assert not (tmp_path / "datasets").exists()
+
+
