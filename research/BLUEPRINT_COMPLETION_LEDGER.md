@@ -63,3 +63,14 @@ The post-blueprint work programme starts only after the blueprint ledger is clos
 - The complete shared memory-view lifecycle and cross-view consistency remain unqualified.
 
 This is progress evidence, not a declaration that Run 1 or the blueprint is complete.
+
+
+### Additional Run 1 implementation evidence
+- Added a read-only memory inventory to the Android memory page. It reports record kinds, provenance source kinds, statuses, dependency-edge count and total records from the one durable store; it explicitly does not claim all logical memory views are complete.
+- Added tests proving the inventory is read-only and reports the shared store correctly.
+- Runtime inspection now reports the unified runtime and trusted operation catalogue as available while explicitly disclosing that autonomous plan generation is not implemented and host-supplied candidates are still required.
+- Latest regression after the memory inventory addition: **449 passed** on commit `2c54b051a3716add803d40878ec0620a9cc7693c`. The subsequent runtime-status reporting tests are queued/running separately.
+- Android arm64 APK build, lazy-page JVM tests, APK verification and artifact upload all passed on commit `2c54b051a3716add803d40878ec0620a9cc7693c`.
+
+### Run 1 boundary
+Run 1 is focused on completing the application/navigation and bounded DACS foundation plus the first integration/observability layer. Provider-native dataset streaming, autonomous plan generation, full memory-view lifecycle, and developmental learning breadth remain explicit work items for the next implementation wave. No claim is made that those items are already complete.
