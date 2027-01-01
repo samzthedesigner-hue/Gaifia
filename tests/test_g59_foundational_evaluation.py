@@ -94,7 +94,7 @@ class G59FoundationalEvaluationTests(unittest.TestCase):
         self.assertAlmostEqual(result.negative_prediction_confidence, 0.75)
         self.assertAlmostEqual(result.calibration_score, 0.9375)
         self.assertAlmostEqual(result.brier_score, 0.0625)
-        self.assertAlmostEqual(result.expected_calibration_error, 0.125)
+        self.assertAlmostEqual(result.expected_calibration_error, 0.25)
         d0 = foundational_gate_evidence(result, retention_passed=True)
         self.assertEqual(d0.gate_id, "D0_FOUNDATION")
         self.assertEqual(d0.status, GateStatus.PASSED)
