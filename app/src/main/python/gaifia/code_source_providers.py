@@ -120,6 +120,22 @@ def _make_file(pin: CodeSourcePin, path: str, raw: bytes, max_file_bytes: int) -
     return CodeSourceFile(pin, path, text, hashlib.sha256(raw).hexdigest(), len(raw))
 
 
+def code_file_to_curriculum_row(file: CodeSourceFile, *, language: str,
+                                group_id: str | None = None) -> dict[str, Any]:
+    """Convert one fetched file to the exact row accepted by G81/G82."""
+    if not isinstance(file, CodeSourceFile):
+        raise GaifiaError("a validated CodeSourceFile is required")
+    if not isinstance(language, str) or not language.strip():
+        raise GaifiaError("source language must be explicit")
+    return {
+        "provider": file.pin.provider, "repository": file.pin.project,
+        "revision": file.pin.revision, "license_id": file.pin.license_id,
+        "path": file.path, "language": language.strip(),
+        "source": file.content, "sha256": file.sha256,
+        "group_id": group_id or file.pin.project,
+    }
+
+
 def discover_github_repositories(query: str, *, token: str | None = None,
                                  max_results: int = 20, timeout: float = 15.0) -> tuple[dict[str, Any], ...]:
     if not isinstance(query, str) or not query.strip() or not 1 <= max_results <= 50:
@@ -234,7 +250,7 @@ def fetch_software_heritage_content(pin: CodeSourcePin, *, max_file_bytes: int =
 
 
 __all__ = [
-    "CodeSourceFile", "CodeSourcePin", "discover_github_repositories",
+    "CodeSourceFile", "CodeSourcePin", "code_file_to_curriculum_row", "discover_github_repositories",
     "discover_gitlab_projects", "fetch_github_file", "fetch_gitlab_file",
     "fetch_software_heritage_content", "pin_github_repository",
     "pin_gitlab_project",
