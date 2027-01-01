@@ -1,0 +1,76 @@
+import json
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlparse
+
+from phone_training import train_remote_dataset
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.raw = json.dumps(payload).encode("utf-8")
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+    def read(self, size=-1): return self.raw[:size]
+
+
+def test_remote_provider_slice_trains_without_persisting_corpus(tmp_path):
+    revision = "a" * 40
+    calls = []
+    def fake_open(request, timeout):
+        url = request.full_url
+        calls.append(url)
+        if "/api/datasets/" in url and "/revision/" in url:
+            return FakeResponse({"sha": revision})
+        query = parse_qs(urlparse(url).query)
+        offset = int(query["offset"][0])
+        length = int(query["length"][0])
+        rows = []
+        for i in range(offset, min(offset + length, 8)):
+            content = json.dumps({
+                "task_type": "arithmetic", "task_id": "addition-task",
+                "x": i + 1, "y": 2, "output": i + 3,
+            }, sort_keys=True)
+            rows.append({"row": {
+                "experience_id": f"exp-{i}",
+                "group_id": f"group-{i}",
+                "content": content,
+                "source_locator": f"rows/{i}",
+            }})
+        return FakeResponse({"rows": rows, "num_rows_total": 8})
+
+    with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+        result = json.loads(train_remote_dataset(
+            str(tmp_path), "owner/sample", revision, "default", "train",
+            "mathematics", "Test Creator", "CC0-1.0",
+            "https://creativecommons.org/publicdomain/zero/1.0/",
+            0.9, "Reviewed synthetic structured examples", True,
+            max_records=8, page_size=4, max_episodes=1,
+        ))
+
+    assert result["remote_stream"]["persisted_corpus"] is False
+    assert result["remote_stream"]["rows_received"] == 8
+    assert result["remote_stream"]["checkpoint_advanced"] is True
+    assert result["remote_stream"]["next_offset"] == 8
+    assert result["status"] == "complete"
+    assert any("/rows?" in url for url in calls)
+    assert not (tmp_path / "datasets").exists()
+    checkpoint_files = list((tmp_path / "remote-stream-checkpoints").glob("*.json"))
+    assert len(checkpoint_files) == 1
+    checkpoint = json.loads(checkpoint_files[0].read_text(encoding="utf-8"))
+    assert checkpoint["next_offset"] == 8
+    assert "content" not in checkpoint and "rows" not in checkpoint
+
+
+def test_remote_training_requires_explicit_review(tmp_path):
+    try:
+        train_remote_dataset(
+            str(tmp_path), "owner/sample", "a" * 40, "default", "train",
+            "mathematics", "Creator", "CC0-1.0",
+            "https://creativecommons.org/publicdomain/zero/1.0/",
+            0.9, "review", False,
+        )
+    except ValueError as exc:
+        assert "explicit safety" in str(exc)
+    else:
+        raise AssertionError("unreviewed remote dataset must be rejected")
