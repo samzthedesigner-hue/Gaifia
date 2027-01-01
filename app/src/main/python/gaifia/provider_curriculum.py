@@ -44,7 +44,7 @@ _TASK_TYPES = frozenset({
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
     "audio_transcription", "video_understanding", "chromium_extraction_workflow", "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",
-    "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
+    "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",\n    "document_text", "narrative_text", "poetry_text", "conversation_text",
 })
 
 
@@ -205,6 +205,29 @@ def _validate_task(payload: Any) -> str | None:
             return "code_artifact_requires_pinned_provenance_license_path_language_source_and_sha256"
         if len(payload["source"].encode("utf-8")) > 250_000:
             return "code_artifact_exceeds_source_byte_limit"
+    elif task_type == "document_text":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("text", "language", "source_reference"))):
+            return "document_text_requires_text_language_and_source"
+    elif task_type == "narrative_text":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("narrative", "source_reference"))):
+            return "narrative_text_requires_narrative_and_source"
+    elif task_type == "poetry_text":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("poem", "source_reference"))):
+            return "poetry_text_requires_poem_and_source"
+    elif task_type == "conversation_text":
+        turns = payload.get("turns")
+        if (not isinstance(turns, list) or not 2 <= len(turns) <= 500
+                or not isinstance(payload.get("source_reference"), str)
+                or not payload["source_reference"].strip()
+                or any(not isinstance(turn, dict)
+                       or not isinstance(turn.get("speaker"), str)
+                       or not turn["speaker"].strip()
+                       or not isinstance(turn.get("text"), str)
+                       or not turn["text"].strip() for turn in turns)):
+            return "conversation_text_requires_ordered_speaker_turns_and_source"
     elif task_type == "text_comprehension":
         if any(not isinstance(payload.get(k), str) or not payload[k].strip()
                for k in ("context", "question", "answer")):
