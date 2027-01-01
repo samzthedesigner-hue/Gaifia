@@ -84,8 +84,10 @@ class LanguageLexicon:
                 raise GaifiaError("invalid relation construction in language lexicon")
         if len({form.casefold() for form, _ in self.action_forms}) != len(self.action_forms):
             raise GaifiaError("language lexicon contains duplicate action forms")
-        if any(not form.strip() for form, _ in self.action_forms):
-            raise GaifiaError("language action forms must be non-empty")
+        if any(not isinstance(form, str) or not form.strip()
+               or not isinstance(family, TaskFamily)
+               for form, family in self.action_forms):
+            raise GaifiaError("language action forms must be non-empty and typed")
 
 
 DEFAULT_LEXICON = LanguageLexicon()
@@ -315,7 +317,7 @@ def parse_controlled_utterance(text: str, *, lexicon: LanguageLexicon = DEFAULT_
         clause = tuple(tokens[1:])
         if clause and clause[0].normalized in {"do", "does", "did"}:
             clause = clause[1:]
-        proposition = _proposition(clause, _span(clause)) if clause else None
+        proposition = _proposition(clause, _span(clause), lexicon) if clause else None
         if proposition:
             meaning = Meaning("why-question", SpeechAct.QUESTION,
                               TaskFamily.EXPLAIN, question_kind="why",
