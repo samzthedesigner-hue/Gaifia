@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: run2-complete-qualification-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   python-regression-and-mirror-integrity:
@@ -54,7 +54,7 @@ jobs:
               checked += len(left)
           print(f"PASS: {checked} source/test files match across all Android mirrors")
           PY
-      - name: Run complete G0-G72 Python regression
+      - name: Run complete G0-G76 Python regression
         env:
           PYTHONPATH: app/src/main/python:.
         run: python -m pytest -q tests
