@@ -127,6 +127,8 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     from gaifia.dacs import DemandActivatedSubsystems
     from gaifia.core import ResourceBudget
     from gaifia.language_realizer import realize_runtime_result
+    if not isinstance(persist_bindings,bool):
+        raise ValueError("persist_bindings must be a boolean consent value")
     state=Path(state_dir)
     state.mkdir(parents=True,exist_ok=True)
     try:
