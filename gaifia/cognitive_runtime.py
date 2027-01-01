@@ -101,6 +101,19 @@ class UnifiedCognitiveRuntime:
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
 
+    def memory_view(self, name: str, *, status: RecordStatus = RecordStatus.ACTIVE):
+        """Read one logical view from the single authoritative cognitive store."""
+        return self.memory.view(name, status=status)
+
+    def memory_consistency_report(self) -> dict:
+        return self.memory.consistency_report()
+
+    def retract_memory(self, record_id: str):
+        return self.memory.retract(record_id)
+
+    def revise_memory(self, record_id: str, replacement: CognitiveRecord):
+        return self.memory.revise(record_id, replacement)
+
     def run_text(
         self,
         task_id: str,
