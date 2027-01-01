@@ -421,3 +421,12 @@ External-AI teacher/dataset curation remains excluded as previously instructed.
 - Recall uses bounded direct retrieval over active native memory records; retraction removes records from active recall while preserving audit history; relearning creates a versioned replacement and invalidates dependent records through the shared memory service.
 - Added regression tests for process-restart recall, direct local memory, unlearning, corrected relearning, dependent invalidation and scan budgets. UnifiedCognitiveRuntime now exposes remember/recall/unlearn/relearn and injects relevant local recalls as typed memory context into supported task operations.
 - Mirrored source and tests across root, Android Python and Android assets. Qualification run `53153629813` passed complete Python regression, byte-for-byte mirror integrity, Android lifecycle tests and arm64 APK build/package verification. Physical target-device performance, broad retrieval quality and endurance qualification remain pending.
+
+
+## Post-blueprint research queue — 2027-01-01
+
+- **Adaptive Cognitive Plasticity (ACP):** research proposal for Gaifia-native associative, homeostatic, inhibitory, eligibility-trace, three-factor, structural and metaplastic regulation over the existing shared cognitive state. This ports principles, not NOESIS architecture or a biological-neuron implementation.
+- **Lossless compact-state packaging:** investigate canonicalization, deduplication, graph factorization, dictionary/entropy coding, exact delta encoding and selective lazy residency as the safe interpretation of a compact container with selectively expandable contents. Preserve provenance, dependencies and exact reconstruction.
+- **Quantization policy:** no default lossy quantization. Any lower-precision auxiliary-weight representation is opt-in and must pass frozen behavioural, transfer, calibration, robustness, safety and regression gates against an exact reference. If fidelity cannot be demonstrated, retain exact weights.
+- **Auxiliary Neural Substrate (ANS):** optional lightweight neural weights may support narrow tasks but must never become Gaifia's core intelligence, memory authority or reasoning substrate. Native cognition must remain functional with ANS disabled.
+- These are proposals, not implemented capabilities or current blueprint acceptance items. See `research/ADAPTIVE_COGNITIVE_PLASTICITY_AND_COMPACT_STATE.md`. Keep them deferred until blueprint closeout.
