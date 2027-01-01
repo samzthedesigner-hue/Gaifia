@@ -104,19 +104,42 @@ def _mbpp(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
     }
 
 
+def _typed_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
+    """Pass through explicitly annotated multimodal/language task records.
+
+    This adapter does not manufacture labels: the source must supply stable
+    experience/group IDs and a structured task payload which G77 validates.
+    """
+    experience_id = row.get("experience_id")
+    group_id = row.get("group_id")
+    content = row.get("content")
+    if not isinstance(experience_id, (str, int)) or not str(experience_id).strip():
+        raise GaifiaError("typed dataset row requires stable experience_id")
+    if not isinstance(group_id, str) or not group_id.strip():
+        raise GaifiaError("typed dataset row requires genuine source-family group_id")
+    if not isinstance(content, dict):
+        raise GaifiaError("typed dataset row requires structured content annotations")
+    return {
+        "experience_id": str(experience_id).strip(),
+        "group_id": group_id.strip(),
+        "source_locator": str(row.get("source_locator") or f"row/{index}"),
+        "content": content,
+    }
+
+
 def adapt_source_rows(dataset_id: str, source_format: str,
                       rows: Iterable[dict[str, Any]], *, max_records: int = 500,
                       max_row_bytes: int = 1_000_000) -> tuple[tuple[dict[str, Any], ...], tuple[str, ...]]:
     """Convert a bounded HF row iterator into G77 canonical typed records."""
     if not isinstance(dataset_id, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", dataset_id):
         raise GaifiaError("dataset identity must be owner/name")
-    if source_format not in {"gsm8k", "mbpp"}:
+    if source_format not in {"gsm8k", "mbpp", "gaifia_typed_v1"}:
         raise GaifiaError("unregistered source-specific adapter")
     if isinstance(max_records, bool) or not 1 <= max_records <= 5000:
         raise GaifiaError("max_records must be in 1..5000")
     if isinstance(max_row_bytes, bool) or not 1 <= max_row_bytes <= 1_000_000:
         raise GaifiaError("max_row_bytes must be in 1..1000000")
-    decoder = _gsm8k if source_format == "gsm8k" else _mbpp
+    decoder = {"gsm8k": _gsm8k, "mbpp": _mbpp,\n               "gaifia_typed_v1": _typed_v1}[source_format]
     accepted, rejected = [], []
     seen_ids, seen_content = set(), set()
     for index, row in enumerate(rows, 1):
