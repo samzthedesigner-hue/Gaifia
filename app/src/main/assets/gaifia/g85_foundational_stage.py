@@ -46,6 +46,65 @@ class D0FoundationalReport:
             raise GaifiaError("D0 cannot be promotion-ready while blocked")
 
 
+def _preflight_sealed_inputs(
+    split_manifest: SplitManifest,
+    tasks: tuple[FoundationalTask, ...],
+    test_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
+) -> None:
+    """Reject malformed/leaking sealed inputs before the learner mutates memory."""
+    id_to_group = dict(split_manifest.experience_groups)
+    group_to_split = dict(split_manifest.group_assignments)
+    test_ids = set(split_manifest.test_ids)
+    seen_ids: set[str] = set()
+    for task in tasks:
+        rows = test_rows[task.procedure_id]
+        if not rows:
+            raise GaifiaError(f"{task.task_id}:sealed test evidence is empty")
+        train_entities = {
+            term.name
+            for row in task.training
+            for atom in row.facts + row.positive + row.negative
+            for term in atom.arguments
+        }
+        validation_entities = {
+            term.name
+            for row in task.validation
+            for atom in row.facts + row.positive + row.negative
+            for term in atom.arguments
+        }
+        if train_entities & validation_entities:
+            raise GaifiaError(f"{task.task_id}:training and validation entities overlap")
+        forbidden_entities = train_entities | validation_entities
+        for row in rows:
+            if row.experience_id in seen_ids:
+                raise GaifiaError("sealed test experience IDs must be globally unique")
+            seen_ids.add(row.experience_id)
+            if row.experience_id not in test_ids:
+                raise GaifiaError("sealed evidence ID is not assigned to the test split")
+            if id_to_group.get(row.experience_id) != row.group_id:
+                raise GaifiaError("sealed evidence ID is not bound to its source group")
+            if group_to_split.get(row.group_id) != "test":
+                raise GaifiaError("sealed evidence group is not assigned to the test split")
+            if any(atom.predicate == task.target_predicate for atom in row.facts):
+                raise GaifiaError("target predicate leakage in sealed test facts")
+            if not row.positive or not row.negative:
+                raise GaifiaError("each sealed test case requires positive and negative labels")
+            if (len(set(row.positive)) != len(row.positive)
+                    or len(set(row.negative)) != len(row.negative)
+                    or set(row.positive) & set(row.negative)):
+                raise GaifiaError("sealed test labels must be unique and non-contradictory")
+            if any(atom.predicate != task.target_predicate
+                   for atom in row.positive + row.negative):
+                raise GaifiaError("sealed test labels must use the task target predicate")
+            test_entities = {
+                term.name
+                for atom in row.facts + row.positive + row.negative
+                for term in atom.arguments
+            }
+            if forbidden_entities & test_entities:
+                raise GaifiaError("sealed test entities overlap training or validation entities")
+
+
 def run_d0_foundational_stage(
     store: PersistentCognitiveStore,
     split_manifest: SplitManifest,
@@ -77,6 +136,7 @@ def run_d0_foundational_stage(
     task_by_procedure = {task.procedure_id: task for task in task_rows}
     if len(task_by_procedure) != len(task_rows) or set(test_rows) != set(task_by_procedure):
         raise GaifiaError("D0 test evidence keys must exactly match unique task procedure IDs")
+    _preflight_sealed_inputs(split_manifest, task_rows, test_rows)
 
     acquisition = run_foundational_acquisition(
         store, split_manifest, task_rows, budget=budget,
