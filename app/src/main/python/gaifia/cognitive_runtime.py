@@ -13,7 +13,7 @@ from typing import Any, Callable, Iterable, Mapping
 from .adaptive_planning import AdaptivePlanner, PlanCandidate, PlanDecision
 from .cognitive_controller import CognitiveController, CognitiveControlResult, ControlStatus
 from .cognitive_workspace import CognitiveWorkspace
-from .core import GaifiaError, ResourceBudget
+from .core import CognitiveRecord, GaifiaError, RecordStatus, ResourceBudget
 from .dacs import (
     ActivationReport,
     ActivationRequirements,
@@ -21,6 +21,10 @@ from .dacs import (
 )
 from .memory_consolidation import ConsolidationResult, MemoryConsolidator
 from .memory_views import SharedCognitiveMemory
+from .portable_state import (
+    DEFAULT_MAX_BYTES, export_portable_state as _export_portable_state,
+    import_portable_state as _import_portable_state,
+)
 from .g35_operation_runtime import CognitiveValue, OperationGraph, OperationRegistry
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
@@ -100,6 +104,29 @@ class UnifiedCognitiveRuntime:
         self.memory = SharedCognitiveMemory(store)
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
+
+    def export_portable_state(self, destination, *, max_bytes: int = DEFAULT_MAX_BYTES) -> dict:
+        return _export_portable_state(self.store, destination, max_bytes=max_bytes)
+
+    def import_portable_state(
+        self, source, *, allow_replace: bool = False, max_bytes: int = DEFAULT_MAX_BYTES,
+    ) -> dict:
+        return _import_portable_state(
+            self.store, source, allow_replace=allow_replace, max_bytes=max_bytes,
+        )
+
+    def memory_view(self, name: str, *, status: RecordStatus = RecordStatus.ACTIVE):
+        """Read one logical view from the single authoritative cognitive store."""
+        return self.memory.view(name, status=status)
+
+    def memory_consistency_report(self) -> dict:
+        return self.memory.consistency_report()
+
+    def retract_memory(self, record_id: str):
+        return self.memory.retract(record_id)
+
+    def revise_memory(self, record_id: str, replacement: CognitiveRecord):
+        return self.memory.revise(record_id, replacement)
 
     def run_text(
         self,
@@ -237,12 +264,17 @@ class UnifiedCognitiveRuntime:
                                               open_questions=questions)
                 residency = self.dacs.stats()
                 status = "needs_information" if inquiry.status == "needs_information" else "abstained"
+                control = self.controller.run(
+                    task_id, resolution, None, budget=active_budget,
+                    planner_decision=decision,
+                )
                 return RuntimeResult(
-                    task_id, status, inquiry.reason, activation, decision, None,
+                    task_id, status, inquiry.reason, activation, decision, control,
                     worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
                 )
             control = self.controller.run(
                 task_id, resolution, graph, budget=active_budget,
+                planner_decision=decision,
             )
             if control.status is ControlStatus.EXECUTED:
                 current_workspace = self.workspace.current(task_id)
