@@ -11,7 +11,7 @@ parses explicit construction patterns into typed meaning records. The current
 inventory is now supplied through an extensible, bounded `LanguageLexicon`
 rather than a single fixed relation/action set:
 
-- relational propositions with open-class argument phrases and multiword relation patterns;\n- common inflected relation forms normalized to canonical relation labels;\n- lexical-verb yes/no questions using do/does/did auxiliaries;\n- an expanded task-action inventory for investigation, computation, creation, transformation and retrieval;\n- caller-supplied domain vocabulary additions without editing parser code;
+- relational propositions with open-class argument phrases and multiword relation patterns;\n- common inflected relation forms normalized to canonical relation labels;\n- lexical-verb yes/no questions using do/does/did auxiliaries;\n- an expanded task-action inventory for investigation, computation, creation, transformation and retrieval;\n- caller-supplied domain vocabulary additions without editing parser code;\n- training-only induction of relation patterns from explicitly annotated subject/relation/object examples, held-out validation, durable lexicon records and runtime reload through the shared cognitive store;
 - scoped positive/negative propositions;
 - wh-questions and yes/no questions;
 - explicit request constructions (explain, describe, define, why, compare,
@@ -26,8 +26,7 @@ underspecified constructions abstain instead of being forced into a meaning.
 
 This is still not general-English understanding, a learned tokenizer, a full
 grammar, semantic-role induction, or calibrated confidence. The default
-lexicon is hand-authored scaffolding; caller-supplied extensions are not yet
-learned or consolidated from provider data. Open-class phrases are preserved
+lexicon is hand-authored scaffolding; only the bounded relation-pattern learner is now trained from reviewed language-construction records and held-out validated; the broader lexicon is not yet learned or consolidated from all provider data. Open-class phrases are preserved
 as strings and their real-world meanings are not inferred. Determiners,
 number agreement, tense/aspect interpretation, modality, quantification,
 passives, coordination, subordination, pragmatics, broad discourse and
