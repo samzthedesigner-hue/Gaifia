@@ -139,7 +139,7 @@ def inspect_runtime():
         "G14 arithmetic induction","G15 persistent state","G17 procedure lifecycle","G24 unified learning",
         "G27 resumable training","G28-G32 multi-domain adapters","G34-G37 intent/runtime/controller","G39 consolidation","DACS cold/warm/hot residency",
         "shared-budget sequential specialist workers"],
-        "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process", "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False, "unified_runtime":{"module_available":True,"trusted_operation_catalog_available":True,"autonomous_plan_generation":True,"native_typed_synthesis":True,"host_supplied_plan_candidates_required":False,"typed_bindings_required":True}},sort_keys=True)
+        "neural_weights":False,"external_llm_core":False,"training_location":"android_local_process", "nominal_parameter_target":350000000,"parameter_count_is_intelligence_metric":False, "unified_runtime":{"module_available":True,"trusted_operation_catalog_available":True,"autonomous_plan_generation":True,"native_typed_synthesis":True,"host_supplied_plan_candidates_required":False,"typed_bindings_required":True,"raw_language_to_typed_bindings":False}},sort_keys=True)
 
 def advance_training(plan_path,state_dir,max_episodes=1):
     plan=_read_plan(plan_path); episodes=_episodes(plan)
