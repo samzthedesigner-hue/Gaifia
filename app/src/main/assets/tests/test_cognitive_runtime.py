@@ -108,6 +108,21 @@ def test_runtime_asks_when_discourse_antecedent_is_ambiguous(tmp_path):
     assert result.context_resolution.status.value == "needs_clarification"
     assert "unique recent antecedent" in result.reason
 
+def test_runtime_exposes_bounded_g72_typed_inquiry_loop(tmp_path):
+    runtime, _, _, _ = _runtime(tmp_path)
+    report = runtime.run_typed_inquiry(
+        "explain", {},
+        lambda question: CognitiveValue(
+            question.expected_kind, {"topic": "water", "definition": "H2O"},
+            ("user:reviewer-1",),
+        ),
+        max_questions=2,
+    )
+    assert report.status == "ready"
+    assert len(report.questions_asked) == 1
+    assert len(report.answers_accepted) == 1
+    assert report.bindings["knowledge_resource"][0].data["topic"] == "water"
+
 
 
 def test_unified_runtime_activates_only_relevant_resource_and_executes(tmp_path):
