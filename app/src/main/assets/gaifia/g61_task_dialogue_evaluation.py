@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Callable, Mapping, Sequence
 
 from .core import GaifiaError, Provenance, stable_digest
-from .g55_training_contract import GateEvidence, GateStatus, gate_by_id
+from .g55_training_contract import GateEvidence, GateStatus, evaluate_gate, gate_by_id
 from .g56_data_governance import SplitManifest
 
 
@@ -152,12 +152,16 @@ class DialogueEvaluation:
 def evaluate_dialogue_dataset(
     dataset: DialogueDataset,
     runner: Callable[[DialogueScenario, DialogueTurn, tuple[DialogueOutcome, ...]], DialogueOutcome],
+    prior_gate_evidence: GateEvidence,
     *,
     split: str = "validation",
 ) -> DialogueEvaluation:
     """Run multi-turn scenarios without training on or mutating held-out examples."""
     if not isinstance(dataset, DialogueDataset) or not callable(runner):
         raise GaifiaError("D1 evaluation requires a typed dataset and runtime runner")
+    if (not isinstance(prior_gate_evidence, GateEvidence)
+            or not evaluate_gate(gate_by_id("D0_FOUNDATION"), prior_gate_evidence)):
+        raise GaifiaError("D1 is blocked until D0 foundational acquisition passes")
     if split != "validation":
         raise GaifiaError("D1 gate evaluation must use the pinned validation split")
     scenarios = dataset.scenarios_for(split)
