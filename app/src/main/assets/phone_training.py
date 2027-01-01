@@ -448,7 +448,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
                 normalized={"experience_id":eid,"group_id":group,"content":content,
                     "safety_reviewed":True,"contains_personal_data":False,
                     "source_locator":str(details.get("filename",source_file.name))+"#L"+str(line_no)}
-                encoded=(json.dumps(normalized,sort_keys=True,ensure_ascii=False,separators=(",",":"))+"\\n").encode("utf-8")
+                encoded=(json.dumps(normalized,sort_keys=True,ensure_ascii=False,separators=(",",":"))+"\n").encode("utf-8")
                 if len(encoded)>1_000_000 or normalized_bytes+len(encoded)>60*1024*1024:
                     normalization_rejected+=1; continue
                 output.write(encoded); normalized_hash.update(encoded)
@@ -760,7 +760,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         if locator:
             normalized["source_locator"]=locator
         encoded=(json.dumps(normalized,ensure_ascii=False,sort_keys=True,
-                            separators=(",",":"))+"\\n").encode("utf-8")
+                            separators=(",",":"))+"\n").encode("utf-8")
         total_bytes+=len(encoded)
         if total_bytes>50*1024*1024:
             raise ValueError("remote curriculum slice exceeded the 50 MiB in-memory limit")
@@ -790,7 +790,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
             "content":experience.content,
             "content_fingerprint":experience.content_fingerprint,
             "source_locator":experience.source_locator,
-        },ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\\n").encode("utf-8"))
+        },ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode("utf-8"))
     session_scope="remote:"+config+":"+split+":"+str(start_offset)
     raw_result=_train_dataset_rows(state_dir,dataset_id,revision,
         iter(training_rows),max_episodes,session_scope=session_scope)
