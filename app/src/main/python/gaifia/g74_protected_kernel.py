@@ -1,0 +1,137 @@
+"""G74: protected operation-kernel boundary and tamper-evident audit chain.
+
+Only explicitly registered host handlers can execute. Non-pure effects require
+an exact, short-lived permission grant bound to the operation and task. Inputs
+are size bounded before handler invocation; audit entries form a hash chain.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import time
+from typing import Callable
+
+from .core import GaifiaError, stable_digest
+from .g35_operation_runtime import OperationEffect, OperationRegistry, OperationSpec
+
+
+@dataclass(frozen=True, slots=True)
+class PermissionGrant:
+    task_id: str
+    operation_id: str
+    issued_at: int
+    expires_at: int
+    grant_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class AuditEntry:
+    sequence: int
+    task_id: str
+    operation_id: str
+    effect: str
+    input_digest: str
+    outcome: str
+    previous_digest: str
+    digest: str
+
+
+class ProtectedOperationKernel:
+    """A policy-enforcing façade around the trusted operation registry."""
+
+    def __init__(self, registry: OperationRegistry, *, max_input_bytes: int = 65536):
+        if not isinstance(registry, OperationRegistry):
+            raise GaifiaError("kernel requires an explicit trusted operation registry")
+        if isinstance(max_input_bytes, bool) or not isinstance(max_input_bytes, int) or max_input_bytes < 128:
+            raise GaifiaError("max_input_bytes must be at least 128")
+        self._registry = registry
+        self.max_input_bytes = max_input_bytes
+        self._grants: dict[tuple[str, str], PermissionGrant] = {}
+        self._audit: list[AuditEntry] = []
+
+    def issue_grant(self, *, task_id: str, operation_id: str,
+                    user_confirmed: bool, ttl_seconds: int = 60,
+                    now: int | None = None) -> PermissionGrant:
+        if not user_confirmed:
+            raise GaifiaError("explicit user confirmation is required")
+        if not task_id.strip() or self._registry.get(operation_id) is None:
+            raise GaifiaError("grant must bind a known operation and task")
+        spec, _ = self._registry.get(operation_id)
+        if spec.effect is OperationEffect.PURE:
+            raise GaifiaError("pure operations do not require permission grants")
+        if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int) or not 1 <= ttl_seconds <= 300:
+            raise GaifiaError("permission grant TTL must be within 1..300 seconds")
+        issued = int(time.time()) if now is None else now
+        grant = PermissionGrant(task_id, operation_id, issued, issued + ttl_seconds,
+                                stable_digest([task_id, operation_id, issued, len(self._grants)]))
+        self._grants[(task_id, operation_id)] = grant
+        return grant
+
+    def authorize(self, *, task_id: str, operation_id: str,
+                  grant: PermissionGrant | None = None, now: int | None = None) -> bool:
+        registered = self._registry.get(operation_id)
+        if registered is None:
+            return False
+        spec, _ = registered
+        if spec.effect is OperationEffect.PURE:
+            return True
+        current = int(time.time()) if now is None else now
+        stored = self._grants.get((task_id, operation_id))
+        return bool(grant and stored == grant and grant.issued_at <= current <= grant.expires_at)
+
+    def validate_execution(self, *, task_id: str, operation_id: str,
+                           input_payload: object,
+                           grant: PermissionGrant | None = None,
+                           now: int | None = None) -> str:
+        registered = self._registry.get(operation_id)
+        if registered is None:
+            self._record(task_id, operation_id, "unknown", input_payload, "blocked:unregistered")
+            raise GaifiaError("operation is not registered in the protected kernel")
+        spec, _ = registered
+        digest = stable_digest(input_payload)
+        size = len(digest.encode("ascii"))  # canonical digest is fixed-size; enforce actual serialized size below
+        from .core import canonical_json
+        size = len(canonical_json(input_payload).encode("utf-8"))
+        if size > self.max_input_bytes:
+            self._record(task_id, operation_id, spec.effect.value, {"digest": digest}, "blocked:input-limit")
+            raise GaifiaError("operation input exceeds protected kernel byte budget")
+        if not self.authorize(task_id=task_id, operation_id=operation_id, grant=grant, now=now):
+            self._record(task_id, operation_id, spec.effect.value, {"digest": digest}, "blocked:permission")
+            raise GaifiaError("operation permission is missing, expired or task-mismatched")
+        self._record(task_id, operation_id, spec.effect.value, {"digest": digest}, "authorized")
+        return digest
+
+    def _record(self, task_id: str, operation_id: str, effect: str,
+                payload: object, outcome: str) -> None:
+        from .core import canonical_json
+        previous = self._audit[-1].digest if self._audit else "0" * 64
+        entry_body = {
+            "sequence": len(self._audit), "task_id": task_id,
+            "operation_id": operation_id, "effect": effect,
+            "input_digest": stable_digest(payload), "outcome": outcome,
+            "previous_digest": previous,
+        }
+        self._audit.append(AuditEntry(
+            entry_body["sequence"], task_id, operation_id, effect,
+            entry_body["input_digest"], outcome, previous, stable_digest(entry_body),
+        ))
+
+    @property
+    def audit_entries(self) -> tuple[AuditEntry, ...]:
+        return tuple(self._audit)
+
+    def verify_audit_chain(self) -> bool:
+        previous = "0" * 64
+        for index, entry in enumerate(self._audit):
+            body = {
+                "sequence": entry.sequence, "task_id": entry.task_id,
+                "operation_id": entry.operation_id, "effect": entry.effect,
+                "input_digest": entry.input_digest, "outcome": entry.outcome,
+                "previous_digest": entry.previous_digest,
+            }
+            if entry.sequence != index or entry.previous_digest != previous or entry.digest != stable_digest(body):
+                return False
+            previous = entry.digest
+        return True
+
+
+__all__ = ["AuditEntry", "PermissionGrant", "ProtectedOperationKernel"]
