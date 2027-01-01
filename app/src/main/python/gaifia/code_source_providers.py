@@ -213,7 +213,7 @@ def list_github_source_files(
         directory = queue.pop(0)
         suffix = ("/" + quote(directory, safe="/")) if directory else ""
         url = base + "/contents" + suffix + "?" + urlencode({"ref": pin.revision})
-        children = _json(url, token=token, timeout=timeout)
+        children = _json_list(url, token=token, timeout=timeout)
         if not isinstance(children, list):
             raise GaifiaError("GitHub large-repository fallback returned malformed directory")
         visited += 1
@@ -273,7 +273,7 @@ def pin_codeberg_repository(
     branch = meta.get("default_branch") if isinstance(meta, dict) else None
     if not isinstance(branch, str) or not branch:
         raise GaifiaError("Codeberg repository default branch unavailable")
-    commits = _json("https://codeberg.org/api/v1/repos/" + quote(project, safe="/")
+    commits = _json_list("https://codeberg.org/api/v1/repos/" + quote(project, safe="/")
                     + "/commits?" + urlencode({"sha": branch, "limit": 1}),
                     token=None, timeout=timeout)
     sha = commits[0].get("sha") if isinstance(commits, list) and commits else None
@@ -313,9 +313,7 @@ def discover_gitlab_projects(query: str, *, token: str | None = None,
     url = "https://gitlab.com/api/v4/projects?" + urlencode({
         "search": query, "simple": "true", "per_page": max_results,
     })
-    payload = _json(url, token=token, timeout=timeout)
-    if not isinstance(payload, list):
-        raise GaifiaError("GitLab search response must be a list")
+    payload = _json_list(url, token=token, timeout=timeout)
     return tuple({
         "provider": "gitlab", "project": item.get("path_with_namespace"),
         "project_id": item.get("id"), "canonical_url": item.get("web_url"),
@@ -348,7 +346,7 @@ def pin_gitlab_project(project_id: int, *, token: str | None = None,
     project = meta.get("path_with_namespace")
     if not isinstance(branch, str) or not branch or not isinstance(project, str):
         raise GaifiaError("GitLab project metadata is incomplete")
-    commits = _json("https://gitlab.com/api/v4/projects/" + str(project_id)
+    commits = _json_list("https://gitlab.com/api/v4/projects/" + str(project_id)
                     + "/repository/commits?" + urlencode({"ref_name": branch, "per_page": 1}),
                     token=token, timeout=timeout)
     sha = commits[0].get("id") if isinstance(commits, list) and commits else None
