@@ -38,15 +38,13 @@ _LICENSES = {
     "agpl-3.0-only": "AGPL-3.0-only",
     "mpl-2.0": "MPL-2.0",
     "epl-2.0": "EPL-2.0",
-    "cc-by-4.0": "CC-BY-4.0",
-    "cc-by-sa-4.0": "CC-BY-SA-4.0",
-    "cc0-1.0": "CC0-1.0",
 }
 _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
-    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",\n    "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
+    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",
+    "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
 })
 
 
