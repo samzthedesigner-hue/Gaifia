@@ -521,3 +521,14 @@ This correction implements the agreed cadence policy in the controller and Andro
 - Updated the CPU-first pilot profile's runtime declaration to Python 3.11 and listed the new run checkpoint.
 
 Qualification boundary: these are local-filesystem locks, not distributed locks across separate devices or unrelated state directories. The new changes have not yet been run through CI or on-device tests. The launcher remains a bounded synthetic arithmetic pilot. This does not integrate the G67 D0-D5 staged orchestrator with Android, nor supply missing stage learners/data/evaluators.
+
+### G67 bounded stage-quantum resume integration (2027-01-01)
+
+- Extended `StageContext` with immutable `progress_state`, loaded from the durable staged-training journal.
+- Extended `StageRunResult` with an explicit completion flag and immutable progress payload.
+- An incomplete runner quantum must return NOT_RUN/BLOCKED gate evidence and a progress cursor. The orchestrator checkpoints that cursor, leaves the stage uncommitted, and returns paused.
+- On resume, the same stage receives the exact persisted cursor. Only a completed result with passing typed gate evidence can be committed; promotion clears the stage cursor.
+- Added a regression test that interrupts a stage at episode 42 / dataset row 900, resumes the same stage with that cursor, and verifies that no candidate is committed before its gate passes.
+- Mirrored G67 into both Android Python trees and mirrored its test into Android assets.
+
+This closes the generic G67 in-stage cursor contract. It does **not** claim that the concrete D0-D5 learners already emit these partial results or that Android invokes G67; those integrations remain separate unfinished work.
