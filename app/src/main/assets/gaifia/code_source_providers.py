@@ -176,6 +176,62 @@ def pin_github_repository(project: str, *, token: str | None = None,
     return CodeSourcePin("github", project, sha, license_id, str(meta.get("html_url") or ""))
 
 
+def list_github_source_files(
+    pin: CodeSourcePin, *, token: str | None = None,
+    max_files: int = 1000, max_directories: int = 200,
+    timeout: float = 15.0,
+) -> tuple[str, ...]:
+    """List eligible source paths; fall back to directory traversal if tree is truncated."""
+    if pin.provider != "github":
+        raise GaifiaError("GitHub file listing requires a GitHub pin")
+    if not 1 <= max_files <= 5000 or not 1 <= max_directories <= 1000:
+        raise GaifiaError("GitHub listing limits exceed bounded traversal caps")
+    base = "https://api.github.com/repos/" + quote(pin.project, safe="/")
+    tree = _json(base + "/git/trees/" + pin.revision + "?recursive=1",
+                 token=token, timeout=timeout)
+    entries = tree.get("tree") if isinstance(tree, dict) else None
+    if not isinstance(entries, list):
+        raise GaifiaError("GitHub tree response is malformed")
+    paths = []
+    if not tree.get("truncated", False):
+        candidates = ((item.get("path") for item in entries
+                       if isinstance(item, dict) and item.get("type") == "blob"))
+        for path in candidates:
+            try:
+                paths.append(_safe_path(path))
+            except GaifiaError:
+                continue
+            if len(paths) >= max_files:
+                break
+        return tuple(paths)
+
+    # GitHub's recursive tree can truncate on large repositories. Traverse
+    # directories through the Contents API with explicit file/directory caps.
+    queue = [""]
+    visited = 0
+    while queue and visited < max_directories and len(paths) < max_files:
+        directory = queue.pop(0)
+        suffix = ("/" + quote(directory, safe="/")) if directory else ""
+        url = base + "/contents" + suffix + "?" + urlencode({"ref": pin.revision})
+        children = _json(url, token=token, timeout=timeout)
+        if not isinstance(children, list):
+            raise GaifiaError("GitHub large-repository fallback returned malformed directory")
+        visited += 1
+        for child in children:
+            if not isinstance(child, dict) or not isinstance(child.get("path"), str):
+                continue
+            if child.get("type") == "dir":
+                queue.append(child["path"])
+            elif child.get("type") == "file":
+                try:
+                    paths.append(_safe_path(child["path"]))
+                except GaifiaError:
+                    continue
+                if len(paths) >= max_files:
+                    break
+    return tuple(paths)
+
+
 def fetch_github_file(pin: CodeSourcePin, path: str, *, token: str | None = None,
                       max_file_bytes: int = 250_000, timeout: float = 15.0) -> CodeSourceFile:
     if pin.provider != "github":
@@ -265,6 +321,17 @@ def discover_gitlab_projects(query: str, *, token: str | None = None,
     } for item in payload if isinstance(item, dict))
 
 
+def _json_list(url: str, *, token: str | None, timeout: float,
+               max_bytes: int = 1_000_000) -> list[Any]:
+    try:
+        payload = json.loads(_request(url, token=token, timeout=timeout, max_bytes=max_bytes).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise GaifiaError("code source returned invalid JSON list") from exc
+    if not isinstance(payload, list):
+        raise GaifiaError("code source response must be a JSON list")
+    return payload
+
+
 def pin_gitlab_project(project_id: int, *, token: str | None = None,
                        approved_licenses: set[str], timeout: float = 15.0) -> CodeSourcePin:
     if isinstance(project_id, bool) or not isinstance(project_id, int) or project_id <= 0:
@@ -287,6 +354,36 @@ def pin_gitlab_project(project_id: int, *, token: str | None = None,
     return CodeSourcePin("gitlab", project, sha, license_id, str(meta.get("web_url") or ""))
 
 
+def list_gitlab_source_files(
+    pin: CodeSourcePin, *, project_id: int, token: str | None = None,
+    per_page: int = 100, max_pages: int = 10, max_files: int = 1000,
+    timeout: float = 15.0,
+) -> tuple[str, ...]:
+    """Enumerate GitLab repository paths using bounded API pagination."""
+    if pin.provider != "gitlab" or isinstance(project_id, bool) or not isinstance(project_id, int) or project_id <= 0:
+        raise GaifiaError("GitLab listing requires a GitLab pin and positive project ID")
+    if not 1 <= per_page <= 100 or not 1 <= max_pages <= 50 or not 1 <= max_files <= 5000:
+        raise GaifiaError("GitLab pagination limits exceed safety caps")
+    paths = []
+    for page in range(1, max_pages + 1):
+        url = (f"https://gitlab.com/api/v4/projects/{project_id}/repository/tree?"
+               + urlencode({"ref": pin.revision, "recursive": "true",
+                            "per_page": per_page, "page": page}))
+        items = _json_list(url, token=token, timeout=timeout)
+        for item in items:
+            if not isinstance(item, dict) or item.get("type") != "blob":
+                continue
+            try:
+                paths.append(_safe_path(item.get("path")))
+            except GaifiaError:
+                continue
+            if len(paths) >= max_files:
+                return tuple(paths)
+        if len(items) < per_page:
+            break
+    return tuple(paths)
+
+
 def fetch_gitlab_file(pin: CodeSourcePin, path: str, *, project_id: int,
                       token: str | None = None, max_file_bytes: int = 250_000,
                       timeout: float = 15.0) -> CodeSourceFile:
@@ -298,6 +395,58 @@ def fetch_gitlab_file(pin: CodeSourcePin, path: str, *, project_id: int,
            + quote(safe, safe="") + "/raw?" + urlencode({"ref": pin.revision}))
     raw = _request(url, token=token, timeout=timeout, max_bytes=max_file_bytes)
     return _make_file(pin, safe, raw, max_file_bytes)
+
+
+def list_codeberg_source_files(pin: CodeSourcePin, *, max_files: int = 1000,
+                               timeout: float = 15.0) -> tuple[str, ...]:
+    if pin.provider != "codeberg":
+        raise GaifiaError("Codeberg listing requires a Codeberg pin")
+    if not 1 <= max_files <= 5000:
+        raise GaifiaError("Codeberg file limit must be in 1..5000")
+    url = ("https://codeberg.org/api/v1/repos/" + quote(pin.project, safe="/")
+           + "/git/trees/" + pin.revision + "?recursive=1")
+    payload = _json(url, token=None, timeout=timeout)
+    entries = payload.get("tree") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise GaifiaError("Codeberg tree response is malformed")
+    paths = []
+    for item in entries:
+        if not isinstance(item, dict) or item.get("type") != "blob":
+            continue
+        try:
+            paths.append(_safe_path(item.get("path")))
+        except GaifiaError:
+            continue
+        if len(paths) >= max_files:
+            break
+    return tuple(paths)
+
+
+def list_software_heritage_directory(directory_swhid: str, *, limit: int = 1000,
+                                     timeout: float = 15.0) -> tuple[dict[str, Any], ...]:
+    if not isinstance(directory_swhid, str) or not re.fullmatch(
+            r"swh:1:dir:[0-9a-f]{40}(?:;.*)?", directory_swhid):
+        raise GaifiaError("Software Heritage directory listing requires a directory SWHID")
+    if isinstance(limit, bool) or not 1 <= limit <= 5000:
+        raise GaifiaError("Software Heritage directory limit must be in 1..5000")
+    url = ("https://archive.softwareheritage.org/api/1/directory/"
+           + quote(directory_swhid, safe=":;=") + "/")
+    raw = _request(url, token=None, timeout=timeout, max_bytes=2_000_000)
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise GaifiaError("Software Heritage directory response is invalid") from exc
+    if not isinstance(payload, list):
+        raise GaifiaError("Software Heritage directory response must be a list")
+    result = []
+    for item in payload[:limit]:
+        if not isinstance(item, dict) or not isinstance(item.get("target"), str):
+            continue
+        result.append({
+            "name": item.get("name"), "type": item.get("type"),
+            "target": item["target"], "perms": item.get("perms"),
+        })
+    return tuple(result)
 
 
 def discover_software_heritage_origins(query: str, *, limit: int = 20,
@@ -335,7 +484,7 @@ def fetch_software_heritage_content(pin: CodeSourcePin, *, max_file_bytes: int =
 
 __all__ = [
     "CodeSourceFile", "CodeSourcePin", "code_file_to_curriculum_row", "discover_github_repositories",
-    "discover_codeberg_repositories", "pin_codeberg_repository", "fetch_codeberg_file",\n    "discover_gitlab_projects", "fetch_github_file", "fetch_gitlab_file",
-    "discover_software_heritage_origins", "fetch_software_heritage_content", "pin_github_repository",
+    "discover_codeberg_repositories", "pin_codeberg_repository", "fetch_codeberg_file", "list_codeberg_source_files",\n    "discover_gitlab_projects", "list_github_source_files", "list_gitlab_source_files", "fetch_github_file", "fetch_gitlab_file",
+    "discover_software_heritage_origins", "list_software_heritage_directory", "fetch_software_heritage_content", "pin_github_repository",
     "pin_gitlab_project",
 ]
