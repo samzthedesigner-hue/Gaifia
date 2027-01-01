@@ -154,6 +154,8 @@ class SharedCognitiveMemory:
             raise GaifiaError("replacement record ID must be new")
         if replacement.kind != prior.kind:
             raise GaifiaError("replacement must preserve the logical record kind")
+        if replacement.version not in (1, prior.version + 1):
+            raise GaifiaError("stale cognitive-memory replacement version")
         if record_id in replacement.dependencies:
             raise GaifiaError("replacement cannot depend on the record it supersedes")
         if replacement.status is not RecordStatus.ACTIVE:
