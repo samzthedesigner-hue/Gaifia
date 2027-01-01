@@ -83,7 +83,7 @@ class UserCorrectionMemory:
         conflicts = self.conflicts(source, context)
         active_support_count = sum(
             1 for row in self.store.records(kind=self.KIND, status=RecordStatus.ACTIVE)
-            and row.payload.get("source_text", "").casefold() == source.casefold()
+            if row.payload.get("source_text", "").casefold() == source.casefold()
             and row.payload.get("corrected_text", "").casefold() == corrected.casefold()
             and row.payload.get("context_key", "").casefold() == context.casefold()
         )
