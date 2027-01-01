@@ -13,7 +13,7 @@ from typing import Any, Callable, Iterable, Mapping
 from .adaptive_planning import AdaptivePlanner, PlanCandidate, PlanDecision
 from .cognitive_controller import CognitiveController, CognitiveControlResult, ControlStatus
 from .cognitive_workspace import CognitiveWorkspace
-from .core import GaifiaError, ResourceBudget
+from .core import CognitiveRecord, GaifiaError, RecordStatus, ResourceBudget
 from .dacs import (
     ActivationReport,
     ActivationRequirements,
