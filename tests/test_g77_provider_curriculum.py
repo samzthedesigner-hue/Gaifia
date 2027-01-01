@@ -180,3 +180,56 @@ def test_provider_intake_rejects_unhashable_task_type_without_crashing():
     )
     assert result.rows_accepted == 0
     assert "unsupported_task_type" in result.rejected[0]
+
+
+def test_provider_accepts_fact_science_event_geo_proof_and_programming_task_schemas():
+    payloads = [
+        {"task_type": "fact_assertion", "task_id": "fact-1",
+         "subject": "water", "predicate": "freezes_at", "object": "0 C",
+         "source_reference": "source:water", "qualifiers": {"pressure": "1 atm"}},
+        {"task_type": "scientific_claim", "task_id": "science-1",
+         "claim": "Claim text", "evidence": "Observed evidence",
+         "method": "controlled measurement", "source_reference": "paper:1",
+         "uncertainty": "measurement uncertainty reported"},
+        {"task_type": "temporal_event", "task_id": "event-1",
+         "event": "event name", "start_time": "1900-01-01",
+         "end_time": None, "source_reference": "archive:1", "participants": ["A"]},
+        {"task_type": "geospatial_observation", "task_id": "geo-1",
+         "location": "station-1", "variable": "temperature", "value": 24.5,
+         "unit": "C", "observed_at": "2026-01-01", "source_reference": "sensor:1"},
+        {"task_type": "mathematical_proof", "task_id": "proof-1",
+         "problem": "prove statement", "assumptions": ["axiom A"],
+         "proof": "proof steps", "conclusion": "statement holds",
+         "source_reference": "text:1"},
+        {"task_type": "programming_task", "task_id": "code-task-1",
+         "prompt": "Implement a queue", "language": "python",
+         "reference_solution": "class Queue: pass",
+         "tests": [{"input": [], "expected": []}]},
+        {"task_type": "algorithmic_task", "task_id": "algorithm-1",
+         "problem": "sort values", "algorithm": "merge sort",
+         "complexity": "O(n log n)", "test_cases": [{"input": [2,1], "expected": [1,2]}],
+         "source_reference": "text:algorithm"},
+    ]
+    rows = []
+    for i, payload in enumerate(payloads, 1):
+        rows.append(({"experience_id": f"domain-{i}", "group_id": f"family-{i}",
+                      "content": payload}, Report(i)))
+    result = normalize_provider_rows(rows, card=CARD, review=REVIEW)
+    assert result.rows_accepted == len(payloads)
+    assert result.rows_rejected == 0
+
+
+def test_provider_rejects_facts_without_source_and_programming_without_tests():
+    payloads = [
+        {"task_type": "fact_assertion", "task_id": "fact-2",
+         "subject": "earth", "predicate": "orbits", "object": "sun"},
+        {"task_type": "programming_task", "task_id": "code-task-2",
+         "prompt": "Implement sort", "language": "python",
+         "reference_solution": "def sort(x): return x", "tests": []},
+    ]
+    rows = [({"experience_id": f"bad-{i}", "group_id": f"family-bad-{i}",
+              "content": payload}, Report(i)) for i, payload in enumerate(payloads, 1)]
+    result = normalize_provider_rows(rows, card=CARD, review=REVIEW)
+    assert result.rows_accepted == 0
+    assert any("fact_assertion_requires" in item for item in result.rejected)
+    assert any("programming_task_requires" in item for item in result.rejected)
