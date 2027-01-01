@@ -21,14 +21,14 @@ def atom(predicate, left, right):
 
 def curriculum():
     rows = tuple(
-        Experience(f"row-{i}", "g58-dataset", "programming", f"group-{i}",
+        Experience(f"row-{i}", "g58-dataset", "social_sciences", f"group-{i}",
                    f"reviewed unique source statement {i}",
                    fingerprint_text(f"reviewed unique source statement {i}"))
         for i in range(40)
     )
     metadata = DatasetMetadata(
         dataset_id="g58-dataset", title="Reviewed structured curriculum",
-        domain="programming", source_url="https://example.org/curriculum",
+        domain="social_sciences", source_url="https://example.org/curriculum",
         creator="Gaifia test authors", license_id="CC-BY-4.0",
         license_url="https://example.org/license", version="release-1",
         provenance_note="Reviewed test fixture", quality_score=0.95,
@@ -57,7 +57,7 @@ class G58FoundationalAcquisitionTests(unittest.TestCase):
         train_ids = split.training_ids[:3]
         valid_ids = split.validation_ids[:2]
         return FoundationalTask(
-            task_id, procedure_id, "programming", "grandparent", "chain",
+            task_id, procedure_id, "social_sciences", "grandparent", "chain",
             evidence_for(train_ids, groups, "train"),
             evidence_for(valid_ids, groups, "valid"),
             min_body_length=2, max_body_length=2,
@@ -79,6 +79,67 @@ class G58FoundationalAcquisitionTests(unittest.TestCase):
             experience = reopened.get("experience:" + task.procedure_id)
             self.assertEqual(experience.provenance.source_id, "g58-dataset")
             self.assertEqual(experience.provenance.revision, "release-1")
+
+
+    def test_acquires_branching_foundation_through_g32(self):
+        _, split = curriculum()
+        groups = dict(split.group_assignments)
+        train_ids, valid_ids = split.training_ids[:4], split.validation_ids[:2]
+
+        def typed(predicate, left, right, left_type="person", right_type="skill"):
+            return Atom(predicate, (
+                Term(left, TermKind.CONSTANT, left_type),
+                Term(right, TermKind.CONSTANT, right_type),
+            ), "staff")
+
+        training = []
+        for i, experience_id in enumerate(train_ids):
+            person, skill, role = f"tp{i}", f"ts{i}", f"tr{i}"
+            facts = [
+                typed("has_skill", person, skill),
+                typed("skill_needed", skill, role, "skill", "role"),
+                typed("has_experience", person, role, "person", "role"),
+            ]
+            if i == 0:
+                facts.extend([
+                    typed("skill_needed", skill, "tr1", "skill", "role"),
+                    typed("has_experience", person, "tr3", "person", "role"),
+                ])
+            negatives = tuple(
+                typed("qualified", person, f"tr{j}", "person", "role")
+                for j in range(4) if j != i
+            )
+            training.append(FoundationalEvidence(
+                experience_id, groups[experience_id], tuple(facts),
+                (typed("qualified", person, role, "person", "role"),),
+                negatives,
+            ))
+        validation = []
+        for i, experience_id in enumerate(valid_ids):
+            person, skill, role = f"vp{i}", f"vs{i}", f"vr{i}"
+            facts = (
+                typed("has_skill", person, skill),
+                typed("skill_needed", skill, role, "skill", "role"),
+                typed("has_experience", person, role, "person", "role"),
+            )
+            negative = (typed("qualified", person, f"vr{1-i}", "person", "role"),)
+            validation.append(FoundationalEvidence(
+                experience_id, groups[experience_id], facts,
+                (typed("qualified", person, role, "person", "role"),),
+                negative,
+            ))
+        task = FoundationalTask(
+            "g58-staffing-branch", "g58:staffing", "social_sciences",
+            "qualified", "branching", tuple(training), tuple(validation),
+            branching_body_length=3, max_variables=3,
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            result = run_foundational_acquisition(
+                PersistentCognitiveStore(Path(folder) / "memory.json"),
+                split, (task,),
+            )
+            self.assertEqual(result.learned, (task.task_id,),
+                             result.task_results[0].reason)
 
     def test_rejects_train_validation_id_leakage_before_writing(self):
         _, split = curriculum()
