@@ -67,6 +67,9 @@ def prepare_provider_batch(
         received_bytes += len(encoded)
         if received_bytes > max_total_bytes:
             raise GaifiaError("provider batch total byte budget exceeded")
+        source_row = row.get("row", row) if isinstance(row, dict) else None
+        if isinstance(source_row, dict) and not source_row.get("source_locator"):
+            source_row["source_locator"] = f"rows/{max(0, report.next_offset - 1)}"
         raw_rows.append(row)
         reports.append(report)
     converted, adapter_rejected = adapt_source_rows(
