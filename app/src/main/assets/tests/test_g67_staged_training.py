@@ -153,6 +153,52 @@ class G67StagedTrainingTests(unittest.TestCase):
             self.assertEqual(second.status, "complete")
             self.assertEqual(commits, list(STAGE_ORDER))
 
+
+    def test_incomplete_stage_saves_cursor_and_resumes_same_stage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            calls = []
+            commits = []
+            orchestrator = StagedTrainingOrchestrator(directory)
+            gate = DEFAULT_GATES[0]
+            not_run = GateEvidence(
+                gate.gate_id, GateStatus.NOT_RUN, {}, 0, "d" * 64, False,
+                stable_digest({"status": "not-run"}),
+            )
+            candidate = "e" * 64
+
+            def partial(context):
+                calls.append(dict(context.progress_state))
+                return StageRunResult(
+                    candidate, not_run, complete=False,
+                    progress_state={"episode_cursor": 42, "dataset_cursor": "row-900"},
+                )
+
+            def commit(stage, digest, parent):
+                commits.append(stage)
+                return digest
+
+            first = orchestrator.run(
+                manifest(), {stage: partial for stage in STAGE_ORDER}, commit, max_stages=1,
+            )
+            self.assertEqual(first.status, "paused")
+            self.assertEqual(first.next_stage, TrainingStage.FOUNDATIONAL_ACQUISITION)
+            self.assertEqual(commits, [])
+
+            resumed_runner_calls = []
+            def resume_first(context):
+                resumed_runner_calls.append(dict(context.progress_state))
+                evidence = passing_evidence(TrainingStage.FOUNDATIONAL_ACQUISITION)
+                return StageRunResult(candidate, evidence)
+
+            runners = self.runners([], )
+            runners[TrainingStage.FOUNDATIONAL_ACQUISITION] = resume_first
+            second = orchestrator.run(manifest(), runners, commit, max_stages=1, resume=True)
+            self.assertEqual(second.completed_stages, (TrainingStage.FOUNDATIONAL_ACQUISITION,))
+            self.assertEqual(resumed_runner_calls, [{
+                "episode_cursor": 42, "dataset_cursor": "row-900",
+            }])
+            self.assertEqual(commits, [TrainingStage.FOUNDATIONAL_ACQUISITION])
+
     def test_candidate_is_not_committed_when_commit_callback_digest_mismatches(self):
         with tempfile.TemporaryDirectory() as directory:
             calls = []
