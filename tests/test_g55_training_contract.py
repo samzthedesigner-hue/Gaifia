@@ -34,6 +34,30 @@ class G55TrainingContractTests(unittest.TestCase):
             original.assert_resume_compatible(
                 manifest(configuration={"shard_size": 64}))
 
+    def test_manifest_defensively_freezes_nested_configuration(self):
+        config = {"nested": {"items": [1, 2]}}
+        item = manifest(configuration=config)
+        before = item.digest
+        config["nested"]["items"].append(3)
+        self.assertEqual(item.digest, before)
+        with self.assertRaises(TypeError):
+            item.configuration["new"] = "value"
+        with self.assertRaises(TypeError):
+            item.configuration["nested"]["new"] = "value"
+
+    def test_gate_evidence_freezes_metrics_and_rejects_non_finite_values(self):
+        gate = gate_by_id("D0_FOUNDATION")
+        metrics = {name: 0.8 for name in gate.required_metrics}
+        evidence = GateEvidence(gate.gate_id, GateStatus.PASSED, metrics, 10,
+                                "c" * 64, True, "d" * 64)
+        metrics["held_out_acquisition"] = 0.0
+        self.assertEqual(evidence.metrics["held_out_acquisition"], 0.8)
+        with self.assertRaises(TypeError):
+            evidence.metrics["new"] = 1.0
+        with self.assertRaises(GaifiaError):
+            GateEvidence(gate.gate_id, GateStatus.PASSED,
+                         {"bad": float("nan")}, 10, "c" * 64, True, "d" * 64)
+
     def test_manifest_rejects_bad_digest_and_negative_budget(self):
         with self.assertRaises(GaifiaError):
             manifest(curriculum_digest="not-a-digest")
