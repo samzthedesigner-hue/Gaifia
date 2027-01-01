@@ -45,6 +45,10 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("dacs_status", statePath).toString()
     }
+    fun memoryInventory(context: Context, statePath: String): String {
+        start(context)
+        return module("phone_training").callAttr("inspect_memory_inventory", statePath).toString()
+    }
     fun reviewDataset(context: Context, filePath: String, statePath: String, datasetId: String,
                       domain: String, creator: String, licenseUrl: String, quality: Double,
                       provenance: String, reviewed: Boolean): String {
