@@ -854,7 +854,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
 
 def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creator,
                          license_id,license_url,quality_score,provenance_note,
-                         human_review_confirmed,max_records=500,page_size=50,
+                         human_review_confirmed,max_records=200,page_size=25,
                          max_episodes=1,token=None):
     """Stream a bounded pinned provider slice directly into registered learners.
 
@@ -891,7 +891,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     last_report=None
     for index,(row,report) in enumerate(stream_huggingface_rows(
             pin,max_records=max_records,page_size=page_size,
-            max_page_bytes=2_000_000,start_offset=start_offset,token=token),1):
+            max_page_bytes=1_000_000,start_offset=start_offset,token=token),1):
         if not isinstance(row,dict):
             raise ValueError("provider row must be an object")
         experience_id=row.get("experience_id")
@@ -920,8 +920,8 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         encoded=(json.dumps(normalized,ensure_ascii=False,sort_keys=True,
                             separators=(",",":"))+"\n").encode("utf-8")
         total_bytes+=len(encoded)
-        if total_bytes>50*1024*1024:
-            raise ValueError("remote curriculum slice exceeded the 50 MiB in-memory limit")
+        if total_bytes>16*1024*1024:
+            raise ValueError("remote curriculum slice exceeded the 16 MiB in-memory limit")
         normalized_lines.append(encoded)
         last_report=report
     if not normalized_lines or last_report is None:
@@ -939,7 +939,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         executable_payloads=False)
     intake=read_jsonl_experiences(metadata,normalized_lines,
         expected_stream_sha256=stream_digest,max_records=max_records,
-        max_line_bytes=1_000_000,max_total_bytes=50*1024*1024)
+        max_line_bytes=1_000_000,max_total_bytes=16*1024*1024)
     training_rows=[]
     for experience in intake.experiences:
         training_rows.append((json.dumps({
