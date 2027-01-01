@@ -200,7 +200,9 @@ class UnifiedCognitiveRuntime:
             previous = self.discourse_context.turns[-2]
             source_text = previous.resolved_text
             corrected_text = effective_utterance
-            if source_text.casefold() != corrected_text.casefold():
+            if (source_text.casefold() != corrected_text.casefold()
+                    and len(source_text) <= self.correction_memory.MAX_TEXT
+                    and len(corrected_text) <= self.correction_memory.MAX_TEXT):
                 context_key = stable_digest(_meaning_payload(previous.parse.meaning) or source_text)
                 record_id = "language-correction:" + stable_digest({
                     "task_id": task_id, "source": source_text,
