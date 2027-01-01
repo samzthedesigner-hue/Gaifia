@@ -1,0 +1,133 @@
+"""G81: conservative source-specific adapters for streamed public datasets.
+
+Only records that can be converted without guessing are emitted. The adapters
+produce G77-compatible typed rows; they do not claim broad language/programming
+understanding and never execute supplied code.
+"""
+from __future__ import annotations
+
+import ast
+import hashlib
+import re
+from typing import Any, Iterable
+
+from .core import GaifiaError
+
+_INT = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?![A-Za-z0-9_])")
+_EQUATION = re.compile(r"^\s*(-?\d+)\s*([+*])\s*(-?\d+)\s*=\s*(-?\d+)\s*$")
+
+
+def _identity(row: dict[str, Any], dataset_id: str, index: int) -> tuple[str, str, str]:
+    prompt = row.get("question") or row.get("text") or row.get("prompt") or row.get("problem")
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise GaifiaError("source row has no usable prompt")
+    digest = hashlib.sha256(" ".join(prompt.casefold().split()).encode()).hexdigest()
+    eid = str(row.get("id") or f"{dataset_id}:{digest[:20]}")
+    group = row.get("group_id") or row.get("source_family") or f"{dataset_id}:{digest[:16]}"
+    if not isinstance(group, str) or not group.strip():
+        raise GaifiaError("source-family group identity is required")
+    return eid, group, prompt.strip()
+
+
+def _gsm8k(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
+    eid, group, question = _identity(row, dataset_id, index)
+    answer = row.get("answer")
+    if not isinstance(answer, str):
+        raise GaifiaError("GSM8K answer must be text")
+    # Accept only a clearly stated final binary equation; never infer an
+    # operation from the prose or silently turn a word problem into arithmetic.
+    candidates = [line.strip() for line in answer.splitlines() if line.strip()]
+    equation = next((_EQUATION.fullmatch(line) for line in reversed(candidates)
+                     if _EQUATION.fullmatch(line)), None)
+    if equation is None:
+        raise GaifiaError("GSM8K row lacks an explicit supported final binary equation")
+    x, operator, y, output = equation.groups()
+    x, y, output = int(x), int(y), int(output)
+    expected = x + y if operator == "+" else x * y
+    if expected != output:
+        raise GaifiaError("GSM8K final equation is arithmetically inconsistent")
+    return {
+        "experience_id": eid, "group_id": group,
+        "source_locator": str(row.get("source_locator") or f"row/{index}"),
+        "content": {"task_type": "arithmetic", "task_id": "gsm8k-explicit-equation",
+                    "x": x, "y": y, "output": output,
+                    "source_question_digest": hashlib.sha256(question.encode()).hexdigest()},
+    }
+
+
+def _ast_metrics(source: str) -> dict[str, int]:
+    if len(source.encode("utf-8")) > 100_000:
+        raise GaifiaError("MBPP solution exceeds static-analysis byte limit")
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError) as exc:
+        raise GaifiaError("MBPP solution is not valid Python syntax") from exc
+    nodes = list(ast.walk(tree))
+    if len(nodes) > 10_000:
+        raise GaifiaError("MBPP solution exceeds AST node limit")
+    return {
+        "node_count": len(nodes),
+        "function_count": sum(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in nodes),
+        "class_count": sum(isinstance(n, ast.ClassDef) for n in nodes),
+        "call_count": sum(isinstance(n, ast.Call) for n in nodes),
+        "loop_count": sum(isinstance(n, (ast.For, ast.AsyncFor, ast.While)) for n in nodes),
+        "conditional_count": sum(isinstance(n, ast.If) for n in nodes),
+    }
+
+
+def _mbpp(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
+    eid, group, prompt = _identity(row, dataset_id, index)
+    code = row.get("code") or row.get("solution")
+    if not isinstance(code, str) or not code.strip():
+        raise GaifiaError("MBPP row requires a reference solution for static structure tasks")
+    # This is deliberately a syntax/structure exercise, not a correctness test.
+    expected = _ast_metrics(code)
+    return {
+        "experience_id": eid, "group_id": group,
+        "source_locator": str(row.get("source_locator") or f"row/{index}"),
+        "content": {"task_type": "python_structure", "task_id": "mbpp-static-ast-shape",
+                    "source": code, "expected": expected,
+                    "problem_digest": hashlib.sha256(prompt.encode()).hexdigest()},
+    }
+
+
+def adapt_source_rows(dataset_id: str, source_format: str,
+                      rows: Iterable[dict[str, Any]], *, max_records: int = 500,
+                      max_row_bytes: int = 1_000_000) -> tuple[tuple[dict[str, Any], ...], tuple[str, ...]]:
+    """Convert a bounded HF row iterator into G77 canonical typed records."""
+    if not isinstance(dataset_id, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", dataset_id):
+        raise GaifiaError("dataset identity must be owner/name")
+    if source_format not in {"gsm8k", "mbpp"}:
+        raise GaifiaError("unregistered source-specific adapter")
+    if isinstance(max_records, bool) or not 1 <= max_records <= 5000:
+        raise GaifiaError("max_records must be in 1..5000")
+    if isinstance(max_row_bytes, bool) or not 1 <= max_row_bytes <= 1_000_000:
+        raise GaifiaError("max_row_bytes must be in 1..1000000")
+    decoder = _gsm8k if source_format == "gsm8k" else _mbpp
+    accepted, rejected = [], []
+    seen_ids, seen_content = set(), set()
+    for index, row in enumerate(rows, 1):
+        if index > max_records:
+            rejected.append(f"{index}:record_budget_exhausted")
+            break
+        if not isinstance(row, dict):
+            rejected.append(f"{index}:row_not_object")
+            continue
+        try:
+            normalized = decoder(row, dataset_id, index)
+            encoded = __import__("json").dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+            if len(encoded) > max_row_bytes:
+                raise GaifiaError("normalized row exceeds byte limit")
+            eid = normalized["experience_id"]
+            digest = hashlib.sha256(encoded).hexdigest()
+            if eid in seen_ids or digest in seen_content:
+                raise GaifiaError("duplicate source row")
+            seen_ids.add(eid)
+            seen_content.add(digest)
+            accepted.append(normalized)
+        except (GaifiaError, TypeError, ValueError) as exc:
+            rejected.append(f"{index}:{str(exc)[:180]}")
+    return tuple(accepted), tuple(rejected)
+
+
+__all__ = ["adapt_source_rows"]
