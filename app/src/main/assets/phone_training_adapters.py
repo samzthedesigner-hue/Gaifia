@@ -84,7 +84,7 @@ def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None,
     rejected = []
     for line_no, raw in enumerate(row_stream, 1):
         try:
-            row = json.loads(raw.decode("utf-8"))
+            row = raw if isinstance(raw, dict) else json.loads(raw.decode("utf-8"))
             obj = json.loads(row["content"])
             kind = obj.get("task_type")
             if kind not in groups:
