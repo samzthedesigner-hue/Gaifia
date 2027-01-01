@@ -170,9 +170,38 @@ def train_preference_ranker(
         weights = ([1.0 / len(names)] * len(names) if total <= 1e-12
                    else [value / total for value in updated])
 
+    training_candidate_ids = sorted({
+        candidate_id
+        for row in training
+        for candidate_id in (row.left_candidate_id, row.right_candidate_id)
+    })
     training_digest = stable_digest({
-        "dataset_digest": dataset.digest,
-        "training_judgement_ids": sorted(row.judgement_id for row in training),
+        "rubric_digest": dataset.rubric.digest,
+        "split_manifest_digest": dataset.split_manifest.digest,
+        "training_candidates": [
+            {
+                "candidate_id": candidate_id,
+                "experience_id": by_id[candidate_id].experience_id,
+                "group_id": by_id[candidate_id].group_id,
+                "features": dict(by_id[candidate_id].features),
+                "hard_constraints_passed": by_id[candidate_id].hard_constraints_passed,
+                "evidence_refs": by_id[candidate_id].evidence_refs,
+            }
+            for candidate_id in training_candidate_ids
+        ],
+        "training_judgements": [
+            {
+                "judgement_id": row.judgement_id,
+                "experience_id": row.experience_id,
+                "left": row.left_candidate_id,
+                "right": row.right_candidate_id,
+                "preferred": row.preferred_candidate_id,
+                "confidence": row.confidence,
+                "annotator_id": row.annotator_id,
+                "annotator_role": row.annotator_role,
+            }
+            for row in sorted(training, key=lambda item: item.judgement_id)
+        ],
         "epochs": epochs, "learning_rate": learning_rate,
         "regularization": regularization,
     })
