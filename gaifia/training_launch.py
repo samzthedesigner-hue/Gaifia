@@ -96,7 +96,7 @@ def load_manifest(path: str | os.PathLike[str]) -> tuple[dict[str, Any], tuple[L
     return raw, tuple(episodes), manifest_digest
 
 
-def run_launch(
+def _run_launch_unlocked(
     manifest_path: str | os.PathLike[str],
     state_dir: str | os.PathLike[str],
     *,
@@ -201,6 +201,46 @@ def run_launch(
         stream.flush()
         os.fsync(stream.fileno())
     return result
+
+
+def run_launch(
+    manifest_path: str | os.PathLike[str],
+    state_dir: str | os.PathLike[str],
+    **kwargs: Any,
+) -> dict[str, Any]:
+    """Serialize local training and persist a monotonic, manifest-bound run cursor."""
+    from .training_run_control import RunCheckpoint, RunControlError, TrainingProcessLock
+
+    manifest, _, manifest_digest = load_manifest(manifest_path)
+    revision = kwargs.get("code_revision") or os.environ.get("GITHUB_SHA") or "local-unpinned"
+    frozen_manifest = {
+        "manifest_sha256": manifest_digest,
+        "launch_profile_sha256": kwargs.get("launch_profile_sha256"),
+        "code_revision": revision,
+        "python_version": ".".join(platform.python_version_tuple()[:2]),
+        "session_id": manifest.get("session_id", DEFAULT_SESSION_ID),
+    }
+    state = Path(state_dir)
+    state.mkdir(parents=True, exist_ok=True)
+    try:
+        with TrainingProcessLock(state / "training-process.lock"):
+            checkpoint = RunCheckpoint(state / "run-checkpoint.json", frozen_manifest)
+            result = _run_launch_unlocked(manifest_path, state_dir, **kwargs)
+            checkpoint.save(
+                cursor=int(result["next_episode"]),
+                phase="complete" if result["complete"] else "acquisition",
+                status=("complete" if result["complete"] else
+                        "blocked" if result["invalid"] else "paused"),
+                metrics={
+                    "learned": len(result["learned"]),
+                    "not_learned": len(result["not_learned"]),
+                    "deferred": len(result["deferred"]),
+                    "invalid": len(result["invalid"]),
+                },
+            )
+            return result
+    except RunControlError as exc:
+        raise GaifiaError(f"training run control blocked launch: {exc}") from exc
 
 
 def _apply_memory_limit(max_memory_mb: int) -> None:
