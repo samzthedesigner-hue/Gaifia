@@ -123,10 +123,13 @@ class RemoteDatasetStreamTests(unittest.TestCase):
             with self.assertRaisesRegex(GaifiaError, "different dataset pin"):
                 RemoteStreamCheckpoint.load(path, other)
 
-    def test_optional_token_authorizes_revision_and_row_requests(self):
+    def test_optional_token_authorizes_revision_and_row_requests_without_public_cache(self):
         headers = []
         def fake_open(request, timeout):
-            headers.append(request.get_header("Authorization"))
+            headers.append((
+                request.get_header("Authorization"),
+                request.get_header("Cache-control"),
+            ))
             if "huggingface.co/api/datasets/" in request.full_url:
                 return FakeResponse({"sha": "a" * 40})
             return FakeResponse({"rows": [{"row": {"id": 1}}], "num_rows_total": 1})
@@ -135,7 +138,10 @@ class RemoteDatasetStreamTests(unittest.TestCase):
                 self.pin, max_records=1, token="hf_test_secret"
             ))
         self.assertEqual(rows[0][0]["id"], 1)
-        self.assertEqual(headers, ["Bearer hf_test_secret", "Bearer hf_test_secret"])
+        self.assertEqual(headers, [
+            ("Bearer hf_test_secret", None),
+            ("Bearer hf_test_secret", None),
+        ])
 
     def test_rejects_oversized_page_size(self):
         with self.assertRaisesRegex(GaifiaError, "100-row"):
