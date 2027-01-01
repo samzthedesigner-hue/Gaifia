@@ -101,14 +101,17 @@ def test_unified_runtime_asks_for_missing_typed_evidence_and_persists_question(t
         "task-inquiry", parse.intent, goal="Explain photosynthesis",
     )
     assert result.status == "needs_information"
-    assert result.control is None
+    assert result.control is not None
+    assert result.control.status.value == "abstained"
     assert len(result.inquiry.questions) == 1
     question = result.inquiry.questions[0]
     assert question.input_name == "resource"
     assert question.expected_kind == "knowledge_resource"
     workspace = CognitiveWorkspace(store).current("task-inquiry")
     assert workspace.open_questions == (question.text,)
-    assert store.get("episode:task-inquiry") is None
+    episode = store.get("episode:task-inquiry")
+    assert episode is not None
+    assert episode.payload["planner"]["status"] == "no_feasible_plan"
 
 
 def test_unified_runtime_derives_native_bindings_from_activated_dacs_resource(tmp_path):
@@ -168,7 +171,10 @@ def test_unified_runtime_synthesizes_native_plan_without_host_candidates(tmp_pat
     assert result.status == "executed"
     assert result.plan.selected.rationale.startswith("native typed composition")
     assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
-    assert store.get("episode:task-native-plan") is not None
+    episode = store.get("episode:task-native-plan")
+    assert episode is not None
+    assert episode.payload["planner"]["status"] == "selected"
+    assert episode.payload["planner"]["selected_plan_id"] == result.plan.selected.plan_id
 
 
 
