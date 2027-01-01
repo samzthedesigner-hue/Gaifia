@@ -23,9 +23,9 @@ def _identity(row: dict[str, Any], dataset_id: str, index: int) -> tuple[str, st
         raise GaifiaError("source row has no usable prompt")
     digest = hashlib.sha256(" ".join(prompt.casefold().split()).encode()).hexdigest()
     eid = str(row.get("id") or f"{dataset_id}:{digest[:20]}")
-    group = row.get("group_id") or row.get("source_family") or f"{dataset_id}:{digest[:16]}"
+    group = row.get("group_id") or row.get("source_family")
     if not isinstance(group, str) or not group.strip():
-        raise GaifiaError("source-family group identity is required")
+        raise GaifiaError("stable source-family group_id is required; adapter will not fabricate one")
     return eid, group, prompt.strip()
 
 
