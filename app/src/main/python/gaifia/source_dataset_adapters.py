@@ -139,7 +139,7 @@ def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[st
         raise GaifiaError("code source row requires a SHA-256 content digest")
     source = row["source"]
     source_bytes = source.encode("utf-8")
-    if len(source_bytes) > 250_000 or "\\x00" in source:
+    if len(source_bytes) > 250_000 or "\x00" in source:
         raise GaifiaError("code source file exceeds size limit or contains binary data")
     if hashlib.sha256(source_bytes).hexdigest() != row["sha256"]:
         raise GaifiaError("code source content digest does not match supplied SHA-256")
