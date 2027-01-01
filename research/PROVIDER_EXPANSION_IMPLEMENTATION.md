@@ -20,7 +20,8 @@
 | Hugging Face | Metadata search, revision inspection, bounded resumable row streaming; only registered source adapters can normalize rows |
 | GitHub | Repository search, licence review, immutable commit pinning, bounded tree listing with truncated-tree directory fallback, selected-file fetch |
 | GitLab | Public project search, licence review, immutable commit pinning, paginated repository-tree listing and selected-file fetch; no token required for public projects |
-| Codeberg | Public repository search, explicitly reviewed licence pinning, immutable commit pinning, tree listing and selected-file fetch |\n| Software Heritage | Origin search, visit/snapshot/revision/directory resolution, directory listing and content-SWHID fetch; automated original-licence resolution remains outstanding |
+| Codeberg | Public repository search, explicitly reviewed licence pinning, immutable commit pinning, tree listing and selected-file fetch |
+| Software Heritage | Origin search, visit/snapshot/revision/directory resolution, directory listing and content-SWHID fetch; automated original-licence resolution remains outstanding |
 | Bitbucket, SourceHut | Catalogued discovery targets; provider-specific API adapters remain outstanding |
 | Wikidata, WordNet, Wikipedia, OpenStax, PMC, arXiv, OpenAlex, Gutenberg, World Bank, NASA, NOAA | Catalogued domain sources; dedicated fetch/normalization adapters remain outstanding |
 | Common Voice, LibriSpeech, VoxPopuli, Clotho, AudioSet, VATEX, WebVid | Catalogued audio/video sources; release-specific media fetchers, licence/consent review, modality-aligned manifests and actual audio/video learners remain outstanding |
