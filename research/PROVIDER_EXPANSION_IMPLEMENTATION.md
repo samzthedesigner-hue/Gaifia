@@ -43,3 +43,13 @@
 ## Training-readiness statement
 
 No broad-domain training run is claimed by this implementation. The first real run must be launched only after the provider, dataset revision, licence review, learner, split manifest, stage runners, checkpoint/resume path and resource profile are all present. A successful metadata search or accepted record count is not a training success.
+
+
+## Verification
+
+The complete qualification workflow passed on implementation commit
+`7cec52bf080104f043977c9023778d472a2ce9b0`: root/Android Python mirror
+integrity, full Python regression, Android lifecycle unit tests, arm64 APK
+build, package/ABI verification and checksum. The sealed-HumanEval intake
+guard and its tests were added immediately afterward; they are awaiting the
+next complete workflow run.
