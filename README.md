@@ -1,8 +1,8 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Executable bounded cognitive prototypes through G54; G54 adds multi-dimensional capacity accounting and a calibration-gated CCU estimate. Full regression verification is pending. This remains a research system, not yet a general-purpose AI assistant.  
+**Status:** Executable bounded cognitive prototypes through G60. The G0–G60 regression suite and configured benchmarks passed on 2027-01-01 (440 tests); the Android arm64 debug APK build and artifact verification also passed. G55–G60 provide a verified but deliberately narrow developmental-training pipeline: curated, provenance-bound structured relational acquisition and reviewer-corrected guided demonstrations, not broad natural-language learning or general-purpose intelligence. This remains a research system, not yet a general-purpose AI assistant.  
 **Research baseline:** 2026-12-26  
-**Current build date:** 2026-12-30  
+**Current build date:** 2027-01-01  
 **Initial interface target:** Text  
 **Core constraints:** CPU-first; no pretrained model weights, Transformer/BERT/attention network, Mamba, neural MoE, or external LLM required for core cognition.
 
