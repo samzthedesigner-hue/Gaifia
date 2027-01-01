@@ -42,3 +42,24 @@ Architecture constraints: one autonomous controller; one shared provenance-aware
 A blueprint item is complete only when code is integrated into the authoritative Gaifia repository, mirrored to Android where required, covered by tests, included in full regression, and verified in the relevant runtime. Research notes, UI labels, metadata discovery, an isolated passing unit test, or a successful APK build do not establish completion.
 
 The post-blueprint work programme starts only after the blueprint ledger is closed. The external-AI dataset-teacher workflow remains excluded until separately requested.
+
+## Run 1 implementation evidence (2027-01-01)
+
+### Implemented in this run
+- Replaced the single-screen app shell with eight separately navigable sections: Overview, Cognitive, Training, Datasets, Memory, Resources, Evaluation, and Settings.
+- Each page is constructed on first visit through `LazyPageStore`; returning to a page reuses its view for the Activity lifetime. The selected page is restored after Activity recreation, Android back returns to Overview, and the page strip is horizontally scrollable on narrow phones.
+- Added JVM unit tests proving pages are not constructed at startup, each page is constructed once, and visiting one page does not instantiate the others.
+- Added a resource-safe JSONL line reader to all three DACS copies. It uses `readline(max_line_bytes + 1)`, so oversized lines are rejected before an unbounded line allocation; existing integrity, byte, and record budgets remain in force.
+- Added a regression test for oversized JSONL lines and mirrored the test into the Android asset test bundle.
+
+### CI evidence
+- G0–G60 regression on commit `86a8ae7ea27c3a1176d7864d3520dc1c7864c2d5`: **448 passed**, including the new DACS line-bound test; paired G19–G23 and G27 checks also passed.
+- Android arm64 debug APK compilation and lazy-page JVM unit tests passed on commit `f587408b79649b11b028a7ed53b3c92548711958`; final APK verification and artifact upload were still running at the time of this ledger update.
+- No target-device interaction, memory, latency, thermal, or endurance qualification has yet been claimed.
+
+### Still open within Run 1
+- The DACS stream currently verifies and streams local immutable JSONL resources; provider-native remote streaming directly into governed learners is not yet integrated. The existing Hugging Face file-download path therefore remains a known gap against the no-corpus-download requirement.
+- The unified runtime still relies on trusted host-supplied plan candidates/factories. Full intent-to-inquiry-to-plan autonomy is not yet implemented.
+- The complete shared memory-view lifecycle and cross-view consistency remain unqualified.
+
+This is progress evidence, not a declaration that Run 1 or the blueprint is complete.
