@@ -109,8 +109,26 @@ class UnifiedCognitiveRuntime:
         self.planner = AdaptivePlanner(registry, max_nodes=max_graph_nodes, store=store)
         self.workspace = CognitiveWorkspace(store)
         self.memory = SharedCognitiveMemory(store)
+        self.discourse_context = BoundedDiscourseContext()
+        self.correction_memory = UserCorrectionMemory(store)
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
+        self._restore_discourse_context()
+
+    def _restore_discourse_context(self) -> None:
+        """Rebuild the bounded discourse window from durable working-memory turns."""
+        rows = self.store.records(kind="discourse_turn", status=RecordStatus.ACTIVE)
+        rows = sorted(
+            rows,
+            key=lambda row: (
+                int(row.payload.get("turn_index", 0)),
+                row.record_id,
+            ),
+        )[-self.discourse_context.max_turns:]
+        for row in rows:
+            utterance = row.payload.get("text")
+            if isinstance(utterance, str):
+                self.discourse_context.add(utterance)
 
     def run_typed_inquiry(
         self,
@@ -248,6 +266,33 @@ class UnifiedCognitiveRuntime:
             max_active_resources=max_active_resources,
             max_resource_bytes=max_resource_bytes,
         )
+        if context.status in {ContextStatus.RESOLVED, ContextStatus.CORRECTION}:
+            previous_turn = (
+                self.discourse_context.turns[-2]
+                if len(self.discourse_context.turns) >= 2 else None
+            )
+            turn_id = "discourse-turn:" + stable_digest({
+                "task_id": task_id,
+                "utterance": utterance,
+                "resolved": effective_utterance,
+                "previous": previous_turn.resolved_text if previous_turn else "",
+            })[:24]
+            if self.store.get(turn_id) is None:
+                prior_indices = [
+                    int(row.payload.get("turn_index", 0))
+                    for row in self.store.records(
+                        kind="discourse_turn", status=RecordStatus.ACTIVE,
+                    )
+                ]
+                self.store.add(CognitiveRecord(
+                    turn_id, "discourse_turn",
+                    {
+                        "text": utterance,
+                        "resolved_text": effective_utterance,
+                        "turn_index": max(prior_indices, default=0) + 1,
+                    },
+                    Provenance("runtime-user", "user_input", "1", task_id),
+                ))
         correction_report = None
         if context.status is ContextStatus.CORRECTION and len(self.discourse_context.turns) >= 2:
             previous = self.discourse_context.turns[-2]
