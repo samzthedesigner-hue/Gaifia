@@ -107,15 +107,22 @@ class G16ProcedureMemoryTests(unittest.TestCase):
                 Provenance("trial", "generated_training"),
             )
             self.assertTrue(result.promoted, result.reason)
-            record = store.get("addition")
-            # Mutate only the in-memory test fixture to simulate a malformed record.
-            object.__setattr__(record, "payload", {
-                **record.payload, "expression": {"op": "__import__", "value": None,
-                                                  "left": None, "right": None}
+            _persist_corruption(store, "addition", "expression", {
+                "op": "__import__", "value": None, "left": None, "right": None,
             })
             with self.assertRaises(GaifiaError):
                 apply_persistent_arithmetic_procedure(store, "addition", 4, 5)
 
 
-if __name__ == "__main__":
+def _persist_corruption(store, record_id, field, value):
+    import json
+    from gaifia.core import stable_digest
+    envelope = json.loads(store.snapshot())
+    row = next(item for item in envelope["records"] if item["record_id"] == record_id)
+    row["payload"][field] = value
+    envelope["digest"] = stable_digest(envelope["records"])
+    store.restore(json.dumps(envelope))
+
+
+if __name == "__main__":
     unittest.main()
