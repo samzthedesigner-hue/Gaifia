@@ -1,0 +1,101 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from gaifia.core import CognitiveRecord, Provenance, RecordStatus, GaifiaError
+from gaifia.memory_views import SharedCognitiveMemory
+from gaifia.persistent_store import PersistentCognitiveStore
+
+
+def rec(record_id, kind, payload=None, dependencies=()):
+    return CognitiveRecord(
+        record_id=record_id, kind=kind, payload=payload or {},
+        provenance=Provenance("test-source", "unit-test", revision="1"),
+        dependencies=tuple(dependencies),
+    )
+
+
+class SharedCognitiveMemoryTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "memory.json"
+        self.store = PersistentCognitiveStore(self.path)
+        self.memory = SharedCognitiveMemory(self.store)
+
+    def test_six_views_are_indexes_over_one_store(self):
+        rows = [
+            rec("w", "working_memory"),
+            rec("e", "cognitive_episode"),
+            rec("s", "semantic_fact"),
+            rec("p", "procedure"),
+            rec("m", "meta_policy"),
+            rec("l", "language_construction"),
+        ]
+        for row in rows:
+            self.store.add(row)
+        self.assertEqual(self.memory.view_names,
+                         ("working", "episodic", "semantic", "procedural",
+                          "meta_procedural", "lexical"))
+        self.assertEqual([len(self.memory.view(name)) for name in self.memory.view_names],
+                         [1, 1, 1, 1, 1, 1])
+        self.assertEqual(len(self.store.records()), 6)
+        self.assertTrue(self.memory.consistency_report()["single_authoritative_store"])
+
+    def test_unknown_kind_is_not_guessed_into_a_logical_view(self):
+        self.store.add(rec("unknown", "unclassified_observation"))
+        self.assertEqual(self.memory.memberships("unknown"), ())
+
+    def test_retraction_atomically_disputes_transitive_dependents(self):
+        self.store.add(rec("source", "semantic_fact"))
+        self.store.add(rec("derived", "semantic_fact", dependencies=("source",)))
+        self.store.add(rec("procedure", "procedure", dependencies=("derived",)))
+        result = self.memory.retract("source")
+        self.assertEqual(result.invalidated_record_ids, ("derived", "procedure"))
+        self.assertEqual(self.store.get("source").status, RecordStatus.RETRACTED)
+        self.assertEqual(self.store.get("derived").status, RecordStatus.DISPUTED)
+        self.assertEqual(self.store.get("procedure").status, RecordStatus.DISPUTED)
+        reopened = PersistentCognitiveStore(self.path)
+        self.assertEqual(reopened.get("procedure").status, RecordStatus.DISPUTED)
+
+    def test_retraction_does_not_mutate_when_record_is_unknown(self):
+        before = self.store.snapshot()
+        with self.assertRaisesRegex(GaifiaError, "unknown"):
+            self.memory.retract("missing")
+        self.assertEqual(self.store.snapshot(), before)
+
+    def test_opposite_claims_are_reported_and_can_be_disputed(self):
+        self.store.add(rec("claim-a", "semantic_fact",
+                           {"claim_key": "water-boils-at-100c", "polarity": True}))
+        self.store.add(rec("claim-b", "semantic_fact",
+                           {"claim_key": "water-boils-at-100c", "polarity": False}))
+        conflicts = self.memory.contradictions()
+        self.assertEqual(len(conflicts), 1)
+        self.assertEqual(conflicts[0].record_ids, ("claim-a", "claim-b"))
+        changed = self.memory.mark_contradictions_disputed()
+        self.assertEqual(changed, ("claim-a", "claim-b"))
+        self.assertEqual(self.store.get("claim-a").status, RecordStatus.DISPUTED)
+        self.assertEqual(self.store.get("claim-b").status, RecordStatus.DISPUTED)
+
+    def test_claims_with_different_keys_are_not_confused(self):
+        self.store.add(rec("a", "semantic_fact", {"claim_key": "x", "polarity": True}))
+        self.store.add(rec("b", "semantic_fact", {"claim_key": "y", "polarity": False}))
+        self.assertEqual(self.memory.contradictions(), ())
+
+    def test_atomic_status_batch_rejects_missing_member_without_partial_change(self):
+        self.store.add(rec("present", "semantic_fact"))
+        before = self.store.snapshot()
+        with self.assertRaisesRegex(GaifiaError, "unknown records"):
+            self.store.replace_status_many({
+                "present": RecordStatus.RETRACTED,
+                "missing": RecordStatus.DISPUTED,
+            })
+        self.assertEqual(self.store.snapshot(), before)
+
+    def test_dependency_scan_is_bounded(self):
+        self.store.add(rec("source", "semantic_fact"))
+        with self.assertRaisesRegex(GaifiaError, "record budget"):
+            SharedCognitiveMemory(self.store, max_scan=0)
+
+if __name__ == "__main__":
+    unittest.main()
