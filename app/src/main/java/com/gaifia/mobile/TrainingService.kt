@@ -155,7 +155,7 @@ class TrainingService : Service() {
             .putLong("updated_at", System.currentTimeMillis()).commit()
         sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
             .putExtra("state", state).putExtra("message", message)
-            .putLongExtra("updated_at", System.currentTimeMillis()))
+            .putExtra("updated_at", System.currentTimeMillis()))
     }
 
     private fun publishPersistedStatus() {
@@ -163,7 +163,7 @@ class TrainingService : Service() {
         sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
             .putExtra("state", prefs.getString("state", "idle"))
             .putExtra("message", prefs.getString("message", "No training run recorded."))
-            .putLongExtra("updated_at", prefs.getLong("updated_at", 0L)))
+            .putExtra("updated_at", prefs.getLong("updated_at", 0L)))
     }
 
     private fun deviceSafetyHold(): String? {
