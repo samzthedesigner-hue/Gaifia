@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .core import GaifiaError
-from .language_frontend import LanguageParse, ParseStatus, parse_controlled_utterance
+from .language_frontend import DEFAULT_LEXICON, LanguageLexicon, LanguageParse, ParseStatus, parse_controlled_utterance
 
 
 class ContextStatus(str, Enum):
@@ -45,10 +45,11 @@ class BoundedDiscourseContext:
     MAX_TURNS = 12
     MAX_CHARS = 4096
 
-    def __init__(self, *, max_turns: int = MAX_TURNS):
+    def __init__(self, *, max_turns: int = MAX_TURNS, lexicon: LanguageLexicon = DEFAULT_LEXICON):
         if isinstance(max_turns, bool) or not isinstance(max_turns, int) or not 1 <= max_turns <= self.MAX_TURNS:
             raise GaifiaError("context window must be in 1..12 turns")
         self.max_turns = max_turns
+        self.lexicon = lexicon
         self._turns: list[DiscourseTurn] = []
 
     @property
@@ -86,7 +87,7 @@ class BoundedDiscourseContext:
                     candidate = candidate[len(prefix):].strip()
                     break
 
-        parsed = parse_controlled_utterance(candidate)
+        parsed = parse_controlled_utterance(candidate, lexicon=self.lexicon)
         if parsed.status is not ParseStatus.PARSED or parsed.meaning is None:
             return ContextResolution(ContextStatus.ABSTAINED, None, parsed, None,
                                      "utterance is outside the supported controlled grammar")
@@ -119,7 +120,7 @@ class BoundedDiscourseContext:
                 cursor = token.end
             pieces.append(candidate[cursor:])
             resolved_text = "".join(pieces)
-            parsed = parse_controlled_utterance(resolved_text)
+            parsed = parse_controlled_utterance(resolved_text, lexicon=self.lexicon)
             if parsed.status is not ParseStatus.PARSED:
                 return ContextResolution(ContextStatus.ABSTAINED, None, parsed, antecedent,
                                          "resolved utterance failed grammar validation")
