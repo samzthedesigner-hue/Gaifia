@@ -63,3 +63,62 @@ def test_dacs_catalogue_inspection_is_metadata_only_and_does_not_load_payloads(t
     assert report["resources"][0]["domain_tags"]==["mathematics"]
     assert report["residency"]["warm_entries"]==0
     assert report["residency"]["hot_entries"]==0
+
+def test_remote_curriculum_uses_only_group_disjoint_training_split(tmp_path):
+    from unittest.mock import patch
+    import phone_training
+    from gaifia.remote_dataset_stream import RemoteStreamReport
+
+    dataset="owner/reasoning"
+    revision="a"*40
+    rows=[]
+    for index in range(12):
+        task={"task_type":"arithmetic","task_id":"addition-v1",
+              "x":index+1,"y":2,"output":index+3}
+        rows.append({
+            "experience_id":f"remote-{index}",
+            "group_id":f"group-{index}",
+            "content":json.dumps(task,sort_keys=True,separators=(",",":")),
+            "safety_reviewed":True,
+            "contains_personal_data":False,
+            "source_locator":f"train/{index}",
+        })
+    def fake_stream(pin, **kwargs):
+        for index,row in enumerate(rows[:kwargs["max_records"]]):
+            yield row, RemoteStreamReport(
+                pin.dataset_id,pin.revision,pin.config,pin.split,
+                index+1,1,(index+1)*128,.001,False,index+1,
+            )
+    captured={}
+    def fake_train(state_dir,dataset_id,revision,training_rows,max_episodes,**kwargs):
+        captured["ids"]=[
+            json.loads(line.decode("utf-8"))["experience_id"]
+            for line in training_rows
+        ]
+        return json.dumps({"status":"complete","episodes_total":1})
+    with patch("gaifia.remote_dataset_stream.inspect_huggingface_dataset",
+               return_value={"revision":revision,"license_id":"CC0-1.0"}), \
+         patch("gaifia.remote_dataset_stream.stream_huggingface_rows",
+               side_effect=fake_stream), \
+         patch.object(phone_training,"_train_dataset_rows",side_effect=fake_train):
+        result=json.loads(phone_training.train_remote_curriculum(
+            str(tmp_path/"state"),dataset,revision,"default","train",
+            "mathematics","Gaifia reviewers","CC0-1.0",
+            "https://spdx.org/licenses/CC0-1.0.html",.95,
+            "Reviewed, pinned synthetic arithmetic rows.",True,
+            max_records=12,
+        ))
+    report=result["remote_curriculum"]
+    training=set(report["training_ids"])
+    validation=set(report["validation_ids"])
+    test=set(report["test_ids"])
+    assert training and validation and test
+    assert not (training & validation or training & test or validation & test)
+    assert set(captured["ids"]) == training
+    assert set(captured["ids"]).isdisjoint(validation | test)
+    assert report["heldout_content_sent_to_learner"] is False
+    assert report["persisted_corpus"] is False
+    assert Path(report["split_manifest_path"]).exists()
+    jsonl_files=list((tmp_path/"state").rglob("*.jsonl"))
+    assert all(path.name=="training-metrics.jsonl" for path in jsonl_files)
+
