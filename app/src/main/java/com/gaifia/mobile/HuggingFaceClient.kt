@@ -11,7 +11,8 @@ import java.security.MessageDigest
 object HuggingFaceClient {
     private val allowedLicences = setOf("cc0-1.0","cc-by-4.0","cc-by-3.0","cc-by-sa-4.0",
         "mit","apache-2.0","bsd-2-clause","bsd-3-clause","isc","0bsd","unlicense")
-    private const val MAX_DOWNLOAD_BYTES = 50L * 1024L * 1024L
+    // Metadata only: keep provider responses bounded on low-memory phones.
+    private const val MAX_RESPONSE_BYTES = 2L * 1024L * 1024L
 
     private fun request(url: String, token: String?): String {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -21,12 +22,33 @@ object HuggingFaceClient {
             if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
         }
         try {
-            val code=connection.responseCode
-            val body=(if(code in 200..299) connection.inputStream else connection.errorStream)
-                ?.bufferedReader()?.use { it.readText() } ?: ""
-            if(code !in 200..299) throw IllegalStateException("Hugging Face returned HTTP $code")
-            return body
-        } finally { connection.disconnect() }
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                connection.errorStream?.close()
+                throw IllegalStateException("Hugging Face returned HTTP $code")
+            }
+            val declared = connection.contentLengthLong
+            if (declared > MAX_RESPONSE_BYTES) {
+                throw IllegalStateException("Hugging Face metadata response exceeds the 2 MiB safety limit")
+            }
+            val output = java.io.ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_RESPONSE_BYTES) {
+                        throw IllegalStateException("Hugging Face metadata response exceeds the 2 MiB safety limit")
+                    }
+                    output.write(buffer, 0, count)
+                }
+            }
+            return output.toString(Charsets.UTF_8.name())
+        } finally {
+            connection.disconnect()
+        }
     }
 
     fun search(query: String, token: String?): String {
