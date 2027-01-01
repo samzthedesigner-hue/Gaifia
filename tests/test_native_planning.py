@@ -46,6 +46,22 @@ def test_native_planner_is_deterministic():
     second = synthesize_plan_candidates(*args)
     assert [p.plan_id for p in first] == [p.plan_id for p in second]
 
+def test_intent_family_aliases_select_registered_operation_families():
+    operations = OperationRegistry()
+    operations.register(
+        OperationSpec(
+            "infer.path", "1", "relational_inference",
+            {"seed": "integer"}, "path",
+        ),
+        lambda inputs, budget: CognitiveValue("path", inputs["seed"].data),
+    )
+    plans = synthesize_plan_candidates(
+        operations, "investigate", {"integer": (CognitiveValue("integer", 7),)},
+    )
+    assert len(plans) == 1
+    assert plans[0].graph.nodes[0].operation_id == "infer.path"
+
+
 
 
 def test_native_bindings_are_explicit_provenance_aware_and_active_only(tmp_path):
