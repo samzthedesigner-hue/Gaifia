@@ -115,5 +115,6 @@ def run_external_typed_developmental_training(
 
 __all__ = [
     "DevelopmentalRunInputs", "ProviderDevelopmentalResult",
-    "run_provider_developmental_training", "run_code_source_developmental_training",\n    "run_external_typed_developmental_training",
+    "run_provider_developmental_training", "run_code_source_developmental_training",
+    "run_external_typed_developmental_training",
 ]
