@@ -114,6 +114,22 @@ def inspect_memory_views(state_dir):
     report["architecture"]="six logical views over one authoritative store"
     return json.dumps(report,sort_keys=True)
 
+def forget_cognitive_record(state_dir,record_id):
+    """Selectively retract one cognitive record and dispute its dependents.
+
+    The source remains in the audit trail; this is logical forgetting, not
+    destructive deletion of provenance or history.
+    """
+    from gaifia.memory_views import SharedCognitiveMemory
+    store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
+    result=SharedCognitiveMemory(store).retract(record_id)
+    return json.dumps({
+        "status":"retracted","record_id":result.retracted_record_id,
+        "invalidated_dependents":list(result.invalidated_record_ids),
+        "statuses":result.statuses,"audit_record_preserved":True,
+    },sort_keys=True)
+
+
 def inspect_dacs_catalogue(state_dir):
     """Return bounded metadata-only DACS inventory without opening payloads."""
     manager=DemandActivatedSubsystems(Path(state_dir),
