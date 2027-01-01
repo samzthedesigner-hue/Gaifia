@@ -127,6 +127,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     from gaifia.dacs import DemandActivatedSubsystems
     from gaifia.core import ResourceBudget
     from gaifia.language_realizer import realize_runtime_result
+    from gaifia.language_frontend import parse_controlled_utterance
     if not isinstance(persist_bindings,bool):
         raise ValueError("persist_bindings must be a boolean consent value")
     state=Path(state_dir)
@@ -137,35 +138,111 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
         raise ValueError("typed evidence must be valid JSON") from exc
     if not isinstance(supplied,dict):
         raise ValueError("typed evidence must be a JSON object")
+    parsed_utterance=parse_controlled_utterance(utterance)
+    is_why=(parsed_utterance.meaning is not None
+            and parsed_utterance.meaning.question_kind=="why")
     typed={}
     for kind,value in supplied.items():
-        if kind!="knowledge_resource" or not isinstance(value,dict):
-            raise ValueError("phone runtime currently accepts only knowledge_resource typed evidence")
-        topic=value.get("topic")
-        definition=value.get("definition")
-        if not isinstance(topic,str) or not topic.strip() or not isinstance(definition,str) or not definition.strip():
-            raise ValueError("knowledge_resource requires non-empty topic and definition")
-        typed[kind]=(CognitiveValue(kind,{"topic":topic.strip(),"definition":definition.strip()},
-                                    ("explicit_phone_input",)),)
+        if kind=="knowledge_resource" and isinstance(value,dict) and not is_why:
+            topic=value.get("topic")
+            definition=value.get("definition")
+            if not isinstance(topic,str) or not topic.strip() or not isinstance(definition,str) or not definition.strip():
+                raise ValueError("knowledge_resource requires non-empty topic and definition")
+            typed[kind]=(CognitiveValue(kind,{"topic":topic.strip(),"definition":definition.strip()},
+                                        ("explicit_phone_input",)),)
+        elif kind=="causal_model" and isinstance(value,dict) and is_why:
+            edges=value.get("edges")
+            if not isinstance(edges,list) or not 1<=len(edges)<=128:
+                raise ValueError("causal_model requires 1..128 explicit edges")
+            checked=[]
+            for edge in edges:
+                if not isinstance(edge,dict):
+                    raise ValueError("causal_model edges must be objects")
+                cause=edge.get("cause"); effect=edge.get("effect")
+                mechanism=edge.get("mechanism")
+                evidence_id=edge.get("evidence_id","")
+                if (not all(isinstance(item,str) and item.strip()
+                            for item in (cause,effect,mechanism))
+                        or len(cause)>256 or len(effect)>256 or len(mechanism)>1000
+                        or not isinstance(evidence_id,str) or len(evidence_id)>128):
+                    raise ValueError("causal_model edge fields are invalid")
+                checked.append({"cause":cause.strip(),"effect":effect.strip(),
+                                "mechanism":mechanism.strip(),"evidence_id":evidence_id})
+            typed[kind]=(CognitiveValue(kind,{"edges":checked},
+                                        ("explicit_phone_input",)),)
+        else:
+            raise ValueError("typed evidence does not match the supported utterance construction")
     registry=build_core_operation_registry()
-    def explain(inputs,budget):
-        resource=inputs["resource"].data
-        if not isinstance(resource,dict):
-            raise ValueError("knowledge resource must be a structured object")
-        topic=str(resource.get("topic","")).strip()
-        definition=str(resource.get("definition","")).strip()
-        if not topic or not definition:
-            raise ValueError("knowledge resource is missing topic or definition")
-        return CognitiveValue("answer",{
-            "topic":topic,"text":definition,
-            "evidence_provenance":list(inputs["resource"].provenance),
-        })
-    registry.register(OperationSpec(
-        "knowledge.explain","1","explain",
-        {"resource":"knowledge_resource"},"answer",estimated_steps=1,
-    ),explain)
+    if is_why:
+        def explain_cause(inputs,budget):
+            meaning=inputs["meaning"].data
+            proposition=meaning.get("condition") or {}
+            if proposition.get("relation")!="causes":
+                return CognitiveValue("answer",{
+                    "topic":"causal explanation",
+                    "text":"This why-question does not state an explicit causes relation; no causal inference was attempted.",
+                    "evidence_provenance":list(inputs["model"].provenance),
+                })
+            source=str(proposition.get("subject") or "").strip().casefold()
+            target=str(proposition.get("object") or "").strip().casefold()
+            edges=inputs["model"].data["edges"]
+            queue=[(source,(),(source,))]
+            paths=[]
+            while queue and len(paths)<3:
+                node,path,nodes=queue.pop(0)
+                if node==target and path:
+                    paths.append((path,nodes))
+                    continue
+                if len(path)>=8:
+                    continue
+                for edge in edges:
+                    cause=edge["cause"].casefold()
+                    effect=edge["effect"].casefold()
+                    if cause==node and effect not in nodes:
+                        queue.append((effect,path+(edge,),nodes+(effect,)))
+            if not paths:
+                text=(f"No explicit causal path from {source} to {target} "
+                      "appears in the supplied evidence model.")
+                return CognitiveValue("answer",{
+                    "topic":target or "causal explanation","text":text,
+                    "path":[],"evidence_ids":[],
+                    "evidence_provenance":list(inputs["model"].provenance),
+                })
+            path,nodes=paths[0]
+            mechanisms="; ".join(edge["mechanism"] for edge in path)
+            text=(f"The supplied model supports {' → '.join(nodes)}. "
+                  f"Mechanism: {mechanisms}.")
+            return CognitiveValue("answer",{
+                "topic":target,"text":text,"path":list(nodes),
+                "evidence_ids":[edge["evidence_id"] for edge in path if edge["evidence_id"]],
+                "evidence_provenance":list(inputs["model"].provenance),
+            })
+        registry.register(OperationSpec(
+            "causal.explain_path","1","explain",
+            {"model":"causal_model","meaning":"language_meaning"},
+            "answer",estimated_steps=1,
+        ),explain_cause)
+    else:
+        def explain(inputs,budget):
+            resource=inputs["resource"].data
+            if not isinstance(resource,dict):
+                raise ValueError("knowledge resource must be a structured object")
+            topic=str(resource.get("topic","")).strip()
+            definition=str(resource.get("definition","")).strip()
+            if not topic or not definition:
+                raise ValueError("knowledge resource is missing topic or definition")
+            return CognitiveValue("answer",{
+                "topic":topic,"text":definition,
+                "evidence_provenance":list(inputs["resource"].provenance),
+            })
+        registry.register(OperationSpec(
+            "knowledge.explain","1","explain",
+            {"resource":"knowledge_resource"},"answer",estimated_steps=1,
+        ),explain)
     store=PersistentCognitiveStore(state/"cognitive-state.json")
     knowledge_persisted=False
+    if persist_bindings and "causal_model" in typed:
+        raise ValueError("causal model persistence is not enabled yet; leave save unchecked")
     if persist_bindings:
         knowledge_values=typed.get("knowledge_resource",())
         for value in knowledge_values:
