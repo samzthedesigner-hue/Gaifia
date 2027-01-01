@@ -53,7 +53,7 @@ def evidence_for(ids, groups, prefix):
 
 class G58FoundationalAcquisitionTests(unittest.TestCase):
     def make_task(self, split, *, task_id="g58-kinship", procedure_id="g58:grandparent"):
-        groups = dict(split.group_assignments)
+        groups = dict(split.experience_groups)
         train_ids = split.training_ids[:3]
         valid_ids = split.validation_ids[:2]
         return FoundationalTask(
@@ -83,7 +83,7 @@ class G58FoundationalAcquisitionTests(unittest.TestCase):
 
     def test_acquires_branching_foundation_through_g32(self):
         _, split = curriculum()
-        groups = dict(split.group_assignments)
+        groups = dict(split.experience_groups)
         train_ids, valid_ids = split.training_ids[:4], split.validation_ids[:2]
 
         def typed(predicate, left, right, left_type="person", right_type="skill"):
@@ -143,7 +143,7 @@ class G58FoundationalAcquisitionTests(unittest.TestCase):
 
     def test_rejects_train_validation_id_leakage_before_writing(self):
         _, split = curriculum()
-        groups = dict(split.group_assignments)
+        groups = dict(split.experience_groups)
         task = self.make_task(split)
         leaked = FoundationalTask(
             task.task_id, task.procedure_id, task.domain, task.target_predicate,
