@@ -221,6 +221,8 @@ One shared lifecycle serves four typed targets:
 Lifecycle:
 `capture episode -> interpret -> compare -> generate bounded candidates -> type-specific validation -> consolidate/reject/defer -> monitor use`
 
+This is a lifelong operating cycle, not a one-time training phase. Gaifia must repeatedly **learn → unlearn → relearn → consolidate → apply → monitor** throughout its operational lifetime. New evidence is compared with active knowledge; contradicted or invalidated knowledge is explicitly revised, retracted or suspended; dependent conclusions and procedures are repaired or recomputed; relearning is validated against counterexamples and held-out evidence before durable promotion. Earlier versions, provenance, supporting evidence and the reason for each change remain inspectable and recoverable. Immediate acquisition may support provisional task use, but it must not bypass validation for durable mastery. Anti-forgetting and transfer checks run as part of this continuing cycle.
+
 Candidate generators may include:
 - relational comparison and anti-unification;
 - positive/negative example discrimination and version-space refinement;
@@ -260,6 +262,8 @@ Memory is one provenance-aware state with logical views:
 - meta-procedural;
 - lexical/constructional;
 - inquiry and evidence history.
+
+The authoritative memory is native to Gaifia's own cognitive state. Core storage, retrieval and recall must function locally without requiring an external database, vector service or RAG system. The implementation may use embedded/local persistence, append-only records and indexes as internal storage mechanisms; these are implementation details of Gaifia's own memory, not external cognitive dependencies. External databases, retrieval services or reference stores may be connected as optional supporting aids for additional capacity, backup, search or source access, but loss or unavailability of those services must not prevent Gaifia from storing, retaining and recalling its core learned knowledge and experiences.
 
 Representations are linked views, not separate brains:
 - lexical/constructional;
