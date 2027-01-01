@@ -116,7 +116,7 @@ Run 1 is limited to the first implementation wave. The remaining blueprint work 
 ### Remaining Run 2 work
 - Natural-language-to-typed-binding comprehension, broader inquiry/hypothesis/evidence loops, and general compositional language remain incomplete.
 - Added an atomic procedure-revision gate for unlearning/relearning: it requires a newer validated procedure, a sealed cross-domain held-out report, evidence dependencies, leakage-free results, an anti-forgetting pass and a minimum transfer score. Independent evaluator attestation and automatic report production remain open. Broader learning breadth, more domains and wider sealed-evaluation coverage remain open.
-- Portable cognitive-state export/import is now implemented with integrity and compatibility checks; offline held-out inference after import, broader recovery qualification, security review, cancellation/failure-isolation tests and target-device resource/endurance benchmarks remain open.
+- Portable cognitive-state export/import is now implemented with integrity and compatibility checks; offline held-out inference after import, broader recovery qualification, security review, full worker failure-isolation qualification and target-device resource/endurance benchmarks remain open.
 - The external-AI teacher and external dataset curation workflow remain excluded as requested.
 
 This is Run 2 progress evidence only. It does not close Run 2 or the full blueprint.
@@ -138,7 +138,7 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 - Integrated the envelope into the existing Android portable checkpoint export/import flow. Import validates the envelope against the raw cognitive snapshot and the runtime source hashes before restoring state; runtime source is verified but never installed or executed. A regression also verifies that imported typed memory can feed the native planner offline; full held-out inference after import remains open.
 - Portable checkpoints now exclude dataset corpora, raw external training-session journals and provider-stream cursors. Provider credentials are not exported; credential-like fields inside cognitive records are rejected. A destination device must re-pin the provider dataset and re-enter any required token.
 - Added round-trip, tamper, incompatible-version, overwrite-protection, byte-limit, credential-exclusion and full checkpoint-package tests.
-- G0–G60 regression on commit e7fa3cd405fa49e7c0e3686ea124f074abe64837: 507 passed.
+- G0–G60 regression on commit 6d12bb43977bfc830900b6805d2817e2abffd122: 511 passed.
 - Android arm64 build, lazy-page lifecycle tests, APK verification and artifact upload succeeded on commit 2f7a38affd8d235f8f88d2034a273aa21571308f. A later checkpoint-import confirmation UI change is awaiting its own build.
 
 ### Relearning and transfer gate
@@ -156,3 +156,8 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 - Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on the same commit.
 
 Run 2 remains in progress; no claim of broad natural-language or general programming mastery is made.
+
+### Cooperative cancellation
+- Added cancellation state and reason propagation to the shared ResourceBudget. The next step/candidate/record consumption raises BudgetExceeded, allowing planner and operation loops to stop cooperatively without consuming further budget.
+- Added cancellation and invalid-reason regression tests. This does not yet establish complete Android background-service cancellation or every specialist-worker failure-isolation path.
+- G0–G60 regression on commit 6d12bb43977bfc830900b6805d2817e2abffd122: 511 passed.
