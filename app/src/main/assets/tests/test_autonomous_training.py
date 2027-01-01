@@ -38,7 +38,7 @@ class G86Tests(unittest.TestCase):
             for _ in range(3):
                 self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True, now=now), "ready")
             self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True, now=now), "resting")
-            resumed = AutonomousTrainingCampaign(p, path, ("D0", "D1"))
+            resumed = AutonomousTrainingCampaign(p, path, ("D0", "D1", "D2", "D3", "D4", "D5"))
             calls = []
             self.assertEqual(resumed.advance(lambda *args: calls.append(args), lambda _: True,
                                              now=now + timedelta(minutes=10)), "resting")
