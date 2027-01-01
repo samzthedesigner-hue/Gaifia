@@ -18,6 +18,10 @@ class DatasetProviderRegistryTests(unittest.TestCase):
         self.assertEqual(codeberg.adapter_status, "implemented")
         self.assertIn("programming", codeberg.domains)
 
+    def test_wikidata_and_wikipedia_are_implemented_knowledge_sources(self):
+        self.assertEqual(get_provider("wikidata").adapter_status, "implemented")
+        self.assertEqual(get_provider("wikipedia").adapter_status, "implemented")
+
     def test_huggingface_is_cross_domain_not_code_only(self):
         hf = get_provider("huggingface")
         for domain in ("language", "facts", "conversation", "stories", "poetry",
