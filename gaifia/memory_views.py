@@ -42,6 +42,14 @@ class Contradiction:
 
 
 @dataclass(frozen=True, slots=True)
+class RevisionResult:
+    prior_record_id: str
+    replacement_record_id: str
+    invalidated_record_ids: tuple[str, ...]
+    replacement_version: int
+
+
+@dataclass(frozen=True, slots=True)
 class InvalidationResult:
     retracted_record_id: str
     invalidated_record_ids: tuple[str, ...]
@@ -115,6 +123,50 @@ class SharedCognitiveMemory:
             {key: row.status.value for key, row in sorted(updated.items())},
         )
 
+    def revise(self, record_id: str, replacement: CognitiveRecord) -> RevisionResult:
+        """Atomically supersede a record and dispute its active dependents.
+
+        The replacement is a new independently-provenanced record. It does not
+        depend on the retracted record; the supersedes link is audit metadata,
+        not a logical dependency.
+        """
+        prior = self.store.get(record_id)
+        if prior is None:
+            raise GaifiaError("unknown cognitive record")
+        if not isinstance(replacement, CognitiveRecord):
+            raise GaifiaError("replacement must be a CognitiveRecord")
+        if replacement.record_id == record_id or self.store.get(replacement.record_id) is not None:
+            raise GaifiaError("replacement record ID must be new")
+        if replacement.kind != prior.kind:
+            raise GaifiaError("replacement must preserve the logical record kind")
+        if record_id in replacement.dependencies:
+            raise GaifiaError("replacement cannot depend on the record it supersedes")
+        if replacement.status is not RecordStatus.ACTIVE:
+            raise GaifiaError("replacement record must be active")
+        dependents = self.dependent_records(record_id, recursive=True)
+        changes = {record_id: RecordStatus.RETRACTED}
+        for dependent_id in dependents:
+            dependent = self.store.get(dependent_id)
+            if dependent is not None and dependent.status is RecordStatus.ACTIVE:
+                changes[dependent_id] = RecordStatus.DISPUTED
+        payload = dict(replacement.payload)
+        if "supersedes_record_id" in payload:
+            raise GaifiaError("replacement payload cannot predefine supersedes_record_id")
+        payload["supersedes_record_id"] = record_id
+        revised = CognitiveRecord(
+            record_id=replacement.record_id,
+            kind=replacement.kind,
+            payload=payload,
+            provenance=replacement.provenance,
+            dependencies=replacement.dependencies,
+            status=RecordStatus.ACTIVE,
+            version=prior.version + 1,
+        )
+        self.store.add_and_replace_status(revised, changes)
+        return RevisionResult(record_id, revised.record_id,
+                              tuple(sorted(key for key in changes if key != record_id)),
+                              revised.version)
+
     def contradictions(self, *, record_id: str | None = None) -> tuple[Contradiction, ...]:
         """Find explicit opposite-polarity claims sharing a caller-defined key."""
         if record_id is not None and self.store.get(record_id) is None:
@@ -166,5 +218,5 @@ class SharedCognitiveMemory:
 
 
 __all__ = [
-    "Contradiction", "InvalidationResult", "SharedCognitiveMemory",
+    "Contradiction", "InvalidationResult", "RevisionResult", "SharedCognitiveMemory",
 ]
