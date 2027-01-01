@@ -89,7 +89,7 @@
     "G67 end-to-end staged run",
     "G68 independent qualification"
   ],
-  "current_pilot_limit": "G58 supports provenance-bound, curated structured relational acquisition through existing G31/G32 learners across declared subject domains. Raw natural-language semantic parsing, broad general-domain learning, and independent D0 qualification remain outstanding.",
+  "current_pilot_limit": "G58/G59 now support curated, provenance-bound structured relational acquisition and sealed held-out evaluation through G31/G32. The current representation remains relational; arbitrary raw-language learning, calibrated uncertainty, and broad general-domain competence remain outstanding.",
   "implemented_milestones": [
     "G55",
     "G56",
@@ -101,8 +101,8 @@
     "G55": "implemented_and_verified_in_full_regression",
     "G56": "implemented_and_verified_in_full_regression_with_experience_to_group_binding",
     "G57": "implemented_and_verified_in_full_regression",
-    "G58": "implemented_and_verified_in_full_regression_429_tests_and_all_benchmarks_passed",
-    "G59": "implemented_sealed_test_evaluation_harness_ci_pending",
+    "G58": "implemented_and_verified_in_full_regression",
+    "G59": "implemented_and_verified_in_GitHub_Actions_run_410_435_tests_and_all_benchmarks_passed",
     "G60": "not_started",
     "G61": "not_started",
     "G62": "not_started",
