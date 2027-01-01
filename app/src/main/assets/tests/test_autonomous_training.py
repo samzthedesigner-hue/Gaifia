@@ -10,7 +10,7 @@ from gaifia.autonomous_training import (
 from gaifia.g55_training_contract import GateEvidence, GateStatus, gate_by_id
 
 
-def outcome(stage, seconds=600, passed=True):
+def outcome(stage, seconds=600, passed=True, progress_state=None):
     gate_ids = {"D0": "D0_FOUNDATION", "D1": "D1_GUIDED", "D2": "D2_PREFERENCE",
                 "D3": "D3_POST", "D4": "D4_CONTINUAL", "D5": "D5_QUALIFICATION"}
     gate = gate_by_id(gate_ids[stage])
@@ -21,7 +21,8 @@ def outcome(stage, seconds=600, passed=True):
         metrics, max(10, gate.minimum_examples), "c" * 64, True, "b" * 64,
     )
     return StageOutcome(stage, "a" * 64, evidence, {"active_seconds": seconds},
-                        {"stage": stage}, "" if passed else "held-out gate blocked")
+                        {"stage": stage}, "" if passed else "held-out gate blocked",
+                        progress_state or {})
 
 
 class G86Tests(unittest.TestCase):
@@ -45,6 +46,44 @@ class G86Tests(unittest.TestCase):
             self.assertEqual(calls, [])
             self.assertEqual(resumed.advance(lambda s, r, st: outcome(s), lambda _: True,
                                              now=now + timedelta(minutes=20)), "ready")
+
+
+    def test_thermal_event_enforces_25_minute_recovery_then_repeats_45_20(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "campaign.json"
+            p = self.policy(max_stage_attempts=8)
+            c = AutonomousTrainingCampaign(p, path, ("D0", "D1"))
+            start = datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc)
+            self.assertEqual(c.advance(
+                lambda s, r, st: outcome(s, seconds=600, passed=False,
+                                         progress_state={"episode_cursor": 7}),
+                lambda _: True, now=start), "ready")
+            self.assertEqual(c.notify_thermal_throttle(now=start + timedelta(minutes=10)), "thermal_recovery")
+            resumed = AutonomousTrainingCampaign(p, path, ("D0", "D1"))
+            calls = []
+            def runner(stage, remaining, state):
+                calls.append((remaining, state.get("__gaifia_stage_progress__")))
+                return outcome(stage, seconds=2700, passed=False,
+                               progress_state={"episode_cursor": 8})
+            self.assertEqual(resumed.advance(runner, lambda _: True,
+                now=start + timedelta(minutes=34, seconds=59)), "thermal_recovery")
+            self.assertEqual(calls, [])
+            self.assertEqual(resumed.advance(runner, lambda _: True,
+                now=start + timedelta(minutes=35)), "resting")
+            self.assertEqual(calls[0][0], 2700)
+            self.assertEqual(calls[0][1], {"episode_cursor": 7})
+            self.assertEqual(resumed.snapshot()["thermal_mode"], True)
+            self.assertEqual(resumed.advance(runner, lambda _: True,
+                now=start + timedelta(minutes=54, seconds=59)), "resting")
+            self.assertEqual(resumed.advance(runner, lambda _: True,
+                now=start + timedelta(minutes=55)), "resting")
+            self.assertEqual(calls[1][0], 2700)
+            self.assertEqual(calls[1][1], {"episode_cursor": 8})
+
+    def test_thermal_policy_cannot_be_shortened(self):
+        with self.assertRaisesRegex(CampaignError, "thermal policy"):
+            CampaignPolicy("bad-thermal", "Africa/Lagos",
+                (TrainingWindow(0, 1439),), thermal_recovery_seconds=1200)
 
     def test_window_enforcement_and_overnight_windows(self):
         with tempfile.TemporaryDirectory() as d:
