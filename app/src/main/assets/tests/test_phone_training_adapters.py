@@ -35,7 +35,7 @@ def test_language_rows_are_consumed_and_promoted_only_after_heldout_parser_check
 
 def test_bad_program_structure_labels_do_not_promote(tmp_path):
     rows=[]
-    for i in range(1,5):
+    for i in range(1,9):
         rows.append(_row(i,{"task_type":"python_structure","task_id":"function-count",
             "source":f"def f{i}():\n    return {i}\n",
             "expected":{"node_count":1,"function_count":99,"class_count":0,
