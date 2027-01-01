@@ -712,11 +712,18 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     completes; interrupted sessions replay the same pinned slice safely.
     """
     from gaifia.remote_dataset_stream import (
-        RemoteDatasetPin, RemoteStreamCheckpoint, stream_huggingface_rows,
+        RemoteDatasetPin, RemoteStreamCheckpoint, inspect_huggingface_dataset,
+        stream_huggingface_rows,
     )
     from gaifia.g25_curriculum import fingerprint_text
     from gaifia.g33_stream_intake import read_jsonl_experiences
     pin=RemoteDatasetPin(dataset_id,revision,config,split)
+    provider=inspect_huggingface_dataset(dataset_id,token=token)
+    if provider.get("revision") != revision:
+        raise ValueError("provider dataset revision changed; inspect and pin the current revision")
+    provider_license=str(provider.get("license_id") or "").strip().lower()
+    if not provider_license or provider_license != str(license_id).strip().lower():
+        raise ValueError("declared licence must exactly match the provider dataset card")
     if human_review_confirmed is not True:
         raise ValueError("explicit safety, privacy, benchmark and rights review is required")
     if not isinstance(max_records,int) or isinstance(max_records,bool) or not 1<=max_records<=5000:
