@@ -127,20 +127,55 @@ def _typed_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any
     }
 
 
+def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
+    """Normalize one already rights-cleared file from a pinned code forge."""
+    required = ("provider", "revision", "license_id", "path", "language",
+                "source", "sha256")
+    if any(not isinstance(row.get(key), str) or not row[key].strip() for key in required):
+        raise GaifiaError("code source row requires provider, revision, licence, path, language, source and SHA-256")
+    if row["provider"] not in {"github", "gitlab", "software_heritage"}:
+        raise GaifiaError("unsupported code source provider")
+    if not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]):
+        raise GaifiaError("code source row requires a SHA-256 content digest")
+    source = row["source"]
+    if len(source.encode("utf-8")) > 250_000 or "\\x00" in source:
+        raise GaifiaError("code source file exceeds size limit or contains binary data")
+    experience_id = row.get("experience_id") or f"{dataset_id}:{row['revision']}:{row['path']}"
+    group_id = row.get("group_id") or row.get("repository")
+    if not isinstance(group_id, str) or not group_id.strip():
+        raise GaifiaError("code source repository-family group_id is required")
+    return {
+        "experience_id": str(experience_id),
+        "group_id": group_id.strip(),
+        "source_locator": f"{row['provider']}:{dataset_id}@{row['revision']}:{row['path']}",
+        "content": {
+            "task_type": "code_artifact",
+            "task_id": str(row.get("task_id") or "pinned-source-file"),
+            "provider": row["provider"], "repository": str(row.get("repository") or dataset_id),
+            "revision": row["revision"], "license_id": row["license_id"],
+            "path": row["path"], "language": row["language"],
+            "source": source, "sha256": row["sha256"],
+        },
+    }
+
+
 def adapt_source_rows(dataset_id: str, source_format: str,
                       rows: Iterable[dict[str, Any]], *, max_records: int = 500,
                       max_row_bytes: int = 1_000_000) -> tuple[tuple[dict[str, Any], ...], tuple[str, ...]]:
     """Convert a bounded HF row iterator into G77 canonical typed records."""
-    if not isinstance(dataset_id, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", dataset_id):
-        raise GaifiaError("dataset identity must be owner/name")
-    if source_format not in {"gsm8k", "mbpp", "gaifia_typed_v1"}:
+    valid_identity = (re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+){1,4}", dataset_id)
+                      if source_format == "code_source_v1" else
+                      re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", dataset_id))
+    if not isinstance(dataset_id, str) or not valid_identity:
+        raise GaifiaError("dataset identity must be a valid provider/project path")
+    if source_format not in {"gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1"}:
         raise GaifiaError("unregistered source-specific adapter")
     if isinstance(max_records, bool) or not 1 <= max_records <= 5000:
         raise GaifiaError("max_records must be in 1..5000")
     if isinstance(max_row_bytes, bool) or not 1 <= max_row_bytes <= 1_000_000:
         raise GaifiaError("max_row_bytes must be in 1..1000000")
     decoder = {"gsm8k": _gsm8k, "mbpp": _mbpp,
-               "gaifia_typed_v1": _typed_v1}[source_format]
+               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1}[source_format]
     accepted, rejected = [], []
     seen_ids, seen_content = set(), set()
     for index, row in enumerate(rows, 1):
