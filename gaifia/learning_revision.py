@@ -20,7 +20,7 @@ class LearningRevisionResult:
 
 
 def seal_transfer_report(report: Mapping[str, Any]) -> dict[str, Any]:
-    """Seal a deterministic held-out transfer report before promotion."""
+    """Add an integrity digest to a deterministic transfer report; this is not an authenticity signature."""
     if not isinstance(report, Mapping):
         raise GaifiaError("transfer report must be a mapping")
     body = {key: value for key, value in report.items() if key != "report_digest"}
@@ -28,7 +28,7 @@ def seal_transfer_report(report: Mapping[str, Any]) -> dict[str, Any]:
 
 
 class LearningRevisionManager:
-    """Promote a relearned procedure only after independent transfer qualification."""
+    """Promote a relearned procedure only after its sealed transfer contract passes validation."""
 
     def __init__(
         self,
