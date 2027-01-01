@@ -139,4 +139,4 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 - Portable checkpoints now exclude dataset corpora and raw external training-session journals. Provider credentials are not exported; credential-like fields inside cognitive records are rejected.
 - Added round-trip, tamper, incompatible-version, overwrite-protection, byte-limit, credential-exclusion and full checkpoint-package tests.
 - G0–G60 regression on commit ef2e456588a06f8f5e2854a005f90754a7372264: 495 passed.
-- Android arm64 build and APK verification are still running for the corresponding package changes; no pass is claimed yet.
+- Android arm64 build, lazy-page lifecycle tests, APK verification and artifact upload succeeded on commit 2f7a38affd8d235f8f88d2034a273aa21571308f. A later checkpoint-import confirmation UI change is awaiting its own build.
