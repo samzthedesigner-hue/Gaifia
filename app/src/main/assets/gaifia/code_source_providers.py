@@ -229,7 +229,7 @@ def list_github_source_files(
                     continue
                 if len(paths) >= max_files:
                     break
-    if queue:
+    if queue and len(paths) < max_files:
         raise GaifiaError("GitHub directory fallback reached its traversal cap before completing")
     return tuple(paths)
 
