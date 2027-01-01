@@ -110,7 +110,7 @@ def test_remote_language_adapter_trains_directly_from_bounded_provider_rows(tmp_
             max_records=4, page_size=4, max_episodes=1,
         ))
     assert result["status"] == "auxiliary_adapters_complete"
-    assert result["auxiliary_adapters"]["validated_tasks"] == 1
+    assert result["validated_tasks"] == 1
     assert result["remote_stream"]["checkpoint_advanced"] is True
     assert result["remote_stream"]["persisted_corpus"] is False
     assert not (tmp_path / "datasets").exists()
