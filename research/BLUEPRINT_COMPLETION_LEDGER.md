@@ -74,3 +74,13 @@ This is progress evidence, not a declaration that Run 1 or the blueprint is comp
 
 ### Run 1 boundary
 Run 1 is focused on completing the application/navigation and bounded DACS foundation plus the first integration/observability layer. Provider-native dataset streaming, autonomous plan generation, full memory-view lifecycle, and developmental learning breadth remain explicit work items for the next implementation wave. No claim is made that those items are already complete.
+
+
+### Final Run 1 page-lifecycle hardening
+- Added memory-pressure release: when Android reports `TRIM_MEMORY_RUNNING_LOW` or worse, non-current page views are released from the lazy page store.
+- Added form-state preservation for dataset/acquisition inputs, selected local dataset file, review flags, resource type, and training-window controls. HF tokens are not copied into this UI-state store; the encrypted token store remains authoritative.
+- Added a unit test proving released pages can be lazily recreated while the retained current page keeps its instance.
+- Latest Android CI on commit `a2a0d6dd2010cbdd83eb22fdcd2980b0da1ec763`: arm64 APK build passed, lazy page lifecycle unit tests passed, APK verification passed, artifact upload passed. Workflow post-job cleanup was still finishing at the time of this note.
+- Latest full Python regression on the same commit: **450 passed**, including G0–G60 and the paired G19–G23/G27 checks.
+
+Run 1 is limited to the first implementation wave. The remaining blueprint work is deliberately held for Run 2; outside-blueprint features and the optional external-AI teacher remain untouched.
