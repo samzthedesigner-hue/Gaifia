@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tokenStore = SecureTokenStore(this)
+        restoredPage = savedInstanceState?.getInt("gaifia_current_page", 0)?.coerceIn(0, pageNames.lastIndex) ?: 0
         buildUi()
         PythonBridge.start(this)
         Thread {
@@ -86,7 +87,8 @@ class MainActivity : Activity() {
     override fun onStop() { super.onStop(); runCatching { unregisterReceiver(receiver) } }
 
     private lateinit var pageHost: FrameLayout
-    private val pageCache = mutableMapOf<Int, View>()
+    private val pageCache = LazyPageStore<View> { page -> createPage(page) }
+    private var restoredPage = 0
     private var currentPage = 0
     private val pageNames = listOf("Overview", "Cognitive system", "Training & data", "Evaluation")
 
@@ -136,16 +138,13 @@ class MainActivity : Activity() {
         pageHost = FrameLayout(this)
         root.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
-        showPage(savedInstanceStatePage())
+        showPage(restoredPage)
     }
-
-    private fun savedInstanceStatePage(): Int =
-        (lastNonConfigurationInstance as? Int)?.coerceIn(0, pageNames.lastIndex) ?: 0
 
     private fun showPage(page: Int) {
         if (page !in pageNames.indices) return
         currentPage = page
-        val view = pageCache.getOrPut(page) { createPage(page) }
+        val view = pageCache.get(page)
         (view.parent as? ViewGroup)?.removeView(view)
         pageHost.removeAllViews()
         pageHost.addView(view, FrameLayout.LayoutParams(-1, -1))
@@ -242,7 +241,11 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    override fun onRetainNonConfigurationInstance(): Any = currentPage
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("gaifia_current_page", currentPage)
+        super.onSaveInstanceState(outState)
+    }
+
 
     @Deprecated("Use dispatcher-based back handling")
     override fun onBackPressed() {
