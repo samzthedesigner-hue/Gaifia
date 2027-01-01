@@ -120,3 +120,15 @@ Run 1 is limited to the first implementation wave. The remaining blueprint work 
 - The external-AI teacher and external dataset curation workflow remain excluded as requested.
 
 This is Run 2 progress evidence only. It does not close Run 2 or the full blueprint.
+
+
+### Additional Run 2 implementation and CI evidence
+- Added a unified controlled-language text entry point that parses supported constructions and passes them into the shared runtime. Unsupported/ambiguous utterances remain abstentions; general-English comprehension is not claimed.
+- Added native inquiry from safe registered operation contracts. When no plan can run because typed evidence is missing, Gaifia asks for the minimum required typed inputs and persists those questions in the task workspace. It does not invent values or treat raw text as typed evidence.
+- Added atomic cognitive-record revision. The corrected record, prior-record retraction, and transitive dependent disputes are committed in one durable snapshot; the replacement carries an audit-only supersedes link and independent provenance.
+- Added portable checkpoint import with archive size/count limits, traversal/symlink rejection, runtime-source SHA-256 verification, cognitive snapshot integrity validation, and bounded metadata restoration. Android now exposes this through Settings. Runtime code is verified but not installed; dataset corpora are not restored.
+- Moved explicit remote-dataset safety/privacy/rights review ahead of provider network access.
+- Full G0–G60 regression on commit `3a37f2c6a9bffa70c6bd1fc373fc5a35c864530d`: **492 passed**, including paired G19–G23 and G27 experiments.
+- Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload all passed on the same commit. This verifies the build and bundled tests only; no representative-phone runtime, memory, latency, thermal or endurance qualification is claimed.
+
+Run 2 remains open. Broad natural-language comprehension, wider developmental learning and transfer, complete dependency recomputation/concurrent consistency, and target-device qualification remain incomplete.
