@@ -212,3 +212,13 @@ This is a bounded, evidence-driven runtime entry point, not proof of general con
 - Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on the same commit.
 
 Run 2 remains open. The current language interface is a bounded controlled-grammar slice with deterministic realization, not unrestricted conversation or broad semantic understanding.
+
+
+### Evidence-bounded causal path explanation
+- Added parser support for common “Why does X cause Y?” constructions and pass the parsed compositional meaning into the typed runtime.
+- Added a phone runtime operation that accepts a bounded causal graph with explicit evidence IDs, finds a cycle-free path with depth capped at eight, and verbalizes only the supplied mechanisms. Missing causal models trigger a clarification request; absent paths are reported as unsupported. No causal edge is inferred from correlation or invented.
+- Removed remaining dynamic imports from the runtime scan targets; the static safety suite again verifies no dynamic code execution or pretrained-weight loader calls.
+- G0–G60 regression on commit 9906ec95e2162369d561096135bd82ad29d319f3: **532 passed**.
+- Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on the same commit.
+
+Counterfactual intervention, causal discovery, and broad causal-science mastery are not claimed. Run 2 remains open.
