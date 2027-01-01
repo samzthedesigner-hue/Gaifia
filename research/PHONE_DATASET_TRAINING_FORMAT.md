@@ -71,3 +71,18 @@ Atoms use the same typed shape as Gaifia's cognitive records: `{"predicate":"loc
 ## Device execution
 
 The Android foreground service executes one bounded episode at a time, shares the durable cognitive store, records CPU/heap/resource metrics, and pauses on severe thermal state, Android low-memory pressure, low battery while unplugged, or a user pause request. The session journal and cognitive store are app-private and restart-safe.
+
+
+## Additional bounded adapters connected to the staged learner
+
+The staged training entry point also dispatches two narrow, validated task types through `phone_training_adapters.py`:
+
+### Controlled-language construction checks
+
+A row uses `task_type: "language_construction"`, `task_id`, `utterance`, and the expected parsed fields: `construction`, `speech_act`, `task_family`, `subject`, `relation`, `object`, `polarity`, `question_kind`, `target`, and `action`. Fields that do not apply must be explicit JSON nulls. It is split by source group, run through the existing controlled grammar, and promoted only if both training and held-out examples match exactly. This validates the current grammar; it does not expand it into general English comprehension.
+
+### Python static-structure checks
+
+A row uses `task_type: "python_structure"`, `task_id`, `source`, and an `expected` object containing `node_count`, `function_count`, `class_count`, `call_count`, `loop_count`, and `conditional_count`. Source is parsed as AST data and never executed. Promotion requires exact held-out agreement. This validates bounded syntax-structure analysis; it does not teach code generation, debugging, or general software engineering.
+
+Both adapters consume the existing hash-verified DACS stream and write only validated competence evidence into the shared cognitive store. Unsupported rows remain unlearned. These adapters currently operate on already-staged rows; provider-side direct streaming without a local dataset copy remains a separate required integration before the no-dataset-download workflow is complete.
