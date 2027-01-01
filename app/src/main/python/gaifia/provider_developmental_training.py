@@ -13,7 +13,7 @@ from typing import Any, Callable, Mapping
 from .core import GaifiaError, stable_digest
 from .g67_staged_training import STAGE_ORDER
 from .provider_training_pipeline import (
-    ProviderBatch, prepare_code_source_batch, prepare_provider_batch,
+    ProviderBatch, prepare_code_source_batch, prepare_external_typed_batch, prepare_provider_batch,
     run_developmental_curriculum,
 )
 
@@ -94,7 +94,26 @@ def run_code_source_developmental_training(
     )
 
 
+def run_external_typed_developmental_training(
+    *, dataset_id: str, revision: str, license_id: str,
+    source_rows: Any, review: Any,
+    curriculum_builder: Callable[[ProviderBatch], DevelopmentalRunInputs],
+    orchestrator: Any, max_stages: int = 6, resume: bool = False,
+) -> ProviderDevelopmentalResult:
+    """Run reviewed Wikidata/Wikipedia/science/etc. typed rows through D0-D5."""
+    if not callable(curriculum_builder):
+        raise GaifiaError("a real domain learner-backed curriculum builder is required")
+    batch = prepare_external_typed_batch(
+        dataset_id=dataset_id, revision=revision, license_id=license_id,
+        source_rows=source_rows, review=review,
+    )
+    return _execute_provider_batch(
+        batch, curriculum_builder=curriculum_builder, orchestrator=orchestrator,
+        max_stages=max_stages, resume=resume,
+    )
+
+
 __all__ = [
     "DevelopmentalRunInputs", "ProviderDevelopmentalResult",
-    "run_provider_developmental_training", "run_code_source_developmental_training",
+    "run_provider_developmental_training", "run_code_source_developmental_training",\n    "run_external_typed_developmental_training",
 ]
