@@ -91,9 +91,12 @@
     "G77 provider-card, immutable revision and access validation",
     "G78 revision-bound rights, safety, privacy, benchmark and quality review",
     "G79 strict registered-task schema normalization",
-    "G80 source-family grouping, duplicate rejection and bounded provider intake"
+    "G80 source-family grouping, duplicate rejection and bounded provider intake",
+    "G81 source-specific GSM8K and MBPP raw-row adapters into registered typed experiences",
+    "G82 bounded revision-pinned provider streaming through source adapters and G77-G80 intake",
+    "G83 provider-to-D0-D5 staged curriculum orchestration with manifest binding and required learner runners"
   ],
-  "current_pilot_limit": "Provider intake now validates immutable provider metadata, explicit revision-bound review, registered task schemas, stable source-family grouping, duplicates and bounded bytes. It still does not provide broad raw-language learning or source-specific semantic conversion for arbitrary public datasets. Full D0-D5 end-to-end execution and target-device qualification remain open.",
+  "current_pilot_limit": "GSM8K and MBPP source adapters now feed only narrow registered task schemas; G83 binds accepted intake to the G67 staged D0-D5 coordinator but requires a learner-backed curriculum builder and all six stage runners. Broad raw-language learning, general programming competence, other domain adapters, end-to-end real training and target-device qualification remain open.",
   "implemented_milestones": [
     "G55",
     "G56",
@@ -104,7 +107,10 @@
     "G77",
     "G78",
     "G79",
-    "G80"
+    "G80",
+    "G81",
+    "G82",
+    "G83"
   ],
   "milestone_status": {
     "G55": "implemented_and_verified_in_full_regression",
@@ -132,24 +138,25 @@
     "G77": "implemented_qualification_pending",
     "G78": "implemented_qualification_pending",
     "G79": "implemented_qualification_pending",
-    "G80": "implemented_qualification_pending"
+    "G80": "implemented_qualification_pending",
+    "G81": "implemented_qualification_pending_narrow_source_formats",
+    "G82": "implemented_qualification_pending_cursor_stream_no_corpus_download",
+    "G83": "orchestration_boundary_implemented_real_learner_curriculum_builder_required"
   },
   "training_expansion_batches": {
     "batch_one": {
       "milestones": [
-        "G77",
-        "G78",
-        "G79",
-        "G80"
+        "G81",
+        "G82",
+        "G83"
       ],
       "status": "implementation_pushed_qualification_pending"
     },
     "batch_two": {
       "milestones": [
-        "G81",
-        "G82",
-        "G83",
-        "G84"
+        "G84",
+        "G85",
+        "G86"
       ],
       "status": "not_started"
     }
