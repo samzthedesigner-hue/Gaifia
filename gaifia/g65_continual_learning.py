@@ -185,10 +185,10 @@ def commit_continual_update(
     if not isinstance(previous_record_id, str) or not previous_record_id.strip():
         raise GaifiaError("previous ranker record ID is required")
     previous = store.get(previous_record_id)
-    if previous is None or previous.kind != "preference_ranker" or previous.status is not RecordStatus.ACTIVE:
-        raise GaifiaError("previous active preference ranker record is missing")
+    if previous is None or previous.kind != "preference_ranker":
+        raise GaifiaError("previous preference ranker record is missing")
     ranker = decision.candidate_ranker
-    record_id = "preference-ranker:" + ranker.model_id
+    record_id = "preference-ranker:" + ranker.model_id + ":" + decision.gate_evidence.report_digest[:12]
     payload = {
         "schema": 1,
         "model_id": ranker.model_id,
@@ -203,15 +203,25 @@ def commit_continual_update(
     }
     existing = store.get(record_id)
     if existing is not None:
-        if existing.kind not in {"preference_ranker", "preference_ranker_candidate"} or existing.payload != payload:
+        if (existing.kind not in {"preference_ranker", "preference_ranker_candidate"}
+                or existing.payload != payload):
             raise GaifiaError("existing continual candidate differs from resume input")
-        if decision.promote and existing.status is not RecordStatus.ACTIVE:
-            store.replace_status_many({
-                record_id: RecordStatus.ACTIVE,
-                previous_record_id: RecordStatus.SUPERSEDED,
-            })
-        return store.get(record_id)  # type: ignore[return-value]
+        if decision.promote:
+            if existing.status is RecordStatus.ACTIVE and previous.status is RecordStatus.SUPERSEDED:
+                return existing
+            if existing.status is RecordStatus.DISPUTED and previous.status is RecordStatus.ACTIVE:
+                store.replace_status_many({
+                    record_id: RecordStatus.ACTIVE,
+                    previous_record_id: RecordStatus.SUPERSEDED,
+                })
+                return store.get(record_id)  # type: ignore[return-value]
+            raise GaifiaError("existing continual candidate has an incompatible status")
+        if existing.status is RecordStatus.DISPUTED and previous.status is RecordStatus.ACTIVE:
+            return existing
+        raise GaifiaError("rejected candidate cannot alter an already promoted ranker")
 
+    if previous.status is not RecordStatus.ACTIVE:
+        raise GaifiaError("previous ranker is no longer active; refusing stale promotion")
     record = CognitiveRecord(
         record_id,
         "preference_ranker" if decision.promote else "preference_ranker_candidate",
@@ -228,7 +238,6 @@ def commit_continual_update(
     else:
         store.add(record)
     return record
-
 
 __all__ = [
     "ContinualLearningDecision", "commit_continual_update",
