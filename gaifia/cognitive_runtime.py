@@ -23,6 +23,7 @@ from .memory_consolidation import ConsolidationResult, MemoryConsolidator
 from .g35_operation_runtime import OperationGraph, OperationRegistry
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
+from .native_planning import synthesize_plan_candidates
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,8 +76,9 @@ class UnifiedCognitiveRuntime:
         self,
         task_id: str,
         resolution,
-        plan_candidates: Iterable[PlanCandidate] | PlanFactory,
+        plan_candidates: Iterable[PlanCandidate] | PlanFactory | None = None,
         *,
+        bindings: Mapping[str, Any] | None = None,
         resource_requirements: ActivationRequirements | None = None,
         goal: str | None = None,
         worker_envelope: TaskEnvelope | None = None,
@@ -119,8 +121,20 @@ class UnifiedCognitiveRuntime:
                 for resource_id in activation.loaded_ids:
                     active_resources[resource_id] = self.dacs.load(resource_id)
 
-            candidates = (plan_candidates(active_resources)
-                          if callable(plan_candidates) else plan_candidates)
+            if plan_candidates is None:
+                task_family = None
+                if resolution.frame is not None:
+                    task_family = resolution.frame.selected.task_family.value
+                if not task_family:
+                    candidates = ()
+                else:
+                    candidates = synthesize_plan_candidates(
+                        self.registry, task_family, bindings or {},
+                        max_nodes=self.controller.max_graph_nodes,
+                    )
+            else:
+                candidates = (plan_candidates(active_resources)
+                              if callable(plan_candidates) else plan_candidates)
             candidates = tuple(candidates)
 
             if worker_envelope is not None:
