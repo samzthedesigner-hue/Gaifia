@@ -258,3 +258,13 @@ Run 2 remains open. Broad natural-language comprehension, broader developmental 
 - No workflow was triggered by commits on the `run2-release-prep` branch. Main-branch automation was separately disabled in the current main history.
 
 Run 2 remains open. Broad natural-language comprehension, broader developmental learning and cross-domain transfer, high-contention/device concurrency, and representative-device performance/endurance qualification still require implementation and/or measured evidence. No general intelligence or full blueprint completion claim is made.
+
+### G42/G43 phone-runtime integration (2027-01-01)
+
+- Added a typed phone adapter for two-domain relational-concept alignment and target-domain rule projection. It requires source and target rule structures, a pinned source identifier/revision/licence declaration, a target context, and 2–64 caller-designated target cases.
+- Routed the explicit “Explain analogy transfer” construction through the unified cognitive runtime and the registered pure operation path. The runtime returns the projected rule, case-level false-positive/false-negative IDs, score, and a tamper-detection digest. Transfer evidence is task-scoped; the phone endpoint refuses persistence and no procedure is automatically promoted.
+- Added end-to-end Android runtime regression for missing-evidence inquiry, typed request submission, held-out case validation, and no-auto-promotion behavior.
+- The G42/G43 phone integration is committed and mirrored across root Python, Chaquopy Python, and Android source assets. Full mirror parity currently reports 75/75 Gaifia modules and 86/86 tests present in both Android mirrors, with zero blob mismatches.
+- These latest G42/G43 integration changes have not yet been executed by CI because all workflows are intentionally manual-only. The latest historical full regression remains 536 passing tests on an earlier commit; it must not be represented as verification of this final merged tree.
+
+Run 2 remains open. Broad natural-language comprehension, wider learning domains and general-purpose transfer, independent evaluator attestation, and representative-device performance/endurance qualification are still not established.
