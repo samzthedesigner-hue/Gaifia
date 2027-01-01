@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any, Iterable
 import re
 
 from .core import GaifiaError
@@ -88,6 +89,59 @@ class LanguageLexicon:
                or not isinstance(family, TaskFamily)
                for form, family in self.action_forms):
             raise GaifiaError("language action forms must be non-empty and typed")
+
+    def with_relation_pattern(self, surface_pattern: tuple[str, ...],
+                              canonical_relation: str) -> "LanguageLexicon":
+        pattern = tuple(word.casefold().strip() for word in surface_pattern)
+        if (not 1 <= len(pattern) <= 4 or not canonical_relation.strip()
+                or any(not re.fullmatch(r"[a-z][a-z0-9_-]*", word) for word in pattern)):
+            raise GaifiaError("learned relation pattern is invalid")
+        existing = dict((tuple(word.casefold() for word in words), relation)
+                        for words, relation in self.relation_patterns)
+        if pattern in existing:
+            if existing[pattern] != canonical_relation:
+                raise GaifiaError("conflicting relation labels for the same surface construction")
+            return self
+        return LanguageLexicon(
+            relation_patterns=self.relation_patterns + ((pattern, canonical_relation),),
+            action_forms=self.action_forms,
+        )
+
+    def with_relation_example(self, utterance: str, subject: str,
+                              canonical_relation: str, object_phrase: str) -> "LanguageLexicon":
+        """Induce a bounded subject–relation–object pattern from explicit labels."""
+        tokens = tuple(t.normalized for t in _content(tokenize(utterance)))
+        left = tuple(t.normalized for t in _content(tokenize(subject)))
+        right = tuple(t.normalized for t in _content(tokenize(object_phrase)))
+        if (not tokens or not left or not right or tokens[:len(left)] != left
+                or tokens[-len(right):] != right or len(left) + len(right) >= len(tokens)):
+            raise GaifiaError("annotated subject/object do not bound a clear relation phrase")
+        middle = tokens[len(left):len(tokens) - len(right)]
+        return self.with_relation_pattern(middle, canonical_relation)
+
+    def learned_patterns(self) -> tuple[tuple[tuple[str, ...], str], ...]:
+        defaults = set(_DEFAULT_RELATIONS)
+        return tuple(row for row in self.relation_patterns if row not in defaults)
+
+
+def load_language_lexicon(records: Iterable[Any]) -> LanguageLexicon:
+    """Rebuild the active learned lexical overlay from provenance-bearing records."""
+    lexicon = DEFAULT_LEXICON
+    for record in records:
+        if getattr(record, "kind", None) != "learned_language_lexicon":
+            continue
+        payload = getattr(record, "payload", None)
+        if not isinstance(payload, dict) or payload.get("schema") != 1:
+            continue
+        patterns = payload.get("learned_patterns", [])
+        if not isinstance(patterns, list) or len(patterns) > 1000:
+            continue
+        for item in patterns:
+            if (not isinstance(item, dict) or not isinstance(item.get("surface"), list)
+                    or not isinstance(item.get("relation"), str)):
+                continue
+            lexicon = lexicon.with_relation_pattern(tuple(item["surface"]), item["relation"])
+    return lexicon
 
 
 DEFAULT_LEXICON = LanguageLexicon()
@@ -385,5 +439,5 @@ def _abstain(text: str, tokens: tuple[Token, ...], reason: str) -> LanguageParse
     return LanguageParse(ParseStatus.ABSTAINED, text, tokens, None, intent, reason)
 
 
-__all__ = ["DEFAULT_LEXICON", "LanguageLexicon", "LanguageParse", "Meaning", "ParseStatus", "Token",
+__all__ = ["DEFAULT_LEXICON", "LanguageLexicon", "LanguageParse", "load_language_lexicon", "Meaning", "ParseStatus", "Token",
            "parse_controlled_utterance", "tokenize"]
