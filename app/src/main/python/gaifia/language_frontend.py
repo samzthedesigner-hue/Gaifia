@@ -160,7 +160,9 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
       * 'what is <subject>?' and 'why <proposition>?';
       * 'is <subject> [not] <object>?' yes/no questions;
       * explicit imperative verbs such as 'explain <topic>';
-      * 'if <proposition>, then <proposition>' conditionals.
+      * 'if <proposition>, then <proposition>' conditionals;
+      * 'what if <variable> were [not] present/absent?' counterfactual
+        interventions over an explicitly supplied structural model.
 
     Open-class content words are allowed inside noun phrases. This does not
     establish lexical semantics beyond their role in the parsed construction.
