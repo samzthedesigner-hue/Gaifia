@@ -84,14 +84,10 @@ def _run_d0_candidate(
                 f"{task.task_id}:calibration is not estimable by the current deterministic evaluator"
             )
 
-    complete_evaluation = len(evaluations) == len(task_rows)
     acquisition_rate = len(acquisition.learned) / len(task_rows)
     sealed_accuracy = (
         sum(item.accuracy for item in evaluations) / len(evaluations)
         if evaluations else 0.0
-    )
-    calibrated = bool(evaluations) and all(
-        item.calibration_status == "calibrated" for item in evaluations
     )
     gate = gate_by_id("D0_FOUNDATION")
     # These are descriptive diagnostics, not substitutes for the gate's
