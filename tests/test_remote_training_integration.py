@@ -45,12 +45,12 @@ def test_remote_provider_slice_trains_without_persisting_corpus(tmp_path):
             "mathematics", "Test Creator", "CC0-1.0",
             "https://creativecommons.org/publicdomain/zero/1.0/",
             0.9, "Reviewed synthetic structured examples", True,
-            max_records=8, page_size=4, max_episodes=1,
+            max_records=8, page_size=4, max_episodes=10,
         ))
 
     assert result["remote_stream"]["persisted_corpus"] is False
     assert result["remote_stream"]["rows_received"] == 8
-    assert result["remote_stream"]["checkpoint_advanced"] is True
+    assert result["remote_stream"]["checkpoint_advanced"] is True, result
     assert result["remote_stream"]["next_offset"] == 8
     assert result["status"] == "complete"
     assert any("/rows?" in url for url in calls)
