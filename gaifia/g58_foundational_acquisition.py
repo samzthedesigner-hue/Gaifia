@@ -118,6 +118,8 @@ class FoundationalAcquisitionResult:
 def _validate_task_against_split(task: FoundationalTask, split: SplitManifest) -> None:
     if not split.verify():
         raise GaifiaError("foundational acquisition requires a verified split manifest")
+    if any(not isinstance(row, FoundationalEvidence) for row in task.training + task.validation):
+        raise GaifiaError("task evidence must use FoundationalEvidence records")
     train_ids = set(split.training_ids)
     valid_ids = set(split.validation_ids)
     group_assignments = dict(split.group_assignments)
