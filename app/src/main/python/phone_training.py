@@ -126,6 +126,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None):
     from gaifia.g35_operation_runtime import CognitiveValue, OperationSpec
     from gaifia.dacs import DemandActivatedSubsystems
     from gaifia.core import ResourceBudget
+    from gaifia.language_realizer import realize_runtime_result
     state=Path(state_dir)
     state.mkdir(parents=True,exist_ok=True)
     try:
@@ -184,6 +185,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None):
         "plan_id":(result.plan.selected.plan_id
                    if result.plan is not None and result.plan.selected is not None else None),
         "inquiry_questions":questions,"answer":answer,
+        "answer_text":realize_runtime_result(result),
         "resource_ids":list(result.resource_ids),
         "execution_authority":"unified_cognitive_runtime",
         "external_llm_used":False,
