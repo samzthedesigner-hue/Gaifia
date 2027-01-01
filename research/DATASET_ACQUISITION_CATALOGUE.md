@@ -93,3 +93,17 @@ The executable provider registry and current adapter boundaries are documented i
 - Common Voice, LibriSpeech, VoxPopuli, Clotho, AudioSet, VATEX and WebVid are catalogued for modality-aligned audio/video learning. Release-specific asset retrieval, rights/consent checks, speaker/video-family splits and real audio/video learners remain outstanding.
 
 **Important:** provider breadth, dataset rows, transcripts and source files are not proof of mastery. Code artifacts are preserved but never executed by the importer. The existing MBPP adapter remains static Python AST analysis only; exceptional coding ability requires real multi-language learners, algorithmic and software-engineering curriculum, sandboxed execution tests, debugging/repair loops and held-out transfer evaluation. The language front end has a larger extensible lexical/construction inventory but is still not a general-English parser.
+
+
+### Additional non-HF knowledge and text providers
+
+- **Wikidata:** bounded entity search and revision-hashed entity fetch. Only referenced statements become fact-assertion rows; statement IDs, qualifiers and source-reference metadata are preserved. CC0 licence review is still required.
+- **Wikipedia:** bounded article search and revision-pinned plaintext extraction. The original page revision ID is retained and CC-BY-SA attribution/share-alike review is required.
+- Both can be passed through `prepare_external_typed_batch`, which binds the exact snapshot revision and licence review before G77 intake. The same provider-neutral D0-D5 entry point is available; it still requires actual domain learners and stage runners.
+
+### HF text and modality-specific row adapters
+
+- `hf_document_text`, `hf_narrative_text`, `hf_poetry_text`, and `hf_conversation_text` adapt source rows into typed G77 records. Conversations require explicit speaker labels; stories and poems retain source text without fabricated literary annotations.
+- `hf_audio_aligned` requires an immutable audio asset reference, language, transcript and source-provided timestamped segments.
+- `hf_video_aligned` requires an immutable video asset reference and timestamped frame assets; optional speech segments retain their original timestamps.
+- These adapters preserve HF dataset revision/config/split references. They do not yet download/stream the referenced media bytes into an audio/video learner. Actual modality fetchers, perception learners and held-out evaluation remain open.
