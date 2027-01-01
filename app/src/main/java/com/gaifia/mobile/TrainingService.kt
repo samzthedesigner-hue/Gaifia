@@ -21,36 +21,59 @@ class TrainingService : Service() {
         const val ACTION_START = "com.gaifia.mobile.START_TRAINING"
         const val ACTION_START_EXTERNAL = "com.gaifia.mobile.START_EXTERNAL_TRAINING"
         const val ACTION_PAUSE = "com.gaifia.mobile.PAUSE_TRAINING"
+        const val ACTION_STOP_AFTER_CHECKPOINT = "com.gaifia.mobile.STOP_AFTER_CHECKPOINT"
         const val ACTION_STATUS = "com.gaifia.mobile.TRAINING_STATUS"
+        const val ACTION_STATUS_REQUEST = "com.gaifia.mobile.TRAINING_STATUS_REQUEST"
         private const val CHANNEL = "gaifia_training"
         private const val NOTIFICATION_ID = 7301
+        private const val PREFS = "gaifia_training_runtime"
     }
+
     private val pauseRequested = AtomicBoolean(false)
+    private val stopAfterCheckpoint = AtomicBoolean(false)
     @Volatile private var workerRunning = false
     private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() { super.onCreate(); createChannel() }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_PAUSE) {
-            if (!workerRunning) { stopSelf(startId); return START_NOT_STICKY }
-            pauseRequested.set(true)
-            broadcast("Pause requested. Current bounded episode will finish before checkpointing.")
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STATUS_REQUEST -> { publishPersistedStatus(); return START_NOT_STICKY }
+            ACTION_PAUSE, ACTION_STOP_AFTER_CHECKPOINT -> {
+                val stop = intent.action == ACTION_STOP_AFTER_CHECKPOINT
+                if (stop) stopAfterCheckpoint.set(true) else pauseRequested.set(true)
+                if (!workerRunning) {
+                    publish(if (stop) "stopped" else "paused",
+                        if (stop) "Training stopped. The last committed checkpoint is preserved."
+                        else "Training is paused. Resume to continue from the last committed checkpoint.")
+                    stopSelf(startId)
+                } else {
+                    publish(if (stop) "stopping" else "pausing",
+                        if (stop) "Stop requested. The current bounded episode will finish and checkpoint first."
+                        else "Pause requested. The current bounded episode will finish and checkpoint first.")
+                }
+                return START_NOT_STICKY
+            }
         }
         if (!workerRunning) {
             val externalId = if (intent?.action == ACTION_START_EXTERNAL) intent.getStringExtra("dataset_id") else null
             val externalFile = if (intent?.action == ACTION_START_EXTERNAL) intent.getStringExtra("local_filename") else null
             if (intent?.action == ACTION_START_EXTERNAL && (externalId.isNullOrBlank() || externalFile.isNullOrBlank())) {
-                broadcast("External training was not started: dataset identity is incomplete.")
+                publish("blocked", "External training was not started: dataset identity is incomplete.")
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
             pauseRequested.set(false)
+            stopAfterCheckpoint.set(false)
             startForeground(NOTIFICATION_ID, notification("Preparing local cognitive runtime…"))
             workerRunning = true
+            publish("starting", "Preparing checkpointed local training…")
             thread(name = "Gaifia-Local-Training") { runTraining(startId, externalId, externalFile) }
+        } else {
+            publish("running", "Training is already running; duplicate start ignored.")
         }
+        // Android may restart a killed service with a null intent. Durable Python
+        // journals are authoritative, so a restart safely resumes from the last commit.
         return START_STICKY
     }
 
@@ -66,12 +89,12 @@ class TrainingService : Service() {
                     plan.outputStream().use { output -> input.copyTo(output) }
                 }
             }
-            broadcast("Gaifia runtime initialised on this phone. Training compute is local.")
+            publish("running", "Gaifia runtime initialised on this phone. Training compute is local.")
             var previous = -1
-            while (!pauseRequested.get()) {
+            while (!pauseRequested.get() && !stopAfterCheckpoint.get()) {
                 val deviceHold = deviceSafetyHold()
                 if (deviceHold != null) {
-                    broadcast("Training paused safely: $deviceHold. Resume when device conditions recover.")
+                    publish("paused_safety", "Training paused safely: $deviceHold. Resume when device conditions recover.")
                     break
                 }
                 val raw = if (externalDatasetId != null && externalFilename != null)
@@ -89,11 +112,11 @@ class TrainingService : Service() {
                 val progressText = if (externalDatasetId != null)
                     "Dataset learning: $next/$total | promoted: $learned | rejected: $notLearned"
                 else "Training episodes: $next/$total | promoted: $learned | rejected: $notLearned | deferred: $deferred | invalid: $invalid"
-                broadcast(progressText)
+                publish("running", progressText)
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                 manager.notify(NOTIFICATION_ID, notification(if (externalDatasetId != null) "Dataset learning $next/$total" else "Local training $next/$total"))
                 if (done) {
-                    broadcast(if (externalDatasetId != null)
+                    publish("completed", if (externalDatasetId != null)
                         "Registered dataset-learning session completed. Review held-out results and gate qualification."
                         else "Executable curriculum completed. This does not mean all G0–G6 gates have passed.")
                     break
@@ -101,14 +124,18 @@ class TrainingService : Service() {
                 if (deferred > 0 || invalid > 0 ||
                     (externalDatasetId != null && report.optString("status") == "no_trainable_records") ||
                     next <= previous) {
-                    broadcast("Training paused safely at the current checkpoint. Review the training report.")
+                    publish("paused_review", "Training paused safely at the current checkpoint. Review the training report.")
                     break
                 }
                 previous = next
             }
-            if (pauseRequested.get()) broadcast("Training paused at a durable episode boundary.")
+            if (pauseRequested.get() || stopAfterCheckpoint.get()) {
+                publish(if (stopAfterCheckpoint.get()) "stopped" else "paused",
+                    if (stopAfterCheckpoint.get()) "Training stopped at a durable episode boundary. Resume is available."
+                    else "Training paused at a durable episode boundary. Resume is available.")
+            }
         } catch (e: Exception) {
-            broadcast("Training stopped safely: ${e.javaClass.simpleName}: ${e.message}")
+            publish("error", "Training stopped safely: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
             wakeLock = null
@@ -118,11 +145,23 @@ class TrainingService : Service() {
         }
     }
 
-    /**
-     * Protects the 4 GB phone during long local learning runs.
-     * Severe thermal state, Android low-memory pressure, or low battery while
-     * unplugged pauses at the already-durable episode boundary.
-     */
+    private fun publish(state: String, message: String) {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            .putString("state", state).putString("message", message)
+            .putLong("updated_at", System.currentTimeMillis()).commit()
+        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
+            .putExtra("state", state).putExtra("message", message)
+            .putLongExtra("updated_at", System.currentTimeMillis()))
+    }
+
+    private fun publishPersistedStatus() {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName)
+            .putExtra("state", prefs.getString("state", "idle"))
+            .putExtra("message", prefs.getString("message", "No training run recorded."))
+            .putLongExtra("updated_at", prefs.getLong("updated_at", 0L)))
+    }
+
     private fun deviceSafetyHold(): String? {
         val power = getSystemService(POWER_SERVICE) as PowerManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
@@ -149,10 +188,6 @@ class TrainingService : Service() {
         return null
     }
 
-    private fun broadcast(message: String) {
-        sendBroadcast(Intent(ACTION_STATUS).setPackage(packageName).putExtra("message", message))
-    }
-
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(CHANNEL, "Gaifia local training",
@@ -167,11 +202,16 @@ class TrainingService : Service() {
     private fun notification(text: String): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pause = PendingIntent.getService(this, 1,
+            Intent(this, TrainingService::class.java).setAction(ACTION_PAUSE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL)
                       else Notification.Builder(this)
         return builder.setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle("GAIFIA — On-device training")
-            .setContentText(text).setContentIntent(open).setOngoing(true).build()
+            .setContentText(text).setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "Pause", pause).build())
+            .setOngoing(true).build()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
