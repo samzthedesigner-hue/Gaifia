@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import json
 from typing import Any, Iterable
 
 from .arithmetic_induction import ArithmeticExample, Expr, evaluate, induce_arithmetic_procedures, render
@@ -41,6 +42,11 @@ def _bucket(group_id: str) -> int:
 def _extract(row: dict[str, Any]) -> tuple[str, str, ArithmeticExample]:
     group = row.get("group_id")
     payload = row.get("content")
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except (ValueError, RecursionError) as exc:
+            raise GaifiaError("typed arithmetic experience content is not valid JSON") from exc
     if not isinstance(group, str) or not group.strip() or not isinstance(payload, dict):
         raise GaifiaError("typed arithmetic experience requires group_id and object content")
     if payload.get("task_type") != "arithmetic":
