@@ -170,12 +170,12 @@ Run 2 remains in progress; no claim of broad natural-language or general program
 - G0–G60 regression on commit 2535cd9173a7afd25000dd5eba71aed6e24aca7a: **511 passed**; paired G19–G23 and G27 experiments passed.
 - Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on commit 17d57f8d93b1250aae705bb8d5d566651f72d26e.
 
-Run 2 is still open: broad language comprehension, wider transfer and developmental learning, concurrent state consistency, and target-device performance/endurance qualification remain unproven.
+Run 2 is still open: broad language comprehension, wider transfer and developmental learning, high-contention concurrency stress, and target-device performance/endurance qualification remain unproven.
 
 ### Sequential specialist-worker failure isolation
 - A failing worker now yields a failed proposal without preventing later permitted workers from running.
 - A shared-budget cancellation yields a cancelled proposal and stops subsequent delegation. Workers remain proposal-only; the coordinator reports no durable-state mutation.
-- Regression verifies both paths. Bounded parallel execution and concurrent shared-state consistency remain open.
+- Regression verifies both paths. Bounded parallel execution and read-only shared-state isolation are now covered below; target-device concurrency stress remains open.
 - G0–G60 regression on commit 9c5005a13a6b538200835b8414bfdc64fe21293d: 513 passed.
 
 
