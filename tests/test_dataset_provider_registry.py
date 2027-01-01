@@ -13,6 +13,11 @@ class DatasetProviderRegistryTests(unittest.TestCase):
             with self.subTest(provider=name):
                 self.assertIn("programming", get_provider(name).domains)
 
+    def test_codeberg_is_an_implemented_code_source_adapter(self):
+        codeberg = get_provider("codeberg")
+        self.assertEqual(codeberg.adapter_status, "implemented")
+        self.assertIn("programming", codeberg.domains)
+
     def test_huggingface_is_cross_domain_not_code_only(self):
         hf = get_provider("huggingface")
         for domain in ("language", "facts", "conversation", "stories", "poetry",
