@@ -141,7 +141,7 @@ def _validate_task_against_split(task: FoundationalTask, split: SplitManifest) -
                 raise GaifiaError("experience ID is not bound to the supplied source group")
             if group_assignments.get(row.group_id) != expected:
                 raise GaifiaError("evidence group does not match its pinned split")
-            for atom in row.facts + row.positive + row.negative:
+            for atom in row.facts:
                 if atom.predicate == task.target_predicate:
                     raise GaifiaError("target predicate leakage in foundational facts")
 
