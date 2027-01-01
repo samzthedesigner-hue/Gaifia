@@ -14,7 +14,7 @@ from .persistent_store import PersistentCognitiveStore
 
 
 _VIEW_KINDS = {
-    "working": frozenset({"working_memory"}),
+    "working": frozenset({"working_memory", "discourse_turn"}),
     "episodic": frozenset({"cognitive_episode"}),
     "semantic": frozenset({
         "semantic_fact", "semantic_concept", "knowledge_fact",
@@ -29,7 +29,7 @@ _VIEW_KINDS = {
     }),
     "lexical": frozenset({
         "lexical_entry", "language_construction", "lexical_construction",
-        "language_observation",
+        "language_observation", "language_correction",
     }),
 }
 
