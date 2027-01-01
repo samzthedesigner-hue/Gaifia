@@ -12,6 +12,11 @@ class TrainingScheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val prefs = context.getSharedPreferences("gaifia_training", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("schedule_enabled", false)) return
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
+            schedule(context, prefs.getInt("start_hour", 8), prefs.getInt("start_minute", 0),
+                prefs.getInt("stop_hour", 20), prefs.getInt("stop_minute", 0))
+            return
+        }
         when (intent?.action) {
             ACTION_START -> {
                 val service = Intent(context, TrainingService::class.java).setAction(TrainingService.ACTION_START)
