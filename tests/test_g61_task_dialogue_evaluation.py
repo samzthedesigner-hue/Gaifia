@@ -8,7 +8,7 @@ from gaifia.g61_task_dialogue_evaluation import (
     DialogueDataset, DialogueOutcome, DialogueScenario, DialogueTurn,
     evaluate_dialogue_dataset,
 )
-from gaifia.g55_training_contract import GateStatus
+from gaifia.g55_training_contract import GateEvidence, GateStatus, gate_by_id
 
 
 def dialogue_dataset():
@@ -49,6 +49,15 @@ def dialogue_dataset():
     return DialogueDataset(split, tuple(scenarios))
 
 
+def d0_evidence():
+    gate = gate_by_id("D0_FOUNDATION")
+    return GateEvidence(
+        gate.gate_id, GateStatus.PASSED,
+        {name: .95 for name in gate.required_metrics},
+        max(10, gate.minimum_examples), "b" * 64, True, "c" * 64,
+    )
+
+
 class G61DialogueEvaluationTests(unittest.TestCase):
     def test_heldout_multiturn_dialogue_gate_passes(self):
         dataset = dialogue_dataset()
@@ -61,7 +70,7 @@ class G61DialogueEvaluationTests(unittest.TestCase):
                 turn.permission_required, True, turn.correction_expected,
                 turn.context_required, True,
             )
-        result = evaluate_dialogue_dataset(dataset, runner)
+        result = evaluate_dialogue_dataset(dataset, runner, d0_evidence())
         self.assertEqual(result.gate_evidence.gate_id, "D1_GUIDED")
         self.assertEqual(result.gate_evidence.status, GateStatus.PASSED)
         self.assertEqual(result.task_success, 1.0)
@@ -135,6 +144,11 @@ class G61DialogueEvaluationTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(GaifiaError, "human-authored"):
             DialogueDataset(dataset.split_manifest, (bad,) + dataset.scenarios[1:])
+
+    def test_d1_is_blocked_until_d0_foundation_passes(self):
+        dataset = dialogue_dataset()
+        with self.assertRaisesRegex(GaifiaError, "D0"):
+            evaluate_dialogue_dataset(dataset, lambda *args: None, None)
 
 
 if __name__ == "__main__":
