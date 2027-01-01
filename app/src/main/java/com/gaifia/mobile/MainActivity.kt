@@ -942,7 +942,7 @@ class MainActivity : Activity() {
             status.text = "Complete the pinned dataset, licence, quality and safety/privacy review fields first."
             return
         }
-        status.text = "Streaming up to 500 pinned provider rows into bounded on-device learners. No corpus file is saved…"
+        status.text = "Streaming up to 200 pinned provider rows in a 16 MiB memory budget. No corpus file is saved…"
         Thread {
             val result = runCatching {
                 PythonBridge.trainRemoteDataset(this,
