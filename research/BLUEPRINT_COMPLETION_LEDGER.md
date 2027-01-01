@@ -183,7 +183,7 @@ Run 2 is still open: broad language comprehension, wider transfer and developmen
 - Added a phone-facing task endpoint that constructs the unified runtime, registers the trusted relational operations plus a bounded knowledge-explanation operation, parses supported utterances, and routes execution through the shared controller, planner, workspace, memory and DACS boundary.
 - Added a cognitive task panel to the Android cognitive page. It displays the runtime result and accepts explicit typed knowledge evidence when the inquiry coordinator requests it. The endpoint uses no external LLM or network call; unsupported language remains an abstention.
 - The app-facing regression verifies the full path: ask with missing evidence → persisted clarification question → supply typed evidence → execute → clear the pending question. It also verifies that previously stored, provenance-bound typed memory can answer without asking again.
-- G0–G60 regression on commit b7199e7454cc56cdbc631abf1da2c72857e47ef6: **516 passed**.
+- G0–G60 regression on commit 7b5f143e5f5e02bf711dd312a5c8ffc9eab83b1b: **527 passed**.
 - Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on the same commit.
 
 This is a bounded, evidence-driven runtime entry point, not proof of general conversational intelligence. Run 2 remains in progress.
@@ -193,7 +193,7 @@ This is a bounded, evidence-driven runtime entry point, not proof of general con
 - The phone adapter accepts explicit typed knowledge-resource and causal-model evidence. With no evidence it asks a typed clarification question; after evidence is supplied it executes through registered pure operations, records provenance and reuses persistent memory on subsequent requests. Causal explanations are limited to explicit supplied edges and return the evidence IDs for the bounded path; the system does not invent causal links.
 - Unsupported language remains an abstention. The phone path reports that no external LLM was used. Idempotent replay preserves only bounded JSON-safe pure outputs, and internal execution IDs are scoped to active typed memory so clarification or relearning can continue without colliding with an earlier attempt. This is a narrow verified task path, not general natural-language comprehension.
 - Regression covers ask → typed evidence → execute, reuse of persisted typed memory without re-asking, bounded explicit causal-path explanation with evidence IDs, and abstention for unsupported language.
-- G0–G60 regression on commit b7199e7454cc56cdbc631abf1da2c72857e47ef6: 516 passed.
+- G0–G60 regression on commit 7b5f143e5f5e02bf711dd312a5c8ffc9eab83b1b: 527 passed.
 
 ### Bounded parallel specialist execution
 - Added an optional bounded-parallel coordinator (hard cap: four workers) while retaining sequential execution as the default.
