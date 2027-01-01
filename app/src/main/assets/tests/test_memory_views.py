@@ -128,5 +128,40 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
             self.memory.revise("source-v1", replacement)
         self.assertEqual(self.store.snapshot(), before)
 
+
+    def test_recompute_queue_waits_for_repaired_prerequisites(self):
+        self.store.add(rec("source-v1", "semantic_fact", {"claim_key": "x", "polarity": True}))
+        self.store.add(rec("derived-v1", "semantic_fact", {"value": 1},
+                           dependencies=("source-v1",)))
+        self.store.add(rec("procedure-v1", "procedure", {"value": 2},
+                           dependencies=("derived-v1",)))
+        self.memory.retract("source-v1")
+        self.assertEqual(self.memory.recomputation_queue(), ())
+
+        self.memory.revise("source-v1", rec(
+            "source-v2", "semantic_fact", {"claim_key": "x", "polarity": False}))
+        ready = self.memory.recomputation_queue()
+        self.assertEqual([item.record_id for item in ready], ["derived-v1"])
+        self.assertEqual(ready[0].replacement_dependencies, ("source-v2",))
+        with self.assertRaisesRegex(GaifiaError, "dependencies are ready"):
+            self.memory.recompute("procedure-v1", rec(
+                "procedure-v2", "procedure", {"value": 2},
+                dependencies=("derived-v1",)))
+
+        self.memory.recompute("derived-v1", rec(
+            "derived-v2", "semantic_fact", {"value": 3},
+            dependencies=("source-v2",)))
+        ready = self.memory.recomputation_queue()
+        self.assertEqual([item.record_id for item in ready], ["procedure-v1"])
+        self.assertEqual(ready[0].replacement_dependencies, ("derived-v2",))
+        self.memory.recompute("procedure-v1", rec(
+            "procedure-v2", "procedure", {"value": 4},
+            dependencies=("derived-v2",)))
+        self.assertEqual(self.memory.recomputation_queue(), ())
+        self.assertEqual(self.store.get("source-v2").status, RecordStatus.ACTIVE)
+        self.assertEqual(self.store.get("derived-v2").status, RecordStatus.ACTIVE)
+        self.assertEqual(self.store.get("procedure-v2").status, RecordStatus.ACTIVE)
+        self.assertEqual(self.memory.consistency_report()["integrity"], "valid")
+
 if __name__ == "__main__":
     unittest.main()
