@@ -328,7 +328,9 @@ class AutonomousTrainingCampaign:
         self.record_metrics(outcome.metrics, kind="training", at=instant)
         if gate_passed:
             # Promote candidate state only after typed evidence satisfies its gate.
-            self.state["candidate_state"] = dict(outcome.next_state)
+            promoted_state = dict(outcome.next_state)
+            promoted_state.pop("__gaifia_stage_progress__", None)
+            self.state["candidate_state"] = promoted_state
             self.state["stage_progress"] = {}
             self.state["stage_index"] += 1
             self.state["stage_attempts"][stage] = 0
