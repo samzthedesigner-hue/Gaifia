@@ -21,7 +21,7 @@ class TrainingLaunchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "profile.json"
             path.write_text(json.dumps({"schema": 1, "status": "approved", "profile_id": "cpu-pilot",
-                "manifest": "curriculum/first_training_pilot.json", "budgets": {
+                "manifest": "curriculum/first_training_pilot.json", "expected_source": {"kind": "synthetic_generated", "license": "CC0-1.0", "revision": "1"}, "runtime": {"execution": "cpu", "pretrained_weights": False, "external_llm_core": False, "full_dataset_download": False}, "budgets": {
                     "max_episodes": 1, "max_steps": 500000, "max_candidates": 10000,
                     "max_records": 10000, "max_wall_seconds": 240, "max_memory_mb": 384}}))
             raw, digest = load_launch_profile(path)
