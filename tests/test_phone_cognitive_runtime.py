@@ -1,4 +1,5 @@
 import json
+import pytest
 
 from phone_training import run_cognitive_text
 from gaifia.core import CognitiveRecord, Provenance
