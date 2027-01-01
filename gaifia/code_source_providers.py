@@ -297,7 +297,10 @@ def fetch_codeberg_file(pin: CodeSourcePin, path: str, *,
         raise GaifiaError("Codeberg file response is not a base64 content object")
     import base64
     try:
-        raw = base64.b64decode(payload.get("content", ""), validate=True)
+        encoded_content = payload.get("content", "")
+        if not isinstance(encoded_content, str):
+            raise ValueError("missing base64 content")
+        raw = base64.b64decode("".join(encoded_content.split()), validate=True)
     except (ValueError, TypeError) as exc:
         raise GaifiaError("Codeberg file content is invalid base64") from exc
     return _make_file(pin, safe, raw, max_file_bytes)
