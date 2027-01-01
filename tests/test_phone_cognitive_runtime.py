@@ -243,6 +243,7 @@ def test_phone_runtime_computes_bounded_counterfactual_from_structural_equations
         "rain", "runoff", "wet ground",
     ]
     assert result["answer"]["evidence_ids"] == ["eq-runoff", "eq-wet-ground"]
+    assert result["answer"]["evidence_ids_are_user_supplied_references"] is True
     assert "runoff=false" in result["answer_text"]
     assert result["external_llm_used"] is False
 
