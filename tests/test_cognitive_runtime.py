@@ -25,7 +25,7 @@ def _runtime(tmp_path):
         return CognitiveValue("answer", {"topic": row["topic"], "definition": row["definition"]})
 
     registry.register(OperationSpec(
-        "test.use_resource", "1", "knowledge_use",
+        "test.use_resource", "1", "explain",
         {"resource": "knowledge_resource"}, "answer", estimated_steps=1,
     ), use_resource)
     return UnifiedCognitiveRuntime(store, registry, dacs), store, dacs, registry
