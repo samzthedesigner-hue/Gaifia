@@ -60,7 +60,7 @@ evidence.
 
 # Batch 2 implementation record — G85/G86
 
-## G85 — operational run control
+## G84 — operational run control
 - Added one local-filesystem process lock shared by desktop/CPU and Android training entry points.
 - A live owner blocks a second process; a dead PID is recoverable after process termination. Lock ownership uses a random token so a stale worker cannot remove a successor's lock.
 - Added atomic, fsync-backed, SHA-256 checked run checkpoints bound to the exact manifest, source revision, learner/runtime version metadata, or dataset revision and episode manifest.
