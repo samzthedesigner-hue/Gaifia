@@ -10,7 +10,7 @@
     "revision": "1"
   },
   "runtime": {
-    "python": "3.12",
+    "python": "3.11",
     "execution": "cpu",
     "pretrained_weights": false,
     "external_llm_core": false,
@@ -28,6 +28,7 @@
     "directory": ".gaifia-training-state",
     "files": [
       "launch-lock.json",
+      "run-checkpoint.json",
       "cognitive-memory.json",
       "session-journal.json",
       "latest-training-report.json",
