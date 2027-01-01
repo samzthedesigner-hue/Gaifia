@@ -94,9 +94,10 @@
     "G80 source-family grouping, duplicate rejection and bounded provider intake",
     "G81 source-specific GSM8K and MBPP raw-row adapters into registered typed experiences",
     "G82 bounded revision-pinned provider streaming through source adapters and G77-G80 intake",
-    "G83 provider-to-D0-D5 staged curriculum orchestration with manifest binding and required learner runners"
+    "G83 provider-to-D0-D5 staged curriculum orchestration with manifest binding and required learner runners",
+    "G84 executable GSM8K-to-G14 arithmetic learner bridge with group-disjoint held-out validation and test"
   ],
-  "current_pilot_limit": "GSM8K and MBPP source adapters now feed only narrow registered task schemas; G83 binds accepted intake to the G67 staged D0-D5 coordinator but requires a learner-backed curriculum builder and all six stage runners. Broad raw-language learning, general programming competence, other domain adapters, end-to-end real training and target-device qualification remain open.",
+  "current_pilot_limit": "G84 adds an executable G14 arithmetic learner bridge from accepted GSM8K typed rows, with source-family-disjoint train/validation/test partitions. This is narrow arithmetic procedure induction only. MBPP remains static AST shape; no program correctness learner. Full D0-D5 requires real evidence-producing stage runners and is not qualified. General prose understanding and broad domain competence are not claimed.",
   "implemented_milestones": [
     "G55",
     "G56",
@@ -110,7 +111,8 @@
     "G80",
     "G81",
     "G82",
-    "G83"
+    "G83",
+    "G84"
   ],
   "milestone_status": {
     "G55": "implemented_and_verified_in_full_regression",
@@ -141,16 +143,18 @@
     "G80": "implemented_qualification_pending",
     "G81": "implemented_qualification_pending_narrow_source_formats",
     "G82": "implemented_qualification_pending_cursor_stream_no_corpus_download",
-    "G83": "orchestration_boundary_implemented_real_learner_curriculum_builder_required"
+    "G83": "orchestration_boundary_implemented_real_learner_curriculum_builder_required",
+    "G84": "implemented_qualification_pending_narrow_arithmetic_learner"
   },
   "training_expansion_batches": {
     "batch_one": {
       "milestones": [
         "G81",
         "G82",
-        "G83"
+        "G83",
+        "G84"
       ],
-      "status": "implementation_pushed_qualification_pending"
+      "status": "implementation_extended_qualification_pending"
     },
     "batch_two": {
       "milestones": [
