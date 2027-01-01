@@ -1,7 +1,7 @@
 import pytest
 
-from gaifia.core import CognitiveValue, GaifiaError
-from gaifia.g35_operation_runtime import OperationRegistry, OperationSpec
+from gaifia.core import GaifiaError
+from gaifia.g35_operation_runtime import CognitiveValue, OperationRegistry, OperationSpec
 from gaifia.g72_autonomous_inquiry import run_typed_inquiry_loop
 
 
