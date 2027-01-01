@@ -11,18 +11,23 @@ from .g55_training_contract import (
 from .g56_data_governance import SplitManifest
 from .g62_preference_data import PreferenceCandidate
 from .g63_preference_learning import (
-    PreferenceRanker, PreferenceSelection, select_preferred_candidate,
+    PreferenceEvaluation, PreferenceRanker, PreferenceSelection,
+    select_preferred_candidate,
 )
 
 
 @dataclass(frozen=True, slots=True)
 class PostTrainingPolicy:
     ranker: PreferenceRanker
-    d2_gate_evidence: GateEvidence
+    d2_evaluation: PreferenceEvaluation
     minimum_margin: float = 0.05
 
     def __post_init__(self) -> None:
-        if not evaluate_gate(gate_by_id("D2_PREFERENCE"), self.d2_gate_evidence):
+        if not isinstance(self.d2_evaluation, PreferenceEvaluation):
+            raise GaifiaError("D3 policy requires a typed D2 evaluation")
+        if self.d2_evaluation.ranker_model_id != self.ranker.model_id:
+            raise GaifiaError("D2 evidence belongs to a different preference ranker")
+        if not evaluate_gate(gate_by_id("D2_PREFERENCE"), self.d2_evaluation.gate_evidence):
             raise GaifiaError("D3 policy requires a passed D2 preference gate")
         if (isinstance(self.minimum_margin, bool)
                 or not isinstance(self.minimum_margin, (int, float))
@@ -34,7 +39,7 @@ class PostTrainingPolicy:
         return stable_digest({
             "ranker": self.ranker.model_id,
             "ranker_training_digest": self.ranker.training_digest,
-            "d2_gate_report": self.d2_gate_evidence.report_digest,
+            "d2_gate_report": self.d2_evaluation.gate_evidence.report_digest,
             "minimum_margin": self.minimum_margin,
         })
 
