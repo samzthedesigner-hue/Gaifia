@@ -848,14 +848,27 @@ def qualify_blueprint_gates(state_dir,runtime_source_dir=None):
         "G3":["test_g24_learning_cycle.py","test_g25_curriculum.py","test_g26_learning_cohort.py","test_g27_training_session.py","test_g30_multi_domain_session.py","test_g31_relational_learning.py","test_g32_branching_learning.py","test_g33_stream_intake.py","test_phone_training.py"],
         "G4":["test_language_frontend.py"],
         "G5":["test_g17_procedure_lifecycle.py","test_g24_learning_cycle.py","test_g29_nary_learning_cycle.py","test_g31_relational_learning.py","test_g32_branching_learning.py"],
-        "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"]
+        "G6":["test_g13_active_inquiry.py","test_g18_robust_inquiry.py","test_g19_multiworld_inquiry.py","test_g20_adversarial_inquiry.py","test_g21_source_reliability.py","test_g22_source_drift.py","test_g23_deceptive_sources.py","test_dacs.py","test_specialist_workers.py","test_representation_construction.py","test_representation_evaluation.py","test_adaptive_planning.py","test_analogical_transfer.py"],
+        "D0":["test_g58_foundational_acquisition.py","test_g59_foundational_evaluation.py"],
+        "D1":["test_g60_guided_competence.py","test_g61_task_dialogue_evaluation.py"],
+        "D2":["test_g62_g63_preference_learning.py"],
+        "D3":["test_g62_g63_preference_learning.py"],
+        "D4":["test_g62_g63_preference_learning.py"],
+        "D5":["test_g66_resource_profiling.py","test_g67_staged_training.py","test_g68_qualification.py"]
     }
     scope_complete={"G0":True,"G1":True,"G2":True,"G3":True,
-        "G4":False,"G5":False,"G6":False}
+        "G4":False,"G5":False,"G6":False,
+        "D0":False,"D1":False,"D2":False,"D3":False,"D4":False,"D5":False}
     reasons={
         "G4":"Controlled grammar is implemented; broad compositional English acquisition and held-out language transfer are not yet complete.",
         "G5":"Validated arithmetic and relational procedure induction exist; general trace segmentation, code procedure discovery and full meta-procedure mastery remain incomplete.",
-        "G6":"Inquiry, representation and worker components have tests; full autonomous integration, arbitration and end-to-end scoped autonomy remain incomplete."
+        "G6":"Inquiry, representation and worker components have tests; full autonomous integration, arbitration and end-to-end scoped autonomy remain incomplete.",
+        "D0":"Foundational evaluator and validation-fitted calibration exist; real corpus evaluation and independent retention evidence are still required.",
+        "D1":"Dialogue evaluation exists; real human-reviewed multi-turn coverage and broad held-out wording transfer remain unqualified.",
+        "D2":"Preference ranker and provenance controls exist; a real, sufficiently large human preference corpus and sealed evaluation are still required.",
+        "D3":"Post-training selection and safety gates exist; a real integrated post-training run remains unqualified.",
+        "D4":"Replay, rollback and atomic promotion exist; a measured continual-learning run on held-out replay data remains unqualified.",
+        "D5":"Qualification and Ed25519 verification exist; representative device evidence and an independent human reviewer signature are still required."
     }
     gates={}
     for gate,files in groups.items():
