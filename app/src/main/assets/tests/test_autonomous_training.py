@@ -97,6 +97,30 @@ class G86Tests(unittest.TestCase):
             self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
                                        now=datetime(2027, 1, 2, 3, 0, tzinfo=timezone.utc)), "scheduled_pause")
 
+
+    def test_training_window_closure_preserves_exact_stage_progress(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = CampaignPolicy("window-resume", "Africa/Lagos", (
+                TrainingWindow(600, 610), TrainingWindow(620, 630)))
+            path = Path(d) / "campaign.json"
+            c = AutonomousTrainingCampaign(p, path, ("D0",))
+            first = datetime(2027, 1, 1, 9, 0, tzinfo=timezone.utc)
+            self.assertEqual(c.advance(
+                lambda stage, remaining, state: outcome(stage, seconds=300,
+                    passed=False, progress_state={"record_cursor": 19}),
+                lambda _: True, now=first), "ready")
+            self.assertEqual(c.advance(lambda *args: self.fail("must not train outside window"),
+                lambda _: True, now=first + timedelta(minutes=11)), "scheduled_pause")
+            resumed = AutonomousTrainingCampaign(p, path, ("D0",))
+            seen = []
+            self.assertEqual(resumed.advance(
+                lambda stage, remaining, state: (
+                    seen.append(state["__gaifia_stage_progress__"]) or
+                    outcome(stage, seconds=300, passed=False,
+                            progress_state={"record_cursor": 20})),
+                lambda _: True, now=first + timedelta(minutes=20)), "ready")
+            self.assertEqual(seen, [{"record_cursor": 19}])
+
     def test_corrupt_checkpoint_fails_closed(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "state.json"
