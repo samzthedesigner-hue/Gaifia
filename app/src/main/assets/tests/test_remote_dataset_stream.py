@@ -169,3 +169,24 @@ class RemoteDatasetStreamTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_huggingface_search_discovers_metadata_without_fetching_dataset_files(self):
+        from gaifia.remote_dataset_stream import search_huggingface_datasets
+        def fake_open(request, timeout):
+            self.assertIn("/api/datasets?", request.full_url)
+            self.assertIn("search=audio", request.full_url)
+            return FakeResponse([
+                {"id": "owner/audio-corpus", "sha": "b" * 40,
+                 "cardData": {"license": "CC-BY-4.0"},
+                 "tags": ["task_categories:automatic-speech-recognition"],
+                 "gated": False, "private": False},
+                {"id": "owner/private-corpus", "sha": "c" * 40,
+                 "cardData": {}, "gated": True, "private": False},
+            ])
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            rows = search_huggingface_datasets("audio", limit=10)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["license_id"], "CC-BY-4.0")
+        self.assertEqual(rows[1]["gated"], True)
+        self.assertEqual(rows[0]["revision"], "b" * 40)
