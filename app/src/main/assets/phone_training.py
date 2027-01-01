@@ -227,13 +227,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                      "latest-regression-report.json","gate-qualification.json","catalogue.json"):
             p=state/name
             if p.exists(): z.write(p,"cognitive-state/"+name)
-        external_root=state/"external-sessions"
         external_session_count=0
-        if external_root.exists():
-            for p in sorted(external_root.rglob("*")):
-                if p.is_file():
-                    z.write(p,"external-sessions/"+p.relative_to(external_root).as_posix())
-                    external_session_count+=1
         dataset_file_count=0
         z.write(plan_path,"curriculum/phone_full_training.json")
         for source in source_files:
