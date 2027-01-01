@@ -1,0 +1,97 @@
+"""G86 autonomous training campaign orchestration tests."""
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+import tempfile
+import unittest
+
+from gaifia.autonomous_training import (
+    AutonomousTrainingCampaign, CampaignError, CampaignPolicy, StageOutcome, TrainingWindow,
+)
+
+
+def outcome(stage, seconds=600, passed=True):
+    return StageOutcome(stage, passed, "a" * 64,
+                        {"active_seconds": seconds, "acquisition_success": .8},
+                        "b" * 64, {"stage": stage}, "" if passed else "held-out gate blocked")
+
+
+class G86Tests(unittest.TestCase):
+    def policy(self, **kw):
+        return CampaignPolicy("g86-test", "Africa/Lagos",
+                              (TrainingWindow(0, 1440 - 1),), **kw)
+
+    def test_40_20_cycle_survives_restart_and_blocks_training_during_rest(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "campaign.json"
+            p = self.policy()
+            c = AutonomousTrainingCampaign(p, path, ("D0", "D1"))
+            now = datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc)
+            for _ in range(4):
+                self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True, now=now), "ready")
+            self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True, now=now), "resting")
+            resumed = AutonomousTrainingCampaign(p, path, ("D0", "D1"))
+            calls = []
+            self.assertEqual(resumed.advance(lambda *args: calls.append(args), lambda _: True,
+                                             now=now + timedelta(minutes=10)), "resting")
+            self.assertEqual(calls, [])
+            self.assertEqual(resumed.advance(lambda s, r, st: outcome(s), lambda _: True,
+                                             now=now + timedelta(minutes=20)), "ready")
+
+    def test_window_enforcement_and_overnight_windows(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = CampaignPolicy("night", "Africa/Lagos",
+                               (TrainingWindow(22 * 60, 2 * 60, (4,)),))
+            c = AutonomousTrainingCampaign(p, Path(d) / "state.json", ("D0",))
+            self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
+                                       now=datetime(2027, 1, 1, 23, 0, tzinfo=timezone.utc)), "ready")
+            self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
+                                       now=datetime(2027, 1, 2, 1, 0, tzinfo=timezone.utc)), "ready")
+            self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
+                                       now=datetime(2027, 1, 2, 4, 0, tzinfo=timezone.utc)), "scheduled_pause")
+
+    def test_corrupt_checkpoint_fails_closed(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "state.json"
+            c = AutonomousTrainingCampaign(self.policy(), path, ("D0",))
+            path.write_text('{"schema":1,"payload":{"broken":true},"digest":"bad"}')
+            with self.assertRaisesRegex(CampaignError, "integrity"):
+                AutonomousTrainingCampaign(self.policy(), path, ("D0",))
+
+    def test_policy_change_rejected_on_resume(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "state.json"
+            AutonomousTrainingCampaign(self.policy(), path, ("D0",))
+            changed = CampaignPolicy("g86-test", "Africa/Lagos",
+                                     (TrainingWindow(60, 1439),))
+            with self.assertRaisesRegex(CampaignError, "policy changed"):
+                AutonomousTrainingCampaign(changed, path, ("D0",))
+
+    def test_tuning_is_bounded_and_canary_gated(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = AutonomousTrainingCampaign(self.policy(), Path(d) / "state.json", ("D0",))
+            self.assertFalse(c.propose_tuning("candidate_width", 4, 5, 1, 8, lambda _: False))
+            self.assertTrue(c.propose_tuning("candidate_width", 4, 6, 1, 8, lambda _: True))
+            with self.assertRaisesRegex(CampaignError, "bounds"):
+                c.propose_tuning("candidate_width", 4, 9, 1, 8, lambda _: True)
+
+    def test_stage_failure_retries_then_fails_safe(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = AutonomousTrainingCampaign(self.policy(max_stage_attempts=2),
+                                           Path(d) / "state.json", ("D0",))
+            run = lambda s, r, st: outcome(s, passed=False)
+            self.assertEqual(c.advance(run, lambda _: True,
+                                       now=datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc)), "ready")
+            self.assertEqual(c.advance(run, lambda _: True,
+                                       now=datetime(2027, 1, 1, 10, 1, tzinfo=timezone.utc)), "failed_safe")
+
+    def test_production_qualification_is_required(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = AutonomousTrainingCampaign(self.policy(), Path(d) / "state.json", ("D0",))
+            c.advance(lambda s, r, st: outcome(s), lambda _: False,
+                      now=datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc))
+            self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: False,
+                                       now=datetime(2027, 1, 1, 10, 1, tzinfo=timezone.utc)), "failed_safe")
+
+
+if __name__ == "__main__":
+    unittest.main()
