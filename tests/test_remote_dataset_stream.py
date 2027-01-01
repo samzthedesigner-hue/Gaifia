@@ -104,7 +104,9 @@ class RemoteDatasetStreamTests(unittest.TestCase):
             final = RemoteStreamCheckpoint.load(checkpoint, self.pin)
             self.assertEqual(final.next_offset, 5)
             self.assertEqual(final.rows_acknowledged, 5)
-            self.assertNotIn("rows", checkpoint.read_text(encoding="utf-8"))
+            import json
+            self.assertNotIn("rows", json.loads(checkpoint.read_text(encoding="utf-8")))
+            self.assertNotIn("row", json.loads(checkpoint.read_text(encoding="utf-8")) )
 
     def test_checkpoint_rejects_tampering_and_wrong_pin(self):
         import tempfile
