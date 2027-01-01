@@ -419,5 +419,5 @@ External-AI teacher/dataset curation remains excluded as previously instructed.
 
 - Added `NativeCognitiveMemory` backed directly by Gaifia's own persistent cognitive store. Learn, retain, recall, unlearn and relearn work locally without an external database, vector service or RAG dependency.
 - Recall uses bounded direct retrieval over active native memory records; retraction removes records from active recall while preserving audit history; relearning creates a versioned replacement and invalidates dependent records through the shared memory service.
-- Added regression tests for process-restart recall, direct local memory, unlearning, corrected relearning, dependent invalidation and scan budgets.
-- Mirrored source and tests across root, Android Python and Android assets. Full regression, end-to-end runtime integration and target-device qualification remain pending.
+- Added regression tests for process-restart recall, direct local memory, unlearning, corrected relearning, dependent invalidation and scan budgets. UnifiedCognitiveRuntime now exposes remember/recall/unlearn/relearn and injects relevant local recalls as typed memory context into supported task operations.
+- Mirrored source and tests across root, Android Python and Android assets. Qualification run `53153629813` passed complete Python regression, byte-for-byte mirror integrity, Android lifecycle tests and arm64 APK build/package verification. Physical target-device performance, broad retrieval quality and endurance qualification remain pending.
