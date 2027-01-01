@@ -160,7 +160,8 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
       * 'what is <subject>?', 'why <proposition>?', and explicit 'what if <variable> is absent/present?' interventions;
       * 'is <subject> [not] <object>?' yes/no questions;
       * explicit imperative verbs such as 'explain <topic>';
-      * 'if <proposition>, then <proposition>' conditionals.
+      * 'if <proposition>, then <proposition>' conditionals;
+      * 'what if <variable> were [not] present/absent?' counterfactual interventions.
 
     Open-class content words are allowed inside noun phrases. This does not
     establish lexical semantics beyond their role in the parsed construction.
@@ -209,21 +210,31 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
             and tokens[1].normalized == "if"):
         clause = tuple(tokens[2:])
         proposition = _proposition(clause, _span(clause)) if clause else None
-        if (proposition is not None
-                and proposition.relation in {"is", "are"}
-                and proposition.object.casefold() in {
-                    "absent", "false", "off", "inactive", "not present",
-                    "present", "true", "on", "active",
-                }):
-            meaning = Meaning(
-                "counterfactual-question", SpeechAct.QUESTION,
-                TaskFamily.EXPLAIN, question_kind="counterfactual",
-                condition=proposition, target=proposition.subject,
-                source_span=_span(tokens),
-            )
-            return LanguageParse(ParseStatus.PARSED, text, all_tokens, meaning,
-                                 _make_intent(text, meaning),
-                                 "controlled counterfactual intervention parsed")
+        if proposition is not None and proposition.relation in {"is", "are"}:
+            stated = proposition.object.casefold()
+            state = None
+            if stated in {"absent", "missing", "not present", "present"}:
+                state = stated == "present"
+            elif stated in {"true", "false", "on", "off", "active", "inactive"}:
+                state = stated in {"true", "on", "active"}
+            if not proposition.polarity and state is not None:
+                state = not state
+            if state is not None:
+                canonical = Meaning(
+                    proposition.construction, proposition.speech_act,
+                    proposition.task_family, proposition.subject, "is",
+                    "present" if state else "absent", True,
+                    source_span=proposition.source_span,
+                )
+                meaning = Meaning(
+                    "counterfactual-question", SpeechAct.QUESTION,
+                    TaskFamily.EXPLAIN, question_kind="counterfactual",
+                    condition=canonical, target=proposition.subject,
+                    source_span=_span(tokens),
+                )
+                return LanguageParse(ParseStatus.PARSED, text, all_tokens, meaning,
+                                     _make_intent(text, meaning),
+                                     "controlled counterfactual intervention parsed")
         return _abstain(text, all_tokens, "what-if question requires an explicit variable state")
 
     if tokens[0].normalized == "what" and len(tokens) >= 3 and tokens[1].normalized == "is":
