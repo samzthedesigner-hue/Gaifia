@@ -92,5 +92,14 @@ class ControlledLanguageTests(unittest.TestCase):
         self.assertEqual(result.meaning.condition.relation, "causes")
         self.assertEqual(result.meaning.condition.object, "wet ground")
 
+
+    def test_what_if_absent_parses_as_counterfactual_intervention(self):
+        result = parse_controlled_utterance("What if rain were absent?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.question_kind, "counterfactual")
+        self.assertEqual(result.meaning.condition.subject, "rain")
+        self.assertEqual(result.meaning.condition.relation, "is")
+        self.assertEqual(result.meaning.condition.object, "absent")
+
 if __name__ == "__main__":
     unittest.main()
