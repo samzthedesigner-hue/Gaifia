@@ -1,0 +1,44 @@
+# Gaifia Blueprint Completion Ledger
+
+Purpose: Complete the authoritative Gaifia cognitive architecture and mobile/runtime blueprint before beginning the separate post-blueprint capability programme.
+
+Explicit exclusion: AI-assisted training in which an external AI teacher submits or curates datasets. This remains deferred by the founder's instruction. Ordinary governed dataset discovery, user-provided data, provider streaming, ingestion and Gaifia-native learning remain in scope.
+
+Architecture constraints: one autonomous controller; one shared provenance-aware cognitive state; one learning system; demand-activated specialist workers; modular-monolith first; sequential execution before bounded parallelism; CPU-first; no Transformer, MoE, Mamba, pretrained weights, external LLM core, or downloaded model weights. Workers return proposals; only the coordinator can commit durable state.
+
+## Verified implementation snapshot
+
+| Area | Current evidence | Status |
+|---|---|---|
+| G0-G60 sequence | 447-test regression passed on commit 9a8463df7b35c7fa6ada73455c5db0941f6de40e | Implemented prototypes; not equivalent to all blueprint acceptance criteria |
+| DACS v2 | Metadata catalogue, bounded dependency-aware activation, SHA-256 checks, cold/warm/hot residency, JSONL streaming, task-scoped release; mirrored Android | Engine implemented; device-scale profiling and end-to-end app use remain |
+| Unified runtime | Coordinates DACS, planner, controller, workspace, consolidation and proposal-only workers | Partial; plan candidates/factories remain host supplied and no full natural-language agent loop exists |
+| Specialist workers | Sequential proposal-only coordinator | Partial; task coverage, scheduling, cancellation, isolation and acceptance evidence remain |
+| Shared memory views | Persistent store, episodic/workspace/procedure/consolidation components | Partial; full lexical, semantic, procedural, meta-procedural and dependency-aware revision lifecycle needs qualification |
+| Training/data lifecycle | G55-G60 contracts, governance, streaming intake, narrow registered adapters | Partial; broad domain schemas/learners and provider-to-learner streaming remain |
+| Android application UI | One long vertically scrolling screen in MainActivity.kt | Pages not implemented; no real navigation or per-page lazy construction |
+| Android runtime lazy loading | DACS engine copied into Android runtime | Engine exists; page-level lazy rendering is separate and unfinished |
+| External AI teacher/data submission | Deliberately deferred | Excluded as requested |
+| Device-level performance | CI tests only; no representative phone endurance/memory/latency profile | Not verified |
+
+## Completion order (blueprint only)
+
+1. Application pages and UI lifecycle: replace the single long scrolling form with distinct pages for overview/status, cognitive runtime, training, datasets/acquisition, memory/knowledge, resource residency, evaluation/diagnostics and settings. Construct page content only on first visit; retain lightweight page state; release view trees and transient data when appropriate. Preserve training/service state across navigation and activity recreation. Add loading, empty, error, permission, offline and cancellation states, accessible navigation and Android back behavior. Verify on target Android device/API.
+
+2. DACS and lazy resource lifecycle: finish end-to-end registration and activation of runtime resources, knowledge partitions, procedures, language constructions and curriculum resources. Prove metadata-only discovery, bounded dependency closure, integrity checks, byte budgets, warm/hot eviction, cold reload and task cleanup. Learned state must remain durable when a resident resource is evicted. Add concurrency/cancellation/restart tests and real phone RSS/CPU/latency/storage measurements. Keep provider datasets remote; stream bounded pages without mirroring full corpora.
+
+3. Unified cognitive runtime: complete the single controller/scheduler path from input interpretation through inquiry, resource selection, planning, execution, evidence checking, memory revision, response and stop/abstain. Remove host-supplied plan dependence where the blueprint requires native selection. Enforce shared budgets and sequential workers initially.
+
+4. Memory and knowledge: complete logical views over one authoritative provenance-aware store: working, episodic, semantic, procedural, meta-procedural and lexical/constructional. Complete versioning, contradiction handling, dependency invalidation/recomputation, selective forgetting, consolidation, rollback and restart recovery. Prove cross-view consistency and no knowledge loss on cache eviction.
+
+5. Learning and development: complete native acquisition, unlearning/revision, relearning, consolidation and transfer for blueprint-supported domains. Add missing domain schemas/adapters and held-out tests. Do not count observations, retrieved rows or failed validation as learned competence. Complete preference/judgement and meta-procedural learning where specified, with provenance, counterexamples and rollback. Maintain anti-forgetting regression and sealed evaluation.
+
+6. Autonomy, inquiry and language interface: complete intent/comprehension coverage, clarification and abstention, autonomous question selection, hypothesis/evidence tracking, bounded plan formation and safe operation permissions. Keep language as an interface to shared cognition, not a separate chatbot brain. Test compositional language, context, corrections, ambiguity, causal/counterfactual reasoning and transfer at declared coverage.
+
+7. Portability, safeguards and qualification: complete portable cognitive-state export/import, integrity/version compatibility, recovery and resource-bounded execution. Complete security review, permissions, audit logs, cancellation, failure isolation and protected kernel boundaries. Run full regression, blueprint acceptance suite, Android arm64 build, target-device tests, endurance and resource benchmarks.
+
+## Definition of done
+
+A blueprint item is complete only when code is integrated into the authoritative Gaifia repository, mirrored to Android where required, covered by tests, included in full regression, and verified in the relevant runtime. Research notes, UI labels, metadata discovery, an isolated passing unit test, or a successful APK build do not establish completion.
+
+The post-blueprint work programme starts only after the blueprint ledger is closed. The external-AI dataset-teacher workflow remains excluded until separately requested.
