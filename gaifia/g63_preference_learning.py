@@ -291,7 +291,7 @@ def evaluate_preference_ranker(
         correct += int(probability >= 0.5)
         baseline_correct += int(baseline_probability >= 0.5)
         brier += (1.0 - probability) ** 2
-        utility += ranker.score(preferred)
+        utility += float(preferred.features["task_utility"])
     count = len(validation)
     accuracy = correct / count
     baseline_accuracy = baseline_correct / count
