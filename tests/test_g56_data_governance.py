@@ -82,7 +82,7 @@ class G56DataGovernanceTests(unittest.TestCase):
 
     def test_manifest_detects_tampering(self):
         original = build_split_manifest(metadata(), rows())
-        changed = replace(original, training_ids=original.training_ids[:-1])
+        changed = replace(original, seed=original.seed + 1)
         self.assertFalse(changed.verify())
 
 
