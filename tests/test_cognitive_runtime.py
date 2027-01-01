@@ -153,3 +153,28 @@ def test_unified_runtime_synthesizes_native_plan_without_host_candidates(tmp_pat
     assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
     assert store.get("episode:task-native-plan") is not None
 
+
+
+def test_runtime_text_entrypoint_uses_controlled_parser_and_shared_cognition(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    store.add(CognitiveRecord(
+        "knowledge:text-entry", "semantic_fact",
+        {"cognitive_value": {
+            "kind": "knowledge_resource",
+            "data": {"topic": "photosynthesis",
+                     "definition": "light-driven food production"},
+        }},
+        Provenance("lesson-text-entry", "human_teaching", revision="r1"),
+    ))
+    result = runtime.run_text("task-text-entry", "Explain photosynthesis")
+    assert result.status == "executed"
+    assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
+    assert store.get("episode:task-text-entry") is not None
+
+
+def test_runtime_text_entrypoint_abstains_on_unsupported_language(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    result = runtime.run_text("task-unsupported-text", "Please do the impossible thing")
+    assert result.status == "abstained"
+    assert store.get("episode:task-unsupported-text") is not None
+
