@@ -249,7 +249,7 @@ class MainActivity : Activity() {
                         persistCognitiveEvidence.isChecked,
                     )
                     runCatching { org.json.JSONObject(response) }.onSuccess { payload ->
-                        val returnedTaskId = payload.optString("task_id").takeIf { it.isNotBlank() }
+                        val returnedTaskId = payload.optString("continuation_id").takeIf { it.isNotBlank() }
                         if (payload.optString("status") == "needs_information" && returnedTaskId != null) {
                             pendingCognitiveTaskId = returnedTaskId
                             pendingCognitiveUtterance = utterance
