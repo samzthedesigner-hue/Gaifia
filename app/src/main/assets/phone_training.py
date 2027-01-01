@@ -938,7 +938,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     )
     result=json.loads(raw_result)
     advanced=False
-    if result.get("status")=="complete":
+    if result.get("status") in ("complete","auxiliary_adapters_complete"):
         RemoteStreamCheckpoint(pin,last_report.next_offset,
             checkpoint.rows_acknowledged+len(normalized_lines)).save(checkpoint_path)
         advanced=True
