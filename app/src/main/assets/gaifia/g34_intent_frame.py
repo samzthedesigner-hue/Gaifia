@@ -159,7 +159,7 @@ def resolve_intent(
     # Intent interpretation is not authorization. Even an explicit command
     # must pass a separate policy/confirmation boundary before acting.
     frame = TaskIntentFrame(
-        source_text_digest=__import__("hashlib").sha256(
+        source_text_digest=hashlib.sha256(
             source_text.encode("utf-8")).hexdigest(),
         selected=best, alternatives=ranked[1:],
         permission_granted=PermissionScope.NONE,
