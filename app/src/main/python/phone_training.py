@@ -1,6 +1,6 @@
 """On-device Gaifia training bridge. All cognition executes inside Android."""
 from __future__ import annotations
-import json, os, time, hashlib, zipfile, platform, tracemalloc, tempfile, re
+import json, os, time, hashlib, zipfile, platform, tracemalloc, tempfile, re, uuid
 from pathlib import Path
 from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -223,8 +223,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
             typed.pop("knowledge_resource",None)
     dacs=DemandActivatedSubsystems(state)
     runtime=UnifiedCognitiveRuntime(store,registry,dacs)
-    stable_task_id=task_id or ("phone-task:"+hashlib.sha256(
-        utterance.strip().lower().encode("utf-8")).hexdigest()[:20])
+    stable_task_id=task_id or ("phone-task:"+uuid.uuid4().hex[:20])
     result=runtime.run_text(
         stable_task_id,utterance,bindings=typed,goal=utterance,
         target_output_kind="answer",
