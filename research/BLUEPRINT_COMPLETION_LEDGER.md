@@ -116,7 +116,7 @@ Run 1 is limited to the first implementation wave. The remaining blueprint work 
 ### Remaining Run 2 work
 - Natural-language-to-typed-binding comprehension, broader inquiry/hypothesis/evidence loops, and general compositional language remain incomplete.
 - Learning breadth, explicit relearning/transfer qualification, cross-domain anti-forgetting and sealed evaluation need further implementation and evidence.
-- Full portable cognitive-state export/import, recovery/compatibility qualification, security review, cancellation/failure-isolation tests and target-device resource/endurance benchmarks remain open.
+- Portable cognitive-state export/import is now implemented with integrity and compatibility checks; offline held-out inference after import, broader recovery qualification, security review, cancellation/failure-isolation tests and target-device resource/endurance benchmarks remain open.
 - The external-AI teacher and external dataset curation workflow remain excluded as requested.
 
 This is Run 2 progress evidence only. It does not close Run 2 or the full blueprint.
@@ -132,3 +132,11 @@ This is Run 2 progress evidence only. It does not close Run 2 or the full bluepr
 - Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload all passed on the same commit. This verifies the build and bundled tests only; no representative-phone runtime, memory, latency, thermal or endurance qualification is claimed.
 
 Run 2 remains open. Broad natural-language comprehension, wider developmental learning and transfer, complete dependency recomputation/concurrent consistency, and target-device qualification remain incomplete.
+
+### Portable cognitive-state qualification progress
+- Added a schema-3 portable-state envelope around the authoritative cognitive store, with engine-compatibility metadata, nested integrity digests and atomic restore.
+- Integrated the envelope into the existing Android portable checkpoint export/import flow. Import validates the envelope against the raw cognitive snapshot and the runtime source hashes before restoring state; runtime source is verified but never installed or executed.
+- Portable checkpoints now exclude dataset corpora and raw external training-session journals. Provider credentials are not exported; credential-like fields inside cognitive records are rejected.
+- Added round-trip, tamper, incompatible-version, overwrite-protection, byte-limit, credential-exclusion and full checkpoint-package tests.
+- G0–G60 regression on commit 8adac237dbae6141043a03a7e2467f2dc6e1e405: 493 passed.
+- Android arm64 build and APK verification are still running for the corresponding package changes; no pass is claimed yet.
