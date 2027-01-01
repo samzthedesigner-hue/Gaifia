@@ -184,6 +184,26 @@ def _get_json(url: str, *, timeout: float, max_response_bytes: int, token: str |
     return payload, len(raw)
 
 
+
+def inspect_huggingface_dataset(dataset_id: str, *, timeout: float = 15.0,
+                                token: str | None = None) -> dict[str, Any]:
+    """Read provider card metadata only; never fetch dataset payload files."""
+    if not isinstance(dataset_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", dataset_id):
+        raise GaifiaError("dataset_id must be owner/name")
+    url = "https://huggingface.co/api/datasets/" + quote(dataset_id, safe="/")
+    payload, _ = _get_json(url, timeout=timeout, max_response_bytes=2_000_000,
+                           token=token)
+    card = payload.get("cardData")
+    license_id = card.get("license") if isinstance(card, dict) else None
+    return {
+        "dataset_id": payload.get("id", dataset_id),
+        "revision": payload.get("sha"),
+        "license_id": license_id if isinstance(license_id, str) else None,
+        "gated": payload.get("gated", False),
+        "private": payload.get("private", False),
+    }
+
 def verify_remote_revision(pin: RemoteDatasetPin, *, timeout: float = 15.0, token: str | None = None) -> None:
     """Confirm the requested immutable commit exists before reading any rows."""
     url = f"{_HUB}/api/datasets/{pin.dataset_id}/revision/{pin.revision}"
@@ -274,4 +294,4 @@ def stream_huggingface_rows(
 
 __all__ = ["RemoteDatasetPin", "RemoteStreamCheckpoint", "RemoteStreamReport",
            "stream_huggingface_rows", "stream_huggingface_rows_resumable",
-           "verify_remote_revision"]
+           "inspect_huggingface_dataset", "verify_remote_revision"]
