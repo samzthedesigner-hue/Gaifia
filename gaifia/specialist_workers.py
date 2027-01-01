@@ -165,6 +165,21 @@ class _WorkerBudgetView:
                 "records": self.records_used, "cancelled": self.cancelled}
 
 
+class _ReadOnlyStoreSnapshot:
+    """Minimal immutable record view for workers delegated from a shared store."""
+    def __init__(self, records):
+        frozen = copy.deepcopy(tuple(records))
+        self._records = {record.record_id: record for record in frozen}
+
+    def get(self, record_id):
+        return self._records.get(record_id)
+
+    def records(self, *, status=None):
+        rows = (record for record in self._records.values()
+                if status is None or record.status is status)
+        return tuple(sorted(rows, key=lambda record: record.record_id))
+
+
 class BoundedParallelSpecialistCoordinator:
     """Optional bounded parallel delegation with isolated read-only state copies."""
     def __init__(self, registry: SpecialistRegistry, shared_state: Any,
@@ -185,9 +200,12 @@ class BoundedParallelSpecialistCoordinator:
             return {"status": "permission_or_operation_blocked", "proposals": [],
                     "durable_state_mutated": False}
         try:
-            shared_snapshot = copy.deepcopy(self.shared_state)
+            if callable(getattr(self.shared_state, "records", None)):
+                shared_snapshot = _ReadOnlyStoreSnapshot(self.shared_state.records())
+            else:
+                shared_snapshot = copy.deepcopy(self.shared_state)
         except Exception as exc:
-            raise GaifiaError("parallel workers require copyable shared-state snapshots") from exc
+            raise GaifiaError("parallel workers require a copyable read-only shared-state snapshot") from exc
 
         def run_one(spec):
             view = _WorkerBudgetView(active, envelope.worker_budget)
