@@ -241,6 +241,15 @@ class PersistentCognitiveStore:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
+            try:
+                directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError:
+                # Some platforms do not support fsync on directory handles.
+                pass
         except Exception:
             try:
                 os.unlink(temporary)
@@ -259,7 +268,10 @@ class PersistentCognitiveStore:
         return self.replace_status_many({record_id: status})[record_id]
 
     @_synchronized
-    def replace_status_many(self, changes: dict[str, RecordStatus]) -> dict[str, CognitiveRecord]:
+    def replace_status_many(
+        self, changes: dict[str, RecordStatus], *,
+        expected_versions: dict[str, int] | None = None,
+    ) -> dict[str, CognitiveRecord]:
         """Atomically apply a set of status transitions to the shared store."""
         if not isinstance(changes, dict) or not changes:
             raise GaifiaError("status changes must be a non-empty mapping")
@@ -270,6 +282,16 @@ class PersistentCognitiveStore:
         missing = sorted(key for key in changes if self._store.get(key) is None)
         if missing:
             raise GaifiaError("unknown records in status change: " + ", ".join(missing))
+        if expected_versions is not None:
+            if set(expected_versions) != set(changes):
+                raise GaifiaError("expected versions must cover every status-change record")
+            stale = sorted(
+                key for key, version in expected_versions.items()
+                if isinstance(version, bool) or not isinstance(version, int)
+                or self._store.get(key).version != version
+            )
+            if stale:
+                raise GaifiaError("stale cognitive-memory revision; records changed: " + ", ".join(stale))
         staged = self._clone(self._store)
         updated = {key: staged.replace_status(key, value)
                    for key, value in sorted(changes.items())}
@@ -278,7 +300,8 @@ class PersistentCognitiveStore:
 
     @_synchronized
     def add_and_replace_status(
-        self, record: CognitiveRecord, changes: dict[str, RecordStatus]
+        self, record: CognitiveRecord, changes: dict[str, RecordStatus], *,
+        expected_versions: dict[str, int] | None = None,
     ) -> dict[str, CognitiveRecord]:
         """Atomically add a revision and transition prior records in one snapshot."""
         if not isinstance(record, CognitiveRecord):
@@ -296,6 +319,16 @@ class PersistentCognitiveStore:
         missing = sorted(key for key in changes if self._store.get(key) is None)
         if missing:
             raise GaifiaError("unknown records in status change: " + ", ".join(missing))
+        if expected_versions is not None:
+            if set(expected_versions) != set(changes):
+                raise GaifiaError("expected versions must cover every status-change record")
+            stale = sorted(
+                key for key, version in expected_versions.items()
+                if isinstance(version, bool) or not isinstance(version, int)
+                or self._store.get(key).version != version
+            )
+            if stale:
+                raise GaifiaError("stale cognitive-memory revision; records changed: " + ", ".join(stale))
         staged = self._clone(self._store)
         staged.add(record)
         updated = {key: staged.replace_status(key, value)
