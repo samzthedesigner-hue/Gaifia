@@ -229,6 +229,8 @@ def list_github_source_files(
                     continue
                 if len(paths) >= max_files:
                     break
+    if queue:
+        raise GaifiaError("GitHub directory fallback reached its traversal cap before completing")
     return tuple(paths)
 
 
@@ -382,6 +384,8 @@ def list_gitlab_source_files(
                 return tuple(paths)
         if len(items) < per_page:
             break
+        if page == max_pages and len(paths) < max_files:
+            raise GaifiaError("GitLab pagination cap reached; repository listing is incomplete")
     return tuple(paths)
 
 
@@ -410,6 +414,8 @@ def list_codeberg_source_files(pin: CodeSourcePin, *, max_files: int = 1000,
     entries = payload.get("tree") if isinstance(payload, dict) else None
     if not isinstance(entries, list):
         raise GaifiaError("Codeberg tree response is malformed")
+    if payload.get("truncated", False):
+        raise GaifiaError("Codeberg tree is truncated; refusing to claim a complete listing")
     paths = []
     for item in entries:
         if not isinstance(item, dict) or item.get("type") != "blob":
