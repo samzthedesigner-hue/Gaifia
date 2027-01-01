@@ -129,3 +129,46 @@ def test_code_source_adapter_rejects_unpinned_or_tampered_files():
     )
     assert not converted
     assert "digest does not match" in rejected[0]
+
+
+def test_hf_domain_adapters_route_document_story_poetry_and_conversation_rows():
+    revision = "a" * 40
+    cases = [
+        ("hf_document_text", {"id":"d1","document_id":"doc-family","text":"A passage.","language":"en"}, "document_text"),
+        ("hf_narrative_text", {"id":"s1","story_id":"story-family","story":"A story."}, "narrative_text"),
+        ("hf_poetry_text", {"id":"p1","poem_id":"poem-family","poem":"A poem."}, "poetry_text"),
+        ("hf_conversation_text", {"id":"c1","conversation_id":"dialogue-family",
+          "turns":[{"speaker":"A","text":"Hello"},{"speaker":"B","text":"Hi"}]}, "conversation_text"),
+    ]
+    for source_format, row, expected_type in cases:
+        converted, rejected = adapt_source_rows(
+            "owner/domain-data", source_format, [row], revision=revision,
+            config="default", split="train",
+        )
+        assert not rejected
+        assert converted[0]["content"]["task_type"] == expected_type
+
+
+def test_hf_audio_and_video_adapters_require_aligned_media_records():
+    revision = "b" * 40
+    audio = {
+        "id":"audio-1","speaker_id":"speaker-family",
+        "audio":{"path":"audio/clip.wav"},"text":"hello","language":"en",
+        "segments":[{"start_ms":0,"end_ms":500,"text":"hello"}],
+    }
+    video = {
+        "id":"video-1","video_id":"video-family","video":{"path":"video/clip.mp4"},
+        "frames":[{"timestamp_ms":100,"image":{"path":"frames/1.jpg"}}],
+        "speech_segments":[],
+    }
+    a, ar = adapt_source_rows(
+        "owner/domain-data","hf_audio_aligned",[audio],revision=revision,
+        config="default",split="train",
+    )
+    v, vr = adapt_source_rows(
+        "owner/domain-data","hf_video_aligned",[video],revision=revision,
+        config="default",split="train",
+    )
+    assert not ar and not vr
+    assert a[0]["content"]["task_type"] == "audio_transcription"
+    assert v[0]["content"]["task_type"] == "video_understanding"
