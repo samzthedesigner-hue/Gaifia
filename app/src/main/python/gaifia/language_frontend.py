@@ -24,7 +24,73 @@ _RESERVED = {
     "what", "who", "where", "when", "why", "how", "do", "does",
     "did", "the", "a", "an", "and", "or", "but", "to",
 }
-_RELATIONS = {"is", "are", "was", "were", "contains", "has", "cause", "causes", "supports", "needs"}
+_DEFAULT_RELATIONS = (
+    (("is",), "is"), (("are",), "is"), (("was",), "is"), (("were",), "is"),
+    (("be",), "is"), (("contains",), "contains"), (("contain",), "contains"),
+    (("contained",), "contains"), (("has",), "has"), (("have",), "has"),
+    (("had",), "has"), (("cause",), "causes"), (("causes",), "causes"),
+    (("caused",), "causes"), (("supports",), "supports"), (("support",), "supports"),
+    (("supported",), "supports"), (("needs",), "needs"), (("need",), "needs"),
+    (("requires",), "requires"), (("require",), "requires"), (("uses",), "uses"),
+    (("use",), "uses"), (("creates",), "creates"), (("create",), "creates"),
+    (("produces",), "produces"), (("produce",), "produces"),
+    (("increases",), "increases"), (("increase",), "increases"),
+    (("decreases",), "decreases"), (("decrease",), "decreases"),
+    (("prevents",), "prevents"), (("prevent",), "prevents"),
+    (("enables",), "enables"), (("enable",), "enables"),
+    (("changes",), "changes"), (("change",), "changes"),
+    (("follows",), "follows"), (("follow",), "follows"),
+    (("precedes",), "precedes"), (("precede",), "precedes"),
+    (("belongs", "to"), "belongs_to"), (("consists", "of"), "consists_of"),
+    (("depends", "on"), "depends_on"), (("part", "of"), "part_of"),
+    (("located", "in"), "located_in"), (("occurs", "in"), "occurs_in"),
+    (("happens", "in"), "occurs_in"), (("made", "of"), "made_of"),
+    (("derived", "from"), "derived_from"), (("associated", "with"), "associated_with"),
+    (("interacts", "with"), "interacts_with"), (("connected", "to"), "connected_to"),
+    (("similar", "to"), "similar_to"), (("different", "from"), "different_from"),
+)
+_DEFAULT_ACTIONS = (
+    ("explain", TaskFamily.EXPLAIN), ("describe", TaskFamily.EXPLAIN),
+    ("define", TaskFamily.EXPLAIN), ("compare", TaskFamily.EXPLAIN),
+    ("classify", TaskFamily.EXPLAIN), ("summarize", TaskFamily.EXPLAIN),
+    ("analyse", TaskFamily.INVESTIGATE), ("analyze", TaskFamily.INVESTIGATE),
+    ("investigate", TaskFamily.INVESTIGATE), ("calculate", TaskFamily.COMPUTE),
+    ("compute", TaskFamily.COMPUTE), ("derive", TaskFamily.COMPUTE),
+    ("prove", TaskFamily.INVESTIGATE), ("design", TaskFamily.CREATE),
+    ("create", TaskFamily.CREATE), ("write", TaskFamily.CREATE),
+    ("implement", TaskFamily.CREATE), ("debug", TaskFamily.TRANSFORM),
+    ("repair", TaskFamily.TRANSFORM), ("review", TaskFamily.INVESTIGATE),
+    ("translate", TaskFamily.TRANSFORM), ("rewrite", TaskFamily.TRANSFORM),
+    ("extract", TaskFamily.RETRIEVE), ("identify", TaskFamily.RETRIEVE),
+    ("find", TaskFamily.RETRIEVE), ("list", TaskFamily.RETRIEVE),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class LanguageLexicon:
+    """Bounded, replaceable lexical/construction inventory for the frontend."""
+    relation_patterns: tuple[tuple[tuple[str, ...], str], ...] = _DEFAULT_RELATIONS
+    action_forms: tuple[tuple[str, TaskFamily], ...] = _DEFAULT_ACTIONS
+
+    def __post_init__(self) -> None:
+        if not 1 <= len(self.relation_patterns) <= 1000 or not 1 <= len(self.action_forms) <= 256:
+            raise GaifiaError("language lexicon exceeds its bounded entry limits")
+        patterns = [tuple(word.casefold() for word in pattern) for pattern, _ in self.relation_patterns]
+        if len(set(patterns)) != len(patterns):
+            raise GaifiaError("language lexicon contains duplicate relation patterns")
+        for pattern, relation in self.relation_patterns:
+            if (not 1 <= len(pattern) <= 4 or not relation.strip()
+                    or any(not re.fullmatch(r"[a-z][a-z0-9_-]*", word.casefold()) for word in pattern)):
+                raise GaifiaError("invalid relation construction in language lexicon")
+        if len({form.casefold() for form, _ in self.action_forms}) != len(self.action_forms):
+            raise GaifiaError("language lexicon contains duplicate action forms")
+        if any(not isinstance(form, str) or not form.strip()
+               or not isinstance(family, TaskFamily)
+               for form, family in self.action_forms):
+            raise GaifiaError("language action forms must be non-empty and typed")
+
+
+DEFAULT_LEXICON = LanguageLexicon()
 _ACTIONS = {
     "explain": TaskFamily.EXPLAIN,
     "describe": TaskFamily.EXPLAIN,
@@ -103,26 +169,28 @@ def _split_once(tokens: tuple[Token, ...], marker: str):
     return None
 
 
-def _proposition(tokens: tuple[Token, ...], source_span: EvidenceSpan) -> Meaning | None:
+def _proposition(tokens: tuple[Token, ...], source_span: EvidenceSpan, lexicon: LanguageLexicon) -> Meaning | None:
     """Parse a simple copular or explicitly listed relational proposition."""
     if len(tokens) < 3:
         return None
-    relation_index = next((i for i, t in enumerate(tokens)
-                           if t.normalized in _RELATIONS and i > 0), None)
-    if relation_index is None or relation_index == len(tokens) - 1:
+    matches = []
+    for index in range(1, len(tokens)):
+        for pattern, canonical in lexicon.relation_patterns:
+            width = len(pattern)
+            if index + width < len(tokens) and tuple(
+                    token.normalized for token in tokens[index:index + width]
+            ) == tuple(word.casefold() for word in pattern):
+                matches.append((width, index, canonical))
+    if not matches:
         return None
+    width, relation_index, relation = max(matches, key=lambda item: (item[0], -item[1]))
     subject_tokens = tokens[:relation_index]
-    rest = tokens[relation_index + 1:]
+    rest = tokens[relation_index + width:]
     polarity = True
     if rest and rest[0].normalized in {"not", "no"}:
         polarity, rest = False, rest[1:]
     if not subject_tokens or not rest:
         return None
-    relation = tokens[relation_index].normalized
-    if relation == "cause":
-        relation = "causes"
-    elif relation in {"was", "were"}:
-        relation = "is"
     return Meaning("relational-proposition", SpeechAct.STATEMENT,
                    TaskFamily.LEARN, _phrase(subject_tokens), relation,
                    _phrase(rest), polarity, source_span=source_span)
@@ -152,7 +220,7 @@ def _make_intent(text: str, meaning: Meaning) -> IntentResolution:
     return resolve_intent(text, (candidate,), minimum_confidence=0.70)
 
 
-def parse_controlled_utterance(text: str) -> LanguageParse:
+def parse_controlled_utterance(text: str, *, lexicon: LanguageLexicon = DEFAULT_LEXICON) -> LanguageParse:
     """Parse the measured F2 grammar and abstain on unsupported constructions.
 
     Supported constructions:
@@ -193,8 +261,8 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
             left = tuple(t for t in left if t.normalized != ",")
             right = tuple(t for t in right if t.normalized != ",")
             if left and right:
-                cond = _proposition(left, _span(left))
-                consequence = _proposition(right, _span(right))
+                cond = _proposition(left, _span(left), lexicon)
+                consequence = _proposition(right, _span(right), lexicon)
                 if cond and consequence:
                     meaning = Meaning("conditional", SpeechAct.STATEMENT,
                                       TaskFamily.LEARN, condition=cond,
@@ -209,7 +277,7 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
     if (tokens[0].normalized == "what" and len(tokens) > 2
             and tokens[1].normalized == "if"):
         clause = tuple(tokens[2:])
-        proposition = _proposition(clause, _span(clause)) if clause else None
+        proposition = _proposition(clause, _span(clause), lexicon) if clause else None
         if proposition is not None and proposition.relation in {"is", "are"}:
             stated = proposition.object.casefold()
             state = None
@@ -249,7 +317,7 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
         clause = tuple(tokens[1:])
         if clause and clause[0].normalized in {"do", "does", "did"}:
             clause = clause[1:]
-        proposition = _proposition(clause, _span(clause)) if clause else None
+        proposition = _proposition(clause, _span(clause), lexicon) if clause else None
         if proposition:
             meaning = Meaning("why-question", SpeechAct.QUESTION,
                               TaskFamily.EXPLAIN, question_kind="why",
@@ -278,16 +346,17 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
 
     # Imperatives are recognized only at sentence start and only from an
     # explicit action lexicon. Quoted text never reaches this branch.
-    if (tokens[0].normalized in _ACTIONS and len(tokens) > 1
+    action_map = {form.casefold(): family for form, family in lexicon.action_forms}
+    if (tokens[0].normalized in action_map and len(tokens) > 1
             and not any(t.normalized in {"and", "or", "but"} for t in tokens[1:])):
         action = tokens[0].normalized
         target = _phrase(tokens[1:])
-        meaning = Meaning("imperative", SpeechAct.REQUEST, _ACTIONS[action],
+        meaning = Meaning("imperative", SpeechAct.REQUEST, action_map[action],
                           action=action, target=target, source_span=_span(tokens))
         return LanguageParse(ParseStatus.PARSED, text, all_tokens, meaning,
                              _make_intent(text, meaning), "imperative parsed")
 
-    proposition = _proposition(tokens, _span(tokens))
+    proposition = _proposition(tokens, _span(tokens), lexicon)
     if proposition:
         return LanguageParse(ParseStatus.PARSED, text, all_tokens, proposition,
                              _make_intent(text, proposition),
@@ -300,5 +369,5 @@ def _abstain(text: str, tokens: tuple[Token, ...], reason: str) -> LanguageParse
     return LanguageParse(ParseStatus.ABSTAINED, text, tokens, None, intent, reason)
 
 
-__all__ = ["LanguageParse", "Meaning", "ParseStatus", "Token",
+__all__ = ["DEFAULT_LEXICON", "LanguageLexicon", "LanguageParse", "Meaning", "ParseStatus", "Token",
            "parse_controlled_utterance", "tokenize"]
