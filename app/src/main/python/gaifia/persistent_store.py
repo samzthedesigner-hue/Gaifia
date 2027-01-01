@@ -12,7 +12,17 @@ from pathlib import Path
 import tempfile
 from threading import RLock
 from functools import wraps
+from contextlib import contextmanager
 from typing import Any
+
+try:
+    import fcntl as _fcntl
+except ImportError:  # Windows
+    _fcntl = None
+try:
+    import msvcrt as _msvcrt
+except ImportError:  # POSIX
+    _msvcrt = None
 
 from .core import (
     CognitiveRecord, CognitiveStore, GaifiaError, Provenance, RecordStatus,
@@ -27,7 +37,9 @@ def _synchronized(method):
     @wraps(method)
     def guarded(self, *args, **kwargs):
         with self._lock:
-            return method(self, *args, **kwargs)
+            with self._file_lock():
+                self._refresh_from_disk()
+                return method(self, *args, **kwargs)
     return guarded
 
 
@@ -107,10 +119,45 @@ class PersistentCognitiveStore:
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self._lock = RLock()
         self.path = Path(path)
+        with self._file_lock():
+            if self.path.exists():
+                self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
+            else:
+                self._store = CognitiveStore()
+
+    @contextmanager
+    def _file_lock(self):
+        """Serialize readers/writers across processes using an OS advisory lock."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = self.path.with_name(self.path.name + ".lock")
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        locked = False
+        try:
+            if _fcntl is not None:
+                _fcntl.flock(fd, _fcntl.LOCK_EX)
+                locked = True
+            elif _msvcrt is not None:
+                if os.fstat(fd).st_size == 0:
+                    os.write(fd, b"\\0")
+                os.lseek(fd, 0, os.SEEK_SET)
+                _msvcrt.locking(fd, _msvcrt.LK_LOCK, 1)
+                locked = True
+            else:
+                raise GaifiaError("OS-backed cognitive-memory locking is unavailable")
+            yield
+        finally:
+            if locked:
+                if _fcntl is not None:
+                    _fcntl.flock(fd, _fcntl.LOCK_UN)
+                elif _msvcrt is not None:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    _msvcrt.locking(fd, _msvcrt.LK_UNLCK, 1)
+            os.close(fd)
+
+    def _refresh_from_disk(self) -> None:
+        """Refresh the in-memory index while holding the inter-process lock."""
         if self.path.exists():
             self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
-        else:
-            self._store = CognitiveStore()
 
     @_synchronized
     def get(self, record_id: str) -> CognitiveRecord | None:
