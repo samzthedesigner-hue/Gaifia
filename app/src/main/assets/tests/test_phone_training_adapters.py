@@ -45,3 +45,36 @@ def test_bad_program_structure_labels_do_not_promote(tmp_path):
     result=train_auxiliary_dataset_adapters(state,"test/aux",name)
     assert result["validated_tasks"]==0
     assert result["adapter_reports"][0]["status"]=="held_out_mismatch"
+
+
+def test_language_adapter_learns_new_relation_from_training_and_reloads_it(tmp_path):
+    from gaifia.core import RecordStatus
+    from gaifia.language_frontend import load_language_lexicon, parse_controlled_utterance, ParseStatus
+    from gaifia.persistent_store import PersistentCognitiveStore
+    examples = [
+        ("A scheduler orchestrates worker tasks", "A scheduler", "worker tasks"),
+        ("A controller orchestrates cognitive workers", "A controller", "cognitive workers"),
+        ("A planner orchestrates task execution", "A planner", "task execution"),
+        ("A coordinator orchestrates agent actions", "A coordinator", "agent actions"),
+    ]
+    rows = []
+    for i, (utterance, subject, obj) in enumerate(examples, 1):
+        rows.append(_row(i, {
+            "task_type": "language_construction", "task_id": "orchestration-relation",
+            "utterance": utterance, "construction": "relational-proposition",
+            "speech_act": "statement", "task_family": "learn",
+            "subject": subject, "relation": "orchestrates", "object": obj,
+            "polarity": True, "question_kind": None, "target": None, "action": None,
+        }, "language"))
+    state, name = _stage(tmp_path, rows)
+    result = train_auxiliary_dataset_adapters(state, "test/aux", name)
+    assert result["validated_tasks"] == 1
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    records = store.records(status=RecordStatus.ACTIVE)
+    learned = load_language_lexicon(records)
+    parsed = parse_controlled_utterance(
+        "A conductor orchestrates delivery tasks.", lexicon=learned,
+    )
+    assert parsed.status is ParseStatus.PARSED
+    assert parsed.meaning.relation == "orchestrates"
+    assert any(record.kind == "learned_language_lexicon" for record in records)
