@@ -100,3 +100,73 @@ def test_provider_intake_enforces_bounded_row_and_total_bytes():
     )
     assert result.rows_accepted == 0
     assert "row_byte_limit_exceeded" in result.rejected[0]
+
+
+def typed_row(i, payload):
+    return {"experience_id": f"typed-{i}", "group_id": f"typed-family-{i}",
+            "content": {"task_id": f"typed-task-{i}", **payload}}
+
+
+def test_provider_accepts_audio_only_when_aligned_to_real_audio_asset_and_timestamps():
+    good = typed_row(1, {
+        "task_type": "audio_transcription", "audio_asset": "hf://audio/clip-1",
+        "language": "en", "transcript": "hello there",
+        "segments": [{"start_ms": 0, "end_ms": 900, "text": "hello there"}],
+    })
+    transcript_only = typed_row(2, {
+        "task_type": "audio_transcription", "language": "en",
+        "transcript": "hello there",
+        "segments": [{"start_ms": 0, "end_ms": 900, "text": "hello there"}],
+    })
+    result = normalize_provider_rows(
+        [(good, Report(1)), (transcript_only, Report(2))], card=CARD, review=REVIEW,
+    )
+    assert result.rows_accepted == 1
+    assert any("audio_task_requires_audio_asset" in item for item in result.rejected)
+
+
+def test_provider_accepts_video_only_with_frame_assets_and_timestamped_speech():
+    good = typed_row(3, {
+        "task_type": "video_understanding", "video_asset": "hf://video/clip-3",
+        "frames": [{"timestamp_ms": 1200, "image_asset": "hf://frames/clip-3/1"}],
+        "speech_segments": [{"start_ms": 1000, "end_ms": 1800, "text": "turn left"}],
+    })
+    result = normalize_provider_rows([(good, Report(1))], card=CARD, review=REVIEW)
+    assert result.rows_accepted == 1
+
+
+def test_chromium_workflow_requires_tool_parameters_constraints_errors_and_result_handling():
+    good = typed_row(4, {
+        "task_type": "chromium_extraction_workflow", "modality": "video",
+        "steps": [{"tool": "extract_audio", "parameters": {"track": "primary"},
+                   "expected_output": {"kind": "audio_file"}}],
+        "constraints": ["preserve timestamps"], "error_cases": ["missing audio track"],
+        "result_handling": {"on_success": "transcribe", "on_error": "report"},
+    })
+    incomplete = typed_row(5, {
+        "task_type": "chromium_extraction_workflow", "modality": "video",
+        "steps": [{"tool": "extract_audio", "parameters": {}, "expected_output": {}}],
+        "constraints": [], "error_cases": [],
+    })
+    result = normalize_provider_rows(
+        [(good, Report(1)), (incomplete, Report(2))], card=CARD, review=REVIEW,
+    )
+    assert result.rows_accepted == 1
+    assert any("chromium_workflow_requires_constraints" in item for item in result.rejected)
+
+
+def test_provider_accepts_dialogue_narrative_poetry_and_factual_comprehension():
+    payloads = [
+        {"task_type": "text_comprehension", "context": "Water freezes at zero Celsius.",
+         "question": "At what temperature does water freeze?", "answer": "0 Celsius"},
+        {"task_type": "dialogue_response", "conversation": [
+            {"speaker": "user", "text": "Good morning."}],
+         "response": "Good morning!"},
+        {"task_type": "narrative_structure", "narrative": "A short story.",
+         "annotations": [{"label": "opening", "span": [0, 7]}]},
+        {"task_type": "poetry_analysis", "poem": "A small poem.",
+         "annotations": [{"label": "metaphor", "span": [0, 5]}]},
+    ]
+    rows = [(typed_row(i, payload), Report(i)) for i, payload in enumerate(payloads, 1)]
+    result = normalize_provider_rows(rows, card=CARD, review=REVIEW)
+    assert result.rows_accepted == 4
