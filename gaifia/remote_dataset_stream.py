@@ -15,7 +15,7 @@ import tempfile
 import time
 from typing import Any, Iterator
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from .core import GaifiaError, stable_digest
