@@ -120,18 +120,47 @@ class UnifiedCognitiveRuntime:
         initial_bindings: Mapping[str, tuple[CognitiveValue, ...]] | None = None,
         resources: Mapping[str, Any] | None = None,
         max_questions: int = 8,
+        persist_answers: bool = True,
     ) -> AutonomousInquiryReport:
-        """Run G72 inquiry over shared memory plus explicitly supplied resources."""
+        """Run G72 inquiry over shared memory and optionally persist typed answers."""
+        if not isinstance(persist_answers, bool):
+            raise GaifiaError("persist_answers must be boolean")
         merged: dict[str, tuple[CognitiveValue, ...]] = {
             kind: tuple(values)
             for kind, values in derive_typed_bindings(self.store, resources).items()
         }
         for kind, values in (initial_bindings or {}).items():
             merged[kind] = merged.get(kind, ()) + tuple(values)
-        return _run_typed_inquiry_loop(
+        report = _run_typed_inquiry_loop(
             self.registry, task_family, merged, answer_provider,
             max_questions=max_questions,
         )
+        if persist_answers:
+            for answer in report.answers_accepted:
+                value = answer.value
+                source_id = value.provenance[0]
+                record_id = "inquiry-answer:" + stable_digest({
+                    "task_family": task_family,
+                    "question_id": answer.question.question_id,
+                    "kind": value.kind, "data": value.data,
+                    "provenance": value.provenance,
+                })[:24]
+                if self.store.get(record_id) is None:
+                    self.store.add(CognitiveRecord(
+                        record_id, "working_memory",
+                        {
+                            "task_family": task_family,
+                            "question_id": answer.question.question_id,
+                            "input_name": answer.question.input_name,
+                            "cognitive_value": {"kind": value.kind, "data": value.data},
+                            "evidence_provenance": list(value.provenance),
+                        },
+                        Provenance(
+                            source_id, "user_inquiry", "1",
+                            answer.question.question_id,
+                        ),
+                    ))
+        return report
 
     def export_portable_state(self, destination, *, max_bytes: int = DEFAULT_MAX_BYTES) -> dict:
         return _export_portable_state(self.store, destination, max_bytes=max_bytes)
