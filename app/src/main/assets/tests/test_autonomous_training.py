@@ -33,7 +33,7 @@ class G86Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "campaign.json"
             p = self.policy()
-            c = AutonomousTrainingCampaign(p, path, ("D0", "D1"))
+            c = AutonomousTrainingCampaign(p, path, ("D0", "D1", "D2", "D3", "D4", "D5"))
             now = datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc)
             for _ in range(3):
                 self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True, now=now), "ready")
@@ -50,7 +50,7 @@ class G86Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = CampaignPolicy("night", "Africa/Lagos",
                                (TrainingWindow(22 * 60, 2 * 60, (4,)),))
-            c = AutonomousTrainingCampaign(p, Path(d) / "state.json", ("D0",))
+            c = AutonomousTrainingCampaign(p, Path(d) / "state.json", ("D0", "D1", "D2"))
             self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
                                        now=datetime(2027, 1, 1, 22, 0, tzinfo=timezone.utc)), "ready")
             self.assertEqual(c.advance(lambda s, r, st: outcome(s), lambda _: True,
