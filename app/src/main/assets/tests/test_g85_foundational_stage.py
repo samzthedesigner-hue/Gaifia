@@ -1,0 +1,94 @@
+"""G85 executable D0 bridge tests: real acquisition, sealed evaluation, no fake pass."""
+import tempfile
+import unittest
+from pathlib import Path
+
+from gaifia.core import Atom, Term, TermKind
+from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
+from gaifia.g56_data_governance import build_split_manifest
+from gaifia.g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
+from gaifia.g85_foundational_stage import run_d0_foundational_stage
+from gaifia.g55_training_contract import GateStatus
+from gaifia.persistent_store import PersistentCognitiveStore
+
+
+def atom(predicate, left, right):
+    return Atom(predicate, (
+        Term(left, TermKind.CONSTANT, "person"),
+        Term(right, TermKind.CONSTANT, "person"),
+    ), "kinship")
+
+
+def make_fixture():
+    rows = tuple(
+        Experience(f"row-{i}", "g85-dataset", "social_sciences", f"group-{i}",
+                   f"reviewed unique source statement {i}",
+                   fingerprint_text(f"reviewed unique source statement {i}"))
+        for i in range(40)
+    )
+    metadata = DatasetMetadata(
+        dataset_id="g85-dataset", title="Reviewed D0 fixture",
+        domain="social_sciences", source_url="https://example.org/curriculum",
+        creator="Gaifia test authors", license_id="CC-BY-4.0",
+        license_url="https://example.org/license", version="release-1",
+        provenance_note="Reviewed test fixture", quality_score=0.95,
+        record_count=40, content_fingerprint="a" * 64, safety_reviewed=True,
+    )
+    split = build_split_manifest(metadata, rows, seed=12)
+    groups = dict(split.experience_groups)
+
+    def evidence(ids, prefix):
+        result = []
+        for index, experience_id in enumerate(ids):
+            base = f"{prefix}{index}"
+            result.append(FoundationalEvidence(
+                experience_id, groups[experience_id],
+                (atom("parent", base + "a", base + "b"),
+                 atom("parent", base + "b", base + "c")),
+                (atom("grandparent", base + "a", base + "c"),),
+                (atom("grandparent", base + "a", base + "b"),),
+            ))
+        return tuple(result)
+
+    task = FoundationalTask(
+        "g85-kinship", "g85:grandparent", "social_sciences",
+        "grandparent", "chain",
+        evidence(split.training_ids[:3], "train"),
+        evidence(split.validation_ids[:2], "valid"),
+        min_body_length=2, max_body_length=2,
+    )
+    sealed = evidence(split.test_ids[:2], "sealed")
+    return split, task, sealed
+
+
+class G85FoundationalStageTests(unittest.TestCase):
+    def test_executes_native_learning_and_sealed_evaluation_but_blocks_uncalibrated_gate(self):
+        split, task, sealed = make_fixture()
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            report = run_d0_foundational_stage(
+                store, split, (task,), {task.procedure_id: sealed},
+            )
+            self.assertEqual(report.acquisition.learned, (task.task_id,))
+            self.assertEqual(len(report.evaluations), 1)
+            self.assertTrue(report.evaluations[0].passed)
+            self.assertEqual(report.gate_evidence.status, GateStatus.BLOCKED)
+            self.assertFalse(report.promotion_ready)
+            self.assertTrue(any("calibration" in reason for reason in report.blockers))
+            self.assertEqual(report.split_manifest_digest, split.digest)
+            self.assertEqual(len(report.candidate_state_digest), 64)
+
+    def test_rejects_missing_or_mismatched_test_evidence(self):
+        split, task, sealed = make_fixture()
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                run_d0_foundational_stage(store, split, (task,), {})
+            with self.assertRaisesRegex(ValueError, "exactly match"):
+                run_d0_foundational_stage(
+                    store, split, (task,), {"wrong:procedure": sealed},
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
