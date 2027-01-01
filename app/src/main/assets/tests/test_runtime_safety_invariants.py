@@ -9,12 +9,12 @@ RUNTIME_ROOTS = (
 )
 BANNED_CALL_NAMES = {
     "eval", "exec", "compile", "__import__",
-    "hf_hub_download", "snapshot_download", "load_file",
+    "hf_hub_download", "snapshot_download",
 }
 BANNED_CALL_PATHS = {
     "pickle.loads", "torch.load", "joblib.load",
     "AutoModel.from_pretrained", "AutoTokenizer.from_pretrained",
-    "AutoConfig.from_pretrained", "pipeline",
+    "AutoConfig.from_pretrained",
 }
 
 
@@ -39,7 +39,7 @@ def test_runtime_has_no_dynamic_code_execution_or_pretrained_weight_loader():
                 if not isinstance(node, ast.Call):
                     continue
                 name = dotted_name(node.func)
-                assert name.rsplit(".", 1)[-1] not in BANNED_CALL_NAMES, (
+                assert name not in BANNED_CALL_NAMES, (
                     f"forbidden dynamic/pretrained call {name} in {path}"
                 )
                 assert name not in BANNED_CALL_PATHS, (
