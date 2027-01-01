@@ -1566,3 +1566,26 @@ def list_external_resource_links(state_dir):
          "title":x.title,"notes":x.notes,"status":x.status}
         for x in rows]},sort_keys=True)
 
+
+
+# One writer per app-private training state directory. The process lock is
+# released by the Android service in finally and recovered if the process dies.
+_TRAINING_PROCESS_LOCKS = {}
+
+def acquire_training_process_lock(state_path):
+    from gaifia.training_run_control import TrainingProcessLock
+    key = str(Path(state_path).resolve())
+    if key in _TRAINING_PROCESS_LOCKS:
+        raise RuntimeError("this process already owns the training state lock")
+    lock = TrainingProcessLock(Path(key) / "training-process.lock")
+    lock.acquire()
+    _TRAINING_PROCESS_LOCKS[key] = lock
+    return json.dumps({"status": "locked", "state_path": key}, sort_keys=True)
+
+def release_training_process_lock(state_path):
+    key = str(Path(state_path).resolve())
+    lock = _TRAINING_PROCESS_LOCKS.pop(key, None)
+    if lock is None:
+        return json.dumps({"status": "not_locked", "state_path": key}, sort_keys=True)
+    lock.release()
+    return json.dumps({"status": "released", "state_path": key}, sort_keys=True)
