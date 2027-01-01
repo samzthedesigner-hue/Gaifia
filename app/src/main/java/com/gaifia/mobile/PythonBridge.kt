@@ -65,6 +65,18 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("inspect_memory_views", statePath).toString()
     }
+    fun rememberMemory(context: Context, statePath: String, text: String, tagsJson: String = "[]"): String {
+        start(context)
+        return module("phone_training").callAttr("remember_native_memory", statePath, text, tagsJson).toString()
+    }
+    fun recallMemory(context: Context, statePath: String, query: String, limit: Int = 10): String {
+        start(context)
+        return module("phone_training").callAttr("recall_native_memory", statePath, query, limit).toString()
+    }
+    fun relearnMemory(context: Context, statePath: String, recordId: String, correctedText: String, tagsJson: String = "[]"): String {
+        start(context)
+        return module("phone_training").callAttr("relearn_native_memory", statePath, recordId, correctedText, tagsJson).toString()
+    }
     fun reviewDataset(context: Context, filePath: String, statePath: String, datasetId: String,
                       domain: String, creator: String, licenseUrl: String, quality: Double,
                       provenance: String, reviewed: Boolean): String {
