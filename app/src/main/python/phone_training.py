@@ -322,9 +322,11 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     context_digest=hashlib.sha256(task_context.encode("utf-8")).hexdigest()[:20]
     # Keep the public task ID stable while scoping internal attempts to
     # the current evidence snapshot, so clarification/relearning cannot collide.
-    external_task_id=task_id or ("phone-task:"+hashlib.sha256(
-        utterance.strip().lower().encode("utf-8")).hexdigest()[:20])
-    stable_task_id=external_task_id+":ctx:"+context_digest
+    external_task_id="phone-task:"+hashlib.sha256(
+        utterance.strip().lower().encode("utf-8")).hexdigest()[:20]
+    # A caller-supplied task_id is the opaque continuation ID returned by a
+    # previous needs_information response, not the public utterance ID.
+    stable_task_id=task_id or (external_task_id+":ctx:"+context_digest)
     result=runtime.run_text(
         stable_task_id,utterance,bindings=typed,goal=utterance,
         target_output_kind="answer",
@@ -346,7 +348,8 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                  if isinstance(answer,dict) and isinstance(answer.get("text"),str)
                  else realize_runtime_result(result))
     return json.dumps({
-        "task_id":external_task_id,"status":result.status,"reason":result.reason,
+        "task_id":external_task_id,"continuation_id":stable_task_id,
+        "status":result.status,"reason":result.reason,
         "plan_id":(result.plan.selected.plan_id
                    if result.plan is not None and result.plan.selected is not None else None),
         "inquiry_questions":questions,"answer":answer,
