@@ -199,7 +199,7 @@ def _run_launch_unlocked(
 
 
 
-def run_launch(manifest_path, state_dir, **kwargs):
+def run_launch(manifest_path, state_dir, *args, **kwargs):
     """Serialize desktop/CPU launches and persist a manifest-bound run checkpoint."""
     from .training_run_control import TrainingProcessLock, RunCheckpoint
     manifest, episodes, digest = load_manifest(manifest_path)
@@ -210,7 +210,7 @@ def run_launch(manifest_path, state_dir, **kwargs):
     state = Path(state_dir)
     with TrainingProcessLock(state / "training-process.lock"):
         checkpoint = RunCheckpoint(state / "run-checkpoint.json", frozen)
-        result = _run_launch_unlocked(manifest_path, state_dir, **kwargs)
+        result = _run_launch_unlocked(manifest_path, state_dir, *args, **kwargs)
         checkpoint.save(cursor=int(result["next_episode"]),
             phase="complete" if result["complete"] else "acquisition",
             status="complete" if result["complete"] else "paused",
