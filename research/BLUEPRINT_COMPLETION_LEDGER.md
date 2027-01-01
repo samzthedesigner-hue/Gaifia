@@ -177,3 +177,13 @@ Run 2 is still open: broad language comprehension, wider transfer and developmen
 - A shared-budget cancellation yields a cancelled proposal and stops subsequent delegation. Workers remain proposal-only; the coordinator reports no durable-state mutation.
 - Regression verifies both paths. Bounded parallel execution and concurrent shared-state consistency remain open.
 - G0–G60 regression on commit 9c5005a13a6b538200835b8414bfdc64fe21293d: 513 passed.
+
+
+### Unified runtime is now reachable from the Android app
+- Added a phone-facing task endpoint that constructs the unified runtime, registers the trusted relational operations plus a bounded knowledge-explanation operation, parses supported utterances, and routes execution through the shared controller, planner, workspace, memory and DACS boundary.
+- Added a cognitive task panel to the Android cognitive page. It displays the runtime result and accepts explicit typed knowledge evidence when the inquiry coordinator requests it. The endpoint uses no external LLM or network call; unsupported language remains an abstention.
+- The app-facing regression verifies the full path: ask with missing evidence → persisted clarification question → supply typed evidence → execute → clear the pending question. It also verifies that previously stored, provenance-bound typed memory can answer without asking again.
+- G0–G60 regression on commit b7199e7454cc56cdbc631abf1da2c72857e47ef6: **516 passed**.
+- Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on the same commit.
+
+This is a bounded, evidence-driven runtime entry point, not proof of general conversational intelligence. Run 2 remains in progress.
