@@ -2,6 +2,7 @@
 import hashlib
 import json
 import unittest
+from dataclasses import replace
 
 from gaifia.core import GaifiaError
 from gaifia.g25_curriculum import DatasetMetadata
@@ -62,7 +63,7 @@ class G57AdapterTests(unittest.TestCase):
     def test_domain_mismatch_is_rejected_before_adapter_invocation(self):
         _, raw = metadata()
         md = make_metadata(raw)
-        md = DatasetMetadata(**{**md.__dict__, "domain": "languages"}) if hasattr(md, "__dict__") else md
+        md = replace(md, domain="languages")
         registry = CurriculumAdapterRegistry()
         called = []
         registry.register(AdapterSpec("only-math", 1, ("mathematics",), "v1",
