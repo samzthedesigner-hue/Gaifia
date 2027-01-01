@@ -1024,7 +1024,7 @@ class MainActivity : Activity() {
             status.text = "Complete the pinned dataset, exact provider licence, quality and full review fields first."
             return
         }
-        status.text = "Digesting then preparing up to 500 pinned rows. G56/G57 creates group-disjoint train/validation/test splits; only training rows reach the learner. No corpus file is saved…"
+        status.text = "Digesting then preparing up to 500 pinned rows within an 8 MiB provider-stream budget. G56/G57 creates group-disjoint splits; only training rows reach the learner. No corpus file is saved…"
         Thread {
             val result = runCatching {
                 PythonBridge.trainRemoteCurriculum(this,
