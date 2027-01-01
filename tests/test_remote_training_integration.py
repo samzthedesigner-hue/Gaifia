@@ -116,3 +116,41 @@ def test_remote_language_adapter_trains_directly_from_bounded_provider_rows(tmp_
     assert not (tmp_path / "datasets").exists()
 
 
+
+def test_remote_python_structure_adapter_uses_static_ast_without_execution(tmp_path):
+    revision = "c" * 40
+    def fake_open(request, timeout):
+        url = request.full_url
+        if "/api/datasets/" in url:
+            return FakeResponse({"id": "owner/python-shapes", "sha": revision,
+                                 "cardData": {"license": "cc0-1.0"}})
+        rows = []
+        for i in range(1, 5):
+            content = json.dumps({
+                "task_type": "python_structure", "task_id": "function-shape",
+                "source": f"def f{i}():\n    return {i}\n",
+                "expected": {"node_count": 5, "function_count": 1,
+                    "class_count": 0, "call_count": 0,
+                    "loop_count": 0, "conditional_count": 0},
+            }, sort_keys=True)
+            rows.append({"row": {
+                "experience_id": f"py-{i}", "group_id": f"py-group-{i}",
+                "content": content, "source_locator": f"rows/{i}",
+            }})
+        return FakeResponse({"rows": rows, "num_rows_total": len(rows)})
+
+    with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+        result = json.loads(train_remote_dataset(
+            str(tmp_path), "owner/python-shapes", revision, "default", "train",
+            "programming", "Test Creator", "CC0-1.0",
+            "https://creativecommons.org/publicdomain/zero/1.0/",
+            0.9, "Reviewed static Python syntax examples", True,
+            max_records=4, page_size=4, max_episodes=1,
+        ))
+    assert result["status"] == "auxiliary_adapters_complete"
+    assert result["auxiliary_adapters"]["validated_tasks"] == 1
+    assert result["remote_stream"]["checkpoint_advanced"] is True
+    assert result["remote_stream"]["persisted_corpus"] is False
+    assert not (tmp_path / "datasets").exists()
+
+
