@@ -129,17 +129,24 @@ class ResourceMeter:
         self._io_start = _read_process_io()
         return self
 
+    def _ensure_active(self) -> None:
+        if not self._started or self._finished:
+            raise GaifiaError("resource counters require an active measurement")
+
     def record_work(self, units: int = 1) -> None:
+        self._ensure_active()
         if isinstance(units, bool) or not isinstance(units, int) or units < 0:
             raise GaifiaError("work units must be a non-negative integer")
         self._work_units += units
 
     def record_dependency_checks(self, checks: int = 1) -> None:
+        self._ensure_active()
         if isinstance(checks, bool) or not isinstance(checks, int) or checks < 0:
             raise GaifiaError("dependency checks must be a non-negative integer")
         self._dependency_checks += checks
 
     def record_validation_checks(self, checks: int = 1) -> None:
+        self._ensure_active()
         if isinstance(checks, bool) or not isinstance(checks, int) or checks < 0:
             raise GaifiaError("validation checks must be a non-negative integer")
         self._validation_checks += checks
@@ -215,10 +222,15 @@ def summarize_resource_observations(
     minimum_samples: int = 3,
 ) -> ResourceProfileSummary:
     rows = tuple(observations)
+    if (isinstance(minimum_samples, bool) or not isinstance(minimum_samples, int)
+            or minimum_samples < 3):
+        raise GaifiaError("minimum_samples must be an integer of at least three")
     if len(rows) < minimum_samples:
         raise GaifiaError("resource profile requires at least three repeated observations")
     if any(not isinstance(row, ResourceObservation) for row in rows):
         raise GaifiaError("resource profile contains an invalid observation")
+    if len({row.observation_id for row in rows}) != len(rows):
+        raise GaifiaError("resource observation IDs must be unique")
     identity = {
         (row.benchmark_id, row.benchmark_revision, row.code_revision, row.device_class)
         for row in rows
