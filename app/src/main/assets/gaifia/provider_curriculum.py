@@ -44,7 +44,8 @@ _TASK_TYPES = frozenset({
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
     "audio_transcription", "video_understanding", "chromium_extraction_workflow", "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",
-    "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",\n    "document_text", "narrative_text", "poetry_text", "conversation_text",
+    "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
+    "document_text", "narrative_text", "poetry_text", "conversation_text",
 })
 
 
