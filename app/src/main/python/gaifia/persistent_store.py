@@ -118,6 +118,39 @@ class PersistentCognitiveStore:
             ensure_ascii=False, sort_keys=True, separators=(",", ":"),
         )
 
+    def apply_revision(
+        self,
+        *,
+        retract_ids: tuple[str, ...],
+        dispute_ids: tuple[str, ...],
+        new_records: tuple[CognitiveRecord, ...],
+    ) -> dict[str, CognitiveRecord]:
+        """Atomically retract obsolete knowledge, dispute dependents and add revisions."""
+        retract_ids = tuple(sorted(set(retract_ids)))
+        dispute_ids = tuple(sorted(set(dispute_ids) - set(retract_ids)))
+        new_records = tuple(new_records)
+        if not retract_ids or not new_records:
+            raise GaifiaError("a revision requires old records and at least one replacement")
+        if len({record.record_id for record in new_records}) != len(new_records):
+            raise GaifiaError("replacement record IDs must be unique")
+        for record_id in retract_ids + dispute_ids:
+            if self._store.get(record_id) is None:
+                raise GaifiaError("unknown record in revision: " + record_id)
+        if any(self._store.get(record.record_id) is not None for record in new_records):
+            raise GaifiaError("replacement record already exists")
+        staged = self._clone(self._store)
+        for record_id in retract_ids:
+            staged.replace_status(record_id, RecordStatus.RETRACTED)
+        for record_id in dispute_ids:
+            current = staged.get(record_id)
+            if current is not None and current.status is RecordStatus.ACTIVE:
+                staged.replace_status(record_id, RecordStatus.DISPUTED)
+        added = {}
+        for record in new_records:
+            added[record.record_id] = staged.add(record)
+        self._commit(staged)
+        return added
+
     def restore_snapshot(self, snapshot: str, *, allow_replace: bool = False) -> int:
         """Atomically restore a fully validated snapshot into this store."""
         if not isinstance(snapshot, str) or not snapshot:
