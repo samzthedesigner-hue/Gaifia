@@ -46,6 +46,8 @@ def prepare_provider_batch(
     max_page_bytes: int = 2_000_000, max_total_bytes: int = 16 * 1024 * 1024,
 ) -> ProviderBatch:
     """Inspect and stream a pinned HF dataset through source and policy gates."""
+    if source_format == "human_eval_programming_task":
+        raise GaifiaError("HumanEval is sealed evaluation-only and cannot enter a training batch")
     pin = RemoteDatasetPin(dataset_id, revision, config, split)
     # Provider metadata is inspected by the caller and bound again here.
     from .remote_dataset_stream import inspect_huggingface_dataset
@@ -106,6 +108,8 @@ def prepare_external_typed_batch(
     """Normalize a bounded non-HF provider batch through the shared G77 gate."""
     if source_format != "gaifia_typed_v1":
         raise GaifiaError("external knowledge providers must emit typed G77 records")
+    if "humaneval" in dataset_id.casefold() or "human-eval" in dataset_id.casefold():
+        raise GaifiaError("HumanEval is sealed evaluation-only and cannot enter a training batch")
     card = ProviderDatasetCard(dataset_id, revision, license_id)
     review.validate(card)
     rows = tuple(source_rows)
