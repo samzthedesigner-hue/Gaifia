@@ -94,6 +94,11 @@ def evaluate_continual_update(
     maximum_retention_drop: float = 0.05,
 ) -> ContinualLearningDecision:
     """Compare a new candidate on new skills and frozen replay before promotion."""
+    if (not isinstance(previous_ranker, PreferenceRanker)
+            or not isinstance(candidate_ranker, PreferenceRanker)
+            or not isinstance(new_dataset, PreferenceDataset)
+            or not isinstance(replay_dataset, PreferenceDataset)):
+        raise GaifiaError("D4 requires typed rankers and preference datasets")
     d3 = prior_gate_evidence.get("D3_POST")
     if not isinstance(d3, GateEvidence) or not evaluate_gate(gate_by_id("D3_POST"), d3):
         raise GaifiaError("D4 is blocked until D3 post-training passes")
@@ -183,6 +188,8 @@ def commit_continual_update(
     """Atomically promote a qualified ranker or quarantine a rejected candidate."""
     if not isinstance(store, PersistentCognitiveStore):
         raise GaifiaError("continual update requires the authoritative cognitive store")
+    if not isinstance(decision, ContinualLearningDecision):
+        raise GaifiaError("continual update requires a typed evaluation decision")
     if not isinstance(provenance, Provenance):
         raise GaifiaError("continual update requires provenance")
     if not isinstance(previous_record_id, str) or not previous_record_id.strip():
