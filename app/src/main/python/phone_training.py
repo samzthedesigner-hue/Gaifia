@@ -97,6 +97,22 @@ def inspect_memory_inventory(state_dir):
     },sort_keys=True)
 
 
+def inspect_dacs_catalogue(state_dir):
+    """Return bounded metadata-only DACS inventory without opening payloads."""
+    manager=DemandActivatedSubsystems(Path(state_dir),
+        warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    rows=[]
+    for item in sorted(manager.catalogue.values(),key=lambda x:x.resource_id):
+        rows.append({"resource_id":item.resource_id,"version":item.version,
+            "resource_type":item.resource_type,"scope":item.scope,
+            "byte_size":item.byte_size,"dependencies":list(item.dependencies),
+            "domain_tags":list(item.domain_tags),"task_families":list(item.task_families),
+            "status":item.status,"sha256":item.sha256})
+    return json.dumps({"schema":1,"metadata_only":True,"payloads_opened":False,
+        "catalogue_count":len(rows),"resources":rows,"residency":manager.stats(),
+        "qualification":"Metadata only; payload availability and competence require separate activation and evaluation."},sort_keys=True)
+
+
 def inspect_runtime():
     from gaifia import core, reasoning, incremental, induction, arithmetic_induction
     from gaifia import cognitive_controller, language_frontend, memory_consolidation
