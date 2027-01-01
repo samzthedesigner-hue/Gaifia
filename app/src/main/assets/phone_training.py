@@ -1296,11 +1296,19 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         RemoteDatasetPin, RemoteStreamCheckpoint, inspect_huggingface_dataset,
         stream_huggingface_rows,
     )
-    from gaifia.g25_curriculum import fingerprint_text
     from gaifia.g33_stream_intake import read_jsonl_experiences
     pin=RemoteDatasetPin(dataset_id,revision,config,split)
     if human_review_confirmed is not True:
         raise ValueError("explicit safety, privacy, benchmark and rights review is required")
+    if not isinstance(max_records,int) or isinstance(max_records,bool) or not 1<=max_records<=5000:
+        raise ValueError("max_records must be within 1..5000")
+    if not isinstance(page_size,int) or isinstance(page_size,bool) or not 1<=page_size<=100:
+        raise ValueError("page_size must be within 1..100")
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    pin_key=hashlib.sha256((dataset_id+"|"+revision+"|"+config+"|"+split).encode()).hexdigest()[:24]
+    checkpoint_path=state/"remote-stream-checkpoints"/(pin_key+".json")
+    checkpoint=RemoteStreamCheckpoint.load(checkpoint_path,pin)
+    start_offset=checkpoint.next_offset
     provider=inspect_huggingface_dataset(dataset_id,token=token)
     from gaifia.provider_curriculum import (
         ProviderDatasetCard, ProviderReview, normalize_provider_rows,
