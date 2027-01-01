@@ -65,3 +65,9 @@ evidence.
 - Batch 2 item 6 is only a synthetic arithmetic pilot profile. It is not the requested broad provider-data launch profile. Real immutable dataset revisions, licences, source-family splits, modality-aligned audio/video annotations and independent evaluator pins must be reviewed and frozen before a broad campaign can launch.
 
 Do not treat a successful training-service start, a provider batch, a staged manifest, or a pilot profile as proof that the requested broad training campaign has launched or acquired the target capabilities.
+
+
+### Direct implementation update — 2027-01-01
+- G85 now has a narrow, fail-closed G67 D0 adapter (`gaifia/g67_d0_adapter.py`, mirrored to Android). It verifies stage/split identity and carries only the genuine G85 gate result. It explicitly blocks promotion while the candidate snapshot remains isolated and non-exportable.
+- G67 resumable progress dataclass import corrected in all three source copies.
+- D1-D5 real runner integration, candidate-state handoff, provider-to-learner domain breadth, and CI/device qualification remain unfinished. No full developmental training run has been launched.
