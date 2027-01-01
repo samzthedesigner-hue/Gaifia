@@ -92,3 +92,40 @@ def test_typed_multidomain_adapter_rejects_missing_ids_and_unstructured_labels()
     converted, rejected = adapt_source_rows("owner/dataset", "gaifia_typed_v1", rows)
     assert not converted
     assert len(rejected) == 2
+
+
+def test_code_source_adapter_preserves_forge_revision_license_and_file_digest():
+    import hashlib
+    source = "def add(left, right):\\n    return left + right\\n"
+    digest = hashlib.sha256(source.encode("utf-8")).hexdigest()
+    row = {
+        "provider": "github", "repository": "owner/project",
+        "revision": "a" * 40, "license_id": "MIT",
+        "path": "src/add.py", "language": "python",
+        "source": source, "sha256": digest, "group_id": "owner/project",
+    }
+    converted, rejected = adapt_source_rows(
+        "owner/project", "code_source_v1", [row],
+    )
+    assert not rejected
+    payload = converted[0]["content"]
+    assert payload["task_type"] == "code_artifact"
+    assert payload["revision"] == "a" * 40
+    assert payload["sha256"] == digest
+
+
+def test_code_source_adapter_rejects_unpinned_or_tampered_files():
+    import hashlib
+    source = "print('hello')\\n"
+    row = {
+        "provider": "gitlab", "repository": "group/project",
+        "revision": "b" * 40, "license_id": "MIT",
+        "path": "main.py", "language": "python", "source": source,
+        "sha256": hashlib.sha256(b"not the source").hexdigest(),
+        "group_id": "group/project",
+    }
+    converted, rejected = adapt_source_rows(
+        "group/project", "code_source_v1", [row],
+    )
+    assert not converted
+    assert "digest does not match" in rejected[0]
