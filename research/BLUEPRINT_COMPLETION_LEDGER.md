@@ -84,3 +84,11 @@ Run 1 is focused on completing the application/navigation and bounded DACS found
 - Latest full Python regression on the same commit: **450 passed**, including G0–G60 and the paired G19–G23/G27 checks.
 
 Run 1 is limited to the first implementation wave. The remaining blueprint work is deliberately held for Run 2; outside-blueprint features and the optional external-AI teacher remain untouched.
+
+### Run 1 DACS catalogue integration and final CI evidence
+- Added an Android resource-page action to inspect the DACS metadata catalogue without loading resource payloads into memory.
+- Added a read-only Python inspection bridge reporting resource identity, immutable version, digest, byte size, scope, dependencies, domain/task tags, status and current residency.
+- Added regression coverage proving catalogue inspection leaves warm/hot residency empty and does not open payloads.
+- Full G0–G60 regression on commit `c3b50a2187c86e0611b38a4ab8dca0bad140ac61`: **451 passed**, with paired G19–G23 and G27 experiments successful.
+- Android arm64 APK build, lazy-page lifecycle unit tests, APK verification and artifact upload passed on the same commit.
+- This remains the first implementation wave only. Remote provider-to-learner streaming, native autonomous plan generation, full logical memory views, broader developmental learning, and the remaining blueprint phases are reserved for Run 2.
