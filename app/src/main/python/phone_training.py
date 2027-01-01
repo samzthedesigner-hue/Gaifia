@@ -605,6 +605,7 @@ def inspect_runtime():
 
 def advance_training(plan_path,state_dir,max_episodes=1):
     plan=_read_plan(plan_path); episodes=_episodes(plan)
+    del prepared
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     store=PersistentCognitiveStore(state/"cognitive-state.json")
     budget=ResourceBudget(max_steps=20000000,max_depth=128,max_candidates=500000,
@@ -1452,7 +1453,7 @@ def train_remote_curriculum(
     state_dir, dataset_id, revision, config, split, domain, creator,
     license_id, license_url, quality_score, provenance_note,
     human_review_confirmed, max_records=500, page_size=50,
-    max_episodes=1, token=None, max_total_bytes=16*1024*1024,
+    max_episodes=1, token=None, max_total_bytes=8*1024*1024,
 ):
     """Two-pass, bounded HF -> G56/G57 -> train-split-only learning path.
 
@@ -1472,8 +1473,8 @@ def train_remote_curriculum(
         raise ValueError("bounded remote curriculum max_records must be within 3..500")
     if not isinstance(page_size,int) or isinstance(page_size,bool) or not 1<=page_size<=100:
         raise ValueError("page_size must be within 1..100")
-    if not isinstance(max_total_bytes,int) or isinstance(max_total_bytes,bool) or not 1<=max_total_bytes<=16*1024*1024:
-        raise ValueError("max_total_bytes must be within 1..16 MiB")
+    if not isinstance(max_total_bytes,int) or isinstance(max_total_bytes,bool) or not 1<=max_total_bytes<=8*1024*1024:
+        raise ValueError("max_total_bytes must be within 1..8 MiB")
     pin=RemoteDatasetPin(dataset_id,revision,config,split)
     provider=inspect_huggingface_dataset(dataset_id,token=token)
     if provider.get("revision") != revision:
@@ -1514,6 +1515,7 @@ def train_remote_curriculum(
             or training_ids | validation_ids | test_ids
                != {row.experience_id for row in prepared.experiences}):
         raise ValueError("group-preserving split manifest is not disjoint and complete")
+    rows_accepted=len(prepared.experiences)
     training_rows=[]
     for experience in prepared.experiences:
         if experience.experience_id not in training_ids:
@@ -1542,7 +1544,7 @@ def train_remote_curriculum(
     result["remote_curriculum"]={
         "provider":"huggingface_dataset_server","dataset_id":dataset_id,
         "revision":revision,"config":config,"split":split,
-        "rows_received":digest.rows,"rows_accepted":len(prepared.experiences),
+        "rows_received":digest.rows,"rows_accepted":rows_accepted,
         "training_records":len(training_ids),
         "validation_records":len(validation_ids),"test_records":len(test_ids),
         "training_ids":sorted(training_ids),
