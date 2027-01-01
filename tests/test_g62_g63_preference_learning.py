@@ -28,14 +28,14 @@ from gaifia.persistent_store import PersistentCognitiveStore
 def fixture(*, dataset_id="preference-fixture", seed=62, reverse_calibration=False):
     rows = tuple(
         Experience(
-            f"{dataset_id}-{i}", dataset_id, "reasoning", f"{dataset_id}-group-{i // 5}",
+            f"{dataset_id}-{i}", dataset_id, "humanities", f"{dataset_id}-group-{i // 5}",
             f"independent preference task example {i}",
             fingerprint_text(f"independent preference task example {i}"),
         )
         for i in range(120)
     )
     metadata = DatasetMetadata(
-        dataset_id, "Preference fixture", "reasoning",
+        dataset_id, "Preference fixture", "humanities",
         f"https://example.org/{dataset_id}", "Gaifia test author",
         "CC-BY-4.0", "https://example.org/license", "v1",
         "synthetic test fixture", 0.99, 120, "a" * 64, True,
