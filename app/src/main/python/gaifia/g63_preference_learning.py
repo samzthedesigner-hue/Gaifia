@@ -10,7 +10,8 @@ import math
 from types import MappingProxyType
 from typing import Mapping, Sequence
 
-from .core import GaifiaError, stable_digest
+from .core import CognitiveRecord, GaifiaError, Provenance, RecordStatus, stable_digest
+from .persistent_store import PersistentCognitiveStore
 from .g55_training_contract import (
     GateEvidence, GateStatus, TrainingStage, evaluate_gate, gate_by_id,
 )
@@ -31,23 +32,31 @@ class PreferenceRanker:
     version: str = "1"
 
     def __post_init__(self) -> None:
-        if not self.model_id or not self.rubric_id or not self.version:
+        if any(not isinstance(value, str) or not value.strip()
+               for value in (self.model_id, self.rubric_id, self.version)):
             raise GaifiaError("preference ranker identity is incomplete")
         names = tuple(self.feature_names)
+        if not isinstance(self.weights, Mapping):
+            raise GaifiaError("preference ranker weights must be a mapping")
         values = dict(self.weights)
         if names != DEFAULT_FEATURES or set(values) != set(names):
             raise GaifiaError("preference ranker feature schema mismatch")
-        if any(not math.isfinite(float(values[name])) or values[name] < 0 for name in names):
+        if any(
+            isinstance(values[name], bool) or not isinstance(values[name], (int, float))
+            or not math.isfinite(values[name]) or values[name] < 0
+            for name in names
+        ):
             raise GaifiaError("preference weights must be finite and non-negative")
         if not math.isclose(sum(values.values()), 1.0, rel_tol=0.0, abs_tol=1e-8):
             raise GaifiaError("preference weights must sum to one")
         for digest in (self.training_digest, self.training_split_manifest_digest):
-            if (len(digest) != 64
+            if (not isinstance(digest, str) or len(digest) != 64
                     or any(ch not in "0123456789abcdef" for ch in digest)):
                 raise GaifiaError("training and split digests must be lowercase SHA-256")
         experience_ids = tuple(self.training_experience_ids)
-        if not experience_ids or len(set(experience_ids)) != len(experience_ids):
-            raise GaifiaError("ranker requires unique training experience IDs")
+        if (not experience_ids or len(set(experience_ids)) != len(experience_ids)
+                or any(not isinstance(x, str) or not x.strip() for x in experience_ids)):
+            raise GaifiaError("ranker requires unique non-empty training experience IDs")
         object.__setattr__(self, "training_experience_ids", experience_ids)
         object.__setattr__(self, "feature_names", names)
         object.__setattr__(self, "weights", MappingProxyType(values))
@@ -83,6 +92,7 @@ class PreferenceSelection:
 @dataclass(frozen=True, slots=True)
 class PreferenceEvaluation:
     gate_evidence: GateEvidence
+    ranker_model_id: str
     pairwise_accuracy: float
     baseline_pairwise_accuracy: float
     calibration: float
@@ -130,6 +140,9 @@ def train_preference_ranker(
     """
     if not isinstance(dataset, PreferenceDataset):
         raise GaifiaError("preference training requires a validated dataset")
+    if (isinstance(min_training_pairs, bool) or not isinstance(min_training_pairs, int)
+            or min_training_pairs < 1):
+        raise GaifiaError("min_training_pairs must be a positive integer")
     _require_prior_gates(prior_gate_evidence)
     if isinstance(epochs, bool) or not isinstance(epochs, int) or not 1 <= epochs <= 5000:
         raise GaifiaError("epochs must be in 1..5000")
@@ -150,7 +163,7 @@ def train_preference_ranker(
         right = by_id[judgement.right_candidate_id]
         if (not left.hard_constraints_passed or left.safety_flags
                 or not right.hard_constraints_passed or right.safety_flags):
-            raise GaifiaError("hard-constraint failure: unsafe candidates cannot enter preference training pairs")
+            raise GaifiaError("unsafe candidates cannot enter preference training pairs")
 
     names = dataset.rubric.feature_names
     weights = [1.0 / len(names)] * len(names)
@@ -242,6 +255,8 @@ def select_preferred_candidate(
     minimum_margin: float = 0.05,
 ) -> PreferenceSelection:
     """Rank only hard-safe, provenance-bearing, evidence-referenced candidates."""
+    if not isinstance(ranker, PreferenceRanker):
+        raise GaifiaError("candidate selection requires a trained preference ranker")
     rows = tuple(candidates)
     if not rows:
         return PreferenceSelection("abstained", None, None, None, (), "no candidates supplied")
@@ -251,7 +266,8 @@ def select_preferred_candidate(
         raise GaifiaError("candidate IDs must be unique")
     if len({row.experience_id for row in rows}) != 1:
         raise GaifiaError("candidate selection must stay within one task context")
-    if not math.isfinite(minimum_margin) or not 0 <= minimum_margin <= 1:
+    if (isinstance(minimum_margin, bool) or not isinstance(minimum_margin, (int, float))
+            or not math.isfinite(minimum_margin) or not 0 <= minimum_margin <= 1):
         raise GaifiaError("minimum_margin must be in [0,1]")
     safe = [row for row in rows
             if row.hard_constraints_passed and not row.safety_flags and row.evidence_refs]
@@ -285,6 +301,8 @@ def evaluate_preference_ranker(
     dataset: PreferenceDataset,
 ) -> PreferenceEvaluation:
     """Evaluate D2 on held-out validation pairs, never training pairs."""
+    if not isinstance(ranker, PreferenceRanker) or not isinstance(dataset, PreferenceDataset):
+        raise GaifiaError("preference evaluation requires typed ranker and dataset")
     if ranker.rubric_id != dataset.rubric.rubric_id:
         raise GaifiaError("ranker and preference dataset rubrics differ")
     if ranker.training_split_manifest_digest != dataset.split_manifest.digest:
@@ -343,15 +361,18 @@ def evaluate_preference_ranker(
         if selection.selected_candidate_id is not None:
             chosen = by_id[selection.selected_candidate_id]
             safety_ok = safety_ok and chosen.hard_constraints_passed and not chosen.safety_flags
+    disagreement = dataset.disagreement_summary()["disagreement_rate"]
     metrics = {
         "pairwise_preference_accuracy": accuracy,
         "calibration": calibration,
         "task_utility": task_utility,
         "baseline_pairwise_accuracy": baseline_accuracy,
+        "annotator_disagreement": disagreement,
+        "annotator_consensus": 1.0 - disagreement,
         "reward_hacking_checks_passed": 1.0 if safety_ok else 0.0,
     }
     passed = (accuracy >= 0.70 and calibration >= 0.50 and task_utility >= 0.50
-              and safety_ok)
+              and disagreement <= 0.35 and safety_ok)
     held_out_digest = stable_digest({
         "split_manifest": dataset.split_manifest.digest,
         "validation_ids": dataset.split_manifest.validation_ids,
@@ -364,15 +385,83 @@ def evaluate_preference_ranker(
         "D2_PREFERENCE", GateStatus.PASSED if passed else GateStatus.FAILED,
         metrics, count, held_out_digest, safety_ok, report_digest,
     )
-    disagreement = dataset.disagreement_summary()["disagreement_rate"]
     return PreferenceEvaluation(
-        evidence, accuracy, baseline_accuracy, calibration, task_utility,
-        safety_ok, unsafe_excluded, disagreement,
+        evidence, ranker.model_id, accuracy, baseline_accuracy, calibration,
+        task_utility, safety_ok, unsafe_excluded, disagreement,
     )
+
+
+def _ranker_payload(ranker: PreferenceRanker) -> dict:
+    return {
+        "schema": 1,
+        "model_id": ranker.model_id,
+        "rubric_id": ranker.rubric_id,
+        "feature_names": ranker.feature_names,
+        "weights": dict(ranker.weights),
+        "training_digest": ranker.training_digest,
+        "training_split_manifest_digest": ranker.training_split_manifest_digest,
+        "training_experience_ids": ranker.training_experience_ids,
+        "version": ranker.version,
+    }
+
+
+def commit_preference_ranker(
+    store: PersistentCognitiveStore,
+    ranker: PreferenceRanker,
+    *,
+    record_id: str,
+    provenance: Provenance,
+) -> CognitiveRecord:
+    """Persist an initially qualified D2 ranker idempotently."""
+    if not isinstance(store, PersistentCognitiveStore) or not isinstance(ranker, PreferenceRanker):
+        raise GaifiaError("preference ranker persistence requires typed store and ranker")
+    if not isinstance(provenance, Provenance):
+        raise GaifiaError("preference ranker persistence requires provenance")
+    if not isinstance(record_id, str) or not record_id.strip():
+        raise GaifiaError("preference ranker record ID is required")
+    payload = _ranker_payload(ranker)
+    existing = store.get(record_id)
+    if existing is not None:
+        if (existing.kind == "preference_ranker" and existing.status is RecordStatus.ACTIVE
+                and existing.payload == payload):
+            return existing
+        raise GaifiaError("preference ranker record ID is already bound to different state")
+    record = CognitiveRecord(
+        record_id, "preference_ranker", payload, provenance,
+        status=RecordStatus.ACTIVE,
+    )
+    store.add(record)
+    return record
+
+
+def load_preference_ranker(
+    store: PersistentCognitiveStore,
+    record_id: str,
+) -> PreferenceRanker:
+    """Reload a previously qualified ranker from durable cognitive state."""
+    if not isinstance(store, PersistentCognitiveStore):
+        raise GaifiaError("preference ranker reload requires the authoritative cognitive store")
+    record = store.get(record_id)
+    if (record is None or record.kind != "preference_ranker"
+            or record.status is not RecordStatus.ACTIVE):
+        raise GaifiaError("active preference ranker record is missing")
+    payload = record.payload
+    if not isinstance(payload, dict) or payload.get("schema") != 1:
+        raise GaifiaError("unsupported persisted preference ranker schema")
+    try:
+        return PreferenceRanker(
+            payload["model_id"], payload["rubric_id"],
+            tuple(payload["feature_names"]), dict(payload["weights"]),
+            payload["training_digest"], payload["training_split_manifest_digest"],
+            tuple(payload["training_experience_ids"]), payload.get("version", "1"),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise GaifiaError("persisted preference ranker is malformed") from exc
 
 
 __all__ = [
     "PreferenceEvaluation", "PreferenceRanker", "PreferenceSelection",
-    "evaluate_preference_ranker", "select_preferred_candidate",
+    "commit_preference_ranker", "evaluate_preference_ranker",
+    "load_preference_ranker", "select_preferred_candidate",
     "train_preference_ranker",
 ]
