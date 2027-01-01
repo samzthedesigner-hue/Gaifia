@@ -101,5 +101,19 @@ class ControlledLanguageTests(unittest.TestCase):
         self.assertEqual(result.meaning.condition.relation, "is")
         self.assertEqual(result.meaning.condition.object, "absent")
 
+    def test_what_if_not_present_normalizes_to_absent_intervention(self):
+        result = parse_controlled_utterance("What if rain were not present?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.condition.object, "absent")
+
+    def test_what_if_present_normalizes_to_present_intervention(self):
+        result = parse_controlled_utterance("What if rain were present?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.condition.object, "present")
+
+    def test_unsupported_counterfactual_does_not_guess_a_variable_state(self):
+        result = parse_controlled_utterance("What if rain were dangerous?")
+        self.assertEqual(result.status, ParseStatus.ABSTAINED)
+
 if __name__ == "__main__":
     unittest.main()
