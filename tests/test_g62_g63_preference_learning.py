@@ -21,20 +21,20 @@ def fixture():
             f"independent preference task example {i}",
             fingerprint_text(f"independent preference task example {i}"),
         )
-        for i in range(60)
+        for i in range(120)
     )
     metadata = DatasetMetadata(
         "preference-fixture", "Preference fixture", "reasoning",
         "https://example.org/preference-fixture", "Gaifia test author",
         "CC-BY-4.0", "https://example.org/license", "v1",
-        "synthetic test fixture", 0.99, 60, "a" * 64, True,
+        "synthetic test fixture", 0.99, 120, "a" * 64, True,
     )
     split = build_split_manifest(metadata, rows, seed=62)
     groups = dict(split.experience_groups)
     rubric = PreferenceRubric("gaifia-core-rubric", "1")
     candidates = []
     judgements = []
-    selected_ids = tuple(split.training_ids[:6]) + tuple(split.validation_ids[:3])
+    selected_ids = tuple(split.training_ids[:6]) + tuple(split.validation_ids)
     for index, experience_id in enumerate(selected_ids):
         group_id = groups[experience_id]
         left_id, right_id = f"{experience_id}:a", f"{experience_id}:b"
@@ -85,7 +85,7 @@ class PreferenceDataTests(unittest.TestCase):
             "instruction_fit", "task_utility",
         ))
         self.assertEqual(len(dataset.judgements_for("train")), 6)
-        self.assertEqual(len(dataset.judgements_for("validation")), 3)
+        self.assertEqual(len(dataset.judgements_for("validation")), len(dataset.split_manifest.validation_ids))
         self.assertEqual(dataset.disagreement_summary()["annotator_count"], 1)
 
     def test_feature_map_is_immutable(self):
