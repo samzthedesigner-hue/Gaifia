@@ -86,6 +86,9 @@ def run_d0_foundational_stage(
         if acquired.status != "learned" or not acquired.procedure_id:
             blockers.append(f"{task.task_id}:native learner did not promote a validated procedure")
             continue
+        if acquired.procedure_id != task.procedure_id:
+            blockers.append(f"{task.task_id}:learner promoted an unexpected procedure identity")
+            continue
         try:
             evaluation = evaluate_foundational_procedure(
                 store, split_manifest, task.procedure_id, task.target_predicate,
@@ -104,7 +107,7 @@ def run_d0_foundational_stage(
 
     complete_evaluation = len(evaluations) == len(task_rows)
     acquisition_rate = len(acquisition.learned) / len(task_rows)
-    transfer = (
+    sealed_accuracy = (
         sum(item.accuracy for item in evaluations) / len(evaluations)
         if evaluations else 0.0
     )
@@ -112,18 +115,22 @@ def run_d0_foundational_stage(
         item.calibration_status == "calibrated" for item in evaluations
     )
     gate = gate_by_id("D0_FOUNDATION")
+    # These are descriptive diagnostics, not substitutes for the gate's
+    # required held-out acquisition, compositional-transfer or calibration
+    # measurements. Sealed accuracy is not transfer evidence.
     metrics = {
-        "held_out_acquisition": acquisition_rate,
-        "compositional_transfer": transfer,
-        "calibration": 1.0 if calibrated else 0.0,
+        "acquisition_task_success": acquisition_rate,
+        "sealed_test_accuracy": sealed_accuracy,
     }
-    passed = (
-        complete_evaluation and not blockers and calibrated
-        and all(item.passed for item in evaluations)
-        and acquisition_rate == 1.0
+    passed = False  # D0 cannot pass until every required metric is measured.
+    if not any("calibration" in item for item in blockers):
+        blockers.append("D0 requires an independently validated calibration evaluator")
+    blockers.append(
+        "D0 compositional transfer has not been measured on a dedicated transfer split"
     )
-    if not calibrated and not any("calibration" in item for item in blockers):
-        blockers.append("D0 requires a validated calibration evaluator")
+    blockers.append(
+        "D0 held-out acquisition has not been measured independently of training acquisition"
+    )
     report_payload = {
         "dataset_id": split_manifest.dataset_pin.dataset_id,
         "dataset_version": split_manifest.dataset_pin.version,
