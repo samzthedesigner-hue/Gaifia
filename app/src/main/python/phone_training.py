@@ -187,20 +187,32 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                 raise ValueError(
                     "this topic already has active knowledge; retract or revise it before replacing"
                 )
-            previous_versions=[
-                row.version for row in store.records()
+            previous_records=[
+                row for row in store.records()
                 if row.payload.get("claim_key")=="knowledge:"+topic.casefold()
             ]
+            if any(row.status.value=="disputed" for row in previous_records):
+                raise ValueError("disputed knowledge must be reviewed and retracted before relearning")
+            previous_versions=[row.version for row in previous_records]
             version=max(previous_versions,default=0)+1
+            retracted=sorted(
+                (row for row in previous_records if row.status.value=="retracted"),
+                key=lambda row:(row.version,row.record_id),
+            )
+            supersedes_id=retracted[-1].record_id if retracted else None
             digest=hashlib.sha256(
                 (topic.casefold()+"|"+definition).encode("utf-8")
             ).hexdigest()[:20]
             record_id=f"taught-knowledge:{digest}:v{version}"
+            payload={
+                "claim_key":"knowledge:"+topic.casefold(),"polarity":True,
+                "cognitive_value":{"kind":"knowledge_resource","data":resource},
+                "learning_mode":"explicit_human_teaching",
+            }
+            if supersedes_id:
+                payload["supersedes_record_id"]=supersedes_id
             store.add(CognitiveRecord(
-                record_id,"semantic_fact",
-                {"claim_key":"knowledge:"+topic.casefold(),"polarity":True,
-                 "cognitive_value":{"kind":"knowledge_resource","data":resource},
-                 "learning_mode":"explicit_human_teaching"},
+                record_id,"semantic_fact",payload,
                 Provenance("phone-user","human_teaching",revision=str(version)),
                 version=version,
             ))
