@@ -89,6 +89,15 @@ object PythonBridge {
             statePath,datasetId,revision,config,split,domain,creator,licenseId,licenseUrl,
             quality,provenance,reviewed,200,25,1,token).toString()
     }
+    fun trainRemoteCurriculum(context: Context, statePath: String, datasetId: String,
+                              revision: String, config: String, split: String, domain: String,
+                              creator: String, licenseId: String, licenseUrl: String,
+                              quality: Double, provenance: String, reviewed: Boolean, token: String?): String {
+        start(context)
+        return module("phone_training").callAttr("train_remote_curriculum",
+            statePath,datasetId,revision,config,split,domain,creator,licenseId,licenseUrl,
+            quality,provenance,reviewed,500,50,1,token,16*1024*1024).toString()
+    }
     fun trainStaged(context: Context, statePath: String, datasetId: String, localFilename: String): String {
         start(context)
         return module("phone_training").callAttr("train_staged_dataset",
