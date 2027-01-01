@@ -141,7 +141,7 @@ class UnifiedCognitiveRuntime:
                 source_id = value.provenance[0]
                 record_id = "inquiry-answer:" + stable_digest({
                     "task_family": task_family,
-                    "question_id": answer.question.question_id,
+                    "question_id": answer.question_id,
                     "kind": value.kind, "data": value.data,
                     "provenance": value.provenance,
                 })[:24]
@@ -150,14 +150,14 @@ class UnifiedCognitiveRuntime:
                         record_id, "working_memory",
                         {
                             "task_family": task_family,
-                            "question_id": answer.question.question_id,
-                            "input_name": answer.question.input_name,
+                            "question_id": answer.question_id,
+                            "input_name": answer.input_name,
                             "cognitive_value": {"kind": value.kind, "data": value.data},
                             "evidence_provenance": list(value.provenance),
                         },
                         Provenance(
                             source_id, "user_inquiry", "1",
-                            answer.question.question_id,
+                            answer.question_id,
                         ),
                     ))
         return report
