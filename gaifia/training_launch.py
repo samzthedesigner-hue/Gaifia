@@ -109,11 +109,14 @@ def run_launch(
     run_id: str | None = None,
     run_attempt: str | None = None,
     max_memory_mb: int = 2048,
+    launch_profile_sha256: str | None = None,
 ) -> dict[str, Any]:
     if max_episodes < 0 or min(max_steps, max_candidates, max_records) < 0 or max_wall_seconds < 0:
         raise GaifiaError("training budgets cannot be negative")
     if max_memory_mb < 256:
         raise GaifiaError("memory limit must be at least 256 MiB")
+    if launch_profile_sha256 is not None and (len(launch_profile_sha256) != 64 or any(c not in "0123456789abcdef" for c in launch_profile_sha256)):
+        raise GaifiaError("launch profile digest must be a lowercase SHA-256")
     cpu_started = time.process_time()
     manifest, episodes, manifest_digest = load_manifest(manifest_path)
     state = Path(state_dir)
@@ -124,6 +127,7 @@ def run_launch(
         "schema": SCHEMA,
         "session_id": manifest.get("session_id", DEFAULT_SESSION_ID),
         "manifest_sha256": manifest_digest,
+        "launch_profile_sha256": launch_profile_sha256,
         "code_revision": revision,
         "python_version": ".".join(platform.python_version_tuple()[:2]),
     }
@@ -162,6 +166,7 @@ def run_launch(
         "run_attempt": run_attempt or os.environ.get("GITHUB_RUN_ATTEMPT", "1"),
         "code_revision": revision,
         "manifest_sha256": manifest_digest,
+        "launch_profile_sha256": launch_profile_sha256,
         "session_id": progress.session_id,
         "total_episodes": progress.total_episodes,
         "next_episode": progress.next_episode,
@@ -209,8 +214,38 @@ def _apply_memory_limit(max_memory_mb: int) -> None:
     resource.setrlimit(resource.RLIMIT_AS, (target, target))
 
 
+def load_launch_profile(path: str | os.PathLike[str]) -> tuple[dict[str, Any], str]:
+    """Load a pinned, bounded launch profile; paths must stay inside the repo."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise GaifiaError(f"cannot read launch profile: {exc}") from exc
+    if not isinstance(raw, dict) or raw.get("schema") != 1 or raw.get("status") != "approved":
+        raise GaifiaError("launch profile schema/status is not approved")
+    if not isinstance(raw.get("profile_id"), str) or not raw["profile_id"].strip():
+        raise GaifiaError("launch profile ID is required")
+    manifest = raw.get("manifest")
+    if not isinstance(manifest, str) or not manifest.strip():
+        raise GaifiaError("launch profile manifest path is required")
+    manifest_path = Path(manifest)
+    if manifest_path.is_absolute() or ".." in manifest_path.parts:
+        raise GaifiaError("launch profile manifest must be a repository-relative path")
+    budgets = raw.get("budgets")
+    required = ("max_episodes", "max_steps", "max_candidates", "max_records", "max_wall_seconds", "max_memory_mb")
+    if not isinstance(budgets, dict) or any(key not in budgets for key in required):
+        raise GaifiaError("launch profile must define every resource budget")
+    for key in required:
+        value = budgets[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            raise GaifiaError(f"launch profile budget {key} must be non-negative numeric")
+    if budgets["max_memory_mb"] < 256 or budgets["max_episodes"] < 1:
+        raise GaifiaError("launch profile memory must be >=256 MiB and episodes >=1")
+    digest = hashlib.sha256(json.dumps(raw, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    return raw, digest
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", default=None, help="approved JSON launch profile")
     parser.add_argument("--manifest", default="curriculum/first_training_pilot.json")
     parser.add_argument("--state-dir", default=".gaifia-training-state")
     parser.add_argument("--max-episodes", type=int, default=1)
@@ -220,13 +255,20 @@ def main() -> int:
     parser.add_argument("--max-wall-seconds", type=float, default=240.0)
     parser.add_argument("--max-memory-mb", type=int, default=2048)
     args = parser.parse_args()
+    profile_digest = None
     try:
+        if args.profile:
+            profile, profile_digest = load_launch_profile(args.profile)
+            args.manifest = profile["manifest"]
+            for key, value in profile["budgets"].items():
+                setattr(args, key, value)
         _apply_memory_limit(args.max_memory_mb)
         result = run_launch(
             args.manifest, args.state_dir, max_episodes=args.max_episodes,
             max_steps=args.max_steps, max_candidates=args.max_candidates,
             max_records=args.max_records, max_wall_seconds=args.max_wall_seconds,
             max_memory_mb=args.max_memory_mb,
+            launch_profile_sha256=profile_digest,
         )
     except GaifiaError as exc:
         print(json.dumps({"status": "blocked", "reason": str(exc)}, sort_keys=True))
