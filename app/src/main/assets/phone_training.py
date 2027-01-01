@@ -114,7 +114,7 @@ def inspect_memory_views(state_dir):
     report["architecture"]="six logical views over one authoritative store"
     return json.dumps(report,sort_keys=True)
 
-def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None):
+def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persist_bindings=False):
     """Run one phone text task through the unified cognitive controller.
 
     The phone UI accepts only explicit typed knowledge-resource evidence; the
@@ -163,6 +163,50 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None):
         {"resource":"knowledge_resource"},"answer",estimated_steps=1,
     ),explain)
     store=PersistentCognitiveStore(state/"cognitive-state.json")
+    knowledge_persisted=False
+    if persist_bindings:
+        knowledge_values=typed.get("knowledge_resource",())
+        for value in knowledge_values:
+            resource=value.data
+            topic=resource["topic"]
+            definition=resource["definition"]
+            active_matches=[
+                row for row in store.records()
+                if row.status.value=="active"
+                and row.payload.get("claim_key")=="knowledge:"+topic.casefold()
+                and isinstance(row.payload.get("cognitive_value"),dict)
+                and row.payload["cognitive_value"].get("kind")=="knowledge_resource"
+            ]
+            if active_matches:
+                if any(row.payload["cognitive_value"].get("data")==resource
+                       for row in active_matches):
+                    knowledge_persisted=True
+                    continue
+                raise ValueError(
+                    "this topic already has active knowledge; retract or revise it before replacing"
+                )
+            previous_versions=[
+                row.version for row in store.records()
+                if row.payload.get("claim_key")=="knowledge:"+topic.casefold()
+            ]
+            version=max(previous_versions,default=0)+1
+            digest=hashlib.sha256(
+                (topic.casefold()+"|"+definition).encode("utf-8")
+            ).hexdigest()[:20]
+            record_id=f"taught-knowledge:{digest}:v{version}"
+            store.add(CognitiveRecord(
+                record_id,"semantic_fact",
+                {"claim_key":"knowledge:"+topic.casefold(),"polarity":True,
+                 "cognitive_value":{"kind":"knowledge_resource","data":resource},
+                 "learning_mode":"explicit_human_teaching"},
+                Provenance("phone-user","human_teaching",revision=str(version)),
+                version=version,
+            ))
+            knowledge_persisted=True
+        if knowledge_persisted:
+            # The controller now obtains the typed value from shared memory,
+            # not from an ephemeral duplicate input.
+            typed.pop("knowledge_resource",None)
     dacs=DemandActivatedSubsystems(state)
     runtime=UnifiedCognitiveRuntime(store,registry,dacs)
     stable_task_id=task_id or ("phone-task:"+hashlib.sha256(
@@ -186,6 +230,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None):
                    if result.plan is not None and result.plan.selected is not None else None),
         "inquiry_questions":questions,"answer":answer,
         "answer_text":realize_runtime_result(result),
+        "knowledge_persisted":knowledge_persisted,
         "resource_ids":list(result.resource_ids),
         "execution_authority":"unified_cognitive_runtime",
         "external_llm_used":False,
