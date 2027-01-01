@@ -150,6 +150,13 @@ class PreferenceLearningTests(unittest.TestCase):
         self.assertEqual(original.training_digest, altered.training_digest)
         self.assertEqual(dict(original.weights), dict(altered.weights))
 
+    def test_ranker_rejects_evaluation_against_a_different_split_manifest(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates())
+        mismatched = replace(ranker, training_split_manifest_digest="f" * 64)
+        with self.assertRaisesRegex(GaifiaError, "different split manifest"):
+            evaluate_preference_ranker(mismatched, dataset)
+
     def test_d2_is_blocked_until_d0_and_d1_pass(self):
         dataset = fixture()
         with self.assertRaisesRegex(GaifiaError, "D0_FOUNDATION"):
