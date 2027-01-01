@@ -25,7 +25,7 @@ _RESERVED = {
     "did", "the", "a", "an", "and", "or", "but", "to",
 }
 _DEFAULT_RELATIONS = (
-    (("is",), "is"), (("are",), "is"), (("was",), "is"), (("were",), "is"),
+    (("is",), "is"), (("are",), "are"), (("was",), "is"), (("were",), "is"),
     (("be",), "is"), (("contains",), "contains"), (("contain",), "contains"),
     (("contained",), "contains"), (("has",), "has"), (("have",), "has"),
     (("had",), "has"), (("cause",), "causes"), (("causes",), "causes"),
