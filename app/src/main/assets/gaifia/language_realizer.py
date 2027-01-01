@@ -40,6 +40,10 @@ def realize_runtime_result(result, *, max_chars=4000):
     control = getattr(result, "control", None)
     execution = getattr(control, "execution", None) if control is not None else None
     outputs = getattr(execution, "outputs", {}) if execution is not None else {}
+    if not outputs and control is not None:
+        replay = getattr(control, "replay_payload", None)
+        if isinstance(replay, dict):
+            outputs = replay.get("replay_outputs", {})
     for value in outputs.values():
         kind = getattr(value, "kind", None)
         data = getattr(value, "data", None)
