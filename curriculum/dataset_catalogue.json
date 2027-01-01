@@ -634,6 +634,32 @@
       "status": "evaluation_only_sealed",
       "split_policy": "sealed benchmark; never mix into training",
       "notes": "Adapter can represent benchmark records, but they must remain held-out evaluation only to avoid contamination."
+    },
+    {
+      "id": "world-bank-indicators",
+      "provider": "world_bank",
+      "domain": [
+        "facts",
+        "economics",
+        "geography",
+        "history",
+        "science",
+        "health",
+        "education",
+        "climate"
+      ],
+      "targets": [
+        "country_indicator_observations",
+        "time_series",
+        "structured_facts"
+      ],
+      "declared_license": "CC-BY-4.0",
+      "license_evidence": "https://data.worldbank.org/summary-terms-of-use",
+      "access": "bounded_paginated_indicator_api",
+      "priority": 3,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "country-indicator family disjoint across years",
+      "notes": "Preserves observation year, indicator, country and source unit. No missing value or unit is fabricated."
     }
   ],
   "future_provider_contract": {
@@ -757,7 +783,8 @@
     ],
     "implemented_knowledge_sources": [
       "wikidata",
-      "wikipedia"
+      "wikipedia",
+      "world_bank"
     ],
     "hf_source_formats": [
       "hf_document_text",
