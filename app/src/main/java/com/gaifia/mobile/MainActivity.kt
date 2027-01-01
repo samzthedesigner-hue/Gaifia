@@ -914,7 +914,7 @@ class MainActivity : Activity() {
                 PythonBridge.trainRemoteDataset(this,
                     java.io.File(filesDir,"gaifia-state").absolutePath,
                     id,revision,config,split,domain,creator,licenseId,licenseUrl,
-                    quality,provenance,reviewed)
+                    quality,provenance,reviewed,tokenStore.read())
             }.getOrElse { "Remote stream/training rejected: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
