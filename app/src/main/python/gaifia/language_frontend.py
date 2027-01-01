@@ -327,6 +327,22 @@ def parse_controlled_utterance(text: str, *, lexicon: LanguageLexicon = DEFAULT_
                                  _make_intent(text, meaning), "why-question parsed")
         return _abstain(text, all_tokens, "why-question requires a supported proposition")
 
+    # Yes/no questions with lexical verbs (do/does/did) and multiword
+    # predicates are composed through the same relation inventory.
+    if tokens[0].normalized in {"do", "does", "did", "has", "have", "had"} and len(tokens) >= 4:
+        clause = tuple(tokens[1:])
+        proposition = _proposition(clause, _span(clause), lexicon)
+        if proposition is not None:
+            meaning = Meaning(
+                "yes-no-question", SpeechAct.QUESTION, TaskFamily.EXPLAIN,
+                proposition.subject, proposition.relation, proposition.object,
+                proposition.polarity, question_kind="yes_no",
+                source_span=_span(tokens),
+            )
+            return LanguageParse(ParseStatus.PARSED, text, all_tokens, meaning,
+                                 _make_intent(text, meaning),
+                                 "lexical yes/no question parsed")
+
     # Yes/no question with copula inversion.
     if tokens[0].normalized in {"is", "are"} and len(tokens) >= 3:
         subject = tokens[1:]
