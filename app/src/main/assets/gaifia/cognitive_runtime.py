@@ -13,7 +13,7 @@ from typing import Any, Callable, Iterable, Mapping
 from .adaptive_planning import AdaptivePlanner, PlanCandidate, PlanDecision
 from .cognitive_controller import CognitiveController, CognitiveControlResult, ControlStatus
 from .cognitive_workspace import CognitiveWorkspace
-from .core import GaifiaError, ResourceBudget
+from .core import CognitiveRecord, GaifiaError, RecordStatus, ResourceBudget
 from .dacs import (
     ActivationReport,
     ActivationRequirements,
@@ -100,6 +100,19 @@ class UnifiedCognitiveRuntime:
         self.memory = SharedCognitiveMemory(store)
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
+
+    def memory_view(self, name: str, *, status: RecordStatus = RecordStatus.ACTIVE):
+        """Read one logical view from the single authoritative cognitive store."""
+        return self.memory.view(name, status=status)
+
+    def memory_consistency_report(self) -> dict:
+        return self.memory.consistency_report()
+
+    def retract_memory(self, record_id: str):
+        return self.memory.retract(record_id)
+
+    def revise_memory(self, record_id: str, replacement: CognitiveRecord):
+        return self.memory.revise(record_id, replacement)
 
     def run_text(
         self,
