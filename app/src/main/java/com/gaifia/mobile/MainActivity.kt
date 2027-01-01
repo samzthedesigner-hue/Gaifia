@@ -643,11 +643,12 @@ class MainActivity : Activity() {
         datasetProvenanceInput = metadataField("Provenance and review notes")
         content.addView(datasetProvenanceInput, matchWrap())
         datasetReviewCheck = CheckBox(this).apply {
-            text = "I reviewed this pinned dataset/split and confirm no personal data, benchmark leakage, unsafe records or executable payloads."
+            text = "I reviewed licence/rights, safety, privacy, benchmark contamination and executable content; this dataset contains no personal data or unsafe/executable records."
             setTextColor(Color.LTGRAY)
         }
         content.addView(datasetReviewCheck, matchWrap())
-        content.addView(button("STREAM & TRAIN BOUNDED PROVIDER SLICE — NO CORPUS DOWNLOAD") { streamRemoteDataset() })
+        content.addView(button("STREAM & TRAIN RESUMABLE PROVIDER SLICE — NO CORPUS DOWNLOAD") { streamRemoteDataset() })
+        content.addView(button("TRAIN GOVERNED GROUP-SPLIT CURRICULUM (G56/G57)") { trainRemoteCurriculum() })
         content.addView(button("VALIDATE LOCAL FILE WITH G25/G33 AND STAGE") { reviewAndStageDataset() })
         content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
         content.addView(button("START / RESUME TRAINING FROM STAGED DATASET") { startExternalTraining() })
@@ -1005,6 +1006,36 @@ class MainActivity : Activity() {
             runOnUiThread { status.text = result }
         }.start()
     }
+    private fun trainRemoteCurriculum() {
+        val id = datasetIdInput.text.toString().trim()
+        val revision = datasetRevisionInput.text.toString().trim()
+        val config = datasetConfigInput.text.toString().trim()
+        val split = datasetSplitInput.text.toString().trim()
+        val domain = datasetDomainInput.text.toString().trim()
+        val creator = datasetCreatorInput.text.toString().trim()
+        val licenseId = datasetLicenseIdInput.text.toString().trim()
+        val licenseUrl = datasetLicenseUrlInput.text.toString().trim()
+        val quality = datasetQualityInput.text.toString().toDoubleOrNull()
+        val provenance = datasetProvenanceInput.text.toString().trim()
+        val reviewed = datasetReviewCheck.isChecked
+        if (id.isBlank() || revision.isBlank() || config.isBlank() || split.isBlank() ||
+            domain.isBlank() || creator.isBlank() || licenseId.isBlank() ||
+            licenseUrl.isBlank() || quality == null || provenance.isBlank() || !reviewed) {
+            status.text = "Complete the pinned dataset, exact provider licence, quality and full review fields first."
+            return
+        }
+        status.text = "Digesting then preparing up to 500 pinned rows. G56/G57 creates group-disjoint train/validation/test splits; only training rows reach the learner. No corpus file is saved…"
+        Thread {
+            val result = runCatching {
+                PythonBridge.trainRemoteCurriculum(this,
+                    java.io.File(filesDir,"gaifia-state").absolutePath,
+                    id,revision,config,split,domain,creator,licenseId,licenseUrl,
+                    quality,provenance,reviewed,tokenStore.read())
+            }.getOrElse { "Governed curriculum rejected: ${it.message}" }
+            runOnUiThread { status.text = result }
+        }.start()
+    }
+
     private fun searchDatasets() {
         val query = searchInput.text.toString()
         val token = tokenStore.read()
