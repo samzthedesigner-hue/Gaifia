@@ -32,7 +32,7 @@ def test_imported_state_executes_local_plan_without_external_runtime(tmp_path):
     assert result.status == "passed"
     assert result.restored_records == 1
     assert result.candidate_count == 1
-    assert result.execution_status == "completed"
+    assert result.execution_status == "complete"
     assert len(result.output_digest) == 64
 
 
