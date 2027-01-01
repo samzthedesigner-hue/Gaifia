@@ -145,9 +145,11 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     parsed_utterance=parse_controlled_utterance(utterance)
     is_why=(parsed_utterance.meaning is not None
             and parsed_utterance.meaning.question_kind=="why")
+    is_counterfactual=(parsed_utterance.meaning is not None
+            and parsed_utterance.meaning.question_kind=="counterfactual")
     typed={}
     for kind,value in supplied.items():
-        if kind=="knowledge_resource" and isinstance(value,dict) and not is_why:
+        if kind=="knowledge_resource" and isinstance(value,dict) and not (is_why or is_counterfactual):
             topic=value.get("topic")
             definition=value.get("definition")
             if (not isinstance(topic,str) or not topic.strip() or len(topic)>256
@@ -156,7 +158,70 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                 raise ValueError("knowledge_resource requires a topic <=256 chars and definition <=8192 chars")
             typed[kind]=(CognitiveValue(kind,{"topic":topic.strip(),"definition":definition.strip()},
                                         ("explicit_phone_input",)),)
-        elif kind=="causal_model" and isinstance(value,dict) and is_why:
+        elif kind=="causal_model" and isinstance(value,dict) and (is_why or is_counterfactual):
+            if is_counterfactual:
+                variables=value.get("variables")
+                equations=value.get("equations")
+                if (not isinstance(variables,list) or not 1<=len(variables)<=128
+                        or not isinstance(equations,list) or not 1<=len(equations)<=128):
+                    raise ValueError("counterfactual model requires 1..128 variables and equations")
+                variable_values={}
+                for variable in variables:
+                    if not isinstance(variable,dict):
+                        raise ValueError("counterfactual variables must be objects")
+                    name=variable.get("name"); state_value=variable.get("value")
+                    if (not isinstance(name,str) or not name.strip() or len(name)>256
+                            or not isinstance(state_value,bool)):
+                        raise ValueError("counterfactual variable name/value is invalid")
+                    key=name.strip().casefold()
+                    if key in variable_values:
+                        raise ValueError("counterfactual variable names must be unique")
+                    variable_values[key]=state_value
+                checked_equations=[]
+                equation_effects=set()
+                for equation in equations:
+                    if not isinstance(equation,dict):
+                        raise ValueError("counterfactual equations must be objects")
+                    effect=equation.get("effect")
+                    parents=equation.get("parents")
+                    operator=equation.get("operator")
+                    evidence_id=equation.get("evidence_id")
+                    if (not isinstance(effect,str) or not effect.strip() or len(effect)>256
+                            or not isinstance(parents,list) or not 1<=len(parents)<=128
+                            or operator not in {"all","any"}
+                            or not isinstance(evidence_id,str) or not evidence_id.strip()
+                            or len(evidence_id)>128):
+                        raise ValueError("counterfactual equation fields are invalid")
+                    effect_key=effect.strip().casefold()
+                    parent_keys=[]
+                    for parent in parents:
+                        if not isinstance(parent,str) or not parent.strip() or len(parent)>256:
+                            raise ValueError("counterfactual parent variable is invalid")
+                        parent_keys.append(parent.strip().casefold())
+                    if (effect_key in equation_effects or effect_key not in variable_values
+                            or effect_key in parent_keys
+                            or any(parent not in variable_values for parent in parent_keys)):
+                        raise ValueError("counterfactual equation references are invalid")
+                    equation_effects.add(effect_key)
+                    checked_equations.append({
+                        "effect":effect_key,"parents":parent_keys,
+                        "operator":operator,"evidence_id":evidence_id.strip(),
+                    })
+                resolved=set(variable_values)-equation_effects
+                ordered=[]
+                pending=list(checked_equations)
+                while pending:
+                    ready=[item for item in pending if set(item["parents"])<=resolved]
+                    if not ready:
+                        raise ValueError("counterfactual structural equations contain a cycle")
+                    for item in ready:
+                        ordered.append(item)
+                        resolved.add(item["effect"])
+                        pending.remove(item)
+                typed[kind]=(CognitiveValue(kind,{
+                    "variables":variable_values,"equations":ordered,
+                },("explicit_phone_input",)),)
+                continue
             edges=value.get("edges")
             if not isinstance(edges,list) or not 1<=len(edges)<=128:
                 raise ValueError("causal_model requires 1..128 explicit edges")
@@ -228,6 +293,60 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
             {"model":"causal_model","meaning":"language_meaning"},
             "answer",estimated_steps=1,
         ),explain_cause)
+    elif is_counterfactual:
+        def counterfactual(inputs,budget):
+            meaning=inputs["meaning"].data
+            proposition=meaning.get("condition") or {}
+            intervention=str(proposition.get("subject") or "").strip().casefold()
+            requested=str(proposition.get("object") or "").strip().casefold()
+            if proposition.get("relation") not in {"is","are"} or requested not in {
+                "absent","false","off","inactive","not present","present","true","on","active"
+            }:
+                return CognitiveValue("answer",{
+                    "topic":"counterfactual analysis",
+                    "text":"The intervention must explicitly set one variable to present or absent.",
+                    "changed_variables":[],"evidence_provenance":list(inputs["model"].provenance),
+                })
+            values=dict(inputs["model"].data["variables"])
+            equations=inputs["model"].data["equations"]
+            if intervention not in values:
+                raise ValueError("intervention variable is not present in the structural model")
+            baseline=dict(values)
+            for equation in equations:
+                parent_values=[baseline[parent] for parent in equation["parents"]]
+                predicted=(all(parent_values) if equation["operator"]=="all"
+                           else any(parent_values))
+                if baseline[equation["effect"]]!=predicted:
+                    raise ValueError("structural model baseline contradicts its equations")
+            counterfactual_values=dict(baseline)
+            counterfactual_values[intervention]=requested in {"present","true","on","active"}
+            for equation in equations:
+                effect=equation["effect"]
+                if effect==intervention:
+                    continue
+                parent_values=[counterfactual_values[parent] for parent in equation["parents"]]
+                counterfactual_values[effect]=(all(parent_values)
+                    if equation["operator"]=="all" else any(parent_values))
+            changed=[name for name in counterfactual_values
+                     if counterfactual_values[name]!=baseline[name]]
+            evidence_ids=[equation["evidence_id"] for equation in equations
+                          if equation["effect"] in changed]
+            changes=", ".join(f"{name}={str(counterfactual_values[name]).lower()}"
+                              for name in changed) or "no downstream variables change"
+            text=(f"Under the intervention do({intervention}="
+                  f"{str(counterfactual_values[intervention]).lower()}), "
+                  f"the supplied structural model predicts: {changes}.")
+            return CognitiveValue("answer",{
+                "topic":"counterfactual result","text":text,
+                "baseline":baseline,"counterfactual":counterfactual_values,
+                "changed_variables":changed,"evidence_ids":evidence_ids,
+                "evidence_provenance":list(inputs["model"].provenance),
+            })
+        registry.register(OperationSpec(
+            "causal.counterfactual","1","explain",
+            {"model":"causal_model","meaning":"language_meaning"},
+            "answer",estimated_steps=1,
+        ),counterfactual)
     else:
         def explain(inputs,budget):
             resource=inputs["resource"].data
