@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Mapping
+from types import MappingProxyType
 
 from .core import GaifiaError
 
@@ -83,7 +84,7 @@ class CCUCalibration:
         for name, rate in rates.items():
             if isinstance(rate, bool) or not isinstance(rate, int) or rate <= 0:
                 raise GaifiaError(f"calibration rate for {name} must be a positive integer")
-        object.__setattr__(self, "micro_ccu_per_unit", rates)
+        object.__setattr__(self, "micro_ccu_per_unit", MappingProxyType(rates))
         if not isinstance(self.calibrated, bool):
             raise GaifiaError("calibrated must be boolean")
 
