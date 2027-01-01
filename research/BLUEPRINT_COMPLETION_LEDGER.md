@@ -324,3 +324,14 @@ The external-AI teacher/dataset-curation workflow remains excluded as instructed
 - Updated the Run 2 qualification workflow to run the G0–G76 regression and avoid cancelling an active qualification run. The latest full regression, Android lifecycle tests, arm64 APK build and APK metadata verification have not yet been observed for this branch; all new functionality remains unqualified until that workflow completes successfully.
 
 These additions close implementation slices for contextual language, correction learning, in-process memory contention, evaluator report authentication, protected operation policy, payload bounds and offline checkpoint execution. They do not close broad general-English comprehension, broad-domain developmental learning, independent external evaluator provisioning, end-to-end Android enforcement of the protected kernel, cross-process concurrency, or real-device performance/endurance. No general intelligence or full Run 2 completion claim is made.
+
+
+### Training expansion Batch 1 — provider curriculum integrity (G77–G80; implementation pushed, qualification pending)
+
+- G77 adds a provider-card contract bound to dataset identity, full immutable revision, licence and access state. Gated/private datasets fail closed pending a separate access review.
+- G78 adds an explicit review record bound to the exact dataset revision and provider licence. Rights, safety, privacy, benchmark-contamination and quality approvals are all required. The current Android bridge records explicit device-owner confirmation; it is not a cryptographically authenticated reviewer identity.
+- G79 adds strict schemas for the six currently registered task types (arithmetic, n-ary integer expressions, relational chain/branching, controlled-language constructions and static Python structure). Unknown or free-form rows are rejected rather than silently treated as learnable.
+- G80 requires stable example IDs and source-family group IDs, preserves source locators, rejects duplicates and row-level risk flags, and enforces row/byte budgets before G33 intake. Missing group IDs are rejected instead of synthesizing one group per row and accidentally defeating leakage-resistant splits.
+- Wired the new intake gate into both Android Python copies. The root, Chaquopy and Android asset copies of the new provider module are byte-identical; the Android bridge changes are mirrored.
+- This batch hardens intake, not capability breadth. Existing learners still accept only their registered task schemas. Raw GSM8K/MBPP/general text rows are not automatically converted into competence; source-specific, answer-verified adapters and broader domain learners remain future work.
+- Tests were added for revision-bound review, licence/access rejection, task-schema validation, missing group IDs, duplicates, risk flags and byte limits. Qualification is pending; no test pass or device launch is claimed until CI runs.
