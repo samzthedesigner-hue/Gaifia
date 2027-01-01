@@ -233,3 +233,23 @@ def test_provider_rejects_facts_without_source_and_programming_without_tests():
     assert result.rows_accepted == 0
     assert any("fact_assertion_requires" in item for item in result.rejected)
     assert any("programming_task_requires" in item for item in result.rejected)
+
+
+def test_provider_accepts_raw_document_narrative_poetry_and_conversation_records():
+    payloads = [
+        {"task_type": "document_text", "task_id": "doc-1", "text": "Facts and explanations.",
+         "language": "en", "source_reference": "source:doc-1"},
+        {"task_type": "narrative_text", "task_id": "story-1",
+         "narrative": "A story begins.", "source_reference": "source:story-1"},
+        {"task_type": "poetry_text", "task_id": "poem-1",
+         "poem": "A line of verse.", "source_reference": "source:poem-1"},
+        {"task_type": "conversation_text", "task_id": "dialogue-1",
+         "turns": [{"speaker": "A", "text": "Hello."},
+                   {"speaker": "B", "text": "Hi."}],
+         "source_reference": "source:dialogue-1"},
+    ]
+    rows = [({"experience_id": f"text-{i}", "group_id": f"text-family-{i}",
+              "content": payload}, Report(i)) for i, payload in enumerate(payloads, 1)]
+    result = normalize_provider_rows(rows, card=CARD, review=REVIEW)
+    assert result.rows_accepted == 4
+    assert result.rows_rejected == 0
