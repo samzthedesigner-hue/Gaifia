@@ -247,3 +247,29 @@ def test_phone_runtime_computes_bounded_counterfactual_from_structural_equations
     assert result["external_llm_used"] is False
 
 
+
+def test_phone_runtime_rejects_cyclic_counterfactual_structural_model(tmp_path):
+    model = json.dumps({"causal_model": {
+        "variables": [{"name": "a", "value": True}, {"name": "b", "value": True}],
+        "equations": [
+            {"effect": "a", "parents": ["b"], "operator": "all", "evidence_id": "e1"},
+            {"effect": "b", "parents": ["a"], "operator": "all", "evidence_id": "e2"},
+        ],
+    }})
+    with pytest.raises(ValueError, match="contain a cycle"):
+        run_cognitive_text(tmp_path / "state", "What if a is absent?", model)
+
+
+def test_phone_runtime_rejects_counterfactual_model_with_false_baseline(tmp_path):
+    model = json.dumps({"causal_model": {
+        "variables": [{"name": "rain", "value": False},
+                      {"name": "runoff", "value": True}],
+        "equations": [
+            {"effect": "runoff", "parents": ["rain"],
+             "operator": "all", "evidence_id": "eq-runoff"},
+        ],
+    }})
+    with pytest.raises(ValueError, match="baseline contradicts"):
+        run_cognitive_text(tmp_path / "state", "What if rain is absent?", model)
+
+
