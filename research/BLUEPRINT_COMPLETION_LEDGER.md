@@ -201,3 +201,14 @@ This is a bounded, evidence-driven runtime entry point, not proof of general con
 - Worker failures are isolated; shared-budget cancellation stops queued work and is observed cooperatively by running workers. Results are normalized by worker ID for deterministic presentation.
 - Regression covers concurrent execution, isolated state copies, per-worker budget enforcement, failure isolation, cancellation and global budget accounting. Android device contention and endurance qualification remain open.
 - G0–G60 regression on commit 535074eb4beeff81fd7aa96d3826ca2b2668f172: 526 passed.
+
+
+### User-facing language realization and explicit learning consent
+- Added a deterministic, evidence-bound language realizer for verified answers, clarification requests, and abstentions. It does not invent missing facts or claim general text generation.
+- The Android cognitive task panel now supports optional typed knowledge persistence behind an unchecked-by-default consent checkbox. Without consent, supplied evidence is task-scoped; with consent, it is stored as a provenance-bound semantic memory record and reused by later tasks.
+- Replacing active knowledge is blocked until the user selectively retracts/revises the existing record. Relearned records carry a supersedes link so dependent procedures can enter the recomputation queue and be repaired in order.
+- New tasks receive distinct task identities; pending clarification continuations reuse the original task ID, while completed tasks do not block a later, fresh query.
+- G0–G60 regression on commit 535074eb4beeff81fd7aa96d3826ca2b2668f172: **526 passed**.
+- Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on the same commit.
+
+Run 2 remains open. The current language interface is a bounded controlled-grammar slice with deterministic realization, not unrestricted conversation or broad semantic understanding.
