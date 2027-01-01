@@ -17,7 +17,7 @@ object HuggingFaceClient {
     private fun request(url: String, token: String?): String {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"; connectTimeout = 15000; readTimeout = 30000
-            instanceFollowRedirects = true
+            instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
             if (!token.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $token")
         }
@@ -52,7 +52,7 @@ object HuggingFaceClient {
     }
 
     fun search(query: String, token: String?): String {
-        require(query.isNotBlank()) { "Enter a dataset topic." }
+        require(query.isNotBlank() && query.length <= 256) { "Enter a dataset topic (maximum 256 characters)." }
         val encoded=Uri.encode(query)
         val rows=JSONArray(request("https://huggingface.co/api/datasets?search=$encoded&limit=15&full=true",token))
         val out=StringBuilder()
