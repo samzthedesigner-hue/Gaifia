@@ -557,7 +557,7 @@ class MainActivity : Activity() {
         datasetProvenanceInput = metadataField("Provenance and review notes")
         content.addView(datasetProvenanceInput, matchWrap())
         datasetReviewCheck = CheckBox(this).apply {
-            text = "I reviewed the file and confirm it contains no personal data, benchmark leakage, unsafe records or executable payloads."
+            text = "I reviewed this pinned dataset/split and confirm no personal data, benchmark leakage, unsafe records or executable payloads."
             setTextColor(Color.LTGRAY)
         }
         content.addView(datasetReviewCheck, matchWrap())
@@ -861,7 +861,7 @@ class MainActivity : Activity() {
             val result=runCatching {
                 PythonBridge.reviewDataset(this,local.absolutePath,
                     java.io.File(filesDir,"gaifia-state").absolutePath,id,domain,creator,
-                    licenseUrl,quality,provenance,reviewed)
+                    licenseUrl,quality,provenance,reviewed,tokenStore.read())
             }.getOrElse { "Dataset staging rejected: ${it.message}" }
             runOnUiThread { status.text=result }
         }.start()
