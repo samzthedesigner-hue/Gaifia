@@ -422,6 +422,56 @@ def list_codeberg_source_files(pin: CodeSourcePin, *, max_files: int = 1000,
     return tuple(paths)
 
 
+def resolve_software_heritage_origin(origin_url: str, *, timeout: float = 15.0) -> dict[str, str]:
+    """Resolve an HTTPS origin through latest visit -> snapshot -> revision -> directory."""
+    parsed = urlsplit(origin_url) if isinstance(origin_url, str) else None
+    if parsed is None or parsed.scheme != "https" or not parsed.hostname:
+        raise GaifiaError("Software Heritage origin must be an absolute HTTPS URL")
+    visits_url = ("https://archive.softwareheritage.org/api/1/origin/"
+                  + quote(origin_url, safe="") + "/visits/")
+    visits_raw = _request(visits_url, token=None, timeout=timeout, max_bytes=1_000_000)
+    try:
+        visits = json.loads(visits_raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise GaifiaError("Software Heritage visits response is invalid") from exc
+    if not isinstance(visits, list):
+        raise GaifiaError("Software Heritage visits response must be a list")
+    snapshot = next((v.get("snapshot") for v in reversed(visits)
+                     if isinstance(v, dict) and v.get("snapshot")
+                     and v.get("status") == "full"), None)
+    if not isinstance(snapshot, str) or not re.fullmatch(r"[0-9a-f]{40}", snapshot):
+        raise GaifiaError("Software Heritage origin has no complete snapshot visit")
+    snapshot_data = _json(
+        "https://archive.softwareheritage.org/api/1/snapshot/" + snapshot + "/",
+        token=None, timeout=timeout, max_bytes=2_000_000,
+    )
+    branches = snapshot_data.get("branches") if isinstance(snapshot_data, dict) else None
+    if not isinstance(branches, dict):
+        raise GaifiaError("Software Heritage snapshot has no branch map")
+    revision = None
+    head = branches.get("HEAD")
+    if isinstance(head, dict) and head.get("target_type") == "revision":
+        revision = head.get("target")
+    if revision is None:
+        revision = next((branch.get("target") for branch in branches.values()
+                         if isinstance(branch, dict) and branch.get("target_type") == "revision"
+                         and isinstance(branch.get("target"), str)), None)
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise GaifiaError("Software Heritage snapshot has no directly addressable revision")
+    revision_swhid = "swh:1:rev:" + revision
+    revision_data = _json(
+        "https://archive.softwareheritage.org/api/1/revision/" + revision + "/",
+        token=None, timeout=timeout, max_bytes=1_000_000,
+    )
+    directory = revision_data.get("directory") if isinstance(revision_data, dict) else None
+    if not isinstance(directory, str) or not re.fullmatch(r"[0-9a-f]{40}", directory):
+        raise GaifiaError("Software Heritage revision has no directory target")
+    return {
+        "origin_url": origin_url, "snapshot": "swh:1:snp:" + snapshot,
+        "revision": revision_swhid, "directory": "swh:1:dir:" + directory,
+    }
+
+
 def list_software_heritage_directory(directory_swhid: str, *, limit: int = 1000,
                                      timeout: float = 15.0) -> tuple[dict[str, Any], ...]:
     if not isinstance(directory_swhid, str) or not re.fullmatch(
@@ -485,6 +535,6 @@ def fetch_software_heritage_content(pin: CodeSourcePin, *, max_file_bytes: int =
 __all__ = [
     "CodeSourceFile", "CodeSourcePin", "code_file_to_curriculum_row", "discover_github_repositories",
     "discover_codeberg_repositories", "pin_codeberg_repository", "fetch_codeberg_file", "list_codeberg_source_files",\n    "discover_gitlab_projects", "list_github_source_files", "list_gitlab_source_files", "fetch_github_file", "fetch_gitlab_file",
-    "discover_software_heritage_origins", "list_software_heritage_directory", "fetch_software_heritage_content", "pin_github_repository",
+    "discover_software_heritage_origins", "resolve_software_heritage_origin", "list_software_heritage_directory", "fetch_software_heritage_content", "pin_github_repository",
     "pin_gitlab_project",
 ]
