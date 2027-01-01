@@ -1,4 +1,4 @@
-"""G85: native, local-first cognitive memory and lifelong revision.
+"""G87: native, local-first cognitive memory and lifelong revision.
 
 The authoritative memory is Gaifia's own durable cognitive state. This module
 uses the embedded persistent cognitive store directly; it does not require a
