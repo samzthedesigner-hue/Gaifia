@@ -100,6 +100,10 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("list_external_resource_links",statePath).toString()
     }
+    fun importPackage(context: Context, packagePath: String, statePath: String): String {
+        start(context)
+        return module("phone_training").callAttr("import_cognitive_package", packagePath, statePath).toString()
+    }
     fun export(context: Context, statePath: String, planPath: String, outputPath: String, runtimeSourcePath: String): String {
         start(context)
         return module("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath, runtimeSourcePath).toString()
