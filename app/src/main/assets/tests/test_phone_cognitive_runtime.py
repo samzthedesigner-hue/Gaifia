@@ -159,7 +159,7 @@ def test_phone_forget_relearn_and_recompute_dependency_cycle(tmp_path):
 def test_phone_runtime_explains_only_explicit_bounded_causal_paths(tmp_path):
     state = tmp_path / "state"
     first = json.loads(run_cognitive_text(
-        state, "Why rain causes wet ground?",
+        state, "Why does rain cause wet ground?",
     ))
     assert first["status"] == "needs_information"
     assert any("causal_model" in question for question in first["inquiry_questions"])
@@ -170,7 +170,7 @@ def test_phone_runtime_explains_only_explicit_bounded_causal_paths(tmp_path):
          "mechanism": "Runoff saturates the ground.", "evidence_id": "ev-2"},
     ]}})
     result = json.loads(run_cognitive_text(
-        state, "Why rain causes wet ground?", model,
+        state, "Why does rain cause wet ground?", model,
         task_id=first["task_id"],
     ))
     assert result["status"] == "executed"
