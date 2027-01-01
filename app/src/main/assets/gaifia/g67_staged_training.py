@@ -86,22 +86,35 @@ class StageContext:
     prior_gate_evidence: Mapping[str, GateEvidence]
     parent_state_digest: str
     budget: ResourceBudget
+    progress_state: Mapping[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "prior_gate_evidence",
                            MappingProxyType(dict(self.prior_gate_evidence)))
+        object.__setattr__(self, "progress_state",
+                           MappingProxyType(dict(self.progress_state)))
 
 
 @dataclass(frozen=True, slots=True)
 class StageRunResult:
     candidate_state_digest: str
     gate_evidence: GateEvidence
+    complete: bool = True
+    progress_state: Mapping[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not _valid_digest(self.candidate_state_digest):
             raise GaifiaError("stage candidate state requires a SHA-256 digest")
         if not isinstance(self.gate_evidence, GateEvidence):
             raise GaifiaError("stage runner must return typed gate evidence")
+        if not isinstance(self.complete, bool):
+            raise GaifiaError("stage completion flag must be boolean")
+        if not isinstance(self.progress_state, Mapping):
+            raise GaifiaError("stage progress state must be a mapping")
+        object.__setattr__(self, "progress_state",
+                           MappingProxyType(dict(self.progress_state)))
+        if not self.complete and self.gate_evidence.status is GateStatus.PASSED:
+            raise GaifiaError("an incomplete stage cannot return passed gate evidence")
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,7 +254,7 @@ class StagedTrainingOrchestrator:
                 "next_stage_index": 0,
                 "current_state_digest": manifest.parent_state_digest,
                 "completed": [], "status": "paused",
-                "failure_reason": None,
+                "stage_progress": {}, "failure_reason": None,
             }
             self._save(journal)
 
@@ -261,7 +274,7 @@ class StagedTrainingOrchestrator:
             }
             context = StageContext(
                 stage, stage_manifest, prior, journal["current_state_digest"],
-                self._budget(stage_manifest),
+                self._budget(stage_manifest), journal.get("stage_progress", {}),
             )
             try:
                 result = stage_runners[stage](context)
@@ -269,6 +282,14 @@ class StagedTrainingOrchestrator:
                     raise GaifiaError("stage runner returned an invalid result")
                 if result.gate_evidence.gate_id != stage_gate.gate_id:
                     raise GaifiaError("stage runner returned evidence for the wrong gate")
+                if not result.complete:
+                    if result.gate_evidence.status not in {GateStatus.NOT_RUN, GateStatus.BLOCKED}:
+                        raise GaifiaError("incomplete stage must return NOT_RUN or BLOCKED evidence")
+                    journal["status"] = "paused"
+                    journal["stage_progress"] = dict(result.progress_state)
+                    journal["failure_reason"] = None
+                    self._save(journal)
+                    return self._report(journal)
                 if not evaluate_gate(stage_gate, result.gate_evidence):
                     journal["status"] = "failed"
                     journal["failed_stage"] = stage.value
@@ -294,6 +315,7 @@ class StagedTrainingOrchestrator:
                 "gate_evidence": _encode_evidence(result.gate_evidence),
             })
             journal["current_state_digest"] = result.candidate_state_digest
+            journal["stage_progress"] = {}
             journal["next_stage_index"] += 1
             journal["status"] = (
                 "complete" if journal["next_stage_index"] == len(STAGE_ORDER) else "paused"
