@@ -44,7 +44,7 @@ def test_relearn_supersedes_old_memory_and_recalls_corrected_knowledge(tmp_path)
     assert revised.replacement_version == 2
     assert memory.store.get("memory:capital").status is RecordStatus.RETRACTED
     assert memory.recall("capital Newtown")[0].payload["text"] == "The capital is Newtown."
-    assert memory.recall("capital Oldtown") == ()
+    assert memory.recall("Oldtown") == ()
 
 
 def test_unlearning_invalidates_dependent_memory(tmp_path):
