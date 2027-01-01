@@ -35,20 +35,27 @@ class PreferenceRanker:
                for value in (self.model_id, self.rubric_id, self.version)):
             raise GaifiaError("preference ranker identity is incomplete")
         names = tuple(self.feature_names)
+        if not isinstance(self.weights, Mapping):
+            raise GaifiaError("preference ranker weights must be a mapping")
         values = dict(self.weights)
         if names != DEFAULT_FEATURES or set(values) != set(names):
             raise GaifiaError("preference ranker feature schema mismatch")
-        if any(not math.isfinite(float(values[name])) or values[name] < 0 for name in names):
+        if any(
+            isinstance(values[name], bool) or not isinstance(values[name], (int, float))
+            or not math.isfinite(values[name]) or values[name] < 0
+            for name in names
+        ):
             raise GaifiaError("preference weights must be finite and non-negative")
         if not math.isclose(sum(values.values()), 1.0, rel_tol=0.0, abs_tol=1e-8):
             raise GaifiaError("preference weights must sum to one")
         for digest in (self.training_digest, self.training_split_manifest_digest):
-            if (len(digest) != 64
+            if (not isinstance(digest, str) or len(digest) != 64
                     or any(ch not in "0123456789abcdef" for ch in digest)):
                 raise GaifiaError("training and split digests must be lowercase SHA-256")
         experience_ids = tuple(self.training_experience_ids)
-        if not experience_ids or len(set(experience_ids)) != len(experience_ids):
-            raise GaifiaError("ranker requires unique training experience IDs")
+        if (not experience_ids or len(set(experience_ids)) != len(experience_ids)
+                or any(not isinstance(x, str) or not x.strip() for x in experience_ids)):
+            raise GaifiaError("ranker requires unique non-empty training experience IDs")
         object.__setattr__(self, "training_experience_ids", experience_ids)
         object.__setattr__(self, "feature_names", names)
         object.__setattr__(self, "weights", MappingProxyType(values))
@@ -132,6 +139,9 @@ def train_preference_ranker(
     """
     if not isinstance(dataset, PreferenceDataset):
         raise GaifiaError("preference training requires a validated dataset")
+    if (isinstance(min_training_pairs, bool) or not isinstance(min_training_pairs, int)
+            or min_training_pairs < 1):
+        raise GaifiaError("min_training_pairs must be a positive integer")
     _require_prior_gates(prior_gate_evidence)
     if isinstance(epochs, bool) or not isinstance(epochs, int) or not 1 <= epochs <= 5000:
         raise GaifiaError("epochs must be in 1..5000")
@@ -244,6 +254,8 @@ def select_preferred_candidate(
     minimum_margin: float = 0.05,
 ) -> PreferenceSelection:
     """Rank only hard-safe, provenance-bearing, evidence-referenced candidates."""
+    if not isinstance(ranker, PreferenceRanker):
+        raise GaifiaError("candidate selection requires a trained preference ranker")
     rows = tuple(candidates)
     if not rows:
         return PreferenceSelection("abstained", None, None, None, (), "no candidates supplied")
@@ -288,6 +300,8 @@ def evaluate_preference_ranker(
     dataset: PreferenceDataset,
 ) -> PreferenceEvaluation:
     """Evaluate D2 on held-out validation pairs, never training pairs."""
+    if not isinstance(ranker, PreferenceRanker) or not isinstance(dataset, PreferenceDataset):
+        raise GaifiaError("preference evaluation requires typed ranker and dataset")
     if ranker.rubric_id != dataset.rubric.rubric_id:
         raise GaifiaError("ranker and preference dataset rubrics differ")
     if ranker.training_split_manifest_digest != dataset.split_manifest.digest:
