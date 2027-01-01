@@ -25,7 +25,7 @@ def _runtime(tmp_path):
         return CognitiveValue("answer", {"topic": row["topic"], "definition": row["definition"]})
 
     registry.register(OperationSpec(
-        "test.use_resource", "1", "knowledge_use",
+        "test.use_resource", "1", "explain",
         {"resource": "knowledge_resource"}, "answer", estimated_steps=1,
     ), use_resource)
     return UnifiedCognitiveRuntime(store, registry, dacs), store, dacs, registry
@@ -82,3 +82,21 @@ def test_unified_runtime_defers_on_resource_miss_without_claiming_unknown(tmp_pa
     assert "not proof" in result.reason
     assert store.get("episode:task-resource-miss") is None
     assert dacs.stats()["active_task"] is None
+
+
+def test_unified_runtime_synthesizes_native_plan_without_host_candidates(tmp_path):
+    runtime, store, dacs, registry = _runtime(tmp_path)
+    parse = parse_controlled_utterance("Explain photosynthesis")
+    result = runtime.run(
+        "task-native-plan", parse.intent,
+        bindings={"knowledge_resource": (
+            CognitiveValue("knowledge_resource", {
+                "topic": "photosynthesis", "definition": "light-driven food production"
+            }),
+        )},
+    )
+    assert result.status == "executed"
+    assert result.plan.selected.rationale.startswith("native typed composition")
+    assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
+    assert store.get("episode:task-native-plan") is not None
+
