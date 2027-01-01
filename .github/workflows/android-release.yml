@@ -59,6 +59,8 @@ jobs:
         env:
           PYTHONPATH: app/src/main/python
         run: python -m pytest -q tests
+      - name: Run Android lifecycle unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build arm64 installable APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK and ABI
