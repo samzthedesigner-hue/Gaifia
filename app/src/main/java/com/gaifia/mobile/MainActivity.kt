@@ -2,6 +2,7 @@ package com.gaifia.mobile
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -248,12 +249,44 @@ class MainActivity : Activity() {
                 PythonBridge.memoryViews(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
+        addView(button("SELECTIVELY FORGET / RETRACT A RECORD") { forgetRecordDialog() })
         addView(button("RUN MEMORY CONSOLIDATION") {
             runStatus("Consolidating durable cognitive state…") {
                 PythonBridge.consolidate(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
         addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+    }
+
+    private fun forgetRecordDialog() {
+        val input = EditText(this).apply { hint = "Exact cognitive record ID" }
+        AlertDialog.Builder(this)
+            .setTitle("Selective memory retraction")
+            .setMessage("The record stays in the audit trail. Active dependent records will be marked disputed.")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue") { _, _ ->
+                val recordId = input.text.toString().trim()
+                if (recordId.isEmpty()) {
+                    status.text = "A record ID is required."
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("Confirm retraction")
+                        .setMessage("Retract '$recordId' and invalidate its active dependents?")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("RETRACT") { _, _ ->
+                            runStatus("Retracting the selected record and disputing dependent memories…") {
+                                PythonBridge.forgetRecord(
+                                    this@MainActivity,
+                                    java.io.File(filesDir,"gaifia-state").absolutePath,
+                                    recordId,
+                                )
+                            }
+                        }
+                        .show()
+                }
+            }
+            .show()
     }
 
     private fun resourcePage(): View = pageScroll {
