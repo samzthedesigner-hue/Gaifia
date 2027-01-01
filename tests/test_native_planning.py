@@ -47,7 +47,7 @@ def test_native_planner_is_deterministic():
 
 
 def test_native_planner_rejects_mismatched_bindings_and_unbounded_limits():
-    with pytest.raises(GaifiaError, match="match their declared"):
+    with pytest.raises(GaifiaError, match="match its declared"):
         synthesize_plan_candidates(registry(), "explain",
                                    {"integer": (CognitiveValue("text", "bad"),)})
     with pytest.raises(GaifiaError, match="max_nodes"):
