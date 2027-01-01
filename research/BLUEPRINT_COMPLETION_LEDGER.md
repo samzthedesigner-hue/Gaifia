@@ -222,3 +222,13 @@ Run 2 remains open. The current language interface is a bounded controlled-gramm
 - Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on the same commit.
 
 Counterfactual intervention, causal discovery, and broad causal-science mastery are not claimed. Run 2 remains open.
+
+
+### Structural counterfactual intervention
+- Added controlled “What if X were/was absent/present?” parsing.
+- Added a typed Boolean structural-causal-model adapter. It requires explicit variables, acyclic all/any equations, evidence IDs, and a baseline assignment consistent with every equation. Interventions are evaluated by recomputing descendants in topological order; malformed, cyclic, or baseline-inconsistent models are rejected.
+- This is a bounded structural-model counterfactual calculation, not causal discovery, probabilistic causal inference, or unrestricted scientific reasoning.
+- G0–G60 regression on commit e8e0887d4cee1d4a1dac0917b2c1df6dc5b7ff2b: **536 passed**.
+- Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on commit b803e1e910be194b6c1cadd3f36524ab31d118e5.
+
+Run 2 remains open; broad language understanding, general-purpose transfer, target-device qualification, and remaining integration/acceptance gates are not yet complete.
