@@ -131,7 +131,7 @@ class G61DialogueEvaluationTests(unittest.TestCase):
                 turn.permission_required, True, turn.correction_expected,
                 turn.context_required, True,
             )
-        evaluate_dialogue_dataset(dataset, runner)
+        evaluate_dialogue_dataset(dataset, runner, d0_evidence())
         self.assertEqual(set(called), set(dataset.split_manifest.validation_ids))
         self.assertTrue(set(called).isdisjoint(dataset.split_manifest.training_ids))
 
