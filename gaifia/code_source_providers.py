@@ -228,7 +228,7 @@ def pin_gitlab_project(project_id: int, *, token: str | None = None,
 def fetch_gitlab_file(pin: CodeSourcePin, path: str, *, project_id: int,
                       token: str | None = None, max_file_bytes: int = 250_000,
                       timeout: float = 15.0) -> CodeSourceFile:
-    if pin.provider != "gitlab" or isinstance(project_id, bool) or project_id <= 0:
+    if pin.provider != "gitlab" or isinstance(project_id, bool) or not isinstance(project_id, int) or project_id <= 0:
         raise GaifiaError("GitLab file fetch requires a GitLab pin and project ID")
     safe = _safe_path(path)
     _license_ok(pin.license_id, {pin.license_id})
