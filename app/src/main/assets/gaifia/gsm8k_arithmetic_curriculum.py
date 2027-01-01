@@ -100,7 +100,7 @@ def train_gsm8k_arithmetic(
     train_examples = tuple(e[2] for e in partitions["train"])
     if len({(e.x, e.y) for e in train_examples}) != len(train_examples):
         raise GaifiaError("duplicate arithmetic input pairs in training partition")
-    result = induce_arithmetic_procedures(train_examples, budget=budget)
+    active_budget = budget or ResourceBudget(\n        max_steps=100_000, max_candidates=2_000, max_records=max_records,\n        max_wall_seconds=20.0, max_depth=32,\n    )\n    result = induce_arithmetic_procedures(\n        train_examples, max_operators=1, budget=active_budget,\n    )
     if not result.complete:
         raise GaifiaError("G14 induction did not complete within its resource budget")
     if result.selected is None:
