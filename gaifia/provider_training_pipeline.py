@@ -97,6 +97,39 @@ def prepare_provider_batch(
     )
 
 
+def prepare_external_typed_batch(
+    *, dataset_id: str, revision: str, license_id: str,
+    source_rows: Iterable[dict[str, Any]], review: ProviderReview,
+    source_format: str = "gaifia_typed_v1", max_records: int = 200,
+    max_total_bytes: int = 8 * 1024 * 1024,
+) -> ProviderBatch:
+    """Normalize a bounded non-HF provider batch through the shared G77 gate."""
+    if source_format != "gaifia_typed_v1":
+        raise GaifiaError("external knowledge providers must emit typed G77 records")
+    card = ProviderDatasetCard(dataset_id, revision, license_id)
+    review.validate(card)
+    rows = tuple(source_rows)
+    if isinstance(max_records, bool) or not 1 <= max_records <= 5000 or len(rows) > max_records:
+        raise GaifiaError("external provider batch exceeds record budget")
+    converted, adapter_rejected = adapt_source_rows(
+        dataset_id, source_format, rows, max_records=max_records,
+    )
+    class _Report:
+        next_offset = len(rows)
+    intake = normalize_provider_rows(
+        ((row, _Report()) for row in converted),
+        card=card, review=review, max_records=max_records,
+        max_total_bytes=max_total_bytes,
+    )
+    normalized = tuple(json.loads(line.decode("utf-8")) for line in intake.jsonl_lines)
+    return ProviderBatch(
+        dataset_id, revision, source_format, normalized,
+        tuple(adapter_rejected) + intake.rejected, intake.stream_sha256,
+        len(rows), len(normalized), len(rows) - len(normalized),
+        intake.next_offset, f"external:{dataset_id}@{revision}",
+    )
+
+
 def prepare_code_source_batch(
     *, pin: Any, source_rows: Iterable[dict[str, Any]], review: ProviderReview,
     max_records: int = 200, max_total_bytes: int = 8 * 1024 * 1024,
@@ -169,4 +202,4 @@ def run_developmental_curriculum(
     )
 
 
-__all__ = ["ProviderBatch", "prepare_code_source_batch", "prepare_provider_batch", "run_developmental_curriculum"]
+__all__ = ["ProviderBatch", "prepare_external_typed_batch", "prepare_code_source_batch", "prepare_provider_batch", "run_developmental_curriculum"]
