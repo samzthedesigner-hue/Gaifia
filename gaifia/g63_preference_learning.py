@@ -26,6 +26,8 @@ class PreferenceRanker:
     feature_names: tuple[str, ...]
     weights: Mapping[str, float]
     training_digest: str
+    training_split_manifest_digest: str
+    training_experience_ids: tuple[str, ...]
     version: str = "1"
 
     def __post_init__(self) -> None:
@@ -39,9 +41,14 @@ class PreferenceRanker:
             raise GaifiaError("preference weights must be finite and non-negative")
         if not math.isclose(sum(values.values()), 1.0, rel_tol=0.0, abs_tol=1e-8):
             raise GaifiaError("preference weights must sum to one")
-        if (len(self.training_digest) != 64
-                or any(ch not in "0123456789abcdef" for ch in self.training_digest)):
-            raise GaifiaError("training digest must be a lowercase SHA-256 digest")
+        for digest in (self.training_digest, self.training_split_manifest_digest):
+            if (len(digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in digest)):
+                raise GaifiaError("training and split digests must be lowercase SHA-256")
+        experience_ids = tuple(self.training_experience_ids)
+        if not experience_ids or len(set(experience_ids)) != len(experience_ids):
+            raise GaifiaError("ranker requires unique training experience IDs")
+        object.__setattr__(self, "training_experience_ids", experience_ids)
         object.__setattr__(self, "feature_names", names)
         object.__setattr__(self, "weights", MappingProxyType(values))
 
@@ -209,6 +216,8 @@ def train_preference_ranker(
     return PreferenceRanker(
         model_id, dataset.rubric.rubric_id, names,
         dict(zip(names, weights)), training_digest,
+        dataset.split_manifest.digest,
+        tuple(sorted({row.experience_id for row in training})),
     )
 
 
@@ -264,6 +273,13 @@ def evaluate_preference_ranker(
     """Evaluate D2 on held-out validation pairs, never training pairs."""
     if ranker.rubric_id != dataset.rubric.rubric_id:
         raise GaifiaError("ranker and preference dataset rubrics differ")
+    if ranker.training_split_manifest_digest != dataset.split_manifest.digest:
+        raise GaifiaError("ranker was trained against a different split manifest")
+    if (not set(ranker.training_experience_ids) <= set(dataset.split_manifest.training_ids)
+            or set(ranker.training_experience_ids) & (
+                set(dataset.split_manifest.validation_ids) | set(dataset.split_manifest.test_ids)
+            )):
+        raise GaifiaError("ranker training experiences overlap a held-out split")
     by_id = _candidate_by_id(dataset)
     validation = dataset.judgements_for("validation")
     if len(validation) < 2:
