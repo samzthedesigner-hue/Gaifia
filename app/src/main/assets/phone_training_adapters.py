@@ -189,6 +189,8 @@ def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None,
             existing = store.get(rid)
             if existing is None:
                 store.add(CognitiveRecord(rid, "validated_dataset_competence", payload, provenance))
+            elif existing.kind != "validated_dataset_competence" or existing.payload != payload:
+                raise GaifiaError("existing validated competence conflicts with pinned dataset")
             if kind == "language_construction" and candidate_lexicon.learned_patterns():
                 learned_patterns = [
                     {"surface": list(surface), "relation": relation}
@@ -210,8 +212,6 @@ def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None,
                 elif (prior_lexicon.kind != "learned_language_lexicon"
                       or prior_lexicon.payload != lexicon_payload):
                     raise GaifiaError("existing learned language lexicon conflicts with pinned dataset")
-            elif existing.kind != "validated_dataset_competence" or existing.payload != payload:
-                raise GaifiaError("existing validated competence conflicts with pinned dataset")
     return {"adapter_reports": reports, "rejected": rejected,
             "validated_tasks": sum(x["status"] == "validated" for x in reports),
             "scope_warning": "These adapters validate bounded grammar and static-code-analysis tasks; they do not establish general language or programming mastery."}
