@@ -36,6 +36,7 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
         assert "cognitive-state/portable-state.json" in names
         assert "cognitive-state/cognitive-state.json" in names
         assert not any(name.startswith("datasets/") for name in names)
+        assert not any(name.startswith("external-sessions/") for name in names)
         manifest = json.loads(archive.read("package-manifest.json"))
         assert manifest["schema"] == 3
         assert manifest["dataset_files_included"] == 0
@@ -48,3 +49,4 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
     assert imported["dataset_corpora_restored"] is False
     assert PersistentCognitiveStore(target / "cognitive-state.json").get("fact:portable") is not None
     assert not (target / "datasets").exists()
+    assert not (target / "external-sessions").exists()
