@@ -252,6 +252,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "external_session_files_included":external_session_count,
             "dataset_files_included":0,
             "dataset_corpora_included":False,
+            "remote_stream_cursors_included":False,
             "portable_state_included":True,
             "portable_state_schema":1,
             "portable_state_digest":portable_report["package_digest"],
