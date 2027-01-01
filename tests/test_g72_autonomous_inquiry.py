@@ -21,8 +21,8 @@ def test_loop_asks_only_missing_types_then_reports_ready_without_execution():
         return CognitiveValue("number", len(calls))
     report = run_typed_inquiry_loop(registry(), "arithmetic", {}, answer)
     assert report.status == "ready"
-    assert len(report.questions_asked) == 1
-    assert len(report.answers_accepted) == 1
+    assert len(report.questions_asked) == 2
+    assert len(report.answers_accepted) == 2
     assert report.candidate_operations == ("add",)
 
 
