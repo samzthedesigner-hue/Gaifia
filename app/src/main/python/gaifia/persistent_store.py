@@ -10,6 +10,8 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from threading import RLock
+from functools import wraps
 from typing import Any
 
 from .core import (
@@ -19,6 +21,14 @@ from .core import (
 
 
 _SCHEMA_VERSION = 1
+
+
+def _synchronized(method):
+    @wraps(method)
+    def guarded(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return guarded
 
 
 def _record_data(record: CognitiveRecord) -> dict[str, Any]:
@@ -95,18 +105,22 @@ class PersistentCognitiveStore:
     """Transactional file-backed wrapper around the G0 cognitive store."""
 
     def __init__(self, path: str | os.PathLike[str]) -> None:
+        self._lock = RLock()
         self.path = Path(path)
         if self.path.exists():
             self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
         else:
             self._store = CognitiveStore()
 
+    @_synchronized
     def get(self, record_id: str) -> CognitiveRecord | None:
         return self._store.get(record_id)
 
+    @_synchronized
     def records(self, *, status: RecordStatus | None = None) -> tuple[CognitiveRecord, ...]:
         return self._store.records(status=status)
 
+    @_synchronized
     def snapshot(self) -> str:
         records = [_record_data(record) for record in self._store.records()]
         return json.dumps(
@@ -118,6 +132,7 @@ class PersistentCognitiveStore:
             ensure_ascii=False, sort_keys=True, separators=(",", ":"),
         )
 
+    @_synchronized
     def apply_revision(
         self,
         *,
@@ -151,6 +166,7 @@ class PersistentCognitiveStore:
         self._commit(staged)
         return added
 
+    @_synchronized
     def restore_snapshot(self, snapshot: str, *, allow_replace: bool = False) -> int:
         """Atomically restore a fully validated snapshot into this store."""
         if not isinstance(snapshot, str) or not snapshot:
@@ -186,6 +202,7 @@ class PersistentCognitiveStore:
             raise
         self._store = staged
 
+    @_synchronized
     def add(self, record: CognitiveRecord) -> None:
         staged = self._clone(self._store)
         staged.add(record)
@@ -194,6 +211,7 @@ class PersistentCognitiveStore:
     def replace_status(self, record_id: str, status: RecordStatus) -> CognitiveRecord:
         return self.replace_status_many({record_id: status})[record_id]
 
+    @_synchronized
     def replace_status_many(self, changes: dict[str, RecordStatus]) -> dict[str, CognitiveRecord]:
         """Atomically apply a set of status transitions to the shared store."""
         if not isinstance(changes, dict) or not changes:
@@ -211,6 +229,7 @@ class PersistentCognitiveStore:
         self._commit(staged)
         return updated
 
+    @_synchronized
     def add_and_replace_status(
         self, record: CognitiveRecord, changes: dict[str, RecordStatus]
     ) -> dict[str, CognitiveRecord]:
@@ -237,6 +256,7 @@ class PersistentCognitiveStore:
         self._commit(staged)
         return updated
 
+    @_synchronized
     def restore(self, snapshot: str) -> None:
         """Validate a prior snapshot fully before atomically replacing current state."""
         staged = _decode_snapshot(snapshot)
