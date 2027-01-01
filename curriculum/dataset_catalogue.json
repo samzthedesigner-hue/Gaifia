@@ -524,6 +524,74 @@
       "status": "hold",
       "split_policy": "video-and-source-disjoint",
       "notes": "Public metadata is not permission to retrieve or train on source videos."
+    },
+    {
+      "id": "wikidata",
+      "provider": "wikidata",
+      "domain": [
+        "facts",
+        "knowledge_graph",
+        "history",
+        "geography",
+        "science"
+      ],
+      "targets": [
+        "referenced_fact_assertions",
+        "entity_relations",
+        "qualifiers"
+      ],
+      "declared_license": "CC0-1.0",
+      "license_evidence": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "access": "bounded_entity_search_and_revision_hashed_entity_fetch",
+      "priority": 3,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "entity-and-statement-family disjoint",
+      "notes": "Only statements with references are normalized; qualifiers and reference metadata are retained."
+    },
+    {
+      "id": "wikipedia",
+      "provider": "wikipedia",
+      "domain": [
+        "language",
+        "facts",
+        "history",
+        "geography",
+        "science",
+        "literature"
+      ],
+      "targets": [
+        "revision_pinned_documents",
+        "encyclopedic_text"
+      ],
+      "declared_license": "CC-BY-SA-4.0",
+      "license_evidence": "https://en.wikipedia.org/wiki/Wikipedia:Copyrights",
+      "access": "bounded_article_search_and_revision_pinned_text_fetch",
+      "priority": 3,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "article-and-page-family disjoint",
+      "notes": "Text is fetched with a revision ID; preserve attribution and share-alike obligations."
+    },
+    {
+      "id": "codeberg-public-repositories",
+      "provider": "codeberg",
+      "domain": [
+        "programming",
+        "software_engineering",
+        "documentation",
+        "tests",
+        "algorithms"
+      ],
+      "targets": [
+        "pinned_source_files",
+        "repository_structure"
+      ],
+      "declared_license": "repository_specific_review",
+      "license_evidence": "https://codeberg.org",
+      "access": "bounded_repo_search_commit_pin_tree_listing_and_selected_file_fetch",
+      "priority": 4,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "repository-family disjoint",
+      "notes": "Licence must be explicitly reviewed; no code is executed by the importer."
     }
   ],
   "future_provider_contract": {
@@ -638,6 +706,25 @@
       "earth_science",
       "space",
       "social_reasoning"
+    ],
+    "implemented_code_sources": [
+      "github",
+      "gitlab",
+      "codeberg",
+      "software_heritage"
+    ],
+    "implemented_knowledge_sources": [
+      "wikidata",
+      "wikipedia"
+    ],
+    "hf_source_formats": [
+      "hf_document_text",
+      "hf_narrative_text",
+      "hf_poetry_text",
+      "hf_conversation_text",
+      "hf_audio_aligned",
+      "hf_video_aligned",
+      "gaifia_typed_v1"
     ]
   },
   "discovery_candidates": {
