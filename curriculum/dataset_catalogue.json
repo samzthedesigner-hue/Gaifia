@@ -592,6 +592,48 @@
       "status": "adapter_implemented_review_required",
       "split_policy": "repository-family disjoint",
       "notes": "Licence must be explicitly reviewed; no code is executed by the importer."
+    },
+    {
+      "id": "mbpp",
+      "provider": "huggingface",
+      "domain": [
+        "programming",
+        "software_engineering",
+        "algorithms"
+      ],
+      "targets": [
+        "programming_tasks",
+        "reference_solutions",
+        "source_test_cases"
+      ],
+      "declared_license": "verify_exact_hub_revision",
+      "license_evidence": "https://huggingface.co/datasets/Muennighoff/mbpp",
+      "access": "hf_revision_pinned_programming_task_adapter",
+      "priority": 2,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "problem-family disjoint; test cases retained",
+      "notes": "Prompt, solution and tests are preserved. No source code is executed by the importer."
+    },
+    {
+      "id": "human-eval",
+      "provider": "huggingface",
+      "domain": [
+        "programming",
+        "software_engineering",
+        "algorithms"
+      ],
+      "targets": [
+        "sealed_programming_evaluation",
+        "reference_solutions",
+        "unit_tests"
+      ],
+      "declared_license": "verify_exact_hub_revision",
+      "license_evidence": "https://huggingface.co/datasets/openai/openai_humaneval",
+      "access": "hf_revision_pinned_programming_task_adapter",
+      "priority": 5,
+      "status": "evaluation_only_sealed",
+      "split_policy": "sealed benchmark; never mix into training",
+      "notes": "Adapter can represent benchmark records, but they must remain held-out evaluation only to avoid contamination."
     }
   ],
   "future_provider_contract": {
@@ -725,6 +767,12 @@
       "hf_audio_aligned",
       "hf_video_aligned",
       "gaifia_typed_v1"
+    ],
+    "programming_task_formats": [
+      "mbpp_programming_task",
+      "human_eval_programming_task",
+      "programming_task_v1",
+      "algorithmic_task_v1"
     ]
   },
   "discovery_candidates": {
@@ -766,7 +814,8 @@
         "bigcode/the-stack-v2",
         "codeparrot/github-code",
         "code_search_net",
-        "google/code_x_glue_cc_code_to_text"
+        "google/code_x_glue_cc_code_to_text",
+        "openai/openai_humaneval"
       ],
       "mathematics": [
         "openai/gsm8k",
