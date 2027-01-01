@@ -861,7 +861,7 @@ class MainActivity : Activity() {
             val result=runCatching {
                 PythonBridge.reviewDataset(this,local.absolutePath,
                     java.io.File(filesDir,"gaifia-state").absolutePath,id,domain,creator,
-                    licenseUrl,quality,provenance,reviewed,tokenStore.read())
+                    licenseUrl,quality,provenance,reviewed)
             }.getOrElse { "Dataset staging rejected: ${it.message}" }
             runOnUiThread { status.text=result }
         }.start()
