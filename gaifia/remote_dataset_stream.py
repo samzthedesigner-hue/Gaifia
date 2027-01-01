@@ -183,6 +183,53 @@ def _get_json(url: str, *, timeout: float, max_response_bytes: int, token: str |
 
 
 
+def search_huggingface_datasets(
+    query: str, *, limit: int = 30, timeout: float = 15.0,
+    token: str | None = None,
+) -> tuple[dict[str, Any], ...]:
+    """Search Hub dataset metadata across domains; never fetch dataset files."""
+    if not isinstance(query, str) or not query.strip() or len(query) > 200:
+        raise GaifiaError("dataset search query must be non-empty and <=200 characters")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise GaifiaError("dataset search limit must be in 1..100")
+    url = _HUB + "/api/datasets?" + urlencode({
+        "search": query.strip(), "limit": limit, "full": "true",
+    })
+    request = Request(url, headers={
+        "Accept": "application/json",
+        "User-Agent": "Gaifia-Remote-Curriculum/1.0",
+    })
+    if token and token.strip():
+        request.add_header("Authorization", "Bearer " + token.strip())
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            raw = response.read(2_000_001)
+    except (HTTPError, URLError, TimeoutError, OSError) as exc:
+        raise GaifiaError(f"Hugging Face dataset search failed: {exc}") from exc
+    if len(raw) > 2_000_000:
+        raise GaifiaError("Hugging Face dataset search exceeded metadata byte budget")
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise GaifiaError("Hugging Face dataset search returned invalid JSON") from exc
+    if not isinstance(payload, list):
+        raise GaifiaError("Hugging Face dataset search response must be a list")
+    results = []
+    for item in payload[:limit]:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            continue
+        card = item.get("cardData") if isinstance(item.get("cardData"), dict) else {}
+        results.append({
+            "dataset_id": item["id"], "revision": item.get("sha"),
+            "license_id": card.get("license"),
+            "tags": tuple(tag for tag in item.get("tags", []) if isinstance(tag, str)),
+            "gated": bool(item.get("gated", False)),
+            "private": bool(item.get("private", False)),
+            "downloads": item.get("downloads"),
+        })
+    return tuple(results)
+
+
 def inspect_huggingface_dataset(dataset_id: str, *, timeout: float = 15.0,
                                 token: str | None = None) -> dict[str, Any]:
     """Read provider card metadata only; never fetch dataset payload files."""
