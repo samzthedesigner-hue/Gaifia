@@ -220,7 +220,7 @@ object HuggingFaceClient {
             out.append("- ").append(row.optString("rfilename"))
                 .append(" (").append(row.optLong("size",-1)).append(" bytes)\n")
         }
-        out.append("\nOnly an explicitly declared allowlisted licence and JSONL file can be downloaded.")
+        out.append("\nUse the immutable revision, config and split to stream a bounded provider slice; no corpus download is used.")
         return out.toString()
     }
 
