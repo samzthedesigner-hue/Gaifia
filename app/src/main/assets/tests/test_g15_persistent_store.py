@@ -2,6 +2,7 @@
 import json
 import tempfile
 import unittest
+import pytest
 from pathlib import Path
 
 from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus
