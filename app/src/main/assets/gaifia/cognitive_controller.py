@@ -14,8 +14,7 @@ from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, cano
 from .g34_intent_frame import IntentResolution, PermissionScope, ResolutionStatus, SpeechAct, TaskFamily
 from .g35_operation_runtime import ExecutionPolicy, ExecutionResult, ExecutionStatus, OperationEffect, OperationGraph, OperationRegistry, execute_graph
 from .persistent_store import PersistentCognitiveStore
-from .adaptive_planning import AdaptivePlanner, PlanDecision, PlanStatus
-from .native_planning import derive_typed_bindings, synthesize_plan_candidates
+from .adaptive_planning import PlanDecision
 
 class ControlStatus(str, Enum):
     EXECUTED = "executed"
@@ -170,7 +169,7 @@ class CognitiveController:
     Native plans compose registered typed handlers only. PURE operations are
     enabled; external side effects and automatic permission grants remain off.
     """
-    VERSION = "1"
+    VERSION = "2"
     def __init__(self, store: PersistentCognitiveStore, registry: OperationRegistry,
                  *, max_graph_nodes: int = 32):
         if max_graph_nodes < 1:
@@ -274,65 +273,6 @@ class CognitiveController:
             record_id=record_id, kind="cognitive_episode", payload=payload,
             provenance=Provenance(task_id, "cognitive_control_episode", revision=self.VERSION)))
         return CognitiveControlResult(task_id, status, reason, record_id, execution)
-
-    def run_autonomous(
-        self,
-        task_id: str,
-        resolution: IntentResolution,
-        *,
-        resources: Mapping[str, object] | None = None,
-        budget: ResourceBudget | None = None,
-        max_candidates: int = 64,
-        target_output_kind: str | None = None,
-    ) -> CognitiveControlResult:
-        """Derive typed bindings, synthesize a bounded plan, then use canonical G35 execution.
-
-        This is native plan generation over trusted operation contracts. It is
-        not unrestricted language understanding or code generation. Ambiguous,
-        unknown, action and non-execution speech acts still abstain or block.
-        """
-        if not isinstance(resolution, IntentResolution):
-            raise GaifiaError("autonomous control requires a typed intent resolution")
-        if (resolution.frame is None or resolution.status is not ResolutionStatus.RESOLVED
-                or resolution.frame.requires_clarification
-                or resolution.frame.selected.ambiguity_notes
-                or resolution.frame.selected.task_family in {TaskFamily.UNKNOWN, TaskFamily.ACT}
-                or resolution.frame.selected.speech_act in {
-                    SpeechAct.STATEMENT, SpeechAct.SUGGESTION, SpeechAct.QUOTED_CONTENT,
-                }):
-            return self.run(task_id, resolution, None, budget=budget)
-        active_budget = budget or ResourceBudget()
-        if not isinstance(active_budget, ResourceBudget):
-            raise GaifiaError("autonomous controller budget must be a ResourceBudget")
-        if (isinstance(max_candidates, bool) or not isinstance(max_candidates, int)
-                or not 1 <= max_candidates <= 4096):
-            raise GaifiaError("max_candidates must be within 1..4096")
-        if active_budget.max_records < 1 or active_budget.max_candidates < 1:
-            candidates = ()
-        else:
-            bindings = derive_typed_bindings(
-                self.store, resources,
-                max_records=active_budget.max_records,
-                max_values=active_budget.max_candidates,
-            )
-            candidates = synthesize_plan_candidates(
-                self.registry, resolution.frame.selected.task_family.value, bindings,
-                max_nodes=self.max_graph_nodes,
-                max_candidates=min(max_candidates, active_budget.max_candidates),
-                allowed_effects=frozenset({OperationEffect.PURE}),
-            )
-        planner = AdaptivePlanner(
-            self.registry, max_nodes=self.max_graph_nodes,
-            allowed_effects=frozenset({OperationEffect.PURE}), store=self.store,
-        )
-        decision = planner.select(
-            candidates, budget=active_budget, target_output_kind=target_output_kind,
-        )
-        selected_graph = decision.selected.graph if decision.status is PlanStatus.SELECTED else None
-        return self.run(
-            task_id, resolution, selected_graph, budget=active_budget,
-            planner_decision=decision,
-        )
 
     def recall_episodes(self, *, task_family: TaskFamily | None = None,
                         limit: int = 20):
