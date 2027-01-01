@@ -74,6 +74,7 @@ def prepare_provider_batch(
         reports.append(report)
     converted, adapter_rejected = adapt_source_rows(
         dataset_id, source_format, raw_rows, max_records=max_records,
+        revision=revision, config=config, split=split,
     )
     # Re-wrap source-specific records into the exact G77 input shape.
     stream_pairs = []
