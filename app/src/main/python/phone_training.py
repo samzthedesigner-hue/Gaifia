@@ -1380,7 +1380,9 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     result["remote_stream"]={
         "provider":"huggingface_dataset_server","dataset_id":dataset_id,
         "revision":revision,"config":config,"split":split,
-        "rows_received":provider_intake.rows_seen,\n        "rows_normalized":provider_intake.rows_accepted,\n        "provider_intake_rejected":list(provider_intake.rejected),
+        "rows_received":provider_intake.rows_seen,
+        "rows_normalized":provider_intake.rows_accepted,
+        "provider_intake_rejected":list(provider_intake.rejected),
         "rows_accepted":len(intake.experiences),
         "g33_rejected":list(intake.rejected),
         "provider_license_id":provider.get("license_id"),
