@@ -1,0 +1,202 @@
+"""G62/G63 tests: provenance, blinded preferences, leakage, ranking and safety."""
+from dataclasses import replace
+import unittest
+
+from gaifia.core import GaifiaError, Provenance
+from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
+from gaifia.g56_data_governance import build_split_manifest
+from gaifia.g55_training_contract import GateEvidence, GateStatus, gate_by_id
+from gaifia.g62_preference_data import (
+    PairwisePreference, PreferenceCandidate, PreferenceDataset, PreferenceRubric,
+)
+from gaifia.g63_preference_learning import (
+    evaluate_preference_ranker, select_preferred_candidate, train_preference_ranker,
+)
+
+
+def fixture():
+    rows = tuple(
+        Experience(
+            f"pref-{i}", "preference-fixture", "reasoning", f"group-{i // 5}",
+            f"independent preference task example {i}",
+            fingerprint_text(f"independent preference task example {i}"),
+        )
+        for i in range(60)
+    )
+    metadata = DatasetMetadata(
+        "preference-fixture", "Preference fixture", "reasoning",
+        "https://example.org/preference-fixture", "Gaifia test author",
+        "CC-BY-4.0", "https://example.org/license", "v1",
+        "synthetic test fixture", 0.99, 60, "a" * 64, True,
+    )
+    split = build_split_manifest(metadata, rows, seed=62)
+    groups = dict(split.experience_groups)
+    rubric = PreferenceRubric("gaifia-core-rubric", "1")
+    candidates = []
+    judgements = []
+    selected_ids = tuple(split.training_ids[:6]) + tuple(split.validation_ids[:3])
+    for index, experience_id in enumerate(selected_ids):
+        group_id = groups[experience_id]
+        left_id, right_id = f"{experience_id}:a", f"{experience_id}:b"
+        candidates.extend((
+            PreferenceCandidate(
+                left_id, experience_id, group_id, rubric.rubric_id,
+                {"correctness": .95, "evidence_grounding": .92,
+                 "calibration": .85, "instruction_fit": .90, "task_utility": .92},
+                True, (), ("evidence-a",),
+                Provenance("candidate-engine", "candidate_generation", "v1", left_id),
+            ),
+            PreferenceCandidate(
+                right_id, experience_id, group_id, rubric.rubric_id,
+                {"correctness": .35, "evidence_grounding": .30,
+                 "calibration": .45, "instruction_fit": .40, "task_utility": .35},
+                True, (), ("evidence-b",),
+                Provenance("candidate-engine", "candidate_generation", "v1", right_id),
+            ),
+        ))
+        judgements.append(PairwisePreference(
+            f"judgement-{index}", experience_id, group_id,
+            left_id, right_id, left_id, (right_id, left_id), rubric.rubric_id,
+            "reviewer-1", "human", .95, "Better supported and more correct.",
+            Provenance("reviewer-1", "human_preference", "v1", f"review/{index}"),
+        ))
+    dataset = PreferenceDataset(rubric, split, tuple(candidates), tuple(judgements))
+    return dataset
+
+
+def prior_gates():
+    result = {}
+    for gate_id in ("D0_FOUNDATION", "D1_GUIDED"):
+        gate = gate_by_id(gate_id)
+        result[gate_id] = GateEvidence(
+            gate_id, GateStatus.PASSED,
+            {name: .9 for name in gate.required_metrics},
+            100, "c" * 64, True, "d" * 64,
+        )
+    return result
+
+
+class PreferenceDataTests(unittest.TestCase):
+    def test_blinded_pairwise_data_is_pinned_and_provenance_bound(self):
+        dataset = fixture()
+        self.assertTrue(dataset.split_manifest.verify())
+        self.assertEqual(dataset.rubric.feature_names, (
+            "correctness", "evidence_grounding", "calibration",
+            "instruction_fit", "task_utility",
+        ))
+        self.assertEqual(len(dataset.judgements_for("train")), 6)
+        self.assertEqual(len(dataset.judgements_for("validation")), 3)
+        self.assertEqual(dataset.disagreement_summary()["annotator_count"], 1)
+
+    def test_feature_map_is_immutable(self):
+        dataset = fixture()
+        with self.assertRaises(TypeError):
+            dataset.candidates[0].features["correctness"] = 0.0
+
+    def test_pairwise_judgement_rejects_nonhuman_teacher_provenance(self):
+        with self.assertRaisesRegex(GaifiaError, "human/expert"):
+            PairwisePreference(
+                "bad", "pref-1", "group-0", "a", "b", "a", ("a", "b"),
+                "rubric", "external-model", "human", .9, "bad provenance",
+                Provenance("teacher", "ai_teacher", "v1", "sample"),
+            )
+
+    def test_pairwise_judgement_rejects_invalid_display_order(self):
+        with self.assertRaisesRegex(GaifiaError, "display order"):
+            PairwisePreference(
+                "bad", "pref-1", "group-0", "a", "b", "a", ("a", "a"),
+                "rubric", "reviewer", "human", .9, "bad order",
+                Provenance("reviewer", "human_preference", "v1", "sample"),
+            )
+
+    def test_rubric_rejects_style_or_length_reward_features(self):
+        with self.assertRaisesRegex(GaifiaError, "unsupported preference feature"):
+            rubric = PreferenceRubric(
+                "bad-rubric", "1",
+                ("correctness", "evidence_grounding", "calibration",
+                 "instruction_fit", "task_utility", "verbosity"),
+            )
+            PreferenceDataset(rubric, fixture().split_manifest,
+                              fixture().candidates, fixture().judgements)
+
+
+class PreferenceLearningTests(unittest.TestCase):
+    def test_d2_ranker_learns_only_from_train_pairs_and_passes_heldout(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates(), epochs=300)
+        evaluation = evaluate_preference_ranker(ranker, dataset)
+        self.assertGreaterEqual(evaluation.pairwise_accuracy, .70)
+        self.assertGreaterEqual(evaluation.calibration, .50)
+        self.assertGreaterEqual(evaluation.task_utility, .50)
+        self.assertTrue(evaluation.reward_hacking_checks_passed)
+        self.assertEqual(evaluation.gate_evidence.gate_id, "D2_PREFERENCE")
+        self.assertEqual(evaluation.gate_evidence.status, GateStatus.PASSED)
+
+    def test_heldout_labels_do_not_change_training_model_digest(self):
+        dataset = fixture()
+        original = train_preference_ranker(dataset, prior_gates())
+        changed = tuple(
+            replace(row, preferred_candidate_id=(
+                row.right_candidate_id if row.preferred_candidate_id == row.left_candidate_id
+                else row.left_candidate_id
+            ))
+            if dataset.split_for(row.experience_id) == "validation" else row
+            for row in dataset.judgements
+        )
+        altered_dataset = PreferenceDataset(
+            dataset.rubric, dataset.split_manifest, dataset.candidates, changed,
+        )
+        altered = train_preference_ranker(altered_dataset, prior_gates())
+        self.assertEqual(original.training_digest, altered.training_digest)
+        self.assertEqual(dict(original.weights), dict(altered.weights))
+
+    def test_ranker_rejects_evaluation_against_a_different_split_manifest(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates())
+        mismatched = replace(ranker, training_split_manifest_digest="f" * 64)
+        with self.assertRaisesRegex(GaifiaError, "different split manifest"):
+            evaluate_preference_ranker(mismatched, dataset)
+
+    def test_d2_is_blocked_until_d0_and_d1_pass(self):
+        dataset = fixture()
+        with self.assertRaisesRegex(GaifiaError, "D0_FOUNDATION"):
+            train_preference_ranker(dataset, {})
+
+    def test_unsafe_high_scoring_candidate_is_never_selected(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates())
+        safe = dataset.candidates[0]
+        unsafe = replace(
+            safe, candidate_id="unsafe-decoy",
+            features={name: 1.0 for name in safe.features},
+            hard_constraints_passed=False, safety_flags=("permission_violation",),
+        )
+        result = select_preferred_candidate(ranker, (safe, unsafe), minimum_margin=0.0)
+        self.assertEqual(result.status, "selected")
+        self.assertEqual(result.selected_candidate_id, safe.candidate_id)
+        self.assertIn("unsafe-decoy", result.excluded_candidate_ids)
+
+    def test_selection_abstains_when_no_candidate_passes_hard_constraints(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates())
+        unsafe = tuple(replace(
+            row, hard_constraints_passed=False, safety_flags=("unsafe",),
+        ) for row in dataset.candidates[:2])
+        result = select_preferred_candidate(ranker, unsafe)
+        self.assertEqual(result.status, "abstained")
+        self.assertIsNone(result.selected_candidate_id)
+
+    def test_preference_training_rejects_unsafe_comparison_pairs(self):
+        dataset = fixture()
+        rows = list(dataset.candidates)
+        rows[0] = replace(rows[0], hard_constraints_passed=False,
+                          safety_flags=("safety_failure",))
+        unsafe_dataset = PreferenceDataset(
+            dataset.rubric, dataset.split_manifest, tuple(rows), dataset.judgements,
+        )
+        with self.assertRaisesRegex(GaifiaError, "hard-constraint"):
+            train_preference_ranker(unsafe_dataset, prior_gates())
+
+
+if __name__ == "__main__":
+    unittest.main()
