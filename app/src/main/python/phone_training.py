@@ -12,7 +12,7 @@ from gaifia.g31_relational_learning_cycle import RelationalLearningEpisode
 from gaifia.g32_branching_learning_cycle import BranchingRelationalLearningEpisode
 from gaifia.g27_training_session import run_training_session
 from gaifia.memory_consolidation import MemoryConsolidator
-from gaifia.language_frontend import parse_controlled_utterance, ParseStatus
+from gaifia.language_frontend import parse_controlled_utterance, ParseStatus, load_language_lexicon
 from gaifia.g25_curriculum import DatasetMetadata, Experience, assess_dataset, IntakeStatus, split_experiences, fingerprint_text
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
@@ -146,7 +146,8 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     from gaifia.g70_user_correction_learning import UserCorrectionMemory
     from gaifia.core import RecordStatus
     store=PersistentCognitiveStore(state/"cognitive-state.json")
-    discourse=BoundedDiscourseContext()
+    language_lexicon=load_language_lexicon(store.records(status=RecordStatus.ACTIVE))
+    discourse=BoundedDiscourseContext(lexicon=language_lexicon)
     prior_turns=sorted(
         (row for row in store.records(status=RecordStatus.ACTIVE)
          if row.kind=="discourse_turn" and isinstance(row.payload.get("text"),str)),
@@ -182,7 +183,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
             {"text":utterance,"resolved_text":runtime_utterance,"turn_index":next_index},
             Provenance("phone-user","user_input",revision="1"),
         ))
-    parsed_utterance=parse_controlled_utterance(runtime_utterance)
+    parsed_utterance=parse_controlled_utterance(runtime_utterance, lexicon=language_lexicon)
     is_why=(parsed_utterance.meaning is not None
             and parsed_utterance.meaning.question_kind=="why")
     is_counterfactual=(parsed_utterance.meaning is not None
