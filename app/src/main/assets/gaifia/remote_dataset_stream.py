@@ -339,4 +339,4 @@ def stream_huggingface_rows(
 
 __all__ = ["RemoteDatasetPin", "RemoteStreamCheckpoint", "RemoteStreamReport",
            "stream_huggingface_rows", "stream_huggingface_rows_resumable",
-           "inspect_huggingface_dataset", "verify_remote_revision"]
+           "inspect_huggingface_dataset", "search_huggingface_datasets", "verify_remote_revision"]
