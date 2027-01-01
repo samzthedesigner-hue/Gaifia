@@ -602,7 +602,15 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
             max_operators=2))
 
+    from phone_training_adapters import train_auxiliary_dataset_adapters
+    auxiliary = train_auxiliary_dataset_adapters(state, dataset_id, local_filename)
     if not episodes:
+        if auxiliary["validated_tasks"]:
+            result = {"status":"auxiliary_adapters_complete","dataset_id":dataset_id,
+                "execution":"on_device_only", **auxiliary}
+            _write_json(state/"latest-external-training-report.json",result)
+            _append_jsonl(state/"training-metrics.jsonl",result)
+            return json.dumps(result,sort_keys=True)
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
             "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
             "relational_chain","relational_branching"],
@@ -621,7 +629,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
         "not_learned":list(progress.not_learned),"deferred":list(progress.deferred),
         "invalid":list(progress.invalid),"paused":progress.paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
-        "rejected":rejected,"execution":"on_device_only",
+        "rejected":rejected,"execution":"on_device_only","auxiliary_adapters":auxiliary,
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
     _append_jsonl(state/"training-metrics.jsonl",result)
