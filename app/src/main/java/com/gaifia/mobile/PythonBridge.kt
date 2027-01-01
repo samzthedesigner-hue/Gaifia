@@ -70,6 +70,15 @@ object PythonBridge {
         return module("phone_training").callAttr("consume_staged_dataset",
             statePath,datasetId,localFilename).toString()
     }
+    fun submitResource(context: Context, statePath: String, url: String, kind: String, title: String, notes: String): String {
+        start(context)
+        return module("phone_training").callAttr("submit_external_resource_link",
+            statePath,url,kind,title,notes).toString()
+    }
+    fun listResources(context: Context, statePath: String): String {
+        start(context)
+        return module("phone_training").callAttr("list_external_resource_links",statePath).toString()
+    }
     fun export(context: Context, statePath: String, planPath: String, outputPath: String, runtimeSourcePath: String): String {
         start(context)
         return module("phone_training").callAttr("export_cognitive_package", statePath, outputPath, planPath, runtimeSourcePath).toString()
