@@ -191,7 +191,7 @@ class G58FoundationalAcquisitionTests(unittest.TestCase):
         _, split = curriculum()
         task = self.make_task(split)
         from dataclasses import replace
-        tampered = replace(split, training_ids=split.training_ids[:-1])
+        tampered = replace(split, seed=split.seed + 1)
         with tempfile.TemporaryDirectory() as folder:
             store = PersistentCognitiveStore(Path(folder) / "memory.json")
             with self.assertRaisesRegex(GaifiaError, "integrity"):
