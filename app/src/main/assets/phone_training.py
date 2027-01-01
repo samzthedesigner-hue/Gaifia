@@ -199,7 +199,12 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     portable_fd,portable_name=tempfile.mkstemp(prefix="gaifia-portable-",suffix=".json")
     os.close(portable_fd)
     portable_path=Path(portable_name)
-    portable_report=export_portable_state(cognitive_store,portable_path)
+    try:
+        portable_report=export_portable_state(cognitive_store,portable_path)
+    except Exception:
+        try: portable_path.unlink()
+        except FileNotFoundError: pass
+        raise
     report_path=state/"latest-training-report.json"
     report=json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
     session_path=state/"training-session.json"
