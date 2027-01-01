@@ -662,3 +662,26 @@ def consume_staged_dataset(state_dir,dataset_id,local_filename):
         "added":added,"already_present":already,"abstained":abstained,"invalid":invalid,
         "cognitive_record_count":len(store.records()),
         "warning":"Observations are not validated beliefs, concepts, procedures or demonstrated competence."},sort_keys=True)
+
+
+def submit_external_resource_link(state_dir,url,resource_kind="unknown",title="",notes=""):
+    """Queue a user-pasted HTTPS source URL; never fetch or train from it."""
+    from gaifia.external_resource_intake import submit_external_resource
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    row=submit_external_resource(store,url,resource_kind=resource_kind,title=title,
+        notes=notes,submitted_by="android-owner")
+    return json.dumps({"status":"pending_review","submission_id":row.submission_id,
+        "url":row.url,"resource_kind":row.resource_kind,
+        "message":"Saved to the source inbox. Nothing was downloaded or trained."},sort_keys=True)
+
+def list_external_resource_links(state_dir):
+    """List inert external source submissions from the shared cognitive store."""
+    from gaifia.external_resource_intake import list_external_resources
+    store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
+    rows=list_external_resources(store)
+    return json.dumps({"count":len(rows),"resources":[
+        {"submission_id":x.submission_id,"url":x.url,"kind":x.resource_kind,
+         "title":x.title,"notes":x.notes,"status":x.status}
+        for x in rows]},sort_keys=True)
+
