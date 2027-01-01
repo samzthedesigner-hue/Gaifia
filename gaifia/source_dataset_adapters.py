@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 import re
 from typing import Any, Iterable
 
@@ -131,7 +132,7 @@ def adapt_source_rows(dataset_id: str, source_format: str,
             continue
         try:
             normalized = decoder(source_row, dataset_id, index)
-            encoded = __import__("json").dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+            encoded = json.dumps(normalized, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
             if len(encoded) > max_row_bytes:
                 raise GaifiaError("normalized row exceeds byte limit")
             eid = normalized["experience_id"]
