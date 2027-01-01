@@ -149,7 +149,12 @@ class TrainingService : Service() {
                     val remaining = restUntilMs - System.currentTimeMillis()
                     Thread.sleep(minOf(remaining, 1000L).coerceAtLeast(100L))
                 }
-                if (pauseRequested.get() || stopAfterCheckpoint.get()) return false
+                if (pauseRequested.get() || stopAfterCheckpoint.get()) {
+                    publish(if (stopAfterCheckpoint.get()) "stopped" else "paused",
+                        if (stopAfterCheckpoint.get()) "Training stopped with its last checkpoint preserved."
+                        else "Training paused during its mandatory rest; resume continues from the saved checkpoint.")
+                    return false
+                }
                 cadencePhase = "active"
                 activeMillis = 0L
                 restUntilMs = 0L
@@ -189,6 +194,7 @@ class TrainingService : Service() {
                     PythonBridge.trainStaged(this,state.absolutePath,externalDatasetId,externalFilename)
                 else PythonBridge.advance(this,plan.absolutePath,state.absolutePath)
                 activeMillis += (SystemClock.elapsedRealtime() - quantumStart).coerceAtLeast(1L)
+                persistCadence()
                 val report = JSONObject(raw)
                 val next = report.optInt("next_episode", 0)
                 val total = report.optInt("total_episodes", 0)
