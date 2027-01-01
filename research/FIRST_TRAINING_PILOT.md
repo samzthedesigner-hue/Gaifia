@@ -32,7 +32,7 @@ A workflow dispatch without explicit confirmation is blocked. The normal regress
 ## Pass criteria
 
 - The frozen manifest and revision are accepted.
-- The session journal advances exactly one episode per invocation.
+- The session journal advances at most three episodes per invocation, subject to the configured resource budgets.
 - The store contains the source experience and validated procedure for every learned episode.
 - The held-out validation and post-restart replay pass inside G24.
 - A second invocation resumes from the durable cursor without repeating already committed episodes.
