@@ -540,3 +540,10 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Added root and Android asset tests for blocked-evidence passthrough, split mismatch, stage mismatch and isolated-candidate rejection.
 - G67's new resumable progress fields also had a missing `dataclasses.field` import; corrected in root and both Android mirrors.
 - No GitHub Actions run was returned for the latest direct-push commits. These changes are committed but not CI-verified. D1-D5 still lack a complete real runner registry; no full D0-D5 training launch is claimed.
+
+
+### G67 concrete D1-D5 runner adapters — 2027-01-01
+- Added `gaifia/g67_d1_d2_adapters.py` (root and Android mirrors). D1 adapter invokes G60 guided-training callback and the actual G61 held-out dialogue evaluator; D2 invokes G63 human-preference ranker training and held-out evaluation; D3 invokes G64 hard-gated post-training evaluation; D4 invokes G65 new-skill/replay evaluation with rollback and resource checks; D5 accepts only typed sealed cross-domain qualification evidence. Every stage requires an explicit workload/snapshot callback; no fake dataset, default pass, or auto-generated evaluator exists.
+- Added `assemble_d0_d5_runner_registry`, which requires six explicit callbacks and returns the exact G67 stage mapping. D0 is still supplied through the separate G85 adapter.
+- Added root and Android asset tests for D5 evidence handling and complete registry requirements.
+- These are execution adapters, not a ready-made complete training campaign: reviewed workload providers, durable candidate-state snapshots, real modality-specific datasets and actual D5 evaluator still must be supplied. G68 independent human Ed25519 release attestation remains a separate release gate.
