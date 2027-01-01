@@ -15,6 +15,13 @@ internal class LazyPageStore<T : Any>(
         factory(pageId)
     }
 
+    /** Drop every non-current view so Android can reclaim its view tree. */
+    fun retainOnly(pageId: Int): Set<Int> {
+        val removed = pages.keys.filter { it != pageId }.toSet()
+        removed.forEach { pages.remove(it) }
+        return removed
+    }
+
     fun isCreated(pageId: Int): Boolean = pages.containsKey(pageId)
     fun createdPageIds(): Set<Int> = pages.keys.toSet()
     fun creationCount(pageId: Int): Int = creationCounts[pageId] ?: 0
