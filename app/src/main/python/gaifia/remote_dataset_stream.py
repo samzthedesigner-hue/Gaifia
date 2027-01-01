@@ -163,8 +163,9 @@ def _get_json(url: str, *, timeout: float, max_response_bytes: int, token: str |
     request = Request(url, headers={
         "Accept": "application/json",
         "User-Agent": "Gaifia-Remote-Curriculum/1.0",
-        # No cache-bypass directive: the provider/CDN may serve its normal cache.
     })
+    if token and token.strip():
+        request.add_header("Authorization", "Bearer " + token.strip())
     try:
         with urlopen(request, timeout=timeout) as response:
             raw = response.read(max_response_bytes + 1)
