@@ -1,6 +1,6 @@
 # Gaifia — Lightweight Developmental AI Research
 
-**Status:** Executable bounded cognitive prototypes through G53; DACS v2 and a unified G35–G40 runtime integration are implemented, with full regression verification pending for the latest integration commit. This remains a research system, not yet a general-purpose AI assistant.  
+**Status:** Executable bounded cognitive prototypes through G54; G54 adds multi-dimensional capacity accounting and a calibration-gated CCU estimate. Full regression verification is pending. This remains a research system, not yet a general-purpose AI assistant.  
 **Research baseline:** 2026-12-26  
 **Current build date:** 2026-12-30  
 **Initial interface target:** Text  
@@ -79,6 +79,7 @@ The phone curriculum runs 16 synthetic held-out episodes across arithmetic, n-ar
 - [G51 non-local event-dependency discovery](research/G51_NONLOCAL_EVENT_DEPENDENCY_DISCOVERY.md)
 - [G52 competing explanations and evidence-based rejection](research/G52_COMPETING_EXPLANATIONS_AND_REJECTION.md)
 - [G53 intervention-paired counterfactual sensitivity](research/G53_INTERVENTION_PAIRED_COUNTERFACTUAL_SENSITIVITY.md)
+- [G54 cognitive capacity calibration and measurement](research/G54_COGNITIVE_CAPACITY_CALIBRATION.md)
 - [Demand-Activated Cognitive Subsystems and lazy loading](research/DEMAND_ACTIVATED_COGNITIVE_SUBSYSTEMS.md)
 - [Pre-training foundations and runtime contract](research/PRETRAINING_FOUNDATIONS_AND_RUNTIME_CONTRACT.md)
 
