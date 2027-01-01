@@ -111,3 +111,40 @@ def test_shared_resource_budget_counts_concurrent_consumption_atomically():
     assert budget.snapshot_usage()["steps"] == 800
     with pytest.raises(BudgetExceeded):
         budget.consume_steps(1)
+
+
+def test_four_parallel_workers_preserve_snapshot_and_exact_global_budget():
+    barrier = threading.Barrier(4)
+    shared = {"records": ["authoritative"]}
+    registry = SpecialistRegistry()
+
+    def make_worker(worker_id):
+        def handler(task, state, budget):
+            barrier.wait(timeout=5)
+            for _ in range(50):
+                budget.consume_steps(1)
+            state["records"].append(worker_id)
+            return {"status": "proposed", "result": worker_id}
+        return handler
+
+    for worker_id in ("worker-a", "worker-b", "worker-c", "worker-d"):
+        registry.register(WorkerSpec(
+            worker_id, ("science",), ("inspect",), make_worker(worker_id),
+        ))
+    envelope = TaskEnvelope(
+        "parallel-stress", "inspect bounded evidence", "science", (),
+        ("inspect",), (), {"steps": 50},
+    )
+    budget = ResourceBudget(max_steps=200)
+    result = BoundedParallelSpecialistCoordinator(
+        registry, shared, max_workers=4,
+    ).execute(envelope, budget=budget)
+
+    assert result["status"] == "proposals_ready"
+    assert [item.worker_id for item in result["proposals"]] == [
+        "worker-a", "worker-b", "worker-c", "worker-d",
+    ]
+    assert all(item.status == "proposed" for item in result["proposals"])
+    assert result["shared_budget"]["steps"] == 200
+    assert result["durable_state_mutated"] is False
+    assert shared == {"records": ["authoritative"]}
