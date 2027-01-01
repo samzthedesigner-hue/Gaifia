@@ -6,6 +6,7 @@ on:
       - run2-complete-qualification
       - run2-final-gaps-clean
       - training-batch-1-provider-intake
+      - training-batch-2a-durable-recovery
   pull_request:
     branches:
       - main
