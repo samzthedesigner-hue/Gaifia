@@ -41,12 +41,21 @@ def run_typed_inquiry_loop(
 ) -> AutonomousInquiryReport:
     if not isinstance(registry, OperationRegistry) or not callable(answer_provider):
         raise GaifiaError("autonomous inquiry requires a registry and answer provider")
+    if not isinstance(task_family, str) or not task_family.strip():
+        raise GaifiaError("autonomous inquiry requires a task family")
+    if not isinstance(initial_bindings, Mapping):
+        raise GaifiaError("initial inquiry bindings must be a typed mapping")
     if isinstance(max_questions, bool) or not isinstance(max_questions, int) or not 0 <= max_questions <= 32:
         raise GaifiaError("max_questions must be in 0..32")
-    bindings = {kind: tuple(values) for kind, values in initial_bindings.items()}
-    if any(not isinstance(value, CognitiveValue) or value.kind != kind
-           for kind, values in bindings.items() for value in values):
-        raise GaifiaError("initial bindings must contain values matching their kind keys")
+    bindings = {}
+    for kind, values in initial_bindings.items():
+        if not isinstance(kind, str) or not kind or not isinstance(values, (tuple, list)):
+            raise GaifiaError("initial binding keys and collections must be typed")
+        normalized = tuple(values)
+        if any(not isinstance(value, CognitiveValue) or value.kind != kind
+               or not value.provenance for value in normalized):
+            raise GaifiaError("initial inquiry values require matching types and provenance")
+        bindings[kind] = normalized
     asked: list[InquiryQuestion] = []
     accepted: list[InquiryAnswer] = []
     seen: set[tuple[str, str]] = set()
@@ -91,7 +100,8 @@ def run_typed_inquiry_loop(
                 inquiry.candidate_operations, bindings,
                 "user did not provide the requested typed evidence",
             )
-        if not isinstance(value, CognitiveValue) or value.kind != next_question.expected_kind:
+        if (not isinstance(value, CognitiveValue)
+                or value.kind != next_question.expected_kind or not value.provenance):
             return AutonomousInquiryReport(
                 "invalid_answer", task_family, tuple(asked), tuple(accepted),
                 inquiry.candidate_operations, bindings,
