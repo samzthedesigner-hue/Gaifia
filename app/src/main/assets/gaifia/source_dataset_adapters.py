@@ -13,6 +13,13 @@ import re
 from typing import Any, Iterable
 
 from .core import GaifiaError
+from .media_dataset_adapters import (
+    HFMediaDatasetPin, adapt_hf_audio_record, adapt_hf_video_record,
+)
+from .text_dataset_adapters import (
+    adapt_hf_conversation_row, adapt_hf_document_row,
+    adapt_hf_narrative_row, adapt_hf_poetry_row,
+)
 
 _EQUATION = re.compile(r"^\s*(-?\d+)\s*([+*])\s*(-?\d+)\s*=\s*(-?\d+)\s*$")
 
@@ -164,7 +171,8 @@ def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[st
 
 def adapt_source_rows(dataset_id: str, source_format: str,
                       rows: Iterable[dict[str, Any]], *, max_records: int = 500,
-                      max_row_bytes: int = 1_000_000) -> tuple[tuple[dict[str, Any], ...], tuple[str, ...]]:
+                      max_row_bytes: int = 1_000_000, revision: str | None = None,
+                      config: str = "default", split: str = "train") -> tuple[tuple[dict[str, Any], ...], tuple[str, ...]]:
     """Convert a bounded HF row iterator into G77 canonical typed records."""
     if not isinstance(dataset_id, str):
         raise GaifiaError("dataset identity must be text")
@@ -173,14 +181,53 @@ def adapt_source_rows(dataset_id: str, source_format: str,
                       re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", dataset_id))
     if not valid_identity:
         raise GaifiaError("dataset identity must be a valid provider/project path")
-    if source_format not in {"gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1"}:
+    supported_formats = {
+        "gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1",
+        "hf_document_text", "hf_narrative_text", "hf_poetry_text",
+        "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",
+    }
+    if source_format not in supported_formats:
         raise GaifiaError("unregistered source-specific adapter")
     if isinstance(max_records, bool) or not 1 <= max_records <= 5000:
         raise GaifiaError("max_records must be in 1..5000")
     if isinstance(max_row_bytes, bool) or not 1 <= max_row_bytes <= 1_000_000:
         raise GaifiaError("max_row_bytes must be in 1..1000000")
     decoder = {"gsm8k": _gsm8k, "mbpp": _mbpp,
-               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1}[source_format]
+               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1}.get(source_format)
+    if source_format.startswith("hf_"):
+        if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise GaifiaError("HF text/media adapters require a pinned 40-character revision")
+        media_pin = HFMediaDatasetPin(dataset_id, revision, config, split)
+
+        def _experience(row: dict[str, Any]) -> str:
+            value = row.get("experience_id") or row.get("id") or row.get("audio_id") or row.get("video_id")
+            if not isinstance(value, (str, int)) or not str(value).strip():
+                raise GaifiaError("media/text row requires a stable source record ID")
+            return str(value)
+
+        def _group(row: dict[str, Any], keys: tuple[str, ...]) -> str:
+            value = row.get("group_id") or row.get("source_family")
+            if not value:
+                value = next((row.get(key) for key in keys if row.get(key)), None)
+            if not isinstance(value, (str, int)) or not str(value).strip():
+                raise GaifiaError("media/text row requires a stable source-family group ID")
+            return str(value)
+
+        decoders = {
+            "hf_document_text": lambda row, did, i: adapt_hf_document_row(row, pin=media_pin),
+            "hf_narrative_text": lambda row, did, i: adapt_hf_narrative_row(row, pin=media_pin),
+            "hf_poetry_text": lambda row, did, i: adapt_hf_poetry_row(row, pin=media_pin),
+            "hf_conversation_text": lambda row, did, i: adapt_hf_conversation_row(row, pin=media_pin),
+            "hf_audio_aligned": lambda row, did, i: adapt_hf_audio_record(
+                row, pin=media_pin, experience_id=_experience(row),
+                group_id=_group(row, ("speaker_id", "recording_id", "session_id"))),
+            "hf_video_aligned": lambda row, did, i: adapt_hf_video_record(
+                row, pin=media_pin, experience_id=_experience(row),
+                group_id=_group(row, ("video_id", "clip_id", "source_video_id"))),
+        }
+        decoder = decoders[source_format]
+    if decoder is None:
+        raise GaifiaError("unregistered source-specific adapter")
     accepted, rejected = [], []
     seen_ids, seen_content = set(), set()
     for index, row in enumerate(rows, 1):
