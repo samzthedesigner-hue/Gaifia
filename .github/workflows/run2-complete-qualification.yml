@@ -7,10 +7,12 @@ on:
       - run2-final-gaps-clean
       - training-batch-1-provider-intake
       - training-batch-2a-durable-recovery
+      - training-batch-2b-android-launch
   pull_request:
     branches:
       - main
       - training-batch-1-provider-intake
+      - training-batch-2a-durable-recovery
   workflow_dispatch:
 
 permissions:

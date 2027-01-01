@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "status": "approved",
+  "profile_id": "gaifia-first-cpu-arithmetic-pilot-v1",
+  "purpose": "Reproducible bounded pipeline pilot only; not broad-domain training or production intelligence qualification.",
+  "manifest": "curriculum/first_training_pilot.json",
+  "expected_source": {
+    "kind": "synthetic_generated",
+    "license": "CC0-1.0",
+    "revision": "1"
+  },
+  "runtime": {
+    "python": "3.12",
+    "execution": "cpu",
+    "pretrained_weights": false,
+    "external_llm_core": false,
+    "full_dataset_download": false
+  },
+  "budgets": {
+    "max_episodes": 3,
+    "max_steps": 500000,
+    "max_candidates": 10000,
+    "max_records": 10000,
+    "max_wall_seconds": 240,
+    "max_memory_mb": 384
+  },
+  "checkpoint": {
+    "directory": ".gaifia-training-state",
+    "files": [
+      "launch-lock.json",
+      "cognitive-memory.json",
+      "session-journal.json",
+      "latest-training-report.json",
+      "training-metrics.jsonl"
+    ],
+    "resume_policy": "same code revision, same manifest digest, same launch profile digest and Python major.minor only"
+  },
+  "qualification": {
+    "required_before_launch": [
+      "full regression suite",
+      "manifest and licence validation",
+      "held-out episode validation",
+      "checkpoint digest verification"
+    ],
+    "outcome_claim": "Only bounded arithmetic procedure induction on repository-authored synthetic examples is in scope."
+  }
+}

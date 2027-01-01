@@ -1,7 +1,13 @@
-name: Gaifia manual lifecycle validation
+name: Gaifia first training pilot
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm_training:
+        description: Explicitly authorize the bounded CPU arithmetic pilot
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,28 +43,23 @@ jobs:
           restore-keys: |
             gaifia-first-pilot-${{ github.sha }}-
       - name: Run bounded automatic training invocation
+        if: inputs.confirm_training == true
         env:
           GITHUB_SHA: ${{ github.sha }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: >-
           python -m gaifia.training_launch
-          --manifest curriculum/first_training_pilot.json
+          --profile curriculum/launch_profiles/cpu-first-pilot.json
           --state-dir .gaifia-training-state
-          --max-episodes 3
-          --max-steps 500000
-          --max-candidates 10000
-          --max-records 10000
-          --max-wall-seconds 240
-          --max-memory-mb 384
       - name: Save checkpoint for the next run of this exact revision
-        if: always() && hashFiles('.gaifia-training-state/**') != ''
+        if: always() && inputs.confirm_training == true && hashFiles('.gaifia-training-state/**') != ''
         uses: actions/cache/save@v4
         with:
           path: .gaifia-training-state
           key: gaifia-first-pilot-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Preserve immutable training evidence
-        if: always()
+        if: always() && inputs.confirm_training == true
         uses: actions/upload-artifact@v4
         with:
           name: gaifia-automatic-training-${{ github.run_id }}-${{ github.run_attempt }}

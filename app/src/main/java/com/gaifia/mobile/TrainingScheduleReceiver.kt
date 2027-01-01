@@ -27,8 +27,11 @@ class TrainingScheduleReceiver : BroadcastReceiver() {
                 scheduleNext(context, ACTION_START, prefs.getInt("start_hour", 8), prefs.getInt("start_minute", 0))
             }
             ACTION_STOP -> {
-                val service = Intent(context, TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE)
-                runCatching { context.startService(service) }
+                val service = Intent(context, TrainingService::class.java).setAction(TrainingService.ACTION_STOP_AFTER_CHECKPOINT)
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service)
+                    else context.startService(service)
+                }
                 scheduleNext(context, ACTION_STOP, prefs.getInt("stop_hour", 20), prefs.getInt("stop_minute", 0))
             }
         }

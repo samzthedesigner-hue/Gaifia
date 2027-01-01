@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private var trainingRunStatus: TextView? = null
     @Volatile private var pendingCognitiveTaskId: String? = null
     @Volatile private var pendingCognitiveUtterance: String? = null
     private lateinit var tokenStore: SecureTokenStore
@@ -60,7 +61,9 @@ class MainActivity : Activity() {
     private lateinit var trainingStopPicker: TimePicker
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            status.text = intent?.getStringExtra("message") ?: status.text
+            val message = intent?.getStringExtra("message") ?: return
+            status.text = message
+            trainingRunStatus?.text = "${intent.getStringExtra("state")?.uppercase() ?: "TRAINING"} — $message"
         }
     }
 
@@ -89,6 +92,9 @@ class MainActivity : Activity() {
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(receiver, filter)
+        }
+        runCatching {
+            startService(Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_STATUS_REQUEST))
         }
     }
     override fun onStop() {
@@ -272,15 +278,25 @@ class MainActivity : Activity() {
     private fun trainingPage(): View = pageScroll {
         addView(section("LOCAL DEVELOPMENTAL TRAINING"))
         addView(TextView(this@MainActivity).apply {
-            text = "Training runs on the phone, advances in checkpointed episodes and can be paused. Android may defer scheduled work under battery and thermal restrictions."
+            text = "Training executes on this phone. Runs advance only at durable episode boundaries; Android may defer work under battery, memory and thermal safeguards. Resume reopens the same checkpointed session."
             setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
+        })
+        addView(section("PERSISTED RUN STATUS"))
+        trainingRunStatus = TextView(this@MainActivity).apply {
+            val prefs = getSharedPreferences("gaifia_training_runtime", MODE_PRIVATE)
+            text = "${prefs.getString("state", "idle")?.uppercase()} — ${prefs.getString("message", "No training run recorded.")}"
+            setTextColor(Color.WHITE); textSize = 12f; setPadding(12, 10, 12, 10)
+            setBackgroundColor(Color.rgb(17,38,65))
+        }
+        addView(trainingRunStatus)
+        addView(button("REFRESH TRAINING STATUS") {
+            startService(Intent(this@MainActivity, TrainingService::class.java).setAction(TrainingService.ACTION_STATUS_REQUEST))
+            status.text = "Requesting persisted training status…"
         })
         addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
         addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
-        addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
-            startService(Intent(this@MainActivity, TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE))
-            status.text = "Pause requested; the current checkpoint will be respected."
-        })
+        addView(button("PAUSE AFTER CURRENT CHECKPOINT") { requestTrainingBoundaryStop(false) })
+        addView(button("STOP AFTER CURRENT CHECKPOINT") { requestTrainingBoundaryStop(true) })
         addView(button("OPEN TRAINING SETTINGS") { showPage(7) })
         addView(button("OPEN DATASET ACQUISITION") { showPage(3) })
     }
@@ -812,7 +828,7 @@ class MainActivity : Activity() {
 
     private fun stopAllTraining() {
         TrainingScheduleReceiver.cancel(this)
-        stopService(Intent(this, TrainingService::class.java))
+        requestTrainingBoundaryStop(true)
         getSharedPreferences("gaifia_training", MODE_PRIVATE).edit().clear().apply()
         trainingScheduleEnabled.isChecked = false
         status.text = "Training stopped and all scheduled start/stop alarms cancelled."
@@ -895,10 +911,18 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun requestTrainingBoundaryStop(stop: Boolean) {
+        val action = if (stop) TrainingService.ACTION_STOP_AFTER_CHECKPOINT else TrainingService.ACTION_PAUSE
+        val intent = Intent(this, TrainingService::class.java).setAction(action)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        status.text = if (stop) "Stop requested; Gaifia will finish and persist the current episode before stopping."
+            else "Pause requested; Gaifia will finish and persist the current episode before pausing."
+    }
+
     private fun startTraining() {
         val intent = Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_START)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
-        status.text = "Starting on-device training service…"
+        status.text = "Starting or resuming the checkpointed on-device training session…"
     }
     private fun metadataField(hintText: String) = EditText(this).apply {
         hint = hintText; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
