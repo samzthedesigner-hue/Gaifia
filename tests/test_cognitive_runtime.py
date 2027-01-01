@@ -94,6 +94,31 @@ def test_unified_runtime_defers_on_resource_miss_without_claiming_unknown(tmp_pa
     assert dacs.stats()["active_task"] is None
 
 
+def test_unified_runtime_derives_native_bindings_from_activated_dacs_resource(tmp_path):
+    runtime, store, dacs, _ = _runtime(tmp_path)
+    payload = {"cognitive_value": {
+        "kind": "knowledge_resource",
+        "data": {"topic": "photosynthesis",
+                 "definition": "light-driven food production"},
+    }}
+    raw = json.dumps(payload, sort_keys=True).encode()
+    (dacs.root / "science-native.json").write_bytes(raw)
+    dacs.register(ResourceDescriptor(
+        "science.native", "science-native.json", "r1",
+        hashlib.sha256(raw).hexdigest(), len(raw), "application/json",
+        "global", (), "active", ("science",), ("explain",), 2,
+    ))
+    parse = parse_controlled_utterance("Explain photosynthesis")
+    result = runtime.run(
+        "task-dacs-native", parse.intent,
+        resource_requirements=ActivationRequirements(
+            domain_tags=("science",), task_families=("explain",)),
+    )
+    assert result.status == "executed"
+    assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
+    assert store.get("episode:task-dacs-native") is not None
+
+
 def test_unified_runtime_uses_shared_memory_to_supply_native_plan(tmp_path):
     runtime, store, _, _ = _runtime(tmp_path)
     store.add(CognitiveRecord(
