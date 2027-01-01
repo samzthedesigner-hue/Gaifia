@@ -90,7 +90,7 @@ class MainActivity : Activity() {
     private val pageCache = LazyPageStore<View> { page -> createPage(page) }
     private var restoredPage = 0
     private var currentPage = 0
-    private val pageNames = listOf("Overview", "Cognitive system", "Training & data", "Evaluation")
+    private val pageNames = listOf("Overview", "Cognitive", "Training", "Datasets", "Memory", "Resources", "Evaluation", "Settings")
 
     private fun buildUi() {
         val root = LinearLayout(this).apply {
@@ -153,8 +153,12 @@ class MainActivity : Activity() {
     private fun createPage(page: Int): View = when (page) {
         0 -> overviewPage()
         1 -> cognitivePage()
-        2 -> buildLegacyTrainingPage()
-        else -> evaluationPage()
+        2 -> trainingPage()
+        3 -> buildLegacyTrainingPage()
+        4 -> memoryPage()
+        5 -> resourcePage()
+        6 -> evaluationPage()
+        else -> settingsPage()
     }
 
     private fun overviewPage(): View = pageScroll {
@@ -164,8 +168,12 @@ class MainActivity : Activity() {
             setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
         })
         addView(button("OPEN COGNITIVE SYSTEM") { showPage(1) })
-        addView(button("OPEN TRAINING & DATA") { showPage(2) })
-        addView(button("OPEN EVALUATION") { showPage(3) })
+        addView(button("OPEN TRAINING") { showPage(2) })
+        addView(button("OPEN DATASETS & ACQUISITION") { showPage(3) })
+        addView(button("OPEN MEMORY & KNOWLEDGE") { showPage(4) })
+        addView(button("OPEN RESOURCE RESIDENCY") { showPage(5) })
+        addView(button("OPEN EVALUATION") { showPage(6) })
+        addView(button("OPEN SETTINGS") { showPage(7) })
         addView(button("INSPECT RUNTIME") {
             runStatus("Inspecting the local cognitive runtime…") { PythonBridge.inspect(this@MainActivity) }
         })
@@ -180,10 +188,31 @@ class MainActivity : Activity() {
         addView(button("INSPECT COGNITIVE RUNTIME") {
             runStatus("Inspecting runtime…") { PythonBridge.inspect(this@MainActivity) }
         })
-        addView(button("CHECK DACS RESOURCE RESIDENCY") {
-            runStatus("Inspecting DACS residency…") {
-                PythonBridge.dacsStatus(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
-            }
+        addView(button("OPEN MEMORY & KNOWLEDGE") { showPage(4) })
+        addView(button("OPEN RESOURCE RESIDENCY") { showPage(5) })
+    }
+
+    private fun trainingPage(): View = pageScroll {
+        addView(section("LOCAL DEVELOPMENTAL TRAINING"))
+        addView(TextView(this@MainActivity).apply {
+            text = "Training runs on the phone, advances in checkpointed episodes and can be paused. Android may defer scheduled work under battery and thermal restrictions."
+            setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
+        })
+        addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
+        addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
+        addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
+            startService(Intent(this@MainActivity, TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE))
+            status.text = "Pause requested; the current checkpoint will be respected."
+        })
+        addView(button("OPEN TRAINING SETTINGS") { showPage(7) })
+        addView(button("OPEN DATASET ACQUISITION") { showPage(3) })
+    }
+
+    private fun memoryPage(): View = pageScroll {
+        addView(section("MEMORY & KNOWLEDGE"))
+        addView(TextView(this@MainActivity).apply {
+            text = "Gaifia maintains one provenance-aware cognitive state. Consolidation reorganises durable evidence; it must not turn unverified observations into learned competence."
+            setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
         })
         addView(button("RUN MEMORY CONSOLIDATION") {
             runStatus("Consolidating durable cognitive state…") {
@@ -191,6 +220,52 @@ class MainActivity : Activity() {
             }
         })
         addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+    }
+
+    private fun resourcePage(): View = pageScroll {
+        addView(section("DEMAND-ACTIVATED RESOURCE RESIDENCY"))
+        addView(TextView(this@MainActivity).apply {
+            text = "Metadata-first discovery, bounded activation, cold/warm/hot residency and task-scoped release. Eviction releases working residency, never durable knowledge."
+            setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
+        })
+        addView(button("CHECK DACS RESOURCE RESIDENCY") {
+            runStatus("Inspecting DACS residency…") {
+                PythonBridge.dacsStatus(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
+            }
+        })
+        addView(button("OPEN DATASET ACQUISITION") { showPage(3) })
+    }
+
+    private fun settingsPage(): View = pageScroll {
+        addView(section("TRAINING WINDOW & APP SETTINGS"))
+        addView(TextView(this@MainActivity).apply {
+            text = "Choose a daily training window. Android scheduling is best-effort; the service checkpoints progress and observes system resource safeguards."
+            setTextColor(Color.LTGRAY); textSize = 12f; setPadding(0, 8, 0, 10)
+        })
+        trainingScheduleEnabled = CheckBox(this@MainActivity).apply {
+            text = "Enable automatic daily training window"
+            setTextColor(Color.WHITE)
+            isChecked = getSharedPreferences("gaifia_training",MODE_PRIVATE).getBoolean("schedule_enabled",false)
+        }
+        addView(trainingScheduleEnabled, matchWrap())
+        addView(TextView(this@MainActivity).apply { text="Start time";setTextColor(Color.LTGRAY) })
+        trainingStartPicker = TimePicker(this@MainActivity).apply {
+            setIs24HourView(false)
+            val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
+            hour=prefs.getInt("start_hour",8); minute=prefs.getInt("start_minute",0)
+        }
+        addView(trainingStartPicker, matchWrap())
+        addView(TextView(this@MainActivity).apply { text="Stop time";setTextColor(Color.LTGRAY) })
+        trainingStopPicker = TimePicker(this@MainActivity).apply {
+            setIs24HourView(false)
+            val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
+            hour=prefs.getInt("stop_hour",20); minute=prefs.getInt("stop_minute",0)
+        }
+        addView(trainingStopPicker, matchWrap())
+        addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
+        addView(button("START SCHEDULED TRAINING NOW") { startScheduledTrainingNow() })
+        addView(button("STOP ALL TRAINING AND SCHEDULING") { stopAllTraining() })
+        addView(button("OPEN TRAINING") { showPage(2) })
     }
 
     private fun evaluationPage(): View = pageScroll {
@@ -267,11 +342,6 @@ class MainActivity : Activity() {
             text = "One cognitive state • One learning system • Demand-activated workers\n350M provisional CCU capacity target — not neural weights; intelligence is not parameter-count dependent"
             textSize = 13f; setTextColor(Color.LTGRAY); setPadding(0,12,0,18)
         })
-        status = TextView(this).apply {
-            text = "Preparing the local Python cognitive runtime…"; textSize = 13f
-            setTextColor(Color.WHITE); setPadding(14,14,14,14)
-            setBackgroundColor(Color.rgb(17,38,65))
-        }
         content.addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
         content.addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
         content.addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
@@ -317,35 +387,6 @@ class MainActivity : Activity() {
             }.start()
         })
         content.addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
-        content.addView(section("SETTINGS — COMPLETE TRAINING CYCLE"))
-        trainingScheduleEnabled = CheckBox(this).apply {
-            text = "Enable automatic daily training window"
-            setTextColor(Color.WHITE)
-            isChecked = getSharedPreferences("gaifia_training",MODE_PRIVATE).getBoolean("schedule_enabled",false)
-        }
-        content.addView(trainingScheduleEnabled,matchWrap())
-        content.addView(TextView(this).apply { text="Start time (AM)";setTextColor(Color.LTGRAY) })
-        trainingStartPicker = TimePicker(this).apply {
-            setIs24HourView(false)
-            val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
-            hour=prefs.getInt("start_hour",8); minute=prefs.getInt("start_minute",0)
-        }
-        content.addView(trainingStartPicker,matchWrap())
-        content.addView(TextView(this).apply { text="Stop time (PM)";setTextColor(Color.LTGRAY) })
-        trainingStopPicker = TimePicker(this).apply {
-            setIs24HourView(false)
-            val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
-            hour=prefs.getInt("stop_hour",20); minute=prefs.getInt("stop_minute",0)
-        }
-        content.addView(trainingStopPicker,matchWrap())
-        content.addView(TextView(this).apply {
-            text="Training starts and stops within the saved daily window. Each learning episode commits a durable checkpoint; Android thermal, memory and battery safeguards can pause the run."
-            textSize=12f;setTextColor(Color.LTGRAY);setPadding(0,8,0,8)
-        })
-        content.addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
-        content.addView(button("START SCHEDULED TRAINING NOW") { startScheduledTrainingNow() })
-        content.addView(button("STOP ALL TRAINING AND SCHEDULING") { stopAllTraining() })
-
         content.addView(section("SETTINGS — ADD YOUR OWN DATASETS"))
         customDatasetNameInput = metadataField("Dataset name")
         content.addView(customDatasetNameInput,matchWrap())
