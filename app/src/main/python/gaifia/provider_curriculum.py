@@ -46,7 +46,7 @@ _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
-    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "code_artifact",
+    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",\n    "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
 })
 
 
@@ -159,6 +159,44 @@ def _validate_task(payload: Any) -> str | None:
         if (not isinstance(payload.get("source"), str)
                 or not isinstance(payload.get("expected"), dict)):
             return "python_structure_requires_source_and_expected_shape"
+    elif task_type == "fact_assertion":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("subject", "predicate", "object", "source_reference"))
+                or not isinstance(payload.get("qualifiers", {}), dict)):
+            return "fact_assertion_requires_typed_relation_and_source_reference"
+    elif task_type == "scientific_claim":
+        if any(not isinstance(payload.get(k), str) or not payload[k].strip()
+               for k in ("claim", "evidence", "method", "source_reference", "uncertainty")):
+            return "scientific_claim_requires_evidence_method_source_and_uncertainty"
+    elif task_type == "temporal_event":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("event", "start_time", "source_reference"))
+                or not isinstance(payload.get("participants", []), list)):
+            return "temporal_event_requires_event_time_source_and_participants"
+        end_time = payload.get("end_time")
+        if end_time is not None and (not isinstance(end_time, str) or not end_time.strip()):
+            return "temporal_event_end_time_must_be_text_or_null"
+    elif task_type == "geospatial_observation":
+        value = payload.get("value")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("location", "variable", "unit", "observed_at", "source_reference"))
+                or isinstance(value, bool) or not isinstance(value, (str, int, float))):
+            return "geospatial_observation_requires_location_variable_value_unit_time_and_source"
+    elif task_type == "mathematical_proof":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("problem", "proof", "conclusion", "source_reference"))
+                or not isinstance(payload.get("assumptions"), list)):
+            return "mathematical_proof_requires_problem_assumptions_proof_and_source"
+    elif task_type == "programming_task":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("prompt", "language", "reference_solution"))
+                or not isinstance(payload.get("tests"), list) or not payload["tests"]):
+            return "programming_task_requires_prompt_language_reference_solution_and_tests"
+    elif task_type == "algorithmic_task":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("problem", "algorithm", "complexity", "source_reference"))
+                or not isinstance(payload.get("test_cases"), list) or not payload["test_cases"]):
+            return "algorithmic_task_requires_problem_algorithm_complexity_tests_and_source"
     elif task_type == "code_artifact":
         required = ("provider", "repository", "revision", "license_id",
                     "path", "language", "source", "sha256")
