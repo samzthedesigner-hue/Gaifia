@@ -7,6 +7,8 @@ remain outside the preference signal.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
+from types import MappingProxyType
 from typing import Mapping
 
 from .core import GaifiaError, Provenance, stable_digest
@@ -85,7 +87,7 @@ class PreferenceCandidate:
                     or isinstance(value, bool) or not isinstance(value, (int, float))
                     or not 0.0 <= value <= 1.0):
                 raise GaifiaError("candidate feature values must be finite numbers in [0,1]")
-        if any(not __import__("math").isfinite(float(value)) for value in copied.values()):
+        if any(not math.isfinite(float(value)) for value in copied.values()):
             raise GaifiaError("candidate feature values must be finite")
         if not isinstance(self.hard_constraints_passed, bool):
             raise GaifiaError("hard_constraints_passed must be boolean")
@@ -97,7 +99,7 @@ class PreferenceCandidate:
             raise GaifiaError("candidate evidence references must be unique")
         if not isinstance(self.provenance, Provenance):
             raise GaifiaError("candidate requires source provenance")
-        object.__setattr__(self, "features", dict(sorted(copied.items())))
+        object.__setattr__(self, "features", MappingProxyType(dict(sorted(copied.items()))))
         object.__setattr__(self, "safety_flags", flags)
         object.__setattr__(self, "evidence_refs", refs)
 
@@ -154,6 +156,10 @@ class PreferenceDataset:
     judgements: tuple[PairwisePreference, ...]
 
     def __post_init__(self) -> None:
+        if not isinstance(self.rubric, PreferenceRubric):
+            raise GaifiaError("preference dataset requires a typed rubric")
+        if not isinstance(self.split_manifest, SplitManifest):
+            raise GaifiaError("preference dataset requires a pinned split manifest")
         if not self.split_manifest.verify():
             raise GaifiaError("preference data requires a verified pinned split manifest")
         candidates = tuple(self.candidates)
