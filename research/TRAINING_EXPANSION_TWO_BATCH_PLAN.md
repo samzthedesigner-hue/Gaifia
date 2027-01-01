@@ -78,3 +78,11 @@ Do not treat a successful training-service start, a provider batch, a staged man
 - Added `assemble_d0_d5_runner_registry`, which requires six explicit callbacks and returns the exact G67 stage mapping. D0 is still supplied through the separate G85 adapter.
 - Added root and Android asset tests for D5 evidence handling and complete registry requirements.
 - These are execution adapters, not a ready-made complete training campaign: reviewed workload providers, durable candidate-state snapshots, real modality-specific datasets and actual D5 evaluator still must be supplied. G68 independent human Ed25519 release attestation remains a separate release gate.
+
+
+### Multidomain and modality-aligned intake expansion — 2027-01-01
+
+- G77 now registers typed provider records for factual/text comprehension, dialogue response, narrative structure, poetry analysis, audio transcription with an explicit audio asset plus timestamped text segments, video understanding with explicit video/frame assets plus timestamped speech annotations, and Chromium extraction workflows with ordered tool steps, parameters, expected outputs, constraints, error cases and result handling.
+- G81 now accepts the explicit `gaifia_typed_v1` source format. It preserves supplied experience IDs, source-family group IDs, asset references and annotations; it rejects missing IDs or unstructured labels rather than inventing supervision.
+- Root and Android Python/assets mirrors and regression fixtures were updated. These contracts ensure source records are genuinely modality-aligned; they do not themselves implement audio/video perception, a Chromium tool executor, or learner mastery. Actual reviewed provider datasets, media asset accessibility, modality-specific learners, and held-out evaluations remain required before training can claim these capabilities.
+- Audio/video examples must include the actual source media reference, not transcript-only substitutes. Chromium workflow examples teach procedure/parameter/error/result handling and must be paired with execution traces and outcome checks by a real learner.
