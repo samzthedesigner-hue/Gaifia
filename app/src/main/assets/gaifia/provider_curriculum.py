@@ -67,7 +67,7 @@ class ProviderDatasetCard:
         if not isinstance(self.dataset_id, str) or not _DATASET.fullmatch(self.dataset_id):
             raise GaifiaError("provider card has an invalid dataset identity")
         if (not isinstance(self.revision, str)
-                or not (_SHA.fullmatch(self.revision)
+                or not (_SHA.fullmatch(self.revision) or _HEX.fullmatch(self.revision)
                         or re.fullmatch(r"swh:1:cnt:[0-9a-f]{40}(?:;.*)?", self.revision))):
             raise GaifiaError("provider card revision must be a full commit SHA or content SWHID")
         if not canonical_license(self.license_id):
