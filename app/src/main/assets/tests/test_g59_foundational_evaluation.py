@@ -11,7 +11,7 @@ from gaifia.g58_foundational_acquisition import (
     FoundationalEvidence, FoundationalTask, run_foundational_acquisition,
 )
 from gaifia.g59_foundational_evaluation import (
-    EvaluationThresholds, evaluate_foundational_procedure,
+    EvaluationThresholds, RetentionEvidence, evaluate_foundational_procedure,
     foundational_gate_evidence,
 )
 from gaifia.g55_training_contract import GateStatus, gate_by_id
@@ -95,12 +95,19 @@ class G59FoundationalEvaluationTests(unittest.TestCase):
         self.assertAlmostEqual(result.calibration_score, 0.9375)
         self.assertAlmostEqual(result.brier_score, 0.0625)
         self.assertAlmostEqual(result.expected_calibration_error, 0.25)
-        d0 = foundational_gate_evidence(result, retention_passed=True)
+        retention = RetentionEvidence(
+            "1" * 64, "2" * 64, "3" * 64, 10, .90, .90, .05, "4" * 64,
+        )
+        d0 = foundational_gate_evidence(result, retention_evidence=retention)
         self.assertEqual(d0.gate_id, "D0_FOUNDATION")
         self.assertEqual(d0.status, GateStatus.PASSED)
-        self.assertTrue(foundational_gate_evidence(
-            result, retention_passed=False,
-        ).status is GateStatus.FAILED)
+        degraded = RetentionEvidence(
+            "1" * 64, "5" * 64, "6" * 64, 10, .95, .70, .05, "7" * 64,
+        )
+        self.assertEqual(
+            foundational_gate_evidence(result, retention_evidence=degraded).status,
+            GateStatus.FAILED,
+        )
         self.assertEqual(self.store.snapshot(), before)
 
     def test_training_or_validation_ids_cannot_be_used_as_sealed_test(self):
@@ -156,7 +163,10 @@ class G59FoundationalEvaluationTests(unittest.TestCase):
             self.store, self.split, self.task.procedure_id,
             self.task.target_predicate, self.test,
         )
-        evidence = foundational_gate_evidence(result, retention_passed=False)
+        retention = RetentionEvidence(
+            "1" * 64, "2" * 64, "3" * 64, 10, .95, .70, .05, "4" * 64,
+        )
+        evidence = foundational_gate_evidence(result, retention_evidence=retention)
         gate = gate_by_id("D0_FOUNDATION")
         self.assertEqual(evidence.status, GateStatus.FAILED)
         self.assertFalse(evidence.hard_constraints_passed)
