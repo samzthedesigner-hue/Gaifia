@@ -798,7 +798,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     advanced=False
     if result.get("status")=="complete":
         RemoteStreamCheckpoint(pin,last_report.next_offset,
-            checkpoint.rows_acknowledged+len(intake.experiences)).save(checkpoint_path)
+            checkpoint.rows_acknowledged+len(normalized_lines)).save(checkpoint_path)
         advanced=True
     result["remote_stream"]={
         "provider":"huggingface_dataset_server","dataset_id":dataset_id,
