@@ -12,10 +12,10 @@ The pilot deliberately uses repository-authored synthetic examples. It does not 
 
 - Python 3.12 and all test dependencies are pinned in `requirements-test.txt`.
 - The curriculum is a versioned JSON manifest with explicit source, provenance, and CC0-1.0 license metadata.
-- A canonical manifest digest, source revision, and Python version are frozen in `launch-lock.json`.
+- A canonical manifest digest, launch-profile digest, source revision, and Python version are frozen in `launch-lock.json`. The approved machine-readable profile is `curriculum/launch_profiles/cpu-first-pilot.json`.
 - Resume refuses a changed manifest, code revision, interpreter version, or corrupted G27 session journal.
 - The persistent cognitive store and session journal are separate atomic, digest-checked files.
-- Each invocation is bounded by an episode count, steps, candidates, records, wall-clock budget, and a 2 GiB process address-space ceiling on the Linux runner. CPU time and peak resident memory are recorded.
+- Each invocation is bounded by the versioned profile: 3 episodes, 500,000 steps, 10,000 candidates, 10,000 records, 240 seconds wall time, and a 384 MiB process address-space ceiling on the Linux runner. CPU time and peak resident memory are recorded.
 - An append-only JSONL metrics journal and a per-run report record outcomes and checkpoint digests.
 - A workflow artifact preserves the state and report for inspection. GitHub Actions cache is used only as a convenience for restoring the latest checkpoint; it is not the sole durable record.
 
@@ -23,9 +23,9 @@ The pilot deliberately uses repository-authored synthetic examples. It does not 
 
 1. Open the repository's **Actions → Gaifia first training pilot** workflow.
 2. Run **workflow_dispatch** with `confirm_training=true`.
-3. Start with `max_episodes=1`. This keeps the first invocation small and makes resume behavior observable.
+3. The approved profile runs at most 3 episodes per invocation and pins the 384 MiB memory limit. The workflow requires explicit confirmation before it starts training.
 4. Inspect the artifact's `latest-training-report.json`, `training-metrics.jsonl`, cognitive store, and session journal.
-5. Dispatch again with the same code revision and manifest to resume the next episode. Repeat until the session reports `complete=true`.
+5. If the run pauses, dispatch again with the same code revision, manifest and launch profile to resume from the last committed checkpoint. A changed profile or source revision blocks unsafe resume.
 
 A workflow dispatch without explicit confirmation is blocked. The normal regression workflow remains separate from training.
 
