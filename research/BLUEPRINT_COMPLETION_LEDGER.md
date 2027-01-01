@@ -104,7 +104,7 @@ Run 1 is limited to the first implementation wave. The remaining blueprint work 
 
 ### Shared memory and native planning
 - Added six logical memory views—working, episodic, semantic, procedural, meta-procedural and lexical—over the same authoritative PersistentCognitiveStore; these are indexes, not six duplicated stores.
-- Added atomic multi-record status transitions, transitive dependency invalidation on retraction, explicit claim-key/polarity contradiction detection, and read-only consistency reporting. The Android memory page exposes all six views.
+- Added atomic multi-record status transitions, transitive dependency invalidation on retraction, explicit claim-key/polarity contradiction detection, dependency-repair mapping and a recomputation queue that only releases derived records after prerequisites are repaired. The Android memory page exposes all six views.
 - Integrated the shared memory facade into the unified runtime.
 - Added bounded native plan synthesis from registered pure operation contracts. Typed bindings can be derived from active shared-memory records and activated DACS resources with provenance attached; explicit typed bindings remain supported. Host-supplied plan candidates are no longer required for supported task families.
 - Added native inquiry when a safe operation exists but typed evidence is missing. It asks for the minimum missing typed inputs and persists clarification questions in the task workspace; it does not invent values or infer typed bindings from unrestricted raw language.
@@ -138,7 +138,7 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 - Integrated the envelope into the existing Android portable checkpoint export/import flow. Import validates the envelope against the raw cognitive snapshot and the runtime source hashes before restoring state; runtime source is verified but never installed or executed.
 - Portable checkpoints now exclude dataset corpora, raw external training-session journals and provider-stream cursors. Provider credentials are not exported; credential-like fields inside cognitive records are rejected. A destination device must re-pin the provider dataset and re-enter any required token.
 - Added round-trip, tamper, incompatible-version, overwrite-protection, byte-limit, credential-exclusion and full checkpoint-package tests.
-- G0–G60 regression on commit 2a255461f40ea927eb2a5ed69fb8d0e23151c42e: 506 passed.
+- G0–G60 regression on commit e7fa3cd405fa49e7c0e3686ea124f074abe64837: 507 passed.
 - Android arm64 build, lazy-page lifecycle tests, APK verification and artifact upload succeeded on commit 2f7a38affd8d235f8f88d2034a273aa21571308f. A later checkpoint-import confirmation UI change is awaiting its own build.
 
 ### Relearning and transfer gate
