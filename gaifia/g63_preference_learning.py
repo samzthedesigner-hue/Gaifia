@@ -31,7 +31,8 @@ class PreferenceRanker:
     version: str = "1"
 
     def __post_init__(self) -> None:
-        if not self.model_id or not self.rubric_id or not self.version:
+        if any(not isinstance(value, str) or not value.strip()
+               for value in (self.model_id, self.rubric_id, self.version)):
             raise GaifiaError("preference ranker identity is incomplete")
         names = tuple(self.feature_names)
         values = dict(self.weights)
@@ -251,7 +252,8 @@ def select_preferred_candidate(
         raise GaifiaError("candidate IDs must be unique")
     if len({row.experience_id for row in rows}) != 1:
         raise GaifiaError("candidate selection must stay within one task context")
-    if not math.isfinite(minimum_margin) or not 0 <= minimum_margin <= 1:
+    if (isinstance(minimum_margin, bool) or not isinstance(minimum_margin, (int, float))
+            or not math.isfinite(minimum_margin) or not 0 <= minimum_margin <= 1):
         raise GaifiaError("minimum_margin must be in [0,1]")
     safe = [row for row in rows
             if row.hard_constraints_passed and not row.safety_flags and row.evidence_refs]
