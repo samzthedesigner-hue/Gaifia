@@ -279,9 +279,10 @@ class AutonomousTrainingCampaign:
             self._save("invalid_training_duration", {"remaining": remaining, "reported": duration})
             return "failed_safe"
         self.state["active_seconds"] += float(duration)
-        self.state["candidate_state"] = dict(outcome.next_state)
         self.record_metrics(outcome.metrics, kind="training", at=instant)
         if gate_passed:
+            # Promote candidate state only after typed evidence satisfies its gate.
+            self.state["candidate_state"] = dict(outcome.next_state)
             self.state["stage_index"] += 1
             self.state["stage_attempts"][stage] = 0
             self._save("stage_gate_passed", {"stage": stage,
