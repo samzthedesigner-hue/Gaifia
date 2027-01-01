@@ -1530,6 +1530,7 @@ def train_remote_curriculum(
         dataset_id+"|"+revision+"|"+config+"|"+split+"|"+manifest.digest
     ).encode()).hexdigest()[:24]
     manifest_path=state/"remote-split-manifests"/(pin_key+".json")
+    manifest_path.parent.mkdir(parents=True,exist_ok=True)
     _write_json(manifest_path,asdict(manifest))
     session_scope="remote-curriculum:"+config+":"+split+":"+manifest.digest
     raw_result=_train_dataset_rows(
