@@ -15,6 +15,7 @@ from .g34_intent_frame import IntentResolution, PermissionScope, ResolutionStatu
 from .g35_operation_runtime import ExecutionPolicy, ExecutionResult, ExecutionStatus, OperationEffect, OperationGraph, OperationRegistry, execute_graph
 from .persistent_store import PersistentCognitiveStore
 from .adaptive_planning import PlanDecision
+from .memory_views import SharedCognitiveMemory
 
 class ControlStatus(str, Enum):
     EXECUTED = "executed"
