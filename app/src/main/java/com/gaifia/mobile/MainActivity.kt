@@ -26,6 +26,10 @@ class MainActivity : Activity() {
     private lateinit var datasetQualityInput: EditText
     private lateinit var datasetProvenanceInput: EditText
     private lateinit var datasetReviewCheck: CheckBox
+    private lateinit var resourceUrlInput: EditText
+    private lateinit var resourceTitleInput: EditText
+    private lateinit var resourceNotesInput: EditText
+    private lateinit var resourceKindInput: Spinner
     private lateinit var customDatasetNameInput: EditText
     private lateinit var customDatasetTextInput: EditText
     private lateinit var customDatasetDomainInput: EditText
@@ -218,6 +222,26 @@ class MainActivity : Activity() {
         content.addView(customDatasetReviewCheck,matchWrap())
         content.addView(button("ADD DATASET TO GAIFIA TRAINING LIBRARY") { addCustomDataset() })
 
+        content.addView(section("EXTERNAL KNOWLEDGE & DATASET LINK INBOX"))
+        content.addView(TextView(this).apply {
+            text = "Paste useful website, dataset, paper, documentation or code-repository links. Links are queued for review first; Gaifia will not fetch or learn from them automatically."
+            textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,4,0,8)
+        })
+        resourceUrlInput = metadataField("Paste HTTPS website or dataset URL")
+        content.addView(resourceUrlInput,matchWrap())
+        resourceTitleInput = metadataField("Title (optional)")
+        content.addView(resourceTitleInput,matchWrap())
+        resourceKindInput = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                listOf("unknown","website","dataset","documentation","paper","repository"))
+        }
+        content.addView(resourceKindInput,matchWrap())
+        resourceNotesInput = metadataField("Why this source may help Gaifia (optional)")
+        content.addView(resourceNotesInput,matchWrap())
+        content.addView(button("SUBMIT LINK FOR REVIEW") { submitExternalResourceLink() })
+        content.addView(button("VIEW SUBMITTED RESOURCE LINKS") { listExternalResourceLinks() })
+
+
 
         content.addView(section("HUMAN TEACHING"))
         val teaching = EditText(this).apply {
@@ -364,6 +388,33 @@ class MainActivity : Activity() {
     private fun metadataField(hintText: String) = EditText(this).apply {
         hint = hintText; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
         setBackgroundColor(Color.rgb(17,38,65))
+    }
+
+
+    private fun submitExternalResourceLink() {
+        val url = resourceUrlInput.text.toString().trim()
+        val title = resourceTitleInput.text.toString().trim()
+        val kind = resourceKindInput.selectedItem?.toString() ?: "unknown"
+        val notes = resourceNotesInput.text.toString().trim()
+        if (url.isEmpty()) { status.text = "Paste a source URL first."; return }
+        status.text = "Validating and queuing the link for review…"
+        Thread {
+            val result = runCatching {
+                PythonBridge.submitResource(this,java.io.File(filesDir,"gaifia-state").absolutePath,
+                    url,kind,title,notes)
+            }.getOrElse { "Link rejected: ${it.message}" }
+            runOnUiThread { status.text = result }
+        }.start()
+    }
+
+    private fun listExternalResourceLinks() {
+        status.text = "Loading submitted source links…"
+        Thread {
+            val result = runCatching {
+                PythonBridge.listResources(this,java.io.File(filesDir,"gaifia-state").absolutePath)
+            }.getOrElse { "Could not load source links: ${it.message}" }
+            runOnUiThread { status.text = result }
+        }.start()
     }
 
     private fun reviewAndStageDataset() {
