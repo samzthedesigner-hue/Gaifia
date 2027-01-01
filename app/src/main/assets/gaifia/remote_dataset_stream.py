@@ -230,6 +230,62 @@ def search_huggingface_datasets(
     return tuple(results)
 
 
+_HF_DOMAIN_TERMS = {
+    "language": ("language", "grammar", "text"),
+    "lexical_semantics": ("wordnet", "lexical", "vocabulary"),
+    "facts": ("knowledge", "facts", "wikipedia"),
+    "knowledge_graph": ("knowledge graph", "wikidata", "relations"),
+    "conversation": ("dialogue", "conversation", "chat"),
+    "stories": ("stories", "narrative", "fiction"),
+    "literature": ("literature", "books", "fiction"),
+    "poetry": ("poetry", "poem"),
+    "programming": ("code", "programming", "software"),
+    "software_engineering": ("software engineering", "code review", "debugging"),
+    "mathematics": ("mathematics", "math", "algebra"),
+    "logic": ("logic", "deduction", "reasoning"),
+    "science": ("science", "scientific", "research"),
+    "biology": ("biology", "biomedical"),
+    "chemistry": ("chemistry", "chemical"),
+    "physics": ("physics", "physical science"),
+    "history": ("history", "historical"),
+    "geography": ("geography", "geospatial"),
+    "economics": ("economics", "economic data"),
+    "audio": ("audio", "sound"),
+    "speech": ("speech", "automatic speech recognition", "transcription"),
+    "music": ("music", "audio music"),
+    "video": ("video", "video caption"),
+    "vision": ("image", "visual understanding"),
+    "documents": ("document understanding", "document parsing"),
+    "ocr": ("ocr", "text recognition"),
+    "weather": ("weather", "meteorology"),
+    "climate": ("climate", "climate data"),
+    "earth_science": ("earth science", "remote sensing"),
+    "space": ("space", "astronomy"),
+}
+
+
+def search_huggingface_domain(
+    domain: str, *, limit: int = 30, timeout: float = 15.0,
+    token: str | None = None,
+) -> tuple[dict[str, Any], ...]:
+    """Search HF across a domain's common dataset tags/names, deduplicated."""
+    if not isinstance(domain, str) or domain.casefold() not in _HF_DOMAIN_TERMS:
+        raise GaifiaError("unsupported Hugging Face learning domain")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise GaifiaError("domain discovery limit must be in 1..100")
+    terms = _HF_DOMAIN_TERMS[domain.casefold()]
+    per_query = min(100, max(1, (limit + len(terms) - 1) // len(terms)))
+    found: dict[str, dict[str, Any]] = {}
+    for term in terms:
+        for item in search_huggingface_datasets(
+            term, limit=per_query, timeout=timeout, token=token,
+        ):
+            found.setdefault(item["dataset_id"], item)
+            if len(found) >= limit:
+                return tuple(found.values())
+    return tuple(found.values())
+
+
 def inspect_huggingface_dataset(dataset_id: str, *, timeout: float = 15.0,
                                 token: str | None = None) -> dict[str, Any]:
     """Read provider card metadata only; never fetch dataset payload files."""
@@ -339,4 +395,4 @@ def stream_huggingface_rows(
 
 __all__ = ["RemoteDatasetPin", "RemoteStreamCheckpoint", "RemoteStreamReport",
            "stream_huggingface_rows", "stream_huggingface_rows_resumable",
-           "inspect_huggingface_dataset", "search_huggingface_datasets", "verify_remote_revision"]
+           "inspect_huggingface_dataset", "search_huggingface_datasets", "search_huggingface_domain", "verify_remote_revision"]
