@@ -25,3 +25,41 @@ def test_worker_is_not_called_without_explicit_operation_permission():
     result=SequentialSpecialistCoordinator(registry,{}).execute(task)
     assert result["status"]=="permission_or_operation_blocked"
     assert not called
+
+def test_worker_failure_is_isolated_and_next_worker_still_runs():
+    called=[]
+    registry=SpecialistRegistry()
+    def fail(task,shared,budget):
+        raise RuntimeError("worker-specific failure")
+    def succeed(task,shared,budget):
+        called.append("success")
+        return {"status":"proposed","result":"recovered"}
+    registry.register(WorkerSpec("a-failing",("math",),("infer",),fail))
+    registry.register(WorkerSpec("b-success",("math",),("infer",),succeed))
+    envelope=TaskEnvelope("t3","solve","math",(),("infer",),(),{})
+    result=SequentialSpecialistCoordinator(registry,{}).execute(envelope)
+    assert [p.status for p in result["proposals"]]==["failed","proposed"]
+    assert called==["success"]
+    assert result["durable_state_mutated"] is False
+
+
+def test_budget_cancellation_stops_later_specialists():
+    called=[]
+    registry=SpecialistRegistry()
+    def cancel(task,shared,budget):
+        budget.consume_steps(1)
+        budget.cancel("operator cancelled task")
+        budget.consume_steps(1)
+    def should_not_run(task,shared,budget):
+        called.append(True)
+        return {"status":"proposed"}
+    registry.register(WorkerSpec("a-cancel",("math",),("infer",),cancel))
+    registry.register(WorkerSpec("b-later",("math",),("infer",),should_not_run))
+    envelope=TaskEnvelope("t4","solve","math",(),("infer",),(),{})
+    budget=ResourceBudget(max_steps=10)
+    result=SequentialSpecialistCoordinator(registry,{}).execute(envelope,budget=budget)
+    assert [p.status for p in result["proposals"]]==["cancelled"]
+    assert called==[]
+    assert budget.cancelled is True
+    assert result["durable_state_mutated"] is False
+
