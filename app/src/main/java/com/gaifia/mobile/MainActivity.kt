@@ -91,6 +91,9 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             registerReceiver(receiver, filter)
         }
+        runCatching {
+            startService(Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_STATUS_REQUEST))
+        }
     }
     override fun onStop() {
         saveFormState()
@@ -284,7 +287,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(17,38,65))
         })
         addView(button("REFRESH TRAINING STATUS") {
-            sendBroadcast(Intent(TrainingService.ACTION_STATUS_REQUEST).setPackage(packageName))
+            startService(Intent(this@MainActivity, TrainingService::class.java).setAction(TrainingService.ACTION_STATUS_REQUEST))
             status.text = "Requesting persisted training status…"
         })
         addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
