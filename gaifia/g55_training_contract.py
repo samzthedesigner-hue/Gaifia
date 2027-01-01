@@ -1,12 +1,10 @@
-"""G55: immutable developmental-training manifests and stage-gate registry.
-
-This module defines orchestration contracts only. It does not claim that D0-D5
-learners or their evaluation gates are already implemented.
-"""
+"""G55: immutable developmental-training manifests and stage-gate registry."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+import math
+from types import MappingProxyType
 from typing import Any, Mapping
 
 from .core import GaifiaError, stable_digest
@@ -28,6 +26,34 @@ class GateStatus(str, Enum):
     BLOCKED = "blocked"
 
 
+def _freeze(value: Any) -> Any:
+    """Recursively snapshot JSON-compatible data into immutable containers."""
+    if isinstance(value, Mapping):
+        if any(not isinstance(k, str) or not k for k in value):
+            raise GaifiaError("manifest mapping keys must be non-empty strings")
+        return MappingProxyType({k: _freeze(v) for k, v in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(v) for v in value)
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
+        return value
+    raise GaifiaError(f"manifest contains unsupported/non-finite value: {type(value).__name__}")
+
+
+def _thaw(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {k: _thaw(v) for k, v in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw(v) for v in value]
+    return value
+
+
+def _valid_digest(value: str) -> bool:
+    return (isinstance(value, str) and len(value) == 64
+            and all(c in "0123456789abcdef" for c in value))
+
+
 @dataclass(frozen=True, slots=True)
 class StageGate:
     gate_id: str
@@ -37,12 +63,14 @@ class StageGate:
     minimum_examples: int = 1
 
     def __post_init__(self) -> None:
-        if not self.gate_id.strip():
+        if not isinstance(self.gate_id, str) or not self.gate_id.strip():
             raise GaifiaError("gate_id must be non-empty")
-        if self.minimum_examples < 1:
+        object.__setattr__(self, "required_metrics", tuple(self.required_metrics))
+        object.__setattr__(self, "hard_constraints", tuple(self.hard_constraints))
+        if isinstance(self.minimum_examples, bool) or self.minimum_examples < 1:
             raise GaifiaError("minimum_examples must be positive")
-        if not self.required_metrics:
-            raise GaifiaError("a gate must declare required metrics")
+        if not self.required_metrics or any(not x for x in self.required_metrics):
+            raise GaifiaError("a gate must declare non-empty required metrics")
         if len(set(self.required_metrics)) != len(self.required_metrics):
             raise GaifiaError("duplicate required metrics")
 
@@ -66,23 +94,26 @@ class TrainingRunManifest:
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise GaifiaError(f"{name} must be non-empty")
-        for digest_name in ("curriculum_digest", "split_manifest_digest"):
-            digest = getattr(self, digest_name)
-            if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-                raise GaifiaError(f"{digest_name} must be a lowercase SHA-256 digest")
-        if self.seed < 0:
-            raise GaifiaError("seed cannot be negative")
-        if not self.budgets:
+        for name in ("curriculum_digest", "split_manifest_digest"):
+            if not _valid_digest(getattr(self, name)):
+                raise GaifiaError(f"{name} must be a lowercase SHA-256 digest")
+        if isinstance(self.seed, bool) or not isinstance(self.seed, int) or self.seed < 0:
+            raise GaifiaError("seed must be a non-negative integer")
+        if not isinstance(self.configuration, Mapping):
+            raise GaifiaError("configuration must be a mapping")
+        if not isinstance(self.budgets, Mapping) or not self.budgets:
             raise GaifiaError("at least one resource budget is required")
-        for key, value in self.budgets.items():
-            if not isinstance(key, str) or not key.strip():
-                raise GaifiaError("budget names must be non-empty strings")
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        frozen_config = _freeze(self.configuration)
+        frozen_budgets = _freeze(self.budgets)
+        for key, value in frozen_budgets.items():
+            if not key.strip() or isinstance(value, bool) or not isinstance(value, (int, float)):
                 raise GaifiaError(f"invalid resource budget: {key}")
-        if self.parent_state_digest is not None:
-            digest = self.parent_state_digest
-            if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-                raise GaifiaError("parent_state_digest must be a lowercase SHA-256 digest")
+            if not math.isfinite(value) or value < 0:
+                raise GaifiaError(f"invalid resource budget: {key}")
+        object.__setattr__(self, "configuration", frozen_config)
+        object.__setattr__(self, "budgets", frozen_budgets)
+        if self.parent_state_digest is not None and not _valid_digest(self.parent_state_digest):
+            raise GaifiaError("parent_state_digest must be a lowercase SHA-256 digest")
 
     @property
     def digest(self) -> str:
@@ -92,8 +123,8 @@ class TrainingRunManifest:
             "learner_version": self.learner_version,
             "evaluator_version": self.evaluator_version,
             "split_manifest_digest": self.split_manifest_digest,
-            "configuration": dict(self.configuration), "seed": self.seed,
-            "budgets": dict(self.budgets),
+            "configuration": _thaw(self.configuration), "seed": self.seed,
+            "budgets": _thaw(self.budgets),
             "parent_state_digest": self.parent_state_digest,
         })
 
@@ -113,17 +144,22 @@ class GateEvidence:
     report_digest: str
 
     def __post_init__(self) -> None:
-        if self.examples_evaluated < 0:
+        if isinstance(self.examples_evaluated, bool) or self.examples_evaluated < 0:
             raise GaifiaError("examples_evaluated cannot be negative")
-        if len(self.held_out_split_digest) != 64 or len(self.report_digest) != 64:
-            raise GaifiaError("gate evidence requires SHA-256 digests")
-        if any(not isinstance(v, (int, float)) or isinstance(v, bool)
-               for v in self.metrics.values()):
-            raise GaifiaError("gate metrics must be numeric")
+        if not _valid_digest(self.held_out_split_digest) or not _valid_digest(self.report_digest):
+            raise GaifiaError("gate evidence requires lowercase SHA-256 digests")
+        if not isinstance(self.metrics, Mapping):
+            raise GaifiaError("gate metrics must be a mapping")
+        copied = dict(self.metrics)
+        for key, value in copied.items():
+            if not isinstance(key, str) or not key:
+                raise GaifiaError("metric names must be non-empty strings")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise GaifiaError("gate metrics must be finite numeric values")
+        object.__setattr__(self, "metrics", MappingProxyType(copied))
 
 
 def evaluate_gate(gate: StageGate, evidence: GateEvidence) -> bool:
-    """Return True only for complete, passed evidence; never infer missing metrics."""
     if evidence.gate_id != gate.gate_id:
         raise GaifiaError("gate evidence belongs to a different gate")
     if evidence.status is not GateStatus.PASSED:
@@ -132,9 +168,7 @@ def evaluate_gate(gate: StageGate, evidence: GateEvidence) -> bool:
         return False
     if not evidence.hard_constraints_passed:
         return False
-    if any(name not in evidence.metrics for name in gate.required_metrics):
-        return False
-    return True
+    return all(name in evidence.metrics for name in gate.required_metrics)
 
 
 DEFAULT_GATES: tuple[StageGate, ...] = (
