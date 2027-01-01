@@ -783,7 +783,7 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
     if not episodes:
         if auxiliary["validated_tasks"]:
             result = {"status":"auxiliary_adapters_complete","dataset_id":dataset_id,
-                "execution":"on_device_only", **auxiliary}
+                "execution":"on_device_only","auxiliary_adapters":auxiliary, **auxiliary}
             _write_json(state/"latest-external-training-report.json",result)
             _append_jsonl(state/"training-metrics.jsonl",result)
             return json.dumps(result,sort_keys=True)
