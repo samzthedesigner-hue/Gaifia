@@ -245,7 +245,7 @@ def prepare_huggingface_curriculum(
         raise GaifiaError("dataset metadata does not match the immutable remote pin")
     if isinstance(max_records, bool) or not isinstance(max_records, int) or max_records < 3:
         raise GaifiaError("max_records must be at least three")
-    if metadata.item_count > max_records:
+    if metadata.record_count > max_records:
         raise GaifiaError("dataset exceeds the bounded in-memory curriculum record limit")
     if isinstance(max_total_bytes, bool) or not isinstance(max_total_bytes, int) or max_total_bytes <= 0:
         raise GaifiaError("max_total_bytes must be positive")
