@@ -1,6 +1,6 @@
 """On-device Gaifia training bridge. All cognition executes inside Android."""
 from __future__ import annotations
-import json, os, time, hashlib, zipfile, platform, tracemalloc
+import json, os, time, hashlib, zipfile, platform, tracemalloc, tempfile, re
 from pathlib import Path
 from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -264,6 +264,104 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     return json.dumps({"path":str(out),"session_complete":session_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
         "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
+
+def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
+                            max_uncompressed_bytes=268435456,max_entries=5000):
+    """Validate a portable checkpoint and atomically restore its cognitive snapshot.
+
+    Runtime source is hash-verified but never executed or installed. Only the
+    canonical cognitive state and bounded JSON status reports are restored;
+    dataset corpora and arbitrary archive paths are never extracted.
+    """
+    archive_path=Path(package_path)
+    if not archive_path.is_file():
+        raise ValueError("portable checkpoint file does not exist")
+    if archive_path.stat().st_size>max_package_bytes:
+        raise ValueError("portable checkpoint exceeds compressed size limit")
+    allowed_state={
+        "cognitive-state.json","training-session.json","training-metrics.jsonl",
+        "latest-training-report.json","latest-external-training-report.json",
+        "latest-regression-report.json","gate-qualification.json","catalogue.json",
+    }
+    with zipfile.ZipFile(archive_path,"r") as archive:
+        infos=archive.infolist()
+        if len(infos)>max_entries:
+            raise ValueError("portable checkpoint contains too many entries")
+        total=sum(item.file_size for item in infos)
+        if total>max_uncompressed_bytes:
+            raise ValueError("portable checkpoint exceeds uncompressed size limit")
+        names=set()
+        for item in infos:
+            name=item.filename
+            if (not name or "\\" in name or name.startswith("/")
+                    or any(part in {"..",""} for part in name.rstrip("/").split("/"))):
+                raise ValueError("portable checkpoint contains an unsafe archive path")
+            if name in names:
+                raise ValueError("portable checkpoint contains duplicate archive paths")
+            names.add(name)
+            mode=(item.external_attr>>16)&0o170000
+            if mode==0o120000:
+                raise ValueError("portable checkpoint symlinks are not accepted")
+        try:
+            manifest=json.loads(archive.read("package-manifest.json").decode("utf-8"))
+        except (KeyError,UnicodeDecodeError,json.JSONDecodeError) as exc:
+            raise ValueError("portable checkpoint manifest is missing or invalid") from exc
+        if (not isinstance(manifest,dict) or manifest.get("schema")!=2
+                or manifest.get("project")!="Gaifia"
+                or manifest.get("format")!="portable-cognitive-checkpoint"):
+            raise ValueError("unsupported portable checkpoint manifest")
+        hashes=manifest.get("runtime_source_sha256")
+        if not manifest.get("runtime_source_included") or not isinstance(hashes,dict) or not hashes:
+            raise ValueError("portable checkpoint is missing runtime integrity metadata")
+        for relative,digest in hashes.items():
+            if (not isinstance(relative,str) or not relative.endswith(".py")
+                    or relative.startswith("/") or ".." in Path(relative).parts
+                    or not isinstance(digest,str) or not re.fullmatch(r"[0-9a-f]{64}",digest)):
+                raise ValueError("portable checkpoint runtime hash manifest is invalid")
+            entry="runtime/"+relative
+            if entry not in names:
+                raise ValueError("portable checkpoint runtime file is missing")
+            if hashlib.sha256(archive.read(entry)).hexdigest()!=digest:
+                raise ValueError("portable checkpoint runtime integrity check failed")
+        state_entries={}
+        for name in sorted(names):
+            prefix="cognitive-state/"
+            if name.startswith(prefix):
+                leaf=name[len(prefix):]
+                if leaf in allowed_state and not name.endswith("/"):
+                    state_entries[leaf]=archive.read(name)
+        snapshot=state_entries.get("cognitive-state.json")
+        if snapshot is None:
+            raise ValueError("portable checkpoint has no cognitive state snapshot")
+        with tempfile.TemporaryDirectory() as temporary:
+            validation_path=Path(temporary)/"cognitive-state.json"
+            validation_path.write_bytes(snapshot)
+            validated_store=PersistentCognitiveStore(validation_path)
+            for name,raw in state_entries.items():
+                if name.endswith(".json") and name!="cognitive-state.json":
+                    try: json.loads(raw.decode("utf-8"))
+                    except (UnicodeDecodeError,json.JSONDecodeError) as exc:
+                        raise ValueError("portable checkpoint contains invalid state metadata") from exc
+        target=Path(state_dir)
+        target.mkdir(parents=True,exist_ok=True)
+        for name,raw in state_entries.items():
+            destination=target/name
+            fd,temporary=tempfile.mkstemp(prefix="."+name+".",suffix=".tmp",dir=target)
+            try:
+                with os.fdopen(fd,"wb") as stream:
+                    stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+                os.replace(temporary,destination)
+            except Exception:
+                try: os.unlink(temporary)
+                except FileNotFoundError: pass
+                raise
+    return json.dumps({
+        "status":"imported","records_restored":len(validated_store.records()),
+        "runtime_files_verified":len(hashes),"runtime_code_installed":False,
+        "dataset_corpora_restored":False,
+        "checkpoint_type":"portable_cognitive_state",
+    },sort_keys=True)
+
 
 def _write_json(path,value):
     path.parent.mkdir(parents=True,exist_ok=True)
