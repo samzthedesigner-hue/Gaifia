@@ -1447,6 +1447,117 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
 
 
 
+
+def train_remote_curriculum(
+    state_dir, dataset_id, revision, config, split, domain, creator,
+    license_id, license_url, quality_score, provenance_note,
+    human_review_confirmed, max_records=500, page_size=50,
+    max_episodes=1, token=None, max_total_bytes=16*1024*1024,
+):
+    """Two-pass, bounded HF -> G56/G57 -> train-split-only learning path.
+
+    The provider is read once for a canonical digest and once for governed
+    preparation. No corpus file is written. Validation/test IDs and group
+    assignments are retained as metadata; their content is never sent to the
+    learner.
+    """
+    from dataclasses import asdict
+    from gaifia.remote_dataset_stream import (
+        RemoteDatasetPin, inspect_huggingface_dataset,
+        compute_huggingface_stream_digest, prepare_huggingface_curriculum,
+    )
+    if human_review_confirmed is not True:
+        raise ValueError("explicit safety, privacy, benchmark and rights review is required")
+    if not isinstance(max_records,int) or isinstance(max_records,bool) or not 3<=max_records<=500:
+        raise ValueError("bounded remote curriculum max_records must be within 3..500")
+    if not isinstance(page_size,int) or isinstance(page_size,bool) or not 1<=page_size<=100:
+        raise ValueError("page_size must be within 1..100")
+    if not isinstance(max_total_bytes,int) or isinstance(max_total_bytes,bool) or not 1<=max_total_bytes<=16*1024*1024:
+        raise ValueError("max_total_bytes must be within 1..16 MiB")
+    pin=RemoteDatasetPin(dataset_id,revision,config,split)
+    provider=inspect_huggingface_dataset(dataset_id,token=token)
+    if provider.get("revision") != revision:
+        raise ValueError("provider dataset revision changed; inspect and pin the current revision")
+    provider_license=str(provider.get("license_id") or "").strip().lower()
+    if not provider_license or provider_license != str(license_id).strip().lower():
+        raise ValueError("declared licence must exactly match the provider dataset card")
+    digest=compute_huggingface_stream_digest(
+        pin,max_records=max_records,page_size=page_size,
+        max_total_bytes=max_total_bytes,token=token,
+    )
+    if digest.rows < 3:
+        raise ValueError("remote curriculum requires at least three reviewed rows")
+    metadata=DatasetMetadata(
+        dataset_id=dataset_id,title=dataset_id,domain=domain,
+        source_url="https://huggingface.co/datasets/"+dataset_id,
+        creator=creator,license_id=license_id,license_url=license_url,
+        version=revision,provenance_note=provenance_note,
+        quality_score=float(quality_score),record_count=digest.rows,
+        content_fingerprint=digest.stream_sha256,safety_reviewed=True,
+        contains_personal_data=False,known_benchmark_contamination=False,
+        executable_payloads=False,
+    )
+    prepared=prepare_huggingface_curriculum(
+        pin,metadata,max_records=max_records,page_size=page_size,
+        max_total_bytes=max_total_bytes,token=token,
+    )
+    if prepared.rejected or len(prepared.experiences) != digest.rows:
+        raise ValueError("governed curriculum rejected rows; no learning was committed")
+    manifest=prepared.split_manifest
+    if not manifest.verify():
+        raise ValueError("remote split manifest integrity verification failed")
+    training_ids=set(manifest.training_ids)
+    validation_ids=set(manifest.validation_ids)
+    test_ids=set(manifest.test_ids)
+    if (training_ids & validation_ids or training_ids & test_ids
+            or validation_ids & test_ids
+            or training_ids | validation_ids | test_ids
+               != {row.experience_id for row in prepared.experiences}):
+        raise ValueError("group-preserving split manifest is not disjoint and complete")
+    training_rows=[]
+    for experience in prepared.experiences:
+        if experience.experience_id not in training_ids:
+            continue
+        training_rows.append((json.dumps({
+            "experience_id":experience.experience_id,
+            "group_id":experience.group_id,"domain":experience.domain,
+            "content":experience.content,
+            "content_fingerprint":experience.content_fingerprint,
+            "source_locator":experience.source_locator,
+        },ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode("utf-8"))
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    pin_key=hashlib.sha256((
+        dataset_id+"|"+revision+"|"+config+"|"+split+"|"+manifest.digest
+    ).encode()).hexdigest()[:24]
+    manifest_path=state/"remote-split-manifests"/(pin_key+".json")
+    _write_json(manifest_path,asdict(manifest))
+    session_scope="remote-curriculum:"+config+":"+split+":"+manifest.digest
+    raw_result=_train_dataset_rows(
+        state_dir,dataset_id,revision,iter(training_rows),max_episodes,
+        session_scope=session_scope,auxiliary_rows=training_rows,
+        auxiliary_revision=revision,
+    )
+    result=json.loads(raw_result)
+    result["remote_curriculum"]={
+        "provider":"huggingface_dataset_server","dataset_id":dataset_id,
+        "revision":revision,"config":config,"split":split,
+        "rows_received":digest.rows,"rows_accepted":len(prepared.experiences),
+        "training_records":len(training_ids),
+        "validation_records":len(validation_ids),"test_records":len(test_ids),
+        "training_ids":sorted(training_ids),
+        "validation_ids":sorted(validation_ids),"test_ids":sorted(test_ids),
+        "split_manifest_digest":manifest.digest,
+        "split_manifest_path":str(manifest_path),
+        "stream_sha256":digest.stream_sha256,
+        "canonical_bytes":digest.canonical_bytes,
+        "provider_bytes_received":digest.provider_bytes_received,
+        "persisted_corpus":False,"heldout_content_sent_to_learner":False,
+    }
+    _write_json(state/"latest-remote-curriculum-report.json",result)
+    _append_jsonl(state/"training-metrics.jsonl",result)
+    return json.dumps(result,sort_keys=True)
+
+
 def consume_staged_dataset(state_dir,dataset_id,local_filename):
     """Interpret reviewed staged rows into provenance-linked observations.
 
