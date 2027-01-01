@@ -55,7 +55,7 @@ def test_calibrated_estimate_is_deterministic_fixed_point():
 
 def test_estimate_rejects_integer_overflow():
     p = profile()
-    usage = ResourceVector(work_units=2**63 - 1)
+    usage = ResourceVector(work_units=2**63 - 1, peak_memory_bytes=1)
     with pytest.raises(GaifiaError, match="range"):
         p.estimate_micro_ccu(usage)
 
