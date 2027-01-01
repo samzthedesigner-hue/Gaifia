@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - run2-complete-qualification
+      - run2-final-gaps-clean
   pull_request:
     branches:
       - main
