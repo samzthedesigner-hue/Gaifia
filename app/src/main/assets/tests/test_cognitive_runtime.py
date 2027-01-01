@@ -68,6 +68,22 @@ def test_runtime_exposes_shared_memory_retraction_and_consistency(tmp_path):
     assert store.get("derived-concept").status.value == "disputed"
     assert runtime.memory_consistency_report()["integrity"] == "valid"
 
+def test_runtime_portable_state_round_trip(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path / "source")
+    store.add(CognitiveRecord(
+        "portable-semantic", "semantic_fact", {"claim_key": "water"},
+        Provenance("human-source", "verified_fact", "v1", "fact/water"),
+    ))
+    package_path = tmp_path / "gaifia-state.json"
+    exported = runtime.export_portable_state(package_path)
+    assert exported["includes_provider_credentials"] is False
+    assert exported["includes_dataset_corpora"] is False
+    restored_runtime, restored_store, _, _ = _runtime(tmp_path / "destination")
+    imported = restored_runtime.import_portable_state(package_path)
+    assert imported["record_count"] == 1
+    assert restored_store.get("portable-semantic") is not None
+    assert restored_runtime.memory_view("semantic")[0].record_id == "portable-semantic"
+
 
 
 def test_unified_runtime_activates_only_relevant_resource_and_executes(tmp_path):
