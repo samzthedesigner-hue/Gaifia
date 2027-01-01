@@ -9,6 +9,7 @@ G25 already provides conservative metadata/licence assessment, SHA-256 content f
 - `gaifia/g56_data_governance.py` pins dataset identity, HTTPS source, creator, version, licence identifier/URL, provenance note, and approved content fingerprint.
 - Builds a deterministic train/validation/test split manifest, bound to dataset pin and seed.
 - Uses source-family groups as indivisible units; groups cannot cross split boundaries.
+- Records an explicit experience-ID-to-source-group mapping, allowing downstream learners to verify that each annotation belongs to the exact pinned group and split.
 - Requires at least three independent groups and non-empty partitions.
 - Rejects wrong-dataset/domain records, malformed or mismatched content fingerprints, duplicate IDs/content, and records beyond the declared bound.
 - Produces a canonical SHA-256 manifest digest and a verification method to detect manifest tampering.
