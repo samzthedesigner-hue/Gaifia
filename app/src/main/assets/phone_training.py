@@ -663,7 +663,8 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
 
 
 def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
-                        session_scope="default",local_filename=None):
+                        session_scope="default",local_filename=None,
+                        auxiliary_rows=None,auxiliary_revision=None):
     """Train only through registered, typed adapters over DACS-verified staged data.
 
     Supported source rows are explicit arithmetic/n-ary examples grouped by
@@ -767,9 +768,13 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
             max_operators=2))
 
     from phone_training_adapters import train_auxiliary_dataset_adapters
-    auxiliary = (train_auxiliary_dataset_adapters(state, dataset_id, local_filename)
-        if local_filename else {"validated_tasks":0,"adapter_reports":[],
-                                "rejected":[],"scope_warning":"Remote auxiliary adapters are not enabled."})
+    auxiliary = (train_auxiliary_dataset_adapters(
+        state, dataset_id, local_filename, rows=auxiliary_rows,
+        revision=auxiliary_revision,
+    ) if local_filename or auxiliary_rows is not None else {
+        "validated_tasks":0,"adapter_reports":[],"rejected":[],
+        "scope_warning":"No auxiliary adapter rows were supplied."
+    })
     if not episodes:
         if auxiliary["validated_tasks"]:
             result = {"status":"auxiliary_adapters_complete","dataset_id":dataset_id,
@@ -921,8 +926,11 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
             "source_locator":experience.source_locator,
         },ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode("utf-8"))
     session_scope="remote:"+config+":"+split+":"+str(start_offset)
-    raw_result=_train_dataset_rows(state_dir,dataset_id,revision,
-        iter(training_rows),max_episodes,session_scope=session_scope)
+    raw_result=_train_dataset_rows(
+        state_dir,dataset_id,revision,iter(training_rows),max_episodes,
+        session_scope=session_scope,auxiliary_rows=training_rows,
+        auxiliary_revision=revision,
+    )
     result=json.loads(raw_result)
     advanced=False
     if result.get("status")=="complete":
