@@ -14,6 +14,7 @@ from gaifia.core import CognitiveRecord, Provenance
 
 
 def _runtime(tmp_path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     state = tmp_path / "state"
     state.mkdir()
     store = PersistentCognitiveStore(state / "memory.json")
@@ -50,6 +51,40 @@ def test_runtime_uses_same_authoritative_store_for_all_memory_views(tmp_path):
         "working", "episodic", "semantic", "procedural",
         "meta_procedural", "lexical",
     )
+
+def test_runtime_exposes_shared_memory_retraction_and_consistency(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    store.add(CognitiveRecord(
+        "source-fact", "semantic_fact", {"claim_key": "rain", "polarity": True},
+        Provenance("human-source", "verified_fact", "v1", "fact/rain"),
+    ))
+    store.add(CognitiveRecord(
+        "derived-concept", "semantic_concept", {"claim_key": "rain-derived"},
+        Provenance("gaifia", "induction", "v1", "concept/rain"),
+        dependencies=("source-fact",),
+    ))
+    assert runtime.memory_view("semantic")
+    invalidation = runtime.retract_memory("source-fact")
+    assert invalidation.invalidated_record_ids == ("derived-concept",)
+    assert store.get("derived-concept").status.value == "disputed"
+    assert runtime.memory_consistency_report()["integrity"] == "valid"
+
+def test_runtime_portable_state_round_trip(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path / "source")
+    store.add(CognitiveRecord(
+        "portable-semantic", "semantic_fact", {"claim_key": "water"},
+        Provenance("human-source", "verified_fact", "v1", "fact/water"),
+    ))
+    package_path = tmp_path / "gaifia-state.json"
+    exported = runtime.export_portable_state(package_path)
+    assert exported["includes_provider_credentials"] is False
+    assert exported["includes_dataset_corpora"] is False
+    restored_runtime, restored_store, _, _ = _runtime(tmp_path / "destination")
+    imported = restored_runtime.import_portable_state(package_path)
+    assert imported["record_count"] == 1
+    assert restored_store.get("portable-semantic") is not None
+    assert restored_runtime.memory_view("semantic")[0].record_id == "portable-semantic"
+
 
 
 def test_unified_runtime_activates_only_relevant_resource_and_executes(tmp_path):
@@ -101,14 +136,17 @@ def test_unified_runtime_asks_for_missing_typed_evidence_and_persists_question(t
         "task-inquiry", parse.intent, goal="Explain photosynthesis",
     )
     assert result.status == "needs_information"
-    assert result.control is None
+    assert result.control is not None
+    assert result.control.status.value == "abstained"
     assert len(result.inquiry.questions) == 1
     question = result.inquiry.questions[0]
     assert question.input_name == "resource"
     assert question.expected_kind == "knowledge_resource"
     workspace = CognitiveWorkspace(store).current("task-inquiry")
     assert workspace.open_questions == (question.text,)
-    assert store.get("episode:task-inquiry") is None
+    episode = store.get("episode:task-inquiry")
+    assert episode is not None
+    assert episode.payload["planner"]["status"] == "no_feasible_plan"
 
 
 def test_unified_runtime_derives_native_bindings_from_activated_dacs_resource(tmp_path):
@@ -168,7 +206,10 @@ def test_unified_runtime_synthesizes_native_plan_without_host_candidates(tmp_pat
     assert result.status == "executed"
     assert result.plan.selected.rationale.startswith("native typed composition")
     assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
-    assert store.get("episode:task-native-plan") is not None
+    episode = store.get("episode:task-native-plan")
+    assert episode is not None
+    assert episode.payload["planner"]["status"] == "selected"
+    assert episode.payload["planner"]["selected_plan_id"] == result.plan.selected.plan_id
 
 
 
