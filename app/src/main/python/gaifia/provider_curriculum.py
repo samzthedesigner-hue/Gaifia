@@ -33,6 +33,8 @@ _LICENSES = {
 _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
     "relational_branching", "language_construction", "python_structure",
+    "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
+    "audio_transcription", "video_understanding", "chromium_extraction_workflow",
 })
 
 
@@ -143,6 +145,78 @@ def _validate_task(payload: Any) -> str | None:
         if (not isinstance(payload.get("source"), str)
                 or not isinstance(payload.get("expected"), dict)):
             return "python_structure_requires_source_and_expected_shape"
+    elif task_type == "text_comprehension":
+        if any(not isinstance(payload.get(k), str) or not payload[k].strip()
+               for k in ("context", "question", "answer")):
+            return "text_comprehension_requires_context_question_answer"
+    elif task_type == "dialogue_response":
+        turns = payload.get("conversation")
+        if (not isinstance(turns, list) or not 1 <= len(turns) <= 100
+                or any(not isinstance(t, dict)
+                       or not isinstance(t.get("speaker"), str)
+                       or not isinstance(t.get("text"), str)
+                       or not t["speaker"].strip() or not t["text"].strip()
+                       for t in turns)
+                or not isinstance(payload.get("response"), str)
+                or not payload["response"].strip()):
+            return "dialogue_response_requires_valid_turns_and_target"
+    elif task_type in ("narrative_structure", "poetry_analysis"):
+        text_key = "poem" if task_type == "poetry_analysis" else "narrative"
+        annotations = payload.get("annotations")
+        if (not isinstance(payload.get(text_key), str) or not payload[text_key].strip()
+                or not isinstance(annotations, list) or not annotations
+                or any(not isinstance(a, dict) or not isinstance(a.get("label"), str)
+                       or not a["label"].strip() for a in annotations)):
+            return "literary_task_requires_source_text_and_structured_annotations"
+    elif task_type == "audio_transcription":
+        segments = payload.get("segments")
+        if (not isinstance(payload.get("audio_asset"), str) or not payload["audio_asset"].strip()
+                or not isinstance(payload.get("transcript"), str) or not payload["transcript"].strip()
+                or not isinstance(payload.get("language"), str) or not payload["language"].strip()
+                or not isinstance(segments, list) or not segments):
+            return "audio_task_requires_audio_asset_transcript_language_and_segments"
+        for segment in segments:
+            if (not isinstance(segment, dict)
+                    or not isinstance(segment.get("text"), str) or not segment["text"].strip()
+                    or not _is_int(segment.get("start_ms"))
+                    or not _is_int(segment.get("end_ms"))
+                    or segment["start_ms"] < 0 or segment["end_ms"] <= segment["start_ms"]):
+                return "audio_segment_requires_text_and_valid_timestamps"
+    elif task_type == "video_understanding":
+        frames, speech = payload.get("frames"), payload.get("speech_segments")
+        if (not isinstance(payload.get("video_asset"), str) or not payload["video_asset"].strip()
+                or not isinstance(frames, list) or not frames
+                or not isinstance(speech, list)):
+            return "video_task_requires_video_asset_frames_and_speech_annotations"
+        for frame in frames:
+            if (not isinstance(frame, dict)
+                    or not isinstance(frame.get("image_asset"), str) or not frame["image_asset"].strip()
+                    or not _is_int(frame.get("timestamp_ms")) or frame["timestamp_ms"] < 0):
+                return "video_frame_requires_image_asset_and_timestamp"
+        for segment in speech:
+            if (not isinstance(segment, dict)
+                    or not isinstance(segment.get("text"), str)
+                    or not _is_int(segment.get("start_ms"))
+                    or not _is_int(segment.get("end_ms"))
+                    or segment["start_ms"] < 0 or segment["end_ms"] <= segment["start_ms"]):
+                return "video_speech_segment_requires_text_and_valid_timestamps"
+    elif task_type == "chromium_extraction_workflow":
+        modality = payload.get("modality")
+        steps = payload.get("steps")
+        if modality not in ("audio", "video", "image", "document"):
+            return "chromium_workflow_has_unsupported_modality"
+        if not isinstance(steps, list) or not 1 <= len(steps) <= 32:
+            return "chromium_workflow_requires_bounded_steps"
+        for step in steps:
+            if (not isinstance(step, dict)
+                    or not isinstance(step.get("tool"), str) or not step["tool"].strip()
+                    or not isinstance(step.get("parameters"), dict)
+                    or not isinstance(step.get("expected_output"), dict)):
+                return "chromium_step_requires_tool_parameters_and_expected_output"
+        if (not isinstance(payload.get("constraints"), list)
+                or not isinstance(payload.get("error_cases"), list)
+                or not isinstance(payload.get("result_handling"), dict)):
+            return "chromium_workflow_requires_constraints_errors_and_result_handling"
     return None
 
 
