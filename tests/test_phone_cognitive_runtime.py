@@ -101,3 +101,56 @@ def test_phone_runtime_requires_revision_before_overwriting_active_knowledge(tmp
                            persist_bindings=True)
 
 
+
+def test_phone_forget_relearn_and_recompute_dependency_cycle(tmp_path):
+    from phone_training import forget_cognitive_record
+    from gaifia.memory_views import SharedCognitiveMemory
+    from gaifia.core import RecordStatus
+
+    state = tmp_path / "state"
+    first = json.dumps({"knowledge_resource": {
+        "topic": "photosynthesis", "definition": "Old definition.",
+    }})
+    run_cognitive_text(state, "Explain photosynthesis", first, persist_bindings=True)
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    old = next(row for row in store.records()
+               if row.payload.get("learning_mode") == "explicit_human_teaching")
+    store.add(CognitiveRecord(
+        "dependent-procedure-v1", "procedure",
+        {"procedure_id": "explain-photosynthesis", "revision": 1},
+        Provenance("derived", "gaifia_reasoning", revision="1"),
+        dependencies=(old.record_id,),
+    ))
+
+    forgotten = json.loads(forget_cognitive_record(state, old.record_id))
+    assert forgotten["status"] == "retracted"
+    new_definition = json.dumps({"knowledge_resource": {
+        "topic": "photosynthesis", "definition": "Corrected light-driven definition.",
+    }})
+    relearned = json.loads(run_cognitive_text(
+        state, "Explain photosynthesis", new_definition, persist_bindings=True,
+    ))
+    assert relearned["status"] == "executed"
+    assert relearned["knowledge_persisted"] is True
+
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    new = next(row for row in store.records()
+               if row.payload.get("learning_mode") == "explicit_human_teaching"
+               and row.status is RecordStatus.ACTIVE)
+    assert new.payload["supersedes_record_id"] == old.record_id
+    memory = SharedCognitiveMemory(store)
+    queue = memory.recomputation_queue()
+    assert len(queue) == 1
+    assert queue[0].record_id == "dependent-procedure-v1"
+    assert queue[0].replacement_dependencies == (new.record_id,)
+    memory.recompute("dependent-procedure-v1", CognitiveRecord(
+        "dependent-procedure-v2", "procedure",
+        {"procedure_id": "explain-photosynthesis", "revision": 2},
+        Provenance("recomputed", "gaifia_reasoning", revision="2"),
+        dependencies=(new.record_id,),
+    ))
+    assert store.get("dependent-procedure-v1").status is RecordStatus.RETRACTED
+    reopened = PersistentCognitiveStore(state / "cognitive-state.json")
+    assert reopened.get("dependent-procedure-v2").status is RecordStatus.ACTIVE
+
+
