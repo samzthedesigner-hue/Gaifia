@@ -172,3 +172,38 @@ def test_hf_audio_and_video_adapters_require_aligned_media_records():
     assert not ar and not vr
     assert a[0]["content"]["task_type"] == "audio_transcription"
     assert v[0]["content"]["task_type"] == "video_understanding"
+
+
+def test_mbpp_and_humaneval_adapters_preserve_reference_solutions_and_tests():
+    mbpp = {
+        "task_id": 17, "text": "Write a function that adds two values.",
+        "code": "def add(a, b): return a + b",
+        "test_list": ["assert add(2, 3) == 5", "assert add(-1, 1) == 0"],
+    }
+    human_eval = {
+        "task_id": "HumanEval/0", "prompt": "def add(a, b):",
+        "canonical_solution": "\\n    return a + b",
+        "test": "assert add(1, 2) == 3",
+    }
+    for source_format, row in [
+        ("mbpp_programming_task", mbpp),
+        ("human_eval_programming_task", human_eval),
+    ]:
+        converted, rejected = adapt_source_rows("owner/code-data", source_format, [row])
+        assert not rejected
+        payload = converted[0]["content"]
+        assert payload["task_type"] == "programming_task"
+        assert payload["language"] == "python"
+        assert payload["reference_solution"]
+        assert payload["tests"]
+
+
+def test_algorithmic_task_adapter_requires_source_annotated_algorithm_and_complexity():
+    row = {
+        "task_id": "sort-1", "problem": "Sort a list.",
+        "algorithm": "Merge sort", "complexity": "O(n log n)",
+        "test_cases": [{"input": [2, 1], "expected": [1, 2]}],
+    }
+    converted, rejected = adapt_source_rows("owner/algorithm-data", "algorithmic_task_v1", [row])
+    assert not rejected
+    assert converted[0]["content"]["task_type"] == "algorithmic_task"
