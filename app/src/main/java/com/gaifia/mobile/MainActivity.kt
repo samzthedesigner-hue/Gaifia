@@ -224,7 +224,7 @@ class MainActivity : Activity() {
             isChecked = false
         }
         val cognitiveBindings = EditText(this@MainActivity).apply {
-            hint = "Knowledge: {\"knowledge_resource\":{\"topic\":\"photosynthesis\",\"definition\":\"...\"}}. Why: {\"causal_model\":{\"edges\":[{\"cause\":\"rain\",\"effect\":\"runoff\",\"mechanism\":\"rain creates runoff\",\"evidence_id\":\"ev-1\"}]}}"
+            hint = "Knowledge: {\"knowledge_resource\":{\"topic\":\"photosynthesis\",\"definition\":\"...\"}}. Why: {\"causal_model\":{\"edges\":[{\"cause\":\"rain\",\"effect\":\"runoff\",\"mechanism\":\"rain creates runoff\",\"evidence_id\":\"ev-1\"}]}}. What-if: {\"causal_model\":{\"variables\":[{\"name\":\"rain\",\"value\":true},{\"name\":\"runoff\",\"value\":true}],\"equations\":[{\"effect\":\"runoff\",\"parents\":[\"rain\"],\"operator\":\"all\",\"evidence_id\":\"eq-1\"}]}}
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             minLines = 3
