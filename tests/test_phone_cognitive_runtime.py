@@ -171,7 +171,7 @@ def test_phone_runtime_explains_only_explicit_bounded_causal_paths(tmp_path):
     ]}})
     result = json.loads(run_cognitive_text(
         state, "Why does rain cause wet ground?", model,
-        task_id=first["task_id"],
+        task_id=first["continuation_id"],
     ))
     assert result["status"] == "executed"
     assert result["answer"]["path"] == ["rain", "runoff", "wet ground"]
