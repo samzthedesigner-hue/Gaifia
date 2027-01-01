@@ -108,6 +108,15 @@ def test_runtime_asks_when_discourse_antecedent_is_ambiguous(tmp_path):
     assert result.context_resolution.status.value == "needs_clarification"
     assert "unique recent antecedent" in result.reason
 
+def test_runtime_restores_bounded_discourse_from_shared_store(tmp_path):
+    runtime, store, dacs, registry = _runtime(tmp_path)
+    runtime.run_text("first-turn", "Water is cold.")
+    restarted = UnifiedCognitiveRuntime(store, registry, dacs)
+    result = restarted.run_text("second-turn", "It is not warm.")
+    assert result.context_resolution.status.value == "resolved"
+    assert "water" in result.context_resolution.resolved_text.casefold()
+    assert any(row.kind == "discourse_turn" for row in restarted.memory_view("working"))
+
 def test_runtime_exposes_bounded_g72_typed_inquiry_loop(tmp_path):
     runtime, _, _, _ = _runtime(tmp_path)
     report = runtime.run_typed_inquiry(
