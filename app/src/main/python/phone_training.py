@@ -1279,7 +1279,7 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
     with TrainingProcessLock(state/"training-process.lock"):
         progress=run_training_session(store,journal,session_id,episodes,
             max_episodes=max_episodes,budget_per_episode=budget)
-        checkpoint=RunCheckpoint(state/"external-run-checkpoint.json",frozen)
+        checkpoint=RunCheckpoint(state/"external-run-checkpoints"/(session_id+".json"),frozen)
         checkpoint.save(cursor=progress.next_episode,phase="complete" if progress.complete else "acquisition",
             status="complete" if progress.complete else "paused",
             metrics={"learned":len(progress.learned),"invalid":len(progress.invalid)})
