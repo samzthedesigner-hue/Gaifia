@@ -57,6 +57,7 @@ def prepare_provider_batch(
     )
     review.validate(card)
     raw_rows = []
+    reports = []
     received_bytes = 0
     for row, report in stream_huggingface_rows_resumable(
         pin, checkpoint_path, max_records=max_records, page_size=page_size,
@@ -67,6 +68,7 @@ def prepare_provider_batch(
         if received_bytes > max_total_bytes:
             raise GaifiaError("provider batch total byte budget exceeded")
         raw_rows.append(row)
+        reports.append(report)
     converted, adapter_rejected = adapt_source_rows(
         dataset_id, source_format, raw_rows, max_records=max_records,
     )
@@ -74,8 +76,9 @@ def prepare_provider_batch(
     stream_pairs = []
     class _Report:
         def __init__(self, offset: int): self.next_offset = offset
-    for index, row in enumerate(converted, 1):
-        stream_pairs.append((row, _Report(index)))
+    provider_offset = reports[-1].next_offset if reports else 0
+    for row in converted:
+        stream_pairs.append((row, _Report(provider_offset)))
     intake = normalize_provider_rows(
         stream_pairs, card=card, review=review,
         max_records=max_records, max_total_bytes=max_total_bytes,
