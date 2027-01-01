@@ -68,10 +68,12 @@ def run_d0_foundational_stage(
         raise GaifiaError("D0 requires a verified three-way split manifest")
     task_rows = tuple(tasks)
     test_rows = {key: tuple(value) for key, value in test_evidence.items()}
-    if not task_rows or not test_rows:
-        raise GaifiaError("D0 requires reviewed learning tasks and sealed test evidence")
+    if not task_rows:
+        raise GaifiaError("D0 requires reviewed learning tasks")
     if len(test_rows) != len(task_rows):
         raise GaifiaError("each D0 task must have exactly one sealed test evidence set")
+    if not test_rows:
+        raise GaifiaError("D0 requires sealed test evidence")
     task_by_procedure = {task.procedure_id: task for task in task_rows}
     if len(task_by_procedure) != len(task_rows) or set(test_rows) != set(task_by_procedure):
         raise GaifiaError("D0 test evidence keys must exactly match unique task procedure IDs")
