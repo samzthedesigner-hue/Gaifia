@@ -25,6 +25,14 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("advance_training", planPath, statePath, 1).toString()
     }
+    fun acquireTrainingLock(context: Context, statePath: String): String {
+        start(context)
+        return module("phone_training").callAttr("acquire_training_process_lock", statePath).toString()
+    }
+    fun releaseTrainingLock(context: Context, statePath: String): String {
+        start(context)
+        return module("phone_training").callAttr("release_training_process_lock", statePath).toString()
+    }
     fun teach(context: Context, text: String, statePath: String): String {
         start(context)
         return module("phone_training").callAttr("teach_controlled_text", text, statePath).toString()
