@@ -26,6 +26,14 @@ class GSM8KArithmeticCurriculumTests(unittest.TestCase):
         self.assertEqual(report.test_accuracy,1.0)
         self.assertTrue(report.passed)
 
+    def test_accepts_provider_normalized_json_content(self):
+        data=rows()
+        import json
+        for row in data:
+            row["content"]=json.dumps(row["content"])
+        report=train_gsm8k_arithmetic(data,dataset_id="owner/gsm8k",revision="a"*40)
+        self.assertTrue(report.passed)
+
     def test_rejects_non_arithmetic_experience(self):
         data=rows()
         data[0]["content"]["task_type"]="python_structure"
