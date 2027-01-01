@@ -25,9 +25,11 @@ class CodeSourceBatchTests(unittest.TestCase):
         )
         batch = prepare_code_source_batch(pin=pin, source_rows=[row], review=review)
         self.assertEqual(batch.rows_accepted, 1)
-        self.assertEqual(batch.normalized_rows[0]["experience_id"],
-                         batch.normalized_rows[0]["experience_id"])
-        self.assertIn('"task_type":"code_artifact"', batch.normalized_rows[0]["content"])
+        import json
+        payload = json.loads(batch.normalized_rows[0]["content"])
+        self.assertEqual(payload["task_type"], "code_artifact")
+        self.assertEqual(payload["revision"], pin.revision)
+        self.assertEqual(payload["repository"], "owner/repo")
 
     def test_code_batch_rejects_review_for_another_revision(self):
         pin = CodeSourcePin("gitlab", "group/project", "b" * 40, "Apache-2.0",
