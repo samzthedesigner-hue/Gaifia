@@ -24,7 +24,7 @@ _RESERVED = {
     "what", "who", "where", "when", "why", "how", "do", "does",
     "did", "the", "a", "an", "and", "or", "but", "to",
 }
-_RELATIONS = {"is", "are", "contains", "has", "cause", "causes", "supports", "needs"}
+_RELATIONS = {"is", "are", "were", "contains", "has", "cause", "causes", "supports", "needs"}
 _ACTIONS = {
     "explain": TaskFamily.EXPLAIN,
     "describe": TaskFamily.EXPLAIN,
@@ -121,6 +121,8 @@ def _proposition(tokens: tuple[Token, ...], source_span: EvidenceSpan) -> Meanin
     relation = tokens[relation_index].normalized
     if relation == "cause":
         relation = "causes"
+    elif relation == "were":
+        relation = "is"
     return Meaning("relational-proposition", SpeechAct.STATEMENT,
                    TaskFamily.LEARN, _phrase(subject_tokens), relation,
                    _phrase(rest), polarity, source_span=source_span)
