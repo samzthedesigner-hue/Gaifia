@@ -19,7 +19,7 @@ def test_phone_runtime_asks_then_executes_with_explicit_typed_evidence(tmp_path)
         }
     })
     second = json.loads(run_cognitive_text(
-        state, "Explain photosynthesis", supplied,
+        state, "Explain photosynthesis", supplied, task_id=first["task_id"],
     ))
     assert second["status"] == "executed"
     assert second["task_id"] == first["task_id"]
