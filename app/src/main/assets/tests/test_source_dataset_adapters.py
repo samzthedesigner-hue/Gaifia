@@ -14,6 +14,13 @@ class SourceAdapterTests(unittest.TestCase):
         self.assertEqual(rows[0]["content"]["output"], 9)
         self.assertFalse(rejected)
 
+    def test_gsm8k_supports_standard_final_answer_marker_when_equation_matches(self):
+        rows, rejected = adapt_source_rows("owner/gsm8k", "gsm8k", [
+            {"question": "There are 4 and 5.", "answer": "We add them.\\n4 + 5 = 9\\n#### 9"}
+        ])
+        self.assertEqual(len(rows), 1)
+        self.assertFalse(rejected)
+
     def test_gsm8k_does_not_guess_from_natural_language(self):
         rows, rejected = adapt_source_rows("owner/gsm8k", "gsm8k", [
             {"group_id": "family-2", "question": "How many remain?", "answer": "The answer is 9"}
@@ -42,7 +49,7 @@ class SourceAdapterTests(unittest.TestCase):
 
     def test_missing_source_family_group_is_rejected(self):
         rows, rejected = adapt_source_rows("owner/mbpp", "mbpp", [
-            {"task_id": 12, "text": "Write add", "code": "def add(a,b): return a+b"}
+            {"text": "Write add", "code": "def add(a,b): return a+b"}
         ])
         self.assertFalse(rows)
         self.assertIn("source-family group_id is required", rejected[0])
