@@ -83,5 +83,14 @@ class ControlledLanguageTests(unittest.TestCase):
         self.assertEqual(parse_controlled_utterance(" ").status, ParseStatus.ABSTAINED)
 
 
+
+    def test_why_does_cause_construction_parses_causal_relation(self):
+        result = parse_controlled_utterance("Why does rain cause wet ground?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.question_kind, "why")
+        self.assertEqual(result.meaning.condition.subject, "rain")
+        self.assertEqual(result.meaning.condition.relation, "causes")
+        self.assertEqual(result.meaning.condition.object, "wet ground")
+
 if __name__ == "__main__":
     unittest.main()
