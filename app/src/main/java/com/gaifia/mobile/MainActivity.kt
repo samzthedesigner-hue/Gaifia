@@ -216,6 +216,11 @@ class MainActivity : Activity() {
             setHintTextColor(Color.GRAY)
             minLines = 2
         }
+        val persistCognitiveEvidence = CheckBox(this@MainActivity).apply {
+            text = "Save this typed evidence to shared memory"
+            setTextColor(Color.LTGRAY)
+            isChecked = false
+        }
         val cognitiveBindings = EditText(this@MainActivity).apply {
             hint = "Optional typed evidence JSON: {\"knowledge_resource\":{\"topic\":\"photosynthesis\",\"definition\":\"...\"}}"
             setTextColor(Color.WHITE)
@@ -224,6 +229,7 @@ class MainActivity : Activity() {
         }
         addView(cognitiveUtterance)
         addView(cognitiveBindings)
+        addView(persistCognitiveEvidence)
         addView(button("RUN THROUGH UNIFIED COGNITIVE CONTROLLER") {
             val utterance = cognitiveUtterance.text.toString().trim()
             if (utterance.isEmpty()) {
@@ -235,6 +241,7 @@ class MainActivity : Activity() {
                         java.io.File(filesDir,"gaifia-state").absolutePath,
                         utterance,
                         cognitiveBindings.text.toString(),
+                        persistCognitiveEvidence.isChecked,
                     )
                 }
             }
