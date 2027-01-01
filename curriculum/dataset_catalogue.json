@@ -399,6 +399,131 @@
       "priority": 2,
       "status": "requires_explicit_connection_and_scope",
       "notes": "No direct database access assumed. Preserve original record IDs and never export private data without explicit authorisation."
+    },
+    {
+      "id": "mozilla-foundation/common-voice",
+      "provider": "common_voice",
+      "domain": [
+        "audio",
+        "speech",
+        "language"
+      ],
+      "targets": [
+        "speech_recognition",
+        "accent_and_language_variation",
+        "timestamped_transcription"
+      ],
+      "declared_license": "release_specific_CC0_or_other_terms_verify",
+      "license_evidence": "https://commonvoice.mozilla.org",
+      "access": "release_metadata_then_bounded_audio_sample",
+      "priority": 3,
+      "status": "manual_review",
+      "split_policy": "speaker-disjoint; retain recording-level groups",
+      "notes": "Audio and transcript must remain aligned. Apply consent/privacy review and never collapse audio into transcript-only training."
+    },
+    {
+      "id": "openslr/librispeech",
+      "provider": "librispeech",
+      "domain": [
+        "audio",
+        "speech",
+        "language"
+      ],
+      "targets": [
+        "speech_recognition",
+        "segmentation",
+        "transcription"
+      ],
+      "declared_license": "verify_exact_release_terms",
+      "license_evidence": "https://www.openslr.org/12",
+      "access": "bounded_audio_shards",
+      "priority": 3,
+      "status": "manual_review",
+      "split_policy": "speaker-disjoint; official evaluation sealed",
+      "notes": "Require real audio asset plus exact transcript/segment alignment and speaker-family grouping."
+    },
+    {
+      "id": "facebook/voxpopuli",
+      "provider": "voxpopuli",
+      "domain": [
+        "audio",
+        "speech",
+        "conversation",
+        "language"
+      ],
+      "targets": [
+        "multilingual_speech",
+        "speech_alignment",
+        "turn_segmentation"
+      ],
+      "declared_license": "verify_exact_release_terms",
+      "license_evidence": "https://github.com/facebookresearch/voxpopuli",
+      "access": "bounded_audio_shards",
+      "priority": 4,
+      "status": "manual_review",
+      "split_policy": "speaker-and-source-event-disjoint",
+      "notes": "Verify rights and preserve original speech, transcript, language and timing annotations."
+    },
+    {
+      "id": "clotho-audio-caption",
+      "provider": "clotho",
+      "domain": [
+        "audio",
+        "sound_understanding",
+        "language"
+      ],
+      "targets": [
+        "sound_event_grounding",
+        "audio_caption_alignment"
+      ],
+      "declared_license": "verify_exact_release_terms",
+      "license_evidence": "https://zenodo.org",
+      "access": "bounded_audio_asset_sample",
+      "priority": 4,
+      "status": "manual_review",
+      "split_policy": "recording-disjoint",
+      "notes": "Actual audio plus captions; captions are fallible annotations, not substitutes for the audio."
+    },
+    {
+      "id": "vatex-video-caption",
+      "provider": "vatex",
+      "domain": [
+        "video",
+        "vision",
+        "language"
+      ],
+      "targets": [
+        "video_event_grounding",
+        "temporal_caption_alignment",
+        "multilingual_video_description"
+      ],
+      "declared_license": "verify_exact_release_terms_and_video_asset_rights",
+      "license_evidence": "https://vatex.org",
+      "access": "metadata_then_rights_cleared_video_assets",
+      "priority": 4,
+      "status": "manual_review",
+      "split_policy": "video-and-source-disjoint",
+      "notes": "Do not ingest captions without their corresponding licensed video assets and temporal alignment."
+    },
+    {
+      "id": "webvid",
+      "provider": "webvid",
+      "domain": [
+        "video",
+        "vision",
+        "language"
+      ],
+      "targets": [
+        "video_caption_grounding",
+        "temporal_event_understanding"
+      ],
+      "declared_license": "per_video_source_rights_unverified",
+      "license_evidence": "https://github.com/m-bain/webvid",
+      "access": "metadata_only_until_asset_rights_cleared",
+      "priority": 5,
+      "status": "hold",
+      "split_policy": "video-and-source-disjoint",
+      "notes": "Public metadata is not permission to retrieve or train on source videos."
     }
   ],
   "future_provider_contract": {
@@ -436,5 +561,83 @@
       "unknown_provenance"
     ],
     "output_contract": "versioned JSONL compatible with the G33 bounded stream intake only after a domain adapter and schema validator exist"
+  },
+  "provider_registry": {
+    "schema": 1,
+    "module": "gaifia.dataset_provider_registry",
+    "rule": "Discovery coverage only. Dataset/repository/file eligibility is separately reviewed and revision-pinned. Registry entries do not imply permission or learner mastery.",
+    "code_sources": [
+      "github",
+      "gitlab",
+      "software_heritage",
+      "bitbucket",
+      "codeberg",
+      "sourcehut"
+    ],
+    "cross_domain_dataset_sources": [
+      "huggingface",
+      "wikidata",
+      "wordnet",
+      "wikipedia",
+      "openstax",
+      "ncbi_pmc",
+      "arxiv",
+      "openalex",
+      "project_gutenberg",
+      "world_bank",
+      "nasa",
+      "noaa"
+    ],
+    "audio_sources": [
+      "huggingface",
+      "common_voice",
+      "librispeech",
+      "voxpopuli",
+      "clotho",
+      "audioset"
+    ],
+    "video_sources": [
+      "huggingface",
+      "vatex",
+      "webvid"
+    ],
+    "conversation_sources": [
+      "huggingface",
+      "daily_dialog",
+      "openassistant",
+      "voxpopuli"
+    ],
+    "coverage_domains": [
+      "language",
+      "lexical_semantics",
+      "facts",
+      "knowledge_graph",
+      "conversation",
+      "stories",
+      "literature",
+      "poetry",
+      "programming",
+      "software_engineering",
+      "mathematics",
+      "logic",
+      "science",
+      "biology",
+      "chemistry",
+      "physics",
+      "history",
+      "geography",
+      "economics",
+      "audio",
+      "speech",
+      "music",
+      "video",
+      "vision",
+      "documents",
+      "weather",
+      "climate",
+      "earth_science",
+      "space",
+      "social_reasoning"
+    ]
   }
 }
