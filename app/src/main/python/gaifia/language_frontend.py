@@ -213,6 +213,27 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
         return LanguageParse(ParseStatus.PARSED, text, all_tokens, meaning,
                              _make_intent(text, meaning), "wh-question parsed")
 
+    # Counterfactual construction: the absence proposition is a hypothetical
+    # intervention, not an observed fact or a causal conclusion.
+    if (len(tokens) >= 4 and tokens[0].normalized == "what"
+            and tokens[1].normalized == "if"):
+        clause = tuple(tokens[2:])
+        proposition = _proposition(clause, _span(clause))
+        if (proposition is not None and proposition.relation == "is"
+                and proposition.object.casefold() in {"absent", "missing", "not present"}):
+            meaning = Meaning(
+                "counterfactual-question", SpeechAct.QUESTION, TaskFamily.EXPLAIN,
+                question_kind="counterfactual", target=proposition.subject,
+                condition=proposition, source_span=_span(tokens),
+            )
+            return LanguageParse(
+                ParseStatus.PARSED, text, all_tokens, meaning,
+                _make_intent(text, meaning),
+                "counterfactual intervention parsed; no factual or causal claim inferred",
+            )
+        return _abstain(text, all_tokens,
+                        "counterfactual requires a supported explicit absence proposition")
+
     if tokens[0].normalized == "why":
         clause = tuple(tokens[1:])
         if clause and clause[0].normalized in {"do", "does", "did"}:
