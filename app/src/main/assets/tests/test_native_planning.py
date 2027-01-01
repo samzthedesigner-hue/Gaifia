@@ -46,6 +46,34 @@ def test_native_planner_is_deterministic():
     second = synthesize_plan_candidates(*args)
     assert [p.plan_id for p in first] == [p.plan_id for p in second]
 
+def test_intent_family_aliases_select_registered_operation_families():
+    operations = OperationRegistry()
+    operations.register(
+        OperationSpec(
+            "infer.path", "1", "relational_inference",
+            {"seed": "integer"}, "path",
+        ),
+        lambda inputs, budget: CognitiveValue("path", inputs["seed"].data),
+    )
+    plans = synthesize_plan_candidates(
+        operations, "investigate", {"integer": (CognitiveValue("integer", 7),)},
+    )
+    assert len(plans) == 1
+    assert plans[0].graph.nodes[0].operation_id == "infer.path"
+
+def test_native_bindings_are_read_through_shared_logical_memory_views(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "memory.json")
+    store.add(CognitiveRecord(
+        "semantic-seed", "semantic_fact",
+        {"cognitive_value": {"kind": "integer", "data": 9}},
+        Provenance("human-source", "verified_fact", "v1", "fact/9"),
+        status=RecordStatus.ACTIVE,
+    ))
+    bindings = derive_typed_bindings(store)
+    assert bindings["integer"][0].data == 9
+    assert "memory_views:semantic" in bindings["integer"][0].provenance
+
+
 
 
 def test_native_bindings_are_explicit_provenance_aware_and_active_only(tmp_path):
