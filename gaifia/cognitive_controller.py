@@ -6,9 +6,10 @@ checks whether execution is appropriate, runs pure operations under one budget,
 and stores an auditable episode in the shared persistent cognitive store.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from enum import Enum
 import time
+from collections.abc import Mapping
 from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, canonical_json, stable_digest
 from .g34_intent_frame import IntentResolution, PermissionScope, ResolutionStatus, SpeechAct, TaskFamily
 from .g35_operation_runtime import ExecutionPolicy, ExecutionResult, ExecutionStatus, OperationEffect, OperationGraph, OperationRegistry, execute_graph
@@ -31,6 +32,25 @@ class CognitiveControlResult:
     memory_record_id: str | None
     execution: ExecutionResult | None = None
     replay_payload: dict | None = None
+
+
+def _json_safe(value):
+    """Convert cognitive values to bounded JSON-compatible structures."""
+    if is_dataclass(value):
+        return _json_safe(asdict(value))
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Mapping):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_json_safe(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return _json_safe(to_dict())
+    raise TypeError("cognitive output is not JSON-compatible")
+
 
 def _intent_data(resolution: IntentResolution) -> dict:
     if resolution.frame is None:
@@ -67,7 +87,7 @@ def _graph_data(graph: OperationGraph | None) -> dict | None:
             "operation_id": node.operation_id,
             "inputs": {
                 name: ({"ref": value.node_id} if isinstance(value, OutputRef)
-                       else {"kind": value.kind, "data_digest": stable_digest(value.data),
+                       else {"kind": value.kind, "data_digest": stable_digest(_json_safe(value.data)),
                              "provenance": list(value.provenance)})
                 for name, value in sorted(node.inputs.items())
             },
@@ -105,6 +125,7 @@ def _replay_outputs(result: ExecutionResult | None) -> dict:
         payload = {"kind": value.kind, "data": value.data,
                    "provenance": list(value.provenance)}
         try:
+            payload["data"] = _json_safe(payload["data"])
             encoded = canonical_json(payload).encode("utf-8")
         except (TypeError, ValueError):
             continue
