@@ -511,3 +511,13 @@ Not yet verified:
 - The thermal detector uses Android API 29+ thermal status; devices/API levels without that signal need an explicit unsupported/unknown state rather than an invented thermal reading.
 
 This correction implements the agreed cadence policy in the controller and Android service, but it does not close the autonomous training programme or the remaining blueprint.
+
+### Training process locking and launch checkpoint integration (2027-01-01)
+
+- Added `gaifia.training_run_control`: an exclusive local process lock with dead-owner recovery and owner-token-safe release, plus atomic, digest-verified, manifest-bound, monotonic run checkpoints.
+- Integrated the lock and run checkpoint into the desktop/CPU `training_launch.run_launch` path. A run now serializes writers, rejects changed manifests/revisions/profile pins, and persists the episode cursor and stage/status summary.
+- Mirrored the module and launcher into the Android Python runtime and assets; added root and Android asset regression tests.
+- The Android foreground service now acquires the same lock in its app-private state directory before starting a training session and releases it in `finally`; a process-death stale lock is recoverable.
+- Updated the CPU-first pilot profile's runtime declaration to Python 3.11 and listed the new run checkpoint.
+
+Qualification boundary: these are local-filesystem locks, not distributed locks across separate devices or unrelated state directories. The new changes have not yet been run through CI or on-device tests. The launcher remains a bounded synthetic arithmetic pilot. This does not integrate the G67 D0-D5 staged orchestrator with Android, nor supply missing stage learners/data/evaluators.
