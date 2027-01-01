@@ -18,22 +18,22 @@ from gaifia.g64_post_training import (
 )
 
 
-def fixture():
+def fixture(*, dataset_id="preference-fixture", seed=62, reverse_calibration=False):
     rows = tuple(
         Experience(
-            f"pref-{i}", "preference-fixture", "reasoning", f"group-{i // 5}",
+            f"{dataset_id}-{i}", dataset_id, "reasoning", f"{dataset_id}-group-{i // 5}",
             f"independent preference task example {i}",
             fingerprint_text(f"independent preference task example {i}"),
         )
         for i in range(120)
     )
     metadata = DatasetMetadata(
-        "preference-fixture", "Preference fixture", "reasoning",
-        "https://example.org/preference-fixture", "Gaifia test author",
+        dataset_id, "Preference fixture", "reasoning",
+        f"https://example.org/{dataset_id}", "Gaifia test author",
         "CC-BY-4.0", "https://example.org/license", "v1",
         "synthetic test fixture", 0.99, 120, "a" * 64, True,
     )
-    split = build_split_manifest(metadata, rows, seed=62)
+    split = build_split_manifest(metadata, rows, seed=seed)
     groups = dict(split.experience_groups)
     rubric = PreferenceRubric("gaifia-core-rubric", "1")
     candidates = []
@@ -46,14 +46,16 @@ def fixture():
             PreferenceCandidate(
                 left_id, experience_id, group_id, rubric.rubric_id,
                 {"correctness": .95, "evidence_grounding": .92,
-                 "calibration": .85, "instruction_fit": .90, "task_utility": .92},
+                 "calibration": .20 if reverse_calibration else .85,
+                 "instruction_fit": .90, "task_utility": .92},
                 True, (), ("evidence-a",),
                 Provenance("candidate-engine", "candidate_generation", "v1", left_id),
             ),
             PreferenceCandidate(
                 right_id, experience_id, group_id, rubric.rubric_id,
                 {"correctness": .35, "evidence_grounding": .30,
-                 "calibration": .45, "instruction_fit": .40, "task_utility": .35},
+                 "calibration": .95 if reverse_calibration else .45,
+                 "instruction_fit": .40, "task_utility": .35},
                 True, (), ("evidence-b",),
                 Provenance("candidate-engine", "candidate_generation", "v1", right_id),
             ),
