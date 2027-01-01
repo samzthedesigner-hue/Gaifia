@@ -95,9 +95,7 @@ class UserCorrectionMemory:
         source = self._clean(source_text, "source text").casefold()
         context = self._clean(context_key, "context key").casefold()
         outputs = set()
-        for row in self.store.records(status=RecordStatus.ACTIVE):
-            if row.kind != self.KIND:
-                continue
+        for row in self.store.records(kind=self.KIND, status=RecordStatus.ACTIVE):
             p = row.payload
             if p.get("source_text", "").casefold() == source and p.get("context_key", "").casefold() == context:
                 outputs.add(p.get("corrected_text", ""))
@@ -107,9 +105,7 @@ class UserCorrectionMemory:
         source = self._clean(source_text, "source text").casefold()
         context = self._clean(context_key, "context key").casefold()
         groups = defaultdict(list)
-        for row in self.store.records(status=RecordStatus.ACTIVE):
-            if row.kind != self.KIND:
-                continue
+        for row in self.store.records(kind=self.KIND, status=RecordStatus.ACTIVE):
             p = row.payload
             if p.get("source_text", "").casefold() == source and p.get("context_key", "").casefold() == context:
                 groups[p.get("corrected_text", "").casefold()].append(row)
