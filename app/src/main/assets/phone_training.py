@@ -75,6 +75,28 @@ def _episodes(plan):
             raise ValueError("no verified on-device learning adapter for domain: "+str(domain))
     return tuple(out)
 
+def inspect_memory_inventory(state_dir):
+    """Read-only inventory of the one durable cognitive store."""
+    from collections import Counter
+    from gaifia.core import RecordStatus
+    store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
+    records=store.records()
+    kinds=Counter(record.kind for record in records)
+    sources=Counter(record.provenance.source_kind for record in records)
+    statuses=Counter(record.status.value for record in records)
+    return json.dumps({
+        "schema":1,
+        "storage_model":"one_shared_provenance_aware_cognitive_store",
+        "total_records":len(records),
+        "record_kinds":dict(sorted(kinds.items())),
+        "provenance_source_kinds":dict(sorted(sources.items())),
+        "record_statuses":dict(sorted(statuses.items())),
+        "dependency_edges":sum(len(record.dependencies) for record in records),
+        "read_only":True,
+        "qualification":"Inventory only; this does not claim that every planned logical memory view is complete."
+    },sort_keys=True)
+
+
 def inspect_runtime():
     from gaifia import core, reasoning, incremental, induction, arithmetic_induction
     from gaifia import cognitive_controller, language_frontend, memory_consolidation
