@@ -45,7 +45,7 @@ object HuggingFaceClient {
                     output.write(buffer, 0, count)
                 }
             }
-            return output.toString(Charsets.UTF_8.name())
+            return String(output.toByteArray(), Charsets.UTF_8)
         } finally {
             connection.disconnect()
         }
