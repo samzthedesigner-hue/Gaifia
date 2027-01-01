@@ -219,13 +219,27 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
             and tokens[1].normalized == "if"):
         clause = tuple(tokens[2:])
         proposition = _proposition(clause, _span(clause))
-        if (proposition is not None and proposition.relation == "is"
-                and proposition.object.casefold() in {"absent", "missing", "not present"}):
-            meaning = Meaning(
-                "counterfactual-question", SpeechAct.QUESTION, TaskFamily.EXPLAIN,
-                question_kind="counterfactual", target=proposition.subject,
-                condition=proposition, source_span=_span(tokens),
-            )
+        if proposition is not None and proposition.relation == "is":
+            stated = proposition.object.casefold()
+            state = None
+            if stated in {"absent", "missing", "not present", "present"}:
+                state = stated not in {"absent", "missing", "not present"}
+            elif stated in {"true", "false", "on", "off", "active", "inactive"}:
+                state = stated in {"true", "on", "active"}
+            if not proposition.polarity and state is not None:
+                state = not state
+            if state is not None:
+                canonical = Meaning(
+                    proposition.construction, proposition.speech_act,
+                    proposition.task_family, proposition.subject, "is",
+                    "present" if state else "absent", True,
+                    source_span=proposition.source_span,
+                )
+                meaning = Meaning(
+                    "counterfactual-question", SpeechAct.QUESTION, TaskFamily.EXPLAIN,
+                    question_kind="counterfactual", target=proposition.subject,
+                    condition=canonical, source_span=_span(tokens),
+                )
             return LanguageParse(
                 ParseStatus.PARSED, text, all_tokens, meaning,
                 _make_intent(text, meaning),
