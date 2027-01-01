@@ -1,0 +1,56 @@
+import json
+
+from phone_training import run_cognitive_text
+from gaifia.core import CognitiveRecord, Provenance
+from gaifia.persistent_store import PersistentCognitiveStore
+
+
+def test_phone_runtime_asks_then_executes_with_explicit_typed_evidence(tmp_path):
+    state = tmp_path / "state"
+    first = json.loads(run_cognitive_text(state, "Explain photosynthesis"))
+    assert first["status"] == "needs_information"
+    assert first["task_id"]
+    assert first["inquiry_questions"]
+    supplied = json.dumps({
+        "knowledge_resource": {
+            "topic": "photosynthesis",
+            "definition": "A light-driven process used by plants to make sugars.",
+        }
+    })
+    second = json.loads(run_cognitive_text(
+        state, "Explain photosynthesis", supplied,
+    ))
+    assert second["status"] == "executed"
+    assert second["task_id"] == first["task_id"]
+    assert second["answer"]["topic"] == "photosynthesis"
+    assert "light-driven" in second["answer"]["text"]
+    assert second["execution_authority"] == "unified_cognitive_runtime"
+    assert second["external_llm_used"] is False
+
+
+def test_phone_runtime_uses_persisted_typed_memory_without_reasking(tmp_path):
+    state = tmp_path / "state"
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    store.add(CognitiveRecord(
+        "knowledge:photosynthesis", "semantic_fact",
+        {"cognitive_value": {
+            "kind": "knowledge_resource",
+            "data": {"topic": "photosynthesis", "definition": "Light-driven sugar production."},
+        }},
+        Provenance("verified-lesson", "human_teaching", revision="r1"),
+    ))
+    result = json.loads(run_cognitive_text(state, "Explain photosynthesis"))
+    assert result["status"] == "executed"
+    assert result["answer"]["text"] == "Light-driven sugar production."
+    assert result["answer"]["evidence_provenance"] == [
+        "knowledge:photosynthesis", "verified-lesson"
+    ]
+
+
+def test_phone_runtime_preserves_abstention_for_unsupported_language(tmp_path):
+    result = json.loads(run_cognitive_text(
+        tmp_path / "state", "Please do the impossible thing",
+    ))
+    assert result["status"] == "abstained"
+    assert result["answer"] is None
+
