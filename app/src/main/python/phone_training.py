@@ -273,7 +273,8 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         except FileNotFoundError: pass
     return json.dumps({"path":str(out),"session_complete":session_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
-        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint",\n        "portable_state_included":True,"dataset_corpora_included":False},sort_keys=True)
+        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint",
+        "portable_state_included":True,"dataset_corpora_included":False},sort_keys=True)
 
 def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                             max_uncompressed_bytes=268435456,max_entries=5000):
