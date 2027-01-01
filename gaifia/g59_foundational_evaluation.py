@@ -300,17 +300,52 @@ def evaluate_foundational_procedure(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class RetentionEvidence:
+    baseline_state_digest: str
+    candidate_state_digest: str
+    replay_split_digest: str
+    examples_evaluated: int
+    baseline_accuracy: float
+    candidate_accuracy: float
+    maximum_allowed_drop: float
+    report_digest: str
+
+    def __post_init__(self) -> None:
+        for name in ("baseline_state_digest", "candidate_state_digest",
+                     "replay_split_digest", "report_digest"):
+            value = getattr(self, name)
+            if (not isinstance(value, str) or len(value) != 64
+                    or any(ch not in "0123456789abcdef" for ch in value)):
+                raise GaifiaError(f"retention {name} must be a SHA-256 digest")
+        if (isinstance(self.examples_evaluated, bool)
+                or not isinstance(self.examples_evaluated, int)
+                or self.examples_evaluated < 1):
+            raise GaifiaError("retention evidence requires held-out examples")
+        for name in ("baseline_accuracy", "candidate_accuracy", "maximum_allowed_drop"):
+            value = getattr(self, name)
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or not 0 <= value <= 1):
+                raise GaifiaError(f"retention {name} must be in [0,1]")
+
+    @property
+    def passed(self) -> bool:
+        return self.candidate_accuracy >= self.baseline_accuracy - self.maximum_allowed_drop
+
+
 def foundational_gate_evidence(
     result: FoundationalEvaluationResult,
     *,
-    retention_passed: bool,
+    retention_evidence: RetentionEvidence,
 ) -> GateEvidence:
-    """Convert sealed G59 results into D0 evidence without inventing retention."""
+    """Convert sealed G59 and independent replay evidence into D0 gate evidence."""
     if not isinstance(result, FoundationalEvaluationResult):
         raise GaifiaError("D0 gate conversion requires a G59 evaluation result")
-    if not isinstance(retention_passed, bool):
-        raise GaifiaError("D0 retention evidence must be an explicit boolean")
-    passed = result.passed and retention_passed
+    if not isinstance(retention_evidence, RetentionEvidence):
+        raise GaifiaError("D0 requires typed, held-out retention evidence")
+    if retention_evidence.replay_split_digest == result.split_manifest_digest:
+        raise GaifiaError("D0 retention and sealed evaluation must use independent splits")
+    passed = result.passed and retention_evidence.passed
     metrics = {
         "held_out_acquisition": result.recall,
         "compositional_transfer": result.accuracy,
@@ -319,12 +354,13 @@ def foundational_gate_evidence(
     return GateEvidence(
         gate_by_id("D0_FOUNDATION").gate_id,
         GateStatus.PASSED if passed else GateStatus.FAILED,
-        metrics, result.examples_evaluated, result.split_manifest_digest,
-        passed, result.report_digest,
+        metrics, result.examples_evaluated + retention_evidence.examples_evaluated,
+        stable_digest((result.split_manifest_digest, retention_evidence.replay_split_digest)),
+        passed, stable_digest((result.report_digest, retention_evidence.report_digest)),
     )
 
 
 __all__ = [
-    "EvaluationThresholds", "FoundationalEvaluationResult",
+    "EvaluationThresholds", "FoundationalEvaluationResult", "RetentionEvidence",
     "evaluate_foundational_procedure", "foundational_gate_evidence",
 ]
