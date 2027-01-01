@@ -89,17 +89,18 @@
     "G67 end-to-end staged run",
     "G68 independent qualification"
   ],
-  "current_pilot_limit": "synthetic arithmetic only; no broad-domain acquisition or learner. G55/G56 contracts exist but have not yet been CI-verified.",
+  "current_pilot_limit": "G58 now supports curated, provenance-bound relational acquisition through existing G31/G32 learners across declared subject domains. It does not yet provide raw natural-language semantic parsing or general broad-domain competence.",
   "implemented_milestones": [
     "G55",
     "G56",
-    "G57"
+    "G57",
+    "G58"
   ],
   "milestone_status": {
     "G55": "implemented_contract_and_tests_ci_not_yet_verified",
     "G56": "implemented_dataset_pinning_and_three_way_group_disjoint_split_ci_not_yet_verified",
     "G57": "implemented_allowlisted_typed_jsonl_adapter_and_split_pipeline_ci_not_yet_verified",
-    "G58": "not_started",
+    "G58": "implemented_provenance_bound_foundational_relational_acquisition_and_persistent_source_evidence_ci_not_yet_verified",
     "G59": "not_started",
     "G60": "not_started",
     "G61": "not_started",
