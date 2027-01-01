@@ -148,8 +148,22 @@ class PersistentCognitiveStore:
         self._commit(staged)
 
     def replace_status(self, record_id: str, status: RecordStatus) -> CognitiveRecord:
+        return self.replace_status_many({record_id: status})[record_id]
+
+    def replace_status_many(self, changes: dict[str, RecordStatus]) -> dict[str, CognitiveRecord]:
+        """Atomically apply a set of status transitions to the shared store."""
+        if not isinstance(changes, dict) or not changes:
+            raise GaifiaError("status changes must be a non-empty mapping")
+        if any(not isinstance(key, str) or not key for key in changes):
+            raise GaifiaError("status change record IDs must be non-empty strings")
+        if any(not isinstance(value, RecordStatus) for value in changes.values()):
+            raise GaifiaError("status changes must use RecordStatus values")
+        missing = sorted(key for key in changes if self._store.get(key) is None)
+        if missing:
+            raise GaifiaError("unknown records in status change: " + ", ".join(missing))
         staged = self._clone(self._store)
-        updated = staged.replace_status(record_id, status)
+        updated = {key: staged.replace_status(key, value)
+                   for key, value in sorted(changes.items())}
         self._commit(staged)
         return updated
 
