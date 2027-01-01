@@ -161,3 +161,13 @@ Run 2 remains in progress; no claim of broad natural-language or general program
 - Added cancellation state and reason propagation to the shared ResourceBudget. The next step/candidate/record consumption raises BudgetExceeded, allowing planner and operation loops to stop cooperatively without consuming further budget.
 - Added cancellation and invalid-reason regression tests. This does not yet establish complete Android background-service cancellation or every specialist-worker failure-isolation path.
 - G0–G60 regression on commit 6d12bb43977bfc830900b6805d2817e2abffd122: 511 passed.
+
+
+### Memory repair and selective-forgetting integration
+- Added a dependency-aware recomputation queue. A disputed record becomes eligible only after every dependency is active or can be uniquely remapped through an active superseding revision. Recompute proceeds in dependency order; downstream records remain blocked until prerequisites are repaired.
+- Memory revisions now reject missing or non-active dependencies. The recomputation queue and revision path preserve provenance, version history and audit links.
+- Exposed selective forgetting through the phone API and a two-step confirmed Android memory-page action. It retracts the selected record and disputes active dependents while preserving the original audit record; it does not physically erase history.
+- G0–G60 regression on commit 2535cd9173a7afd25000dd5eba71aed6e24aca7a: **511 passed**; paired G19–G23 and G27 experiments passed.
+- Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on commit 17d57f8d93b1250aae705bb8d5d566651f72d26e.
+
+Run 2 is still open: broad language comprehension, wider transfer and developmental learning, concurrent state consistency, and target-device performance/endurance qualification remain unproven.
