@@ -17,6 +17,8 @@ from .native_inquiry import InquiryQuestion, generate_native_inquiry
 @dataclass(frozen=True, slots=True)
 class InquiryAnswer:
     question_id: str
+    input_name: str
+    expected_kind: str
     value: CognitiveValue
 
 
@@ -114,7 +116,10 @@ def run_typed_inquiry_loop(
             )
         bindings.setdefault(value.kind, tuple())
         bindings[value.kind] = bindings[value.kind] + (value,)
-        accepted.append(InquiryAnswer(next_question.question_id, value))
+        accepted.append(InquiryAnswer(
+            next_question.question_id, next_question.input_name,
+            next_question.expected_kind, value,
+        ))
 
 
 __all__ = ["AutonomousInquiryReport", "InquiryAnswer", "run_typed_inquiry_loop"]
