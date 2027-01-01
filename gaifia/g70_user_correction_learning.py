@@ -81,11 +81,15 @@ class UserCorrectionMemory:
             provenance=provenance,
         ))
         conflicts = self.conflicts(source, context)
-        candidate = self.suggest(source, context)
+        active_support_count = sum(
+            1 for row in self.store.records(status=RecordStatus.ACTIVE)
+            if row.kind == self.KIND
+            and row.payload.get("source_text", "").casefold() == source.casefold()
+            and row.payload.get("corrected_text", "").casefold() == corrected.casefold()
+            and row.payload.get("context_key", "").casefold() == context.casefold()
+        )
         return CorrectionLearningReport(
-            record_id, False,
-            len(candidate.supporting_record_ids) if candidate else 0,
-            tuple(sorted(conflicts)),
+            record_id, False, active_support_count, tuple(sorted(conflicts)),
         )
 
     def conflicts(self, source_text: str, context_key: str) -> tuple[str, ...]:
