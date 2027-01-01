@@ -62,7 +62,7 @@ def qualify_imported_state_offline(
         candidate.graph, registry, budget=budget or ResourceBudget(),
     )
     final = result.outputs.get(candidate.graph.nodes[-1].node_id)
-    valid = result.status is ExecutionStatus.COMPLETED and final is not None and final.kind == expected_output_kind
+    valid = result.status is ExecutionStatus.COMPLETE and final is not None and final.kind == expected_output_kind
     body = {
         "status": "passed" if valid else "failed",
         "restored_records": imported["record_count"],
