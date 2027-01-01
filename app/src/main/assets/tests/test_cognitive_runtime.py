@@ -14,6 +14,7 @@ from gaifia.core import CognitiveRecord, Provenance
 
 
 def _runtime(tmp_path):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     state = tmp_path / "state"
     state.mkdir()
     store = PersistentCognitiveStore(state / "memory.json")
