@@ -56,3 +56,25 @@ uncertainty, real multi-domain learner coverage, independent evaluator
 provisioning and target-phone endurance remain open. A dataset adapter does not
 create a learner; every capability needs a registered learner and held-out
 evidence.
+
+
+# Batch 2 implementation record — G85/G86
+
+## G85 — operational run control
+- Added one local-filesystem process lock shared by desktop/CPU and Android training entry points.
+- A live owner blocks a second process; a dead PID is recoverable after process termination. Lock ownership uses a random token so a stale worker cannot remove a successor's lock.
+- Added atomic, fsync-backed, SHA-256 checked run checkpoints bound to the exact manifest, source revision, learner/runtime version metadata, or dataset revision and episode manifest.
+- Desktop launcher and Android built-in/external learner sessions now use the same process lock and durable run checkpoint contract.
+- Android Training page exposes last checkpoint and report inspection.
+- Android service is non-sticky: after OS process death, the owner explicitly resumes from the durable journal instead of Android silently restarting a potentially different run.
+- Existing per-episode G27 journals remain authoritative for learning progress; the new run checkpoint is an operational index, not a substitute for G27 transactional state.
+
+## G86 — launch profile
+- Added launch_profile_2027-01-01.json with CPU-only/arm64 settings, sequential worker limit, memory/CPU/record/time budgets, provider streaming limits, data governance requirements, checkpoint policy, resume steps and exact desktop/Android launch commands.
+- The profile intentionally blocks provider launch until the owner supplies exact immutable dataset revision, config, split, licence, review, split-manifest digest, learner/evaluator versions and seed.
+- Full remote corpora are never included in the checkpoint or launch profile.
+
+## Boundaries
+- Current registered learner coverage is limited to arithmetic, n-ary integer expressions, relational chain/branching, controlled-language construction and static Python structure adapters. The latter two do not establish general language or program correctness.
+- D0-D5 coordinator requires genuine stage runners, held-out gate evidence and transactional candidate promotion. Missing domain learners/stage runners remain blocked; no synthetic stage results are generated.
+- This change qualifies operational locking/checkpoint/status mechanics. It does not itself prove broad capability acquisition, independent evaluation, target-phone endurance, or production signing.
