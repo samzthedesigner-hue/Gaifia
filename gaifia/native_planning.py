@@ -8,12 +8,59 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from itertools import product
 
-from .core import GaifiaError, stable_digest
+from .core import GaifiaError, RecordStatus, stable_digest
 from .g35_operation_runtime import (
     CognitiveValue, OperationEffect, OperationGraph, OperationNode,
     OperationRegistry, OutputRef,
 )
 from .adaptive_planning import PlanCandidate
+
+
+
+def derive_typed_bindings(
+    store,
+    resources: Mapping[str, object] | None = None,
+    *,
+    max_records: int = 5_000,
+    max_values: int = 1_024,
+) -> dict[str, tuple[CognitiveValue, ...]]:
+    """Derive typed planner inputs from active shared memory and DACS resources.
+
+    A source is eligible only when it explicitly stores a cognitive_value
+    object with kind and data. Raw text is never guessed into a type.
+    Provenance is attached to every derived value.
+    """
+    if isinstance(max_records, bool) or not isinstance(max_records, int) or max_records < 1:
+        raise GaifiaError("max_records must be positive")
+    if isinstance(max_values, bool) or not isinstance(max_values, int) or max_values < 1:
+        raise GaifiaError("max_values must be positive")
+    rows = store.records(status=RecordStatus.ACTIVE)
+    if len(rows) > max_records:
+        raise GaifiaError("native binding scan exceeds its record budget")
+    available: dict[str, list[CognitiveValue]] = {}
+
+    def add(spec, provenance):
+        if not isinstance(spec, Mapping):
+            return
+        kind, data = spec.get("kind"), spec.get("data")
+        if not isinstance(kind, str) or not kind.strip() or "data" not in spec:
+            return
+        if sum(len(values) for values in available.values()) >= max_values:
+            raise GaifiaError("native binding count exceeds its value budget")
+        unique_provenance = tuple(dict.fromkeys(x for x in provenance if isinstance(x, str) and x))
+        value = CognitiveValue(kind, data, unique_provenance)
+        available.setdefault(kind, []).append(value)
+
+    for record in rows:
+        add(record.payload.get("cognitive_value"),
+            (record.record_id, record.provenance.source_id))
+    if resources is not None:
+        if not isinstance(resources, Mapping):
+            raise GaifiaError("activated resources must be a mapping")
+        for resource_id, payload in sorted(resources.items()):
+            if isinstance(payload, Mapping):
+                add(payload.get("cognitive_value"), ("dacs:" + str(resource_id),))
+    return {kind: tuple(values) for kind, values in sorted(available.items())}
 
 
 def synthesize_plan_candidates(
@@ -110,4 +157,4 @@ def synthesize_plan_candidates(
     return tuple(candidates[key] for key in sorted(candidates))
 
 
-__all__ = ["synthesize_plan_candidates"]
+__all__ = ["derive_typed_bindings", "synthesize_plan_candidates"]
