@@ -34,7 +34,7 @@ _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
-    "audio_transcription", "video_understanding", "chromium_extraction_workflow",
+    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "code_artifact",
 })
 
 
@@ -145,6 +145,16 @@ def _validate_task(payload: Any) -> str | None:
         if (not isinstance(payload.get("source"), str)
                 or not isinstance(payload.get("expected"), dict)):
             return "python_structure_requires_source_and_expected_shape"
+    elif task_type == "code_artifact":
+        required = ("provider", "repository", "revision", "license_id",
+                    "path", "language", "source", "sha256")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in required)
+                or not re.fullmatch(r"[0-9a-f]{64}", payload["sha256"])
+                or payload["provider"] not in ("github", "gitlab", "software_heritage")):
+            return "code_artifact_requires_pinned_provenance_license_path_language_source_and_sha256"
+        if len(payload["source"].encode("utf-8")) > 250_000:
+            return "code_artifact_exceeds_source_byte_limit"
     elif task_type == "text_comprehension":
         if any(not isinstance(payload.get(k), str) or not payload[k].strip()
                for k in ("context", "question", "answer")):
