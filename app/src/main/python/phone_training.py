@@ -223,7 +223,14 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
             typed.pop("knowledge_resource",None)
     dacs=DemandActivatedSubsystems(state)
     runtime=UnifiedCognitiveRuntime(store,registry,dacs)
-    stable_task_id=task_id or ("phone-task:"+uuid.uuid4().hex[:20])
+    binding_context={} if knowledge_persisted else supplied
+    task_context=json.dumps({
+        "utterance":utterance.strip().lower(),
+        "typed_bindings":binding_context,
+        "memory_snapshot_digest":hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest(),
+    },sort_keys=True,separators=(",",":"),ensure_ascii=False)
+    stable_task_id=task_id or ("phone-task:"+hashlib.sha256(
+        task_context.encode("utf-8")).hexdigest()[:20])
     result=runtime.run_text(
         stable_task_id,utterance,bindings=typed,goal=utterance,
         target_output_kind="answer",
