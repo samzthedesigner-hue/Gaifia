@@ -113,7 +113,7 @@ class G67StagedTrainingTests(unittest.TestCase):
             self.assertEqual(report.failed_stage, TrainingStage.GUIDED_COMPETENCE)
             self.assertEqual(report.completed_stages, (TrainingStage.FOUNDATIONAL_ACQUISITION,))
             self.assertEqual(commits, [TrainingStage.FOUNDATIONAL_ACQUISITION])
-            self.assertNotIn(("run", TrainingStage.PREFERENCE_JUDGEMENT), calls)
+            self.assertNotIn(("run", TrainingStage.PREFERENCE_LEARNING), calls)
 
     def test_resume_rejects_changed_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
