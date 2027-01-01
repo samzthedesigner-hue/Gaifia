@@ -144,6 +144,12 @@ def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[st
         raise GaifiaError("unsupported code source provider")
     if not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]):
         raise GaifiaError("code source row requires a SHA-256 content digest")
+    if row["provider"] == "software_heritage":
+        if not re.fullmatch(r"swh:1:cnt:[0-9a-f]{40}(?:;.*)?", row["path"]):
+            raise GaifiaError("Software Heritage code path must be a content SWHID")
+    else:
+        from .code_source_providers import _safe_path
+        _safe_path(row["path"])
     source = row["source"]
     source_bytes = source.encode("utf-8")
     if len(source_bytes) > 250_000 or "\x00" in source:
