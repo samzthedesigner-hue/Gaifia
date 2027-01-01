@@ -11,6 +11,7 @@ def test_phone_runtime_asks_then_executes_with_explicit_typed_evidence(tmp_path)
     assert first["status"] == "needs_information"
     assert first["task_id"]
     assert first["inquiry_questions"]
+    assert first["answer_text"].startswith("I need more verified information")
     supplied = json.dumps({
         "knowledge_resource": {
             "topic": "photosynthesis",
@@ -24,6 +25,8 @@ def test_phone_runtime_asks_then_executes_with_explicit_typed_evidence(tmp_path)
     assert second["task_id"] == first["task_id"]
     assert second["answer"]["topic"] == "photosynthesis"
     assert "light-driven" in second["answer"]["text"]
+    assert second["answer_text"].startswith("photosynthesis:")
+    assert "light-driven" in second["answer_text"]
     assert second["execution_authority"] == "unified_cognitive_runtime"
     assert second["external_llm_used"] is False
 
@@ -53,4 +56,5 @@ def test_phone_runtime_preserves_abstention_for_unsupported_language(tmp_path):
     ))
     assert result["status"] == "abstained"
     assert result["answer"] is None
+    assert result["answer_text"].startswith("I cannot safely complete")
 
