@@ -1,6 +1,6 @@
 # G60 — Guided Competence Learning
 
-**Status:** implemented and verified in GitHub Actions run 433 (440 tests; all configured benchmark/session steps passed).
+**Status:** implemented and verified in GitHub Actions run 444 (440 tests; all configured benchmark/session steps passed).
 
 G60 adds a typed demonstration-and-correction path over the G56/G58 governed curriculum. A demonstration is linked to a pinned training experience and contains a task intent label, bounded step labels, explanatory text and typed relational evidence. A correction must reference an existing demonstration, identify a reviewer and provide a non-contradictory corrected target set. Corrected labels replace the demonstration labels; the old labels are not silently retained as truth.
 
@@ -17,4 +17,4 @@ Unit tests cover successful guided acquisition, correction handling, train/valid
 
 ## Verification result
 
-GitHub Actions run 433 (commit `9de0f51baf21b5bc29b99aeadfa63a2fc5212a92`) completed successfully. The deterministic regression suite reported **440 passed in 3.76s**; G19, G20, G21, G22, G23 and the bounded G27 session step also completed successfully.
+GitHub Actions run 433 (commit `4c8809f82daf6f2def868f87f13e5d3a9db3fa1e`) completed successfully. The deterministic regression suite reported **440 passed in 2.73s**; G19, G20, G21, G22, G23 and the bounded G27 session step also completed successfully.
