@@ -210,6 +210,12 @@ class TrainingService : Service() {
                     if (!awaitRest()) break
                     continue
                 }
+                if (done) {
+                    publish("completed", if (externalDatasetId != null)
+                        "Registered dataset-learning session completed. Review held-out results and gate qualification."
+                        else "Executable curriculum completed. This does not mean all G0–G6 gates have passed.")
+                    break
+                }
                 val cadenceLimit = if (thermalMode) RECOVERY_ACTIVE_MS else NORMAL_ACTIVE_MS
                 if (activeMillis >= cadenceLimit) {
                     cadencePhase = "rest"
@@ -220,12 +226,6 @@ class TrainingService : Service() {
                         "45-minute thermal-recovery training period complete. Resting for 20 minutes."
                         else "40-minute training period complete. Resting for 20 minutes.")
                     if (!awaitRest()) break
-                }
-                if (done) {
-                    publish("completed", if (externalDatasetId != null)
-                        "Registered dataset-learning session completed. Review held-out results and gate qualification."
-                        else "Executable curriculum completed. This does not mean all G0–G6 gates have passed.")
-                    break
                 }
                 if (deferred > 0 || invalid > 0 ||
                     (externalDatasetId != null && report.optString("status") == "no_trainable_records") ||
