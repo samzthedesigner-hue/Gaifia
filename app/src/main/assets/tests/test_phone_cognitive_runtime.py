@@ -269,7 +269,10 @@ def test_phone_runtime_rejects_counterfactual_model_with_false_baseline(tmp_path
              "operator": "all", "evidence_id": "eq-runoff"},
         ],
     }})
-    with pytest.raises(ValueError, match="baseline contradicts"):
-        run_cognitive_text(tmp_path / "state", "What if rain is absent?", model)
+    result = json.loads(run_cognitive_text(
+        tmp_path / "state", "What if rain is absent?", model,
+    ))
+    assert result["status"] == "failed"
+    assert "baseline contradicts" in result["reason"]
 
 
