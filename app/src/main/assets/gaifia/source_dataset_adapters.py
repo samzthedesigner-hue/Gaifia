@@ -139,7 +139,8 @@ def adapt_source_rows(dataset_id: str, source_format: str,
         raise GaifiaError("max_records must be in 1..5000")
     if isinstance(max_row_bytes, bool) or not 1 <= max_row_bytes <= 1_000_000:
         raise GaifiaError("max_row_bytes must be in 1..1000000")
-    decoder = {"gsm8k": _gsm8k, "mbpp": _mbpp,\n               "gaifia_typed_v1": _typed_v1}[source_format]
+    decoder = {"gsm8k": _gsm8k, "mbpp": _mbpp,
+               "gaifia_typed_v1": _typed_v1}[source_format]
     accepted, rejected = [], []
     seen_ids, seen_content = set(), set()
     for index, row in enumerate(rows, 1):
