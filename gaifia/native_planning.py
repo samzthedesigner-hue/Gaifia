@@ -50,7 +50,7 @@ def synthesize_plan_candidates(
         else:
             values = tuple(values)
         if any(not isinstance(value, CognitiveValue) or value.kind != kind for value in values):
-            raise GaifiaError("every task binding must match its declared cognitive kind")
+            raise GaifiaError("every task binding must match their declared cognitive kind")
         available[kind] = values
 
     specs = tuple(spec for spec in registry.specs() if spec.effect in allowed_effects)
