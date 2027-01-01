@@ -129,3 +129,21 @@ def test_multiprocess_writers_preserve_all_native_memory_records(tmp_path):
         assert process.exitcode == 0
     reopened = PersistentCognitiveStore(path)
     assert len(reopened.records()) == 10
+
+
+def test_compare_and_swap_rejects_stale_memory_revision(tmp_path):
+    from gaifia.core import RecordStatus
+    from gaifia.core import CognitiveRecord, Provenance, GaifiaError
+    path = tmp_path / "cas-memory.json"
+    first = PersistentCognitiveStore(path)
+    stale = PersistentCognitiveStore(path)
+    first.add(CognitiveRecord("claim", "semantic_fact", {"value": 1}, Provenance("a", "test")))
+    stale.get("claim")
+    first.replace_status("claim", RecordStatus.RETRACTED)
+    replacement = CognitiveRecord("claim-v2", "semantic_fact", {"value": 2}, Provenance("b", "test"))
+    with pytest.raises(GaifiaError, match="stale cognitive-memory revision"):
+        stale.add_and_replace_status(
+            replacement, {"claim": RecordStatus.SUPERSEDED},
+            expected_versions={"claim": 1},
+        )
+    assert {row.record_id for row in PersistentCognitiveStore(path).records()} == {"claim"}
