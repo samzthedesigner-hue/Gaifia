@@ -234,3 +234,9 @@ Counterfactual intervention, causal discovery, and broad causal-science mastery 
 - All changes in this entry are committed on `run2-finalization`; no new GitHub Actions run was triggered by this branch.
 
 Run 2 remains open. Broad natural-language comprehension, broader developmental learning and cross-domain transfer, high-contention/device concurrency, and representative-device performance/endurance qualification still require implementation and/or measured evidence. No general intelligence or full blueprint completion claim is made.
+
+### Run 2 additional hardening (same branch; execution intentionally deferred)
+- Removed the incorrect public-cache request directive from provider streaming. Bearer-authenticated dataset requests retain authorization headers but no longer ask intermediaries to treat responses as public; provider-managed caching remains outside Gaifia's local storage.
+- Added regression coverage for four specialists executing concurrently at the hard worker cap, consuming exactly 200 shared-budget steps, while each worker mutates only its private snapshot and the authoritative state remains unchanged. This is a deterministic stress test, not a substitute for on-device endurance testing.
+- Corrected the transfer-promotion docstrings to distinguish a tamper-detection digest from an authenticity signature. The current transfer-report contract still lacks independent evaluator attestation; this remains open.
+- The manual release workflow now runs the full Python suite on Python 3.11, matching the Chaquopy runtime version used by the Android APK, plus Android lifecycle unit tests before building.
