@@ -76,6 +76,39 @@ class UnifiedCognitiveRuntime:
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
 
+    def run_text(
+        self,
+        task_id: str,
+        utterance: str,
+        *,
+        bindings: Mapping[str, Any] | None = None,
+        resource_requirements: ActivationRequirements | None = None,
+        goal: str | None = None,
+        worker_envelope: TaskEnvelope | None = None,
+        budget: ResourceBudget | None = None,
+        target_output_kind: str | None = None,
+        max_active_resources: int = 4,
+        max_resource_bytes: int = 8 * 1024 * 1024,
+    ) -> RuntimeResult:
+        """Interpret a supported controlled-language utterance and run the unified path.
+
+        Unsupported or ambiguous language is preserved as an abstention by the
+        frontend; this method does not silently coerce free text into typed data.
+        """
+        from .language_frontend import parse_controlled_utterance
+        parsed = parse_controlled_utterance(utterance)
+        return self.run(
+            task_id, parsed.intent, None,
+            bindings=bindings,
+            resource_requirements=resource_requirements,
+            goal=goal or utterance,
+            worker_envelope=worker_envelope,
+            budget=budget,
+            target_output_kind=target_output_kind,
+            max_active_resources=max_active_resources,
+            max_resource_bytes=max_resource_bytes,
+        )
+
     def run(
         self,
         task_id: str,
