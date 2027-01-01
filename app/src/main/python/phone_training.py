@@ -340,6 +340,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                 "topic":"counterfactual result","text":text,
                 "baseline":baseline,"counterfactual":counterfactual_values,
                 "changed_variables":changed,"evidence_ids":evidence_ids,
+                "evidence_ids_are_user_supplied_references":True,
                 "evidence_provenance":list(inputs["model"].provenance),
             })
         registry.register(OperationSpec(
