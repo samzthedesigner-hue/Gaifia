@@ -42,6 +42,15 @@ def _register_resource(dacs, root):
     ))
 
 
+def test_runtime_uses_same_authoritative_store_for_all_memory_views(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    assert runtime.memory.store is store
+    assert runtime.memory.view_names == (
+        "working", "episodic", "semantic", "procedural",
+        "meta_procedural", "lexical",
+    )
+
+
 def test_unified_runtime_activates_only_relevant_resource_and_executes(tmp_path):
     runtime, store, dacs, registry = _runtime(tmp_path)
     _register_resource(dacs, dacs.root)
