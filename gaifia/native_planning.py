@@ -34,8 +34,8 @@ def synthesize_plan_candidates(
     """
     if not isinstance(task_family, str) or not task_family.strip():
         raise GaifiaError("task family is required for native planning")
-    if isinstance(max_nodes, bool) or not isinstance(max_nodes, int) or not 1 <= max_nodes <= 16:
-        raise GaifiaError("max_nodes must be within 1..16")
+    if isinstance(max_nodes, bool) or not isinstance(max_nodes, int) or not 1 <= max_nodes <= 32:
+        raise GaifiaError("max_nodes must be within 1..32")
     if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 4096:
         raise GaifiaError("max_candidates must be within 1..4096")
     if not isinstance(bindings, Mapping):
