@@ -670,12 +670,12 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
 def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
                         session_scope="default",local_filename=None,
                         auxiliary_rows=None,auxiliary_revision=None):
-    """Train only through registered, typed adapters over DACS-verified staged data.
+    """Train only through registered, typed adapters over bounded verified rows.
 
-    Supported source rows are explicit arithmetic/n-ary examples grouped by
-    task_id, or complete chain/branching relational episodes with their own
-    disjoint train/validation evidence. Arbitrary text/code is never executed
-    or silently treated as training.
+    Arithmetic/n-ary and relational episodes use their disjoint evidence
+    lifecycles. Controlled-language rows and static Python AST structure rows
+    use held-out auxiliary adapters; arbitrary text is not learned and imported
+    code is never executed.
     """
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
     arithmetic_groups={}
@@ -789,7 +789,8 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
             return json.dumps(result,sort_keys=True)
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
             "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
-            "relational_chain","relational_branching"],
+            "relational_chain","relational_branching","language_construction",
+            "python_structure"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+session_scope+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
