@@ -87,16 +87,32 @@
     "G65 continual learning and rollback",
     "G66 resource profiling and G54 calibration",
     "G67 end-to-end staged run",
-    "G68 independent qualification"
+    "G68 independent qualification",
+    "G77 provider-card, immutable revision and access validation",
+    "G78 revision-bound rights, safety, privacy, benchmark and quality review",
+    "G79 strict registered-task schema normalization",
+    "G80 source-family grouping, duplicate rejection and bounded provider intake",
+    "G81 source-specific GSM8K and MBPP raw-row adapters into registered typed experiences",
+    "G82 bounded revision-pinned provider streaming through source adapters and G77-G80 intake",
+    "G83 provider-to-D0-D5 staged curriculum orchestration with manifest binding and required learner runners",
+    "G84 executable GSM8K-to-G14 arithmetic learner bridge with group-disjoint held-out validation and test"
   ],
-  "current_pilot_limit": "G58/G59 now support curated, provenance-bound structured relational acquisition and sealed held-out evaluation through G31/G32. The current representation remains relational; arbitrary raw-language learning, calibrated uncertainty, and broad general-domain competence remain outstanding. G60 adds typed, reviewer-corrected guided demonstrations over the same bounded relational learner; this remains a structured SFT-equivalent pilot, not broad language instruction following. External resource links can be submitted from Android into an inert review inbox; automatic website crawling and arbitrary-content learning are not implemented.",
+  "current_pilot_limit": "G84 adds an executable G14 arithmetic learner bridge from accepted GSM8K typed rows, with source-family-disjoint train/validation/test partitions. This is narrow arithmetic procedure induction only. MBPP remains static AST shape; no program correctness learner. Full D0-D5 requires real evidence-producing stage runners and is not qualified. General prose understanding and broad domain competence are not claimed.",
   "implemented_milestones": [
     "G55",
     "G56",
     "G57",
     "G58",
     "G59",
-    "G60"
+    "G60",
+    "G77",
+    "G78",
+    "G79",
+    "G80",
+    "G81",
+    "G82",
+    "G83",
+    "G84"
   ],
   "milestone_status": {
     "G55": "implemented_and_verified_in_full_regression",
@@ -105,13 +121,48 @@
     "G58": "implemented_and_verified_in_full_regression",
     "G59": "implemented_and_verified_in_GitHub_Actions_run_410_435_tests_and_all_benchmarks_passed",
     "G60": "implemented_and_verified_in_GitHub_Actions_run_444_440_tests_and_all_benchmarks_passed",
-    "G61": "not_started",
-    "G62": "not_started",
-    "G63": "not_started",
-    "G64": "not_started",
-    "G65": "not_started",
-    "G66": "not_started",
-    "G67": "not_started",
-    "G68": "not_started"
+    "G61": "implemented_and_qualified_in_run2_first_batch",
+    "G62": "implemented_and_qualified_in_run2_first_batch",
+    "G63": "implemented_and_qualified_in_run2_first_batch",
+    "G64": "implemented_and_qualified_in_run2_first_batch",
+    "G65": "implemented_and_qualified_in_run2_first_batch",
+    "G66": "implemented_scope_with_external_device_calibration_pending",
+    "G67": "implemented_and_qualified_in_run2_first_batch",
+    "G68": "implementation_present_independent_external_attestation_pending",
+    "G69": "implemented_and_qualified_in_run2_first_batch",
+    "G70": "implemented_and_qualified_in_run2_first_batch",
+    "G71": "implemented_in_process_cross_process_and_device_stress_pending",
+    "G72": "implemented_and_qualified_in_run2_first_batch",
+    "G73": "implemented_in_batch_run2_second_wave_qualification_passed",
+    "G74": "implemented_facade_android_end_to_end_enforcement_pending",
+    "G75": "implemented_in_batch_run2_second_wave_qualification_passed",
+    "G76": "implemented_in_batch_run2_second_wave_qualification_passed",
+    "G77": "implemented_qualification_pending",
+    "G78": "implemented_qualification_pending",
+    "G79": "implemented_qualification_pending",
+    "G80": "implemented_qualification_pending",
+    "G81": "implemented_qualification_pending_narrow_source_formats",
+    "G82": "implemented_qualification_pending_cursor_stream_no_corpus_download",
+    "G83": "orchestration_boundary_implemented_real_learner_curriculum_builder_required",
+    "G84": "implemented_qualification_pending_narrow_arithmetic_learner"
+  },
+  "training_expansion_batches": {
+    "batch_one": {
+      "milestones": [
+        "G81",
+        "G82",
+        "G83",
+        "G84"
+      ],
+      "status": "implementation_extended_qualification_pending"
+    },
+    "batch_two": {
+      "milestones": [
+        "G84",
+        "G85",
+        "G86"
+      ],
+      "status": "not_started"
+    }
   }
 }

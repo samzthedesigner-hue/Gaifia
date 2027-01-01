@@ -51,6 +51,8 @@ def test_remote_provider_slice_trains_without_persisting_corpus(tmp_path):
 
     assert result["remote_stream"]["persisted_corpus"] is False
     assert result["remote_stream"]["rows_received"] == 8
+    assert result["remote_stream"]["review_record"]["rights_approved"] is True
+    assert result["remote_stream"]["review_record"]["authentication"].startswith("explicit_device_owner")
     assert result["remote_stream"]["checkpoint_advanced"] is True, result
     assert result["remote_stream"]["next_offset"] == 8
     assert result["status"] == "complete"

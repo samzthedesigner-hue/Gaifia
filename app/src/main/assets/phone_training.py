@@ -1296,17 +1296,10 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         RemoteDatasetPin, RemoteStreamCheckpoint, inspect_huggingface_dataset,
         stream_huggingface_rows,
     )
-    from gaifia.g25_curriculum import fingerprint_text
     from gaifia.g33_stream_intake import read_jsonl_experiences
     pin=RemoteDatasetPin(dataset_id,revision,config,split)
     if human_review_confirmed is not True:
-        raise ValueError("explicit safety, privacy, benchmark and rights review is required")
-    provider=inspect_huggingface_dataset(dataset_id,token=token)
-    if provider.get("revision") != revision:
-        raise ValueError("provider dataset revision changed; inspect and pin the current revision")
-    provider_license=str(provider.get("license_id") or "").strip().lower()
-    if not provider_license or provider_license != str(license_id).strip().lower():
-        raise ValueError("declared licence must exactly match the provider dataset card")
+        raise ValueError("explicit safety, rights, privacy, benchmark-contamination and quality review is required")
     if not isinstance(max_records,int) or isinstance(max_records,bool) or not 1<=max_records<=5000:
         raise ValueError("max_records must be within 1..5000")
     if not isinstance(page_size,int) or isinstance(page_size,bool) or not 1<=page_size<=100:
@@ -1316,48 +1309,44 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     checkpoint_path=state/"remote-stream-checkpoints"/(pin_key+".json")
     checkpoint=RemoteStreamCheckpoint.load(checkpoint_path,pin)
     start_offset=checkpoint.next_offset
-    normalized_lines=[]
-    total_bytes=0
-    last_report=None
-    for index,(row,report) in enumerate(stream_huggingface_rows(
+    provider=inspect_huggingface_dataset(dataset_id,token=token)
+    from gaifia.provider_curriculum import (
+        ProviderDatasetCard, ProviderReview, canonical_license, normalize_provider_rows,
+    )
+    license_id=canonical_license(license_id)
+    if not license_id:
+        raise ValueError("provider licence is missing or outside the approved allowlist")
+    card=ProviderDatasetCard(
+        dataset_id=dataset_id, revision=str(provider.get("revision") or ""),
+        license_id=str(provider.get("license_id") or ""),
+        gated=provider.get("gated",False), private=provider.get("private",False),
+    )
+    review=ProviderReview(
+        dataset_id=dataset_id, revision=revision, license_id=license_id,
+        reviewer="explicit-device-owner-confirmation",
+        review_id="provider-review:"+uuid.uuid4().hex,
+        rights_approved=True, safety_approved=True, privacy_approved=True,
+        benchmark_approved=True, quality_approved=True,
+    )
+    provider_intake=normalize_provider_rows(
+        stream_huggingface_rows(
             pin,max_records=max_records,page_size=page_size,
-            max_page_bytes=1_000_000,start_offset=start_offset,token=token),1):
-        if not isinstance(row,dict):
-            raise ValueError("provider row must be an object")
-        experience_id=row.get("experience_id")
-        group_id=row.get("group_id")
-        content=row.get("content")
-        if not isinstance(experience_id,str) or not experience_id.strip():
-            raise ValueError("remote curriculum row requires experience_id")
-        if not isinstance(group_id,str) or not group_id.strip():
-            raise ValueError("remote curriculum row requires group_id")
-        if isinstance(content,dict):
-            content=json.dumps(content,ensure_ascii=False,sort_keys=True,separators=(",",":"))
-        if not isinstance(content,str) or not content.strip():
-            raise ValueError("remote curriculum row requires structured JSON content")
-        locator=row.get("source_locator")
-        if locator is not None and not isinstance(locator,str):
-            raise ValueError("source_locator must be text")
-        normalized={
-            "experience_id":experience_id.strip(),
-            "group_id":group_id.strip(),
-            "content":content,
-            "safety_reviewed":True,
-            "contains_personal_data":False,
-        }
-        if locator:
-            normalized["source_locator"]=locator
-        encoded=(json.dumps(normalized,ensure_ascii=False,sort_keys=True,
-                            separators=(",",":"))+"\n").encode("utf-8")
-        total_bytes+=len(encoded)
-        if total_bytes>16*1024*1024:
-            raise ValueError("remote curriculum slice exceeded the 16 MiB in-memory limit")
-        normalized_lines.append(encoded)
-        last_report=report
-    if not normalized_lines or last_report is None:
-        return json.dumps({"status":"no_remote_rows","dataset_id":dataset_id,
-            "checkpoint_offset":start_offset,"persisted_corpus":False},sort_keys=True)
-    stream_digest=hashlib.sha256(b"".join(normalized_lines)).hexdigest()
+            max_page_bytes=1_000_000,start_offset=checkpoint.next_offset,token=token,
+        ),
+        card=card,review=review,max_records=max_records,
+        max_row_bytes=1_000_000,max_total_bytes=16*1024*1024,
+    )
+    normalized_lines=list(provider_intake.jsonl_lines)
+    if not normalized_lines:
+        return json.dumps({
+            "status":"no_eligible_remote_rows","dataset_id":dataset_id,
+            "checkpoint_offset":checkpoint.next_offset,
+            "rows_seen":provider_intake.rows_seen,
+            "rows_rejected":provider_intake.rows_rejected,
+            "rejected":list(provider_intake.rejected),
+            "persisted_corpus":False,
+        },sort_keys=True)
+    stream_digest=provider_intake.stream_sha256
     metadata=DatasetMetadata(
         dataset_id=dataset_id,title=dataset_id,domain=domain,
         source_url="https://huggingface.co/datasets/"+dataset_id,
@@ -1388,18 +1377,31 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     result=json.loads(raw_result)
     advanced=False
     if result.get("status") in ("complete","auxiliary_adapters_complete"):
-        RemoteStreamCheckpoint(pin,last_report.next_offset,
+        RemoteStreamCheckpoint(pin,provider_intake.next_offset,
             checkpoint.rows_acknowledged+len(normalized_lines)).save(checkpoint_path)
         advanced=True
     result["remote_stream"]={
         "provider":"huggingface_dataset_server","dataset_id":dataset_id,
         "revision":revision,"config":config,"split":split,
-        "rows_received":len(normalized_lines),
+        "rows_received":provider_intake.rows_seen,
+        "rows_normalized":provider_intake.rows_accepted,
+        "provider_intake_rejected":list(provider_intake.rejected),
         "rows_accepted":len(intake.experiences),
         "g33_rejected":list(intake.rejected),
         "provider_license_id":provider.get("license_id"),
-        "bytes_received":sum(len(x) for x in normalized_lines),
-        "start_offset":start_offset,"next_offset":last_report.next_offset,
+        "review_record":{
+            "review_id":review.review_id,"reviewer":review.reviewer,
+            "dataset_id":review.dataset_id,"revision":review.revision,
+            "license_id":review.license_id,
+            "rights_approved":review.rights_approved,
+            "safety_approved":review.safety_approved,
+            "privacy_approved":review.privacy_approved,
+            "benchmark_approved":review.benchmark_approved,
+            "quality_approved":review.quality_approved,
+            "authentication":"explicit_device_owner_confirmation_not_independently_authenticated",
+        },
+        "bytes_received":provider_intake.bytes_normalized,
+        "start_offset":start_offset,"next_offset":provider_intake.next_offset,
         "checkpoint_advanced":advanced,"persisted_corpus":False,
         "checkpoint_path":str(checkpoint_path),
     }
