@@ -44,3 +44,25 @@ class ExternalTypedProviderPipelineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_humaneval_is_rejected_from_training_even_with_valid_review(self):
+        from gaifia.provider_training_pipeline import prepare_provider_batch
+        with self.assertRaisesRegex(GaifiaError, "sealed evaluation-only"):
+            prepare_provider_batch(
+                dataset_id="openai/openai_humaneval", revision="a" * 40,
+                config="default", split="test",
+                source_format="human_eval_programming_task",
+                checkpoint_path="/tmp/never-created.json", review=object(),
+            )
+
+    def test_humaneval_external_typed_batch_is_also_rejected(self):
+        review = ProviderReview(
+            "openai/openai_humaneval", "a" * 64, "MIT",
+            "reviewer", "sealed-review", True, True, True, True, True,
+        )
+        with self.assertRaisesRegex(GaifiaError, "sealed evaluation-only"):
+            prepare_external_typed_batch(
+                dataset_id="openai/openai_humaneval", revision="a" * 64,
+                license_id="MIT", source_rows=[], review=review,
+            )
