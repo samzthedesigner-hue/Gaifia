@@ -53,9 +53,9 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("inspect_memory_inventory", statePath).toString()
     }
-    fun runCognitiveText(context: Context, statePath: String, utterance: String, bindingsJson: String, persistBindings: Boolean): String {
+    fun runCognitiveText(context: Context, statePath: String, utterance: String, bindingsJson: String, taskId: String?, persistBindings: Boolean): String {
         start(context)
-        return module("phone_training").callAttr("run_cognitive_text", statePath, utterance, bindingsJson, null, persistBindings).toString()
+        return module("phone_training").callAttr("run_cognitive_text", statePath, utterance, bindingsJson, taskId, persistBindings).toString()
     }
     fun forgetRecord(context: Context, statePath: String, recordId: String): String {
         start(context)
