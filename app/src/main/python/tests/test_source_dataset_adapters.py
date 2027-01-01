@@ -16,7 +16,7 @@ class SourceAdapterTests(unittest.TestCase):
 
     def test_gsm8k_supports_standard_final_answer_marker_when_equation_matches(self):
         rows, rejected = adapt_source_rows("owner/gsm8k", "gsm8k", [
-            {"question": "There are 4 and 5.", "answer": "We add them.\\n4 + 5 = 9\\n#### 9"}
+            {"question": "There are 4 and 5.", "answer": "We add them.\n4 + 5 = 9\n#### 9"}
         ])
         self.assertEqual(len(rows), 1)
         self.assertFalse(rejected)
@@ -26,7 +26,7 @@ class SourceAdapterTests(unittest.TestCase):
             {"group_id": "family-2", "question": "How many remain?", "answer": "The answer is 9"}
         ])
         self.assertFalse(rows)
-        self.assertIn("explicit supported final binary equation", rejected[0])
+        self.assertIn("explicit supported binary equation", rejected[0])
 
     def test_gsm8k_rejects_wrong_equation(self):
         rows, rejected = adapt_source_rows("owner/gsm8k", "gsm8k", [
