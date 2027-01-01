@@ -111,7 +111,7 @@ def test_runtime_asks_when_discourse_antecedent_is_ambiguous(tmp_path):
 def test_runtime_exposes_bounded_g72_typed_inquiry_loop(tmp_path):
     runtime, _, _, _ = _runtime(tmp_path)
     report = runtime.run_typed_inquiry(
-        "explain", {},
+        "explain",
         lambda question: CognitiveValue(
             question.expected_kind, {"topic": "water", "definition": "H2O"},
             ("user:reviewer-1",),
