@@ -111,9 +111,14 @@ class TrainingService : Service() {
     private fun runTraining(startId: Int, externalDatasetId: String? = null, externalFilename: String? = null) {
         val power = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Gaifia:Training")
+        var trainingStatePath: String? = null
+        var trainingLockHeld = false
         try {
             wakeLock?.acquire()
             val state = File(filesDir, "gaifia-state").apply { mkdirs() }
+            trainingStatePath = state.absolutePath
+            PythonBridge.acquireTrainingLock(this, state.absolutePath)
+            trainingLockHeld = true
             val plan = File(filesDir, "phone_full_training.json")
             if (externalDatasetId == null && !plan.exists()) {
                 assets.open("phone_full_training.json").use { input ->
@@ -249,6 +254,9 @@ class TrainingService : Service() {
         } catch (e: Exception) {
             publish("error", "Training stopped safely: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
+            if (trainingLockHeld && trainingStatePath != null) {
+                runCatching { PythonBridge.releaseTrainingLock(this, trainingStatePath!!) }
+            }
             try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
             wakeLock = null
             workerRunning = false
