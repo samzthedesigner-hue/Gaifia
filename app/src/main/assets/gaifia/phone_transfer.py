@@ -36,7 +36,7 @@ def _atom(raw: Any, *, context: str, variable: bool) -> Atom:
                 context)
 
 
-def _rule(raw: Any, *, domain: str) -> Rule:
+def _rule(raw: Any, *, domain: str, context: str | None = None) -> Rule:
     if not isinstance(raw, Mapping):
         raise ValueError("transfer rules must be objects")
     rule_id = raw.get("rule_id")
@@ -44,9 +44,10 @@ def _rule(raw: Any, *, domain: str) -> Rule:
     if (not isinstance(rule_id, str) or not rule_id.strip() or len(rule_id) > 128
             or not isinstance(body, list) or not 1 <= len(body) <= 16):
         raise ValueError("transfer rule ID/body is invalid")
-    head = _atom(raw.get("head"), context=domain, variable=True)
+    atom_context = context if context is not None else domain
+    head = _atom(raw.get("head"), context=atom_context, variable=True)
     return Rule(rule_id.strip(), head, tuple(
-        _atom(item, context=domain, variable=True) for item in body
+        _atom(item, context=atom_context, variable=True) for item in body
     ))
 
 
@@ -71,7 +72,7 @@ def run_phone_transfer_request(
                          source_id, revision, license_id)):
         raise ValueError("transfer request requires source/target domains and pinned provenance")
     source_rule = _rule(request.get("source_rule"), domain=source_domain)
-    target_rule = _rule(request.get("target_rule"), domain=target_domain)
+    target_rule = _rule(request.get("target_rule"), domain=target_domain, context=target_context)
     raw_examples = request.get("examples")
     if not isinstance(raw_examples, list) or not 2 <= len(raw_examples) <= 64:
         raise ValueError("transfer request requires 2..64 target cases")
