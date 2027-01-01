@@ -540,7 +540,8 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
         quality_score,provenance_note,human_review_confirmed,source_url=source_url)
 
 
-def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
+def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
+                        session_scope="default",local_filename=None):
     """Train only through registered, typed adapters over DACS-verified staged data.
 
     Supported source rows are explicit arithmetic/n-ary examples grouped by
@@ -549,26 +550,12 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     or silently treated as training.
     """
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
-    dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
-    resource_id="staged:"+dataset_id+":"+local_filename
-    source_meta=None
-    for meta_path in (state/"datasets"/"staged").glob("*.metadata.json"):
-        try:
-            candidate=json.loads(meta_path.read_text(encoding="utf-8"))
-            if candidate.get("dataset_id")==dataset_id:
-                source_meta=candidate; break
-        except (OSError,ValueError):
-            continue
-    if source_meta is None:
-        raise ValueError("staged dataset provenance metadata is missing")
-    revision=str(source_meta.get("revision","unknown"))
     arithmetic_groups={}
     nary_groups={}
     relational_episodes=[]
     relational_task_ids=set()
     rejected=[]
-    for line_no,raw in enumerate(dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
-            max_records=5000,max_line_bytes=1_000_000),1):
+    for line_no,raw in enumerate(rows,1):
         try:
             row=json.loads(raw.decode("utf-8"))
             content=row.get("content")
@@ -658,7 +645,9 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             max_operators=2))
 
     from phone_training_adapters import train_auxiliary_dataset_adapters
-    auxiliary = train_auxiliary_dataset_adapters(state, dataset_id, local_filename)
+    auxiliary = (train_auxiliary_dataset_adapters(state, dataset_id, local_filename)
+        if local_filename else {"validated_tasks":0,"adapter_reports":[],
+                                "rejected":[],"scope_warning":"Remote auxiliary adapters are not enabled."})
     if not episodes:
         if auxiliary["validated_tasks"]:
             result = {"status":"auxiliary_adapters_complete","dataset_id":dataset_id,
@@ -670,7 +659,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
             "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
             "relational_chain","relational_branching"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
-    session_id="dataset-"+hashlib.sha256((dataset_id+"|"+local_filename+"|"+revision).encode()).hexdigest()[:24]
+    session_id="dataset-"+hashlib.sha256((dataset_id+"|"+session_scope+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
     store=PersistentCognitiveStore(state/"cognitive-state.json")
     budget=ResourceBudget(max_steps=100_000_000,max_depth=128,max_candidates=2_000_000,
@@ -689,6 +678,143 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     _write_json(state/"latest-external-training-report.json",result)
     _append_jsonl(state/"training-metrics.jsonl",result)
     return json.dumps(result,sort_keys=True)
+
+def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
+    """Train registered typed adapters over DACS-verified local staged data."""
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    dacs=DemandActivatedSubsystems(state,warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
+    resource_id="staged:"+dataset_id+":"+local_filename
+    source_meta=None
+    for meta_path in (state/"datasets"/"staged").glob("*.metadata.json"):
+        try:
+            candidate=json.loads(meta_path.read_text(encoding="utf-8"))
+            if candidate.get("dataset_id")==dataset_id:
+                source_meta=candidate; break
+        except (OSError,ValueError):
+            continue
+    if source_meta is None:
+        raise ValueError("staged dataset provenance metadata is missing")
+    revision=str(source_meta.get("revision","unknown"))
+    rows=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
+        max_records=5000,max_line_bytes=1_000_000)
+    return _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes,
+        session_scope="local:"+local_filename,local_filename=local_filename)
+
+
+def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creator,
+                         license_id,license_url,quality_score,provenance_note,
+                         human_review_confirmed,max_records=500,page_size=50,
+                         max_episodes=1):
+    """Stream a bounded pinned provider slice directly into registered learners.
+
+    Only a small in-memory slice is held. The corpus is never written to disk.
+    A durable cursor advances only after the corresponding learning session
+    completes; interrupted sessions replay the same pinned slice safely.
+    """
+    from gaifia.remote_dataset_stream import (
+        RemoteDatasetPin, RemoteStreamCheckpoint, stream_huggingface_rows,
+    )
+    from gaifia.g25_curriculum import fingerprint_text
+    from gaifia.g33_stream_intake import read_jsonl_experiences
+    pin=RemoteDatasetPin(dataset_id,revision,config,split)
+    if human_review_confirmed is not True:
+        raise ValueError("explicit safety, privacy, benchmark and rights review is required")
+    if not isinstance(max_records,int) or isinstance(max_records,bool) or not 1<=max_records<=5000:
+        raise ValueError("max_records must be within 1..5000")
+    if not isinstance(page_size,int) or isinstance(page_size,bool) or not 1<=page_size<=100:
+        raise ValueError("page_size must be within 1..100")
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    pin_key=hashlib.sha256((dataset_id+"|"+revision+"|"+config+"|"+split).encode()).hexdigest()[:24]
+    checkpoint_path=state/"remote-stream-checkpoints"/(pin_key+".json")
+    checkpoint=RemoteStreamCheckpoint.load(checkpoint_path,pin)
+    start_offset=checkpoint.next_offset
+    normalized_lines=[]
+    total_bytes=0
+    last_report=None
+    for index,(row,report) in enumerate(stream_huggingface_rows(
+            pin,max_records=max_records,page_size=page_size,
+            max_page_bytes=2_000_000,start_offset=start_offset),1):
+        if not isinstance(row,dict):
+            raise ValueError("provider row must be an object")
+        experience_id=row.get("experience_id")
+        group_id=row.get("group_id")
+        content=row.get("content")
+        if not isinstance(experience_id,str) or not experience_id.strip():
+            raise ValueError("remote curriculum row requires experience_id")
+        if not isinstance(group_id,str) or not group_id.strip():
+            raise ValueError("remote curriculum row requires group_id")
+        if isinstance(content,dict):
+            content=json.dumps(content,ensure_ascii=False,sort_keys=True,separators=(",",":"))
+        if not isinstance(content,str) or not content.strip():
+            raise ValueError("remote curriculum row requires structured JSON content")
+        locator=row.get("source_locator")
+        if locator is not None and not isinstance(locator,str):
+            raise ValueError("source_locator must be text")
+        normalized={
+            "experience_id":experience_id.strip(),
+            "group_id":group_id.strip(),
+            "content":content,
+            "safety_reviewed":True,
+            "contains_personal_data":False,
+        }
+        if locator:
+            normalized["source_locator"]=locator
+        encoded=(json.dumps(normalized,ensure_ascii=False,sort_keys=True,
+                            separators=(",",":"))+"\\n").encode("utf-8")
+        total_bytes+=len(encoded)
+        if total_bytes>50*1024*1024:
+            raise ValueError("remote curriculum slice exceeded the 50 MiB in-memory limit")
+        normalized_lines.append(encoded)
+        last_report=report
+    if not normalized_lines or last_report is None:
+        return json.dumps({"status":"no_remote_rows","dataset_id":dataset_id,
+            "checkpoint_offset":start_offset,"persisted_corpus":False},sort_keys=True)
+    stream_digest=hashlib.sha256(b"".join(normalized_lines)).hexdigest()
+    metadata=DatasetMetadata(
+        dataset_id=dataset_id,title=dataset_id,domain=domain,
+        source_url="https://huggingface.co/datasets/"+dataset_id,
+        creator=creator,license_id=license_id,license_url=license_url,
+        version=revision,provenance_note=provenance_note,
+        quality_score=float(quality_score),record_count=len(normalized_lines),
+        content_fingerprint=stream_digest,safety_reviewed=True,
+        contains_personal_data=False,known_benchmark_contamination=False,
+        executable_payloads=False)
+    intake=read_jsonl_experiences(metadata,normalized_lines,
+        expected_stream_sha256=stream_digest,max_records=max_records,
+        max_line_bytes=1_000_000,max_total_bytes=50*1024*1024)
+    training_rows=[]
+    for experience in intake.experiences:
+        training_rows.append((json.dumps({
+            "experience_id":experience.experience_id,
+            "group_id":experience.group_id,"domain":domain,
+            "content":experience.content,
+            "content_fingerprint":experience.content_fingerprint,
+            "source_locator":experience.source_locator,
+        },ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\\n").encode("utf-8"))
+    session_scope="remote:"+config+":"+split+":"+str(start_offset)
+    raw_result=_train_dataset_rows(state_dir,dataset_id,revision,
+        iter(training_rows),max_episodes,session_scope=session_scope)
+    result=json.loads(raw_result)
+    advanced=False
+    if result.get("status")=="complete":
+        RemoteStreamCheckpoint(pin,last_report.next_offset,
+            checkpoint.rows_acknowledged+len(normalized_lines)).save(checkpoint_path)
+        advanced=True
+    result["remote_stream"]={
+        "provider":"huggingface_dataset_server","dataset_id":dataset_id,
+        "revision":revision,"config":config,"split":split,
+        "rows_received":len(normalized_lines),
+        "rows_accepted":len(intake.experiences),
+        "bytes_received":sum(len(x) for x in normalized_lines),
+        "start_offset":start_offset,"next_offset":last_report.next_offset,
+        "checkpoint_advanced":advanced,"persisted_corpus":False,
+        "checkpoint_path":str(checkpoint_path),
+    }
+    _write_json(state/"latest-remote-training-report.json",result)
+    _append_jsonl(state/"training-metrics.jsonl",result)
+    return json.dumps(result,sort_keys=True)
+
+
 
 def consume_staged_dataset(state_dir,dataset_id,local_filename):
     """Interpret reviewed staged rows into provenance-linked observations.
