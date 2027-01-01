@@ -4,6 +4,7 @@ import pytest
 from phone_training import run_cognitive_text
 from gaifia.core import CognitiveRecord, Provenance
 from gaifia.persistent_store import PersistentCognitiveStore
+from gaifia.g70_user_correction_learning import UserCorrectionMemory
 
 
 def test_phone_runtime_asks_then_executes_with_explicit_typed_evidence(tmp_path):
@@ -336,7 +337,7 @@ def test_phone_runtime_validates_cross_domain_analogy_without_auto_promotion(tmp
         state, "Explain analogy transfer", request,
         task_id=first["continuation_id"],
     ))
-    assert result["status"] == "executed"
+    assert result["status"] == "executed", result
     report = result["answer"]["transfer_report"]
     assert result["answer"]["validated"] is True
     assert report["cases_examined"] == 2
@@ -346,3 +347,17 @@ def test_phone_runtime_validates_cross_domain_analogy_without_auto_promotion(tmp
     assert "2/2 target cases" in result["answer_text"]
 
 
+
+
+
+def test_phone_repeated_corrections_from_one_user_are_not_independent_sources(tmp_path):
+    state = tmp_path / "state"
+    for _ in range(3):
+        run_cognitive_text(state, "Water is cold.")
+        run_cognitive_text(state, "No, water is not cold.")
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    corrections = [row for row in store.records() if row.kind == "language_correction"]
+    assert len(corrections) == 3
+    assert {row.provenance.source_id for row in corrections} == {"phone-user"}
+    learner = UserCorrectionMemory(store)
+    assert learner.suggest("Water is cold.", "controlled-language-dialogue") is None
