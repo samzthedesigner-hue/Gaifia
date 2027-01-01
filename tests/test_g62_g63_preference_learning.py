@@ -21,7 +21,9 @@ from gaifia.g64_post_training import (
 from gaifia.g65_continual_learning import (
     commit_continual_update, evaluate_continual_update,
 )
-from gaifia.g63_preference_learning import PreferenceRanker
+from gaifia.g63_preference_learning import (
+    PreferenceRanker, commit_preference_ranker, load_preference_ranker,
+)
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -230,6 +232,24 @@ class PreferenceLearningTests(unittest.TestCase):
         evaluation = evaluate_preference_ranker(ranker, disputed)
         self.assertGreater(evaluation.disagreement_rate, .35)
         self.assertEqual(evaluation.gate_evidence.status, GateStatus.FAILED)
+
+    def test_d2_ranker_persistence_is_idempotent_and_round_trips(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates())
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            provenance = Provenance("review-set", "human_preference", "v1", "d2-training")
+            record = commit_preference_ranker(
+                store, ranker, record_id="d2-ranker-record", provenance=provenance,
+            )
+            self.assertEqual(record.status, RecordStatus.ACTIVE)
+            loaded = load_preference_ranker(store, "d2-ranker-record")
+            self.assertEqual(loaded.model_id, ranker.model_id)
+            self.assertEqual(dict(loaded.weights), dict(ranker.weights))
+            repeated = commit_preference_ranker(
+                store, ranker, record_id="d2-ranker-record", provenance=provenance,
+            )
+            self.assertEqual(repeated.record_id, record.record_id)
 
 
 
