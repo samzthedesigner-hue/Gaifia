@@ -236,14 +236,20 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
         for value in result.control.execution.outputs.values():
             if isinstance(value,CognitiveValue) and value.kind=="answer":
                 answer=value.data
+    elif result.control is not None and result.control.replay_payload is not None:
+        for value in result.control.replay_payload.get("replay_outputs",{}).values():
+            if isinstance(value,dict) and value.get("kind")=="answer":
+                answer=value.get("data")
     questions=([question.text for question in result.inquiry.questions]
                if result.inquiry is not None else [])
+    answer_text=(answer.get("text") if isinstance(answer,dict)
+                 and isinstance(answer.get("text"),str) else realize_runtime_result(result))
     return json.dumps({
         "task_id":result.task_id,"status":result.status,"reason":result.reason,
         "plan_id":(result.plan.selected.plan_id
                    if result.plan is not None and result.plan.selected is not None else None),
         "inquiry_questions":questions,"answer":answer,
-        "answer_text":realize_runtime_result(result),
+        "answer_text":answer_text,
         "knowledge_persisted":knowledge_persisted,
         "resource_ids":list(result.resource_ids),
         "execution_authority":"unified_cognitive_runtime",
