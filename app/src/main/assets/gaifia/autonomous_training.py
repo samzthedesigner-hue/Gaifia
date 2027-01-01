@@ -12,6 +12,7 @@ from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping
 from zoneinfo import ZoneInfo
+from .g55_training_contract import GateEvidence, GateStatus, gate_by_id, evaluate_gate
 import hashlib
 import json
 import math
@@ -66,18 +67,17 @@ class CampaignPolicy:
 @dataclass(frozen=True, slots=True)
 class StageOutcome:
     stage: str
-    passed: bool
     candidate_digest: str
+    gate_evidence: GateEvidence
     metrics: Mapping[str, float]
-    evidence_digest: str
     next_state: Mapping[str, Any] = field(default_factory=dict)
     reason: str = ""
 
     def __post_init__(self):
-        for name, digest in (("candidate_digest", self.candidate_digest),
-                             ("evidence_digest", self.evidence_digest)):
-            if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
-                raise CampaignError(f"{name} must be a lowercase SHA-256 digest")
+        if len(self.candidate_digest) != 64 or any(c not in "0123456789abcdef" for c in self.candidate_digest):
+            raise CampaignError("candidate_digest must be a lowercase SHA-256 digest")
+        if not isinstance(self.gate_evidence, GateEvidence):
+            raise CampaignError("stage outcome requires typed GateEvidence")
         for key, value in self.metrics.items():
             if not key or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise CampaignError("stage metrics must be named finite numbers")
@@ -261,6 +261,18 @@ class AutonomousTrainingCampaign:
             self.state["status"] = "failed_safe"
             self._save("invalid_stage_outcome", {"expected": stage})
             return "failed_safe"
+        gate_ids = {
+            "D0": "D0_FOUNDATION", "D1": "D1_GUIDED",
+            "D2": "D2_PREFERENCE", "D3": "D3_POST",
+            "D4": "D4_CONTINUAL", "D5": "D5_QUALIFICATION",
+        }
+        try:
+            gate = gate_by_id(gate_ids.get(stage, stage))
+            gate_passed = evaluate_gate(gate, outcome.gate_evidence)
+        except Exception:
+            self.state["status"] = "failed_safe"
+            self._save("invalid_gate_evidence", {"stage": stage})
+            return "failed_safe"
         duration = outcome.metrics.get("active_seconds")
         if duration is None or duration <= 0 or duration > remaining:
             self.state["status"] = "failed_safe"
@@ -269,17 +281,18 @@ class AutonomousTrainingCampaign:
         self.state["active_seconds"] += float(duration)
         self.state["candidate_state"] = dict(outcome.next_state)
         self.record_metrics(outcome.metrics, kind="training", at=instant)
-        if outcome.passed:
+        if gate_passed:
             self.state["stage_index"] += 1
             self.state["stage_attempts"][stage] = 0
-            self._save("stage_gate_passed", {"stage": stage, "evidence_digest": outcome.evidence_digest,
+            self._save("stage_gate_passed", {"stage": stage,
+                                             "evidence_digest": outcome.gate_evidence.report_digest,
                                              "candidate_digest": outcome.candidate_digest})
         else:
             attempts = self.state["stage_attempts"].get(stage, 0) + 1
             self.state["stage_attempts"][stage] = attempts
             self._save("stage_gate_blocked", {"stage": stage, "attempt": attempts,
                                                "reason": outcome.reason,
-                                               "evidence_digest": outcome.evidence_digest})
+                                               "evidence_digest": outcome.gate_evidence.report_digest})
             if attempts >= self.policy.max_stage_attempts:
                 self.state["status"] = "failed_safe"
                 self._save("stage_retry_limit_reached", {"stage": stage})
