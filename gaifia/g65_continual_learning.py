@@ -204,7 +204,7 @@ def commit_continual_update(
     existing = store.get(record_id)
     if existing is not None:
         if (existing.kind not in {"preference_ranker", "preference_ranker_candidate"}
-                or existing.payload != payload):
+                or stable_digest(existing.payload) != stable_digest(payload)):
             raise GaifiaError("existing continual candidate differs from resume input")
         if decision.promote:
             if existing.status is RecordStatus.ACTIVE and previous.status is RecordStatus.SUPERSEDED:
