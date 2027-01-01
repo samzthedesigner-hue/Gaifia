@@ -170,3 +170,13 @@ def test_provider_accepts_dialogue_narrative_poetry_and_factual_comprehension():
     rows = [(typed_row(i, payload), Report(i)) for i, payload in enumerate(payloads, 1)]
     result = normalize_provider_rows(rows, card=CARD, review=REVIEW)
     assert result.rows_accepted == 4
+
+
+def test_provider_intake_rejects_unhashable_task_type_without_crashing():
+    malformed = row(9)
+    malformed["content"]["task_type"] = {"unexpected": "object"}
+    result = normalize_provider_rows(
+        [(malformed, Report(1))], card=CARD, review=REVIEW,
+    )
+    assert result.rows_accepted == 0
+    assert "unsupported_task_type" in result.rejected[0]
