@@ -1,6 +1,6 @@
 # G58 — Provenance-bound foundational acquisition
 
-**Status:** Implemented and verified. GitHub Actions run 391 passed all 429 repository tests and every configured benchmark/session step. No broad training run was launched.
+**Status:** Implemented and verified. GitHub Actions run 410 passed all 435 repository tests and every configured benchmark/session step, including the G59 sealed evaluation tests. No broad training run was launched.
 
 ## What it does
 - Accepts reviewed, typed relational annotations anchored to exact G56 experience IDs.
