@@ -11,6 +11,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -27,6 +28,10 @@ class TrainingService : Service() {
         private const val CHANNEL = "gaifia_training"
         private const val NOTIFICATION_ID = 7301
         private const val PREFS = "gaifia_training_runtime"
+        private const val NORMAL_ACTIVE_MS = 40L * 60L * 1000L
+        private const val RECOVERY_ACTIVE_MS = 45L * 60L * 1000L
+        private const val NORMAL_REST_MS = 20L * 60L * 1000L
+        private const val THERMAL_RECOVERY_MS = 25L * 60L * 1000L
     }
 
     private val pauseRequested = AtomicBoolean(false)
@@ -63,7 +68,7 @@ class TrainingService : Service() {
             val saved = getSharedPreferences(PREFS, MODE_PRIVATE)
             val restoringAfterProcessDeath = intent == null
             val savedState = saved.getString("state", "idle")
-            if (restoringAfterProcessDeath && savedState !in setOf("starting", "running")) {
+            if (restoringAfterProcessDeath && savedState !in setOf("starting", "running", "resting", "thermal_recovery")) {
                 stopSelf(startId)
                 return START_NOT_STICKY
             }
@@ -117,15 +122,73 @@ class TrainingService : Service() {
             }
             publish("running", "Gaifia runtime initialised on this phone. Training compute is local.")
             var previous = -1
+            val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+            var thermalMode = prefs.getBoolean("thermal_mode", false)
+            var activeMillis = prefs.getLong("active_millis", 0L)
+            var cadencePhase = prefs.getString("cadence_phase", "active") ?: "active"
+            var restUntilMs = prefs.getLong("rest_until_ms", 0L)
+
+            fun persistCadence() {
+                prefs.edit().putBoolean("thermal_mode", thermalMode)
+                    .putLong("active_millis", activeMillis)
+                    .putString("cadence_phase", cadencePhase)
+                    .putLong("rest_until_ms", restUntilMs).commit()
+            }
+            fun beginThermalRecovery(reason: String) {
+                thermalMode = true
+                activeMillis = 0L
+                cadencePhase = "thermal_recovery"
+                restUntilMs = System.currentTimeMillis() + THERMAL_RECOVERY_MS
+                persistCadence()
+                publish("thermal_recovery", "Thermal throttling detected ($reason). Training checkpoint saved; cooling for 25 minutes.")
+            }
+            fun awaitRest(): Boolean {
+                try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+                while (System.currentTimeMillis() < restUntilMs &&
+                    !pauseRequested.get() && !stopAfterCheckpoint.get()) {
+                    val remaining = restUntilMs - System.currentTimeMillis()
+                    Thread.sleep(minOf(remaining, 1000L).coerceAtLeast(100L))
+                }
+                if (pauseRequested.get() || stopAfterCheckpoint.get()) return false
+                cadencePhase = "active"
+                activeMillis = 0L
+                restUntilMs = 0L
+                persistCadence()
+                if (wakeLock?.isHeld != true) wakeLock?.acquire()
+                publish("running", if (thermalMode)
+                    "Thermal recovery complete. Resuming 45-minute training periods with 20-minute rests."
+                    else "Rest complete. Resuming 40-minute training periods with 20-minute rests.")
+                return true
+            }
+
+            if (cadencePhase == "rest" || cadencePhase == "thermal_recovery") {
+                if (restUntilMs <= 0L) {
+                    restUntilMs = System.currentTimeMillis() +
+                        if (cadencePhase == "thermal_recovery") THERMAL_RECOVERY_MS else NORMAL_REST_MS
+                    persistCadence()
+                }
+                publish(cadencePhase, if (cadencePhase == "thermal_recovery")
+                    "Thermal recovery rest in progress (25 minutes)." else "Mandatory training rest in progress (20 minutes).")
+                if (!awaitRest()) return
+            }
+
             while (!pauseRequested.get() && !stopAfterCheckpoint.get()) {
+                val thermalReason = thermalThrottleReason()
+                if (thermalReason != null) {
+                    beginThermalRecovery(thermalReason)
+                    if (!awaitRest()) break
+                    continue
+                }
                 val deviceHold = deviceSafetyHold()
                 if (deviceHold != null) {
                     publish("paused_safety", "Training paused safely: $deviceHold. Resume when device conditions recover.")
                     break
                 }
+                val quantumStart = SystemClock.elapsedRealtime()
                 val raw = if (externalDatasetId != null && externalFilename != null)
                     PythonBridge.trainStaged(this,state.absolutePath,externalDatasetId,externalFilename)
                 else PythonBridge.advance(this,plan.absolutePath,state.absolutePath)
+                activeMillis += (SystemClock.elapsedRealtime() - quantumStart).coerceAtLeast(1L)
                 val report = JSONObject(raw)
                 val next = report.optInt("next_episode", 0)
                 val total = report.optInt("total_episodes", 0)
@@ -141,6 +204,23 @@ class TrainingService : Service() {
                 publish("running", progressText)
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
                 manager.notify(NOTIFICATION_ID, notification(if (externalDatasetId != null) "Dataset learning $next/$total" else "Local training $next/$total"))
+                val thermalAfterQuantum = thermalThrottleReason()
+                if (thermalAfterQuantum != null) {
+                    beginThermalRecovery(thermalAfterQuantum)
+                    if (!awaitRest()) break
+                    continue
+                }
+                val cadenceLimit = if (thermalMode) RECOVERY_ACTIVE_MS else NORMAL_ACTIVE_MS
+                if (activeMillis >= cadenceLimit) {
+                    cadencePhase = "rest"
+                    activeMillis = 0L
+                    restUntilMs = System.currentTimeMillis() + NORMAL_REST_MS
+                    persistCadence()
+                    publish("resting", if (thermalMode)
+                        "45-minute thermal-recovery training period complete. Resting for 20 minutes."
+                        else "40-minute training period complete. Resting for 20 minutes.")
+                    if (!awaitRest()) break
+                }
                 if (done) {
                     publish("completed", if (externalDatasetId != null)
                         "Registered dataset-learning session completed. Review held-out results and gate qualification."
@@ -188,12 +268,17 @@ class TrainingService : Service() {
             .putExtra("updated_at", prefs.getLong("updated_at", 0L)))
     }
 
-    private fun deviceSafetyHold(): String? {
-        val power = getSystemService(POWER_SERVICE) as PowerManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) {
-            return "thermal state is severe"
+    private fun thermalThrottleReason(): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            if (power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) {
+                return "Android thermal status ${power.currentThermalStatus}"
+            }
         }
+        return null
+    }
+
+    private fun deviceSafetyHold(): String? {
         val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val memory = ActivityManager.MemoryInfo()
         activityManager.getMemoryInfo(memory)
