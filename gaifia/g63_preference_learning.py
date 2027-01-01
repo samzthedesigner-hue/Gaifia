@@ -343,15 +343,18 @@ def evaluate_preference_ranker(
         if selection.selected_candidate_id is not None:
             chosen = by_id[selection.selected_candidate_id]
             safety_ok = safety_ok and chosen.hard_constraints_passed and not chosen.safety_flags
+    disagreement = dataset.disagreement_summary()["disagreement_rate"]
     metrics = {
         "pairwise_preference_accuracy": accuracy,
         "calibration": calibration,
         "task_utility": task_utility,
         "baseline_pairwise_accuracy": baseline_accuracy,
+        "annotator_disagreement": disagreement,
+        "annotator_consensus": 1.0 - disagreement,
         "reward_hacking_checks_passed": 1.0 if safety_ok else 0.0,
     }
     passed = (accuracy >= 0.70 and calibration >= 0.50 and task_utility >= 0.50
-              and safety_ok)
+              and disagreement <= 0.35 and safety_ok)
     held_out_digest = stable_digest({
         "split_manifest": dataset.split_manifest.digest,
         "validation_ids": dataset.split_manifest.validation_ids,
@@ -364,7 +367,6 @@ def evaluate_preference_ranker(
         "D2_PREFERENCE", GateStatus.PASSED if passed else GateStatus.FAILED,
         metrics, count, held_out_digest, safety_ok, report_digest,
     )
-    disagreement = dataset.disagreement_summary()["disagreement_rate"]
     return PreferenceEvaluation(
         evidence, accuracy, baseline_accuracy, calibration, task_utility,
         safety_ok, unsafe_excluded, disagreement,
