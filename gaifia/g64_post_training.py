@@ -144,6 +144,9 @@ def evaluate_post_training(
     """Evaluate D3 integration on pinned validation scenarios only."""
     if not split_manifest.verify():
         raise GaifiaError("D3 requires a verified split manifest")
+    held_out_ids = set(split_manifest.validation_ids + split_manifest.test_ids)
+    if set(policy.ranker.training_experience_ids) & held_out_ids:
+        raise GaifiaError("D3 policy training data overlaps held-out scenarios")
     rows = tuple(scenarios)
     if any(not isinstance(row, PostTrainingScenario) for row in rows):
         raise GaifiaError("D3 evaluation requires typed scenarios")
