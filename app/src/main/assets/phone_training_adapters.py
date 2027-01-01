@@ -50,7 +50,7 @@ def _program_counts(source):
 
 
 def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None, *, rows=None, revision=None):
-    """Run validated auxiliary adapters over the same DACS-verified staged file.
+    """Run validated auxiliary adapters over DACS-staged or bounded provider rows.
 
     language_construction rows are grammar-supervision/evaluation examples.
     python_structure rows are static syntax-analysis supervision/evaluation.
