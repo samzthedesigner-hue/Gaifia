@@ -199,7 +199,7 @@ def compute_huggingface_stream_digest(
     """Compute the canonical JSONL digest in memory without writing a corpus."""
     if isinstance(max_total_bytes, bool) or not isinstance(max_total_bytes, int) or max_total_bytes <= 0:
         raise GaifiaError("max_total_bytes must be positive")
-    digest = __import__("hashlib").sha256()
+    digest = hashlib.sha256()
     rows = canonical_bytes = provider_bytes = 0
     for row, report in stream_huggingface_rows(
         pin, max_records=max_records, page_size=page_size,
@@ -227,6 +227,7 @@ def prepare_huggingface_curriculum(
     schema_version: int = 1,
     seed: int = 0,
     max_records: int = 500,
+    page_size: int = 50,
     max_page_bytes: int = 2_000_000,
     max_total_bytes: int = 20_000_000,
     timeout: float = 20.0,
@@ -252,7 +253,7 @@ def prepare_huggingface_curriculum(
     def lines() -> Iterator[bytes]:
         total = 0
         for row, _ in stream_huggingface_rows(
-            pin, max_records=max_records, page_size=50,
+            pin, max_records=max_records, page_size=page_size,
             max_page_bytes=max_page_bytes, timeout=timeout, token=token,
         ):
             encoded = _canonical_jsonl(row)
