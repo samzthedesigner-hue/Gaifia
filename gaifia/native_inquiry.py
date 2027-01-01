@@ -43,7 +43,7 @@ def generate_native_inquiry(
     if isinstance(max_questions, bool) or not isinstance(max_questions, int) or not 1 <= max_questions <= 32:
         raise GaifiaError("max_questions must be within 1..32")
     specs = tuple(spec for spec in registry.specs()
-                  if spec.family in {task_family, "general"}
+                  if spec.family == task_family
                   and spec.effect is OperationEffect.PURE)
     if not specs:
         return InquiryResult("no_operation", task_family, (), (),
