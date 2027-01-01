@@ -51,6 +51,7 @@ class SplitManifest:
     validation_ids: tuple[str, ...]
     test_ids: tuple[str, ...]
     group_assignments: tuple[tuple[str, str], ...]
+    experience_groups: tuple[tuple[str, str], ...]
     rejected: tuple[str, ...]
     digest: str
 
@@ -79,6 +80,16 @@ class SplitManifest:
             previous = group_to_split.setdefault(group, split)
             if previous != split:
                 raise GaifiaError("group leakage across splits")
+        id_to_group = dict(self.experience_groups)
+        if len(id_to_group) != len(self.experience_groups) or set(id_to_group) != set(all_ids):
+            raise GaifiaError("experience-to-group mapping must cover every assigned ID exactly once")
+        for experience_id, group_id in self.experience_groups:
+            if group_id not in assigned:
+                raise GaifiaError("experience references an unassigned source group")
+            expected_split = ("train" if experience_id in self.training_ids else
+                              "validation" if experience_id in self.validation_ids else "test")
+            if assigned[group_id] != expected_split:
+                raise GaifiaError("experience group does not match its assigned split")
         if not _valid_digest(self.digest):
             raise GaifiaError("split manifest digest must be lowercase SHA-256")
 
@@ -92,6 +103,7 @@ class SplitManifest:
             "validation_ids": self.validation_ids,
             "test_ids": self.test_ids,
             "group_assignments": self.group_assignments,
+            "experience_groups": self.experience_groups,
             "rejected": self.rejected,
         }
 
@@ -200,13 +212,14 @@ def build_split_manifest(
         "validation_ids": tuple(sorted(buckets["validation"])),
         "test_ids": tuple(sorted(buckets["test"])),
         "group_assignments": tuple(sorted(assignments.items())),
+        "experience_groups": tuple(sorted((item.experience_id, item.group_id) for item in accepted)),
         "rejected": tuple(rejected),
     }
     manifest = SplitManifest(
         1, pin, seed, *fractions,
         payload["training_ids"], payload["validation_ids"],
         payload["test_ids"], payload["group_assignments"],
-        payload["rejected"], stable_digest(payload),
+        payload["experience_groups"], payload["rejected"], stable_digest(payload),
     )
     if not manifest.verify():
         raise GaifiaError("internal split manifest digest verification failed")
