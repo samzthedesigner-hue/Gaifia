@@ -430,3 +430,24 @@ External-AI teacher/dataset curation remains excluded as previously instructed.
 - **Quantization policy:** no default lossy quantization. Any lower-precision auxiliary-weight representation is opt-in and must pass frozen behavioural, transfer, calibration, robustness, safety and regression gates against an exact reference. If fidelity cannot be demonstrated, retain exact weights.
 - **Auxiliary Neural Substrate (ANS):** optional lightweight neural weights may support narrow tasks but must never become Gaifia's core intelligence, memory authority or reasoning substrate. Native cognition must remain functional with ANS disabled.
 - These are proposals, not implemented capabilities or current blueprint acceptance items. See `research/ADAPTIVE_COGNITIVE_PLASTICITY_AND_COMPACT_STATE.md`. Keep them deferred until blueprint closeout.
+
+## Post-blueprint capability programme — native Mythos-like capability targets
+
+The founder's target is to develop selected frontier-level capabilities associated with Mythos **through Gaifia's own cognitive architecture**. This is capability reproduction, not copying Mythos, its weights, its implementation, or another frontier model. These targets are a distinct post-blueprint programme and must not be treated as already implemented or as grounds to skip blueprint closeout.
+
+Capability targets to map into G61 onward, with explicit cognitive mechanisms, measurable milestones, and progressively harder qualification experiments:
+
+- Autonomous software engineering: understand repositories and tasks, plan changes, edit code, run tests, diagnose failures, revise and verify results.
+- Deep research and scientific discovery: formulate questions and hypotheses, gather and assess evidence, design discriminating experiments, reason over results and preserve provenance.
+- Long-horizon autonomous work: decompose goals, schedule and resume work, maintain state/checkpoints, manage dependencies and recover from interruptions.
+- Advanced reasoning, problem-solving and transfer: solve difficult multi-step problems, compose learned procedures, detect limits and demonstrate transfer to held-out tasks.
+- Defensive cybersecurity in controlled environments: reason about vulnerabilities, inspect and test authorized targets, validate findings and operate within strict permission boundaries.
+- Controlled computer and tool operation: learn tool affordances, select and sequence actions, validate tool outputs, handle errors and require authorization for consequential actions.
+- Self-evaluation and adaptation: detect uncertainty and errors, evaluate outcomes, learn from failures, revise strategies and measure improvement without self-authorizing changes to protected controls.
+- Integrated autonomous agency: native inquiry, planning, memory, research-method learning, learned tool use, identity/personality continuity, safeguards and controlled self-development operating through one shared cognitive architecture.
+
+These capabilities must emerge from Gaifia's shared controller, cognitive state, learning/consolidation lifecycle, protected execution, validation, provenance, resource governance, checkpoints and rollback. Do not implement them as separate brains or use MoE/Mamba. External AI must not become a required operational core; external-AI teacher/data curation remains excluded unless the founder separately changes that constraint.
+
+Each capability needs a mechanism map, staged implementation, measurable acceptance criteria, adversarial and failure tests, held-out transfer tests, and resource-bounded qualification. Do not claim parity with Mythos or frontier systems without direct, reproducible evidence.
+
+Reference: `research/MYTHOS_CAPABILITY_REPRODUCTION_ROADMAP.md`.
