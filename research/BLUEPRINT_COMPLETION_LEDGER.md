@@ -285,3 +285,30 @@ Run 2 remains open. Broad natural-language comprehension, wider learning domains
 - The existing G61–G68 branch also includes staged D0–D5 orchestration, continual preference replay, resource profiling, and fail-closed release qualification with independent Ed25519 attestation requirements.
 
 This wave is not marked complete until the latest branch's full Python regression, mirror parity, Android lifecycle tests, arm64 APK build and APK metadata checks all pass. Broad general-English comprehension, open-domain learning, cross-process concurrency, physical-device performance/endurance and independently supplied evaluator attestation remain unproven and are not claimed complete.
+
+
+
+### G61–G72 implementation wave — CI qualification passed (2027-01-01)
+
+- Merged into `main` by PR #4 at merge commit `fa6839ff02d8ff0834c1381cc7b4dba5a4fa124a`.
+- Qualification workflow run `53138935186` completed successfully on the final PR head `d3581519c7b6003fa959e08a7bcd44a00c4a73db`.
+- Full Python regression: **599 passed**.
+- Root-to-Android source/test mirror verification: **266 files checked, exact byte-for-byte parity**.
+- Android lifecycle unit tests: passed.
+- Android debug APK: built successfully; package `com.gaifia.mobile.debug`, ABI `arm64-v8a`, metadata verification passed.
+- APK SHA-256: `a9dad1bfd53b544e375a995e52c492a2d933b8030d55c25a0a26da13371c7974`.
+- The phone correction bridge now uses a stable single-user provenance identity; repeated corrections from one phone user cannot masquerade as three independent sources. A regression test covers this.
+- This establishes code/CI qualification for the implemented bounded stack; it does not establish real-world intelligence, broad English comprehension, open-domain mastery, or general-purpose transfer.
+
+### Remaining external acceptance gates
+
+Run 2's implementation and CI qualification wave is merged, but the overall blueprint is **not fully certified** until these evidence-dependent gates are met:
+
+1. Independent evaluator: a genuinely independent evaluator must supply a valid Ed25519 attestation for the exact candidate/evaluator/benchmark digests. The project must not self-sign this.
+2. Target device: measure peak RSS, CPU, storage, latency, battery/endurance, cancellation/restart recovery and concurrent workload behavior on a representative Android phone. CI APK compilation is not device qualification.
+3. Concurrency boundary: G71 currently serializes transactions within one process using a re-entrant lock; cross-process locking and crash/power-loss stress remain unverified.
+4. Capability scope: G61–G72 add bounded controlled-language/discourse, typed inquiry, explicit correction learning, narrow preference learning, and tested symbolic transfer. They do not prove broad natural-language comprehension, open-domain autonomous learning, or general cross-domain mastery.
+5. Training evidence: staged D0–D5 orchestration is implemented and tested, but a full, provenance-audited training run with real provider-streamed datasets and held-out capability evaluation has not been completed or claimed here.
+6. Release signing: the verified APK is debug-signed. Production update continuity still requires the owner's stable private signing key and a production release build.
+
+The external-AI teacher/dataset-curation workflow remains excluded as instructed. No pretrained model weights, MoE, Mamba, or external LLM core were introduced.
