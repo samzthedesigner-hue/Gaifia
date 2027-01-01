@@ -37,8 +37,22 @@ class TrainingScheduleReceiver : BroadcastReceiver() {
 
         fun schedule(context: Context, startHour: Int, startMinute: Int, stopHour: Int, stopMinute: Int) {
             cancel(context)
-            scheduleNext(context, ACTION_START, startHour, startMinute)
-            scheduleNext(context, ACTION_STOP, stopHour, stopMinute)
+            val now = System.currentTimeMillis()
+            val start = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, startHour)
+                set(Calendar.MINUTE, startMinute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            val stop = (start.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, stopHour)
+                set(Calendar.MINUTE, stopMinute)
+                if (stopHour * 60 + stopMinute <= startHour * 60 + startMinute)
+                    add(Calendar.DAY_OF_YEAR, 1)
+            }
+            scheduleAt(context, ACTION_START, start.timeInMillis)
+            scheduleAt(context, ACTION_STOP, stop.timeInMillis)
         }
 
         fun cancel(context: Context) {
@@ -56,9 +70,14 @@ class TrainingScheduleReceiver : BroadcastReceiver() {
                 set(Calendar.MILLISECOND, 0)
                 if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
             }
+            scheduleAt(context, action, calendar.timeInMillis)
+        }
+
+        private fun scheduleAt(context: Context, action: String, triggerAtMillis: Long) {
+            val id = if (action == ACTION_START) START_ID else STOP_ID
             val pending = pendingIntent(context, action, id)
             val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.timeInMillis, pending)
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pending)
         }
 
         private fun cancelOne(context: Context, action: String, id: Int) {
