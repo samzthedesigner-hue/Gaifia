@@ -53,6 +53,10 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("inspect_memory_inventory", statePath).toString()
     }
+    fun runCognitiveText(context: Context, statePath: String, utterance: String, bindingsJson: String): String {
+        start(context)
+        return module("phone_training").callAttr("run_cognitive_text", statePath, utterance, bindingsJson).toString()
+    }
     fun forgetRecord(context: Context, statePath: String, recordId: String): String {
         start(context)
         return module("phone_training").callAttr("forget_cognitive_record", statePath, recordId).toString()
