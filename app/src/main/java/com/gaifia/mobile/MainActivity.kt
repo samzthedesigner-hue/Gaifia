@@ -219,12 +219,12 @@ class MainActivity : Activity() {
             minLines = 2
         }
         val persistCognitiveEvidence = CheckBox(this@MainActivity).apply {
-            text = "Save this typed evidence to shared memory"
+            text = "Save knowledge_resource evidence to shared memory (causal models stay task-scoped)"
             setTextColor(Color.LTGRAY)
             isChecked = false
         }
         val cognitiveBindings = EditText(this@MainActivity).apply {
-            hint = "Optional typed evidence JSON: {\"knowledge_resource\":{\"topic\":\"photosynthesis\",\"definition\":\"...\"}}"
+            hint = "Knowledge: {\"knowledge_resource\":{\"topic\":\"photosynthesis\",\"definition\":\"...\"}}. Why: {\"causal_model\":{\"edges\":[{\"cause\":\"rain\",\"effect\":\"runoff\",\"mechanism\":\"rain creates runoff\"}]}}"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
             minLines = 3
