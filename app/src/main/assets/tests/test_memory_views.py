@@ -94,8 +94,10 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
 
     def test_dependency_scan_is_bounded(self):
         self.store.add(rec("source", "semantic_fact"))
+        self.store.add(rec("second", "semantic_fact"))
+        bounded = SharedCognitiveMemory(self.store, max_scan=1)
         with self.assertRaisesRegex(GaifiaError, "record budget"):
-            SharedCognitiveMemory(self.store, max_scan=0)
+            bounded.dependent_records("source")
 
 if __name__ == "__main__":
     unittest.main()
