@@ -353,9 +353,12 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                     validated_store,portable_path,allow_replace=True)
                 if validated_store.snapshot().encode("utf-8") != snapshot:
                     raise ValueError("portable state envelope disagrees with cognitive snapshot")
-                if manifest.get("portable_state_digest") not in (None,
-                        json.loads(portable_snapshot.decode("utf-8")).get("package_digest")):
-                    raise ValueError("portable state manifest digest mismatch")
+                portable_digest=json.loads(portable_snapshot.decode("utf-8")).get("package_digest")
+                if manifest.get("schema")==3 and (
+                        manifest.get("portable_state_included") is not True
+                        or manifest.get("portable_state_digest") != portable_digest
+                        or manifest.get("dataset_corpora_included") is not False):
+                    raise ValueError("portable state manifest digest or corpus policy mismatch")
             for name,raw in state_entries.items():
                 if name=="portable-state.json":
                     continue
