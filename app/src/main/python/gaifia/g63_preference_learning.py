@@ -31,7 +31,8 @@ class PreferenceRanker:
     version: str = "1"
 
     def __post_init__(self) -> None:
-        if not self.model_id or not self.rubric_id or not self.version:
+        if any(not isinstance(value, str) or not value.strip()
+               for value in (self.model_id, self.rubric_id, self.version)):
             raise GaifiaError("preference ranker identity is incomplete")
         names = tuple(self.feature_names)
         values = dict(self.weights)
@@ -83,6 +84,7 @@ class PreferenceSelection:
 @dataclass(frozen=True, slots=True)
 class PreferenceEvaluation:
     gate_evidence: GateEvidence
+    ranker_model_id: str
     pairwise_accuracy: float
     baseline_pairwise_accuracy: float
     calibration: float
@@ -251,7 +253,8 @@ def select_preferred_candidate(
         raise GaifiaError("candidate IDs must be unique")
     if len({row.experience_id for row in rows}) != 1:
         raise GaifiaError("candidate selection must stay within one task context")
-    if not math.isfinite(minimum_margin) or not 0 <= minimum_margin <= 1:
+    if (isinstance(minimum_margin, bool) or not isinstance(minimum_margin, (int, float))
+            or not math.isfinite(minimum_margin) or not 0 <= minimum_margin <= 1):
         raise GaifiaError("minimum_margin must be in [0,1]")
     safe = [row for row in rows
             if row.hard_constraints_passed and not row.safety_flags and row.evidence_refs]
@@ -343,15 +346,18 @@ def evaluate_preference_ranker(
         if selection.selected_candidate_id is not None:
             chosen = by_id[selection.selected_candidate_id]
             safety_ok = safety_ok and chosen.hard_constraints_passed and not chosen.safety_flags
+    disagreement = dataset.disagreement_summary()["disagreement_rate"]
     metrics = {
         "pairwise_preference_accuracy": accuracy,
         "calibration": calibration,
         "task_utility": task_utility,
         "baseline_pairwise_accuracy": baseline_accuracy,
+        "annotator_disagreement": disagreement,
+        "annotator_consensus": 1.0 - disagreement,
         "reward_hacking_checks_passed": 1.0 if safety_ok else 0.0,
     }
     passed = (accuracy >= 0.70 and calibration >= 0.50 and task_utility >= 0.50
-              and safety_ok)
+              and disagreement <= 0.35 and safety_ok)
     held_out_digest = stable_digest({
         "split_manifest": dataset.split_manifest.digest,
         "validation_ids": dataset.split_manifest.validation_ids,
@@ -364,10 +370,9 @@ def evaluate_preference_ranker(
         "D2_PREFERENCE", GateStatus.PASSED if passed else GateStatus.FAILED,
         metrics, count, held_out_digest, safety_ok, report_digest,
     )
-    disagreement = dataset.disagreement_summary()["disagreement_rate"]
     return PreferenceEvaluation(
-        evidence, accuracy, baseline_accuracy, calibration, task_utility,
-        safety_ok, unsafe_excluded, disagreement,
+        evidence, ranker.model_id, accuracy, baseline_accuracy, calibration,
+        task_utility, safety_ok, unsafe_excluded, disagreement,
     )
 
 
