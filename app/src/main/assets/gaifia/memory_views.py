@@ -1,0 +1,170 @@
+"""Logical memory views over one authoritative provenance-aware store.
+
+Views are indexes, not separate databases. Retraction is non-destructive and
+atomically invalidates dependent records; contradictions are surfaced rather
+than silently resolved.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Iterable
+
+from .core import CognitiveRecord, GaifiaError, RecordStatus
+from .persistent_store import PersistentCognitiveStore
+
+
+_VIEW_KINDS = {
+    "working": frozenset({"working_memory"}),
+    "episodic": frozenset({"cognitive_episode"}),
+    "semantic": frozenset({
+        "semantic_fact", "semantic_concept", "knowledge_fact",
+        "relational_fact", "fact",
+    }),
+    "procedural": frozenset({
+        "procedure", "procedure_proposal", "consolidation_candidate",
+    }),
+    "meta_procedural": frozenset({
+        "meta_procedure", "meta_policy", "meta_rule",
+        "learning_preference", "meta_judgement",
+    }),
+    "lexical": frozenset({
+        "lexical_entry", "language_construction", "lexical_construction",
+        "language_observation",
+    }),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Contradiction:
+    claim_key: str
+    record_ids: tuple[str, ...]
+    polarities: tuple[bool, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class InvalidationResult:
+    retracted_record_id: str
+    invalidated_record_ids: tuple[str, ...]
+    statuses: dict[str, str]
+
+
+class SharedCognitiveMemory:
+    """Six logical views backed by exactly one PersistentCognitiveStore."""
+
+    VERSION = "1"
+
+    def __init__(self, store: PersistentCognitiveStore, *, max_scan: int = 100_000):
+        if max_scan < 1:
+            raise GaifiaError("max_scan must be positive")
+        self.store = store
+        self.max_scan = max_scan
+
+    @property
+    def view_names(self) -> tuple[str, ...]:
+        return tuple(_VIEW_KINDS)
+
+    def view(self, name: str, *, status: RecordStatus | None = None) -> tuple[CognitiveRecord, ...]:
+        if name not in _VIEW_KINDS:
+            raise GaifiaError("unknown logical memory view")
+        rows = self.store.records(status=status)
+        return tuple(row for row in rows if row.kind in _VIEW_KINDS[name])
+
+    def memberships(self, record_id: str) -> tuple[str, ...]:
+        record = self.store.get(record_id)
+        if record is None:
+            raise GaifiaError("unknown cognitive record")
+        return tuple(name for name, kinds in _VIEW_KINDS.items()
+                     if record.kind in kinds)
+
+    def dependent_records(self, record_id: str, *, recursive: bool = True) -> tuple[str, ...]:
+        if self.store.get(record_id) is None:
+            raise GaifiaError("unknown cognitive record")
+        rows = self.store.records()
+        if len(rows) > self.max_scan:
+            raise GaifiaError("dependency scan exceeds configured record budget")
+        found: set[str] = set()
+        frontier = {record_id}
+        while frontier:
+            next_frontier = {
+                row.record_id for row in rows
+                if row.record_id not in found and row.record_id not in frontier
+                and any(dep in frontier for dep in row.dependencies)
+            }
+            if not next_frontier:
+                break
+            found.update(next_frontier)
+            if not recursive:
+                break
+            frontier = next_frontier
+        return tuple(sorted(found))
+
+    def retract(self, record_id: str) -> InvalidationResult:
+        """Retract one source and dispute all active transitive dependents atomically."""
+        source = self.store.get(record_id)
+        if source is None:
+            raise GaifiaError("unknown cognitive record")
+        dependents = self.dependent_records(record_id, recursive=True)
+        changes = {record_id: RecordStatus.RETRACTED}
+        for dependent_id in dependents:
+            row = self.store.get(dependent_id)
+            if row is not None and row.status is RecordStatus.ACTIVE:
+                changes[dependent_id] = RecordStatus.DISPUTED
+        updated = self.store.replace_status_many(changes)
+        return InvalidationResult(
+            record_id, tuple(sorted(key for key in changes if key != record_id)),
+            {key: row.status.value for key, row in sorted(updated.items())},
+        )
+
+    def contradictions(self, *, record_id: str | None = None) -> tuple[Contradiction, ...]:
+        """Find explicit opposite-polarity claims sharing a caller-defined key."""
+        if record_id is not None and self.store.get(record_id) is None:
+            raise GaifiaError("unknown cognitive record")
+        rows = self.store.records(status=RecordStatus.ACTIVE)
+        if len(rows) > self.max_scan:
+            raise GaifiaError("contradiction scan exceeds configured record budget")
+        grouped: dict[str, list[tuple[str, bool]]] = {}
+        for row in rows:
+            key, polarity = row.payload.get("claim_key"), row.payload.get("polarity")
+            if (isinstance(key, str) and key.strip()
+                    and isinstance(polarity, bool)):
+                grouped.setdefault(key, []).append((row.record_id, polarity))
+        found = []
+        for key, claims in sorted(grouped.items()):
+            if record_id is not None and not any(rid == record_id for rid, _ in claims):
+                continue
+            polarities = {polarity for _, polarity in claims}
+            if polarities == {False, True}:
+                found.append(Contradiction(
+                    key, tuple(sorted(rid for rid, _ in claims)),
+                    tuple(sorted(polarity for _, polarity in claims)),
+                ))
+        return tuple(found)
+
+    def mark_contradictions_disputed(self, *, record_id: str | None = None) -> tuple[str, ...]:
+        conflicts = self.contradictions(record_id=record_id)
+        ids = sorted({rid for conflict in conflicts for rid in conflict.record_ids})
+        if not ids:
+            return ()
+        self.store.replace_status_many({rid: RecordStatus.DISPUTED for rid in ids})
+        return tuple(ids)
+
+    def consistency_report(self) -> dict:
+        rows = self.store.records()
+        ids = {row.record_id for row in rows}
+        dangling = sorted(
+            f"{row.record_id}->{dependency}"
+            for row in rows for dependency in row.dependencies if dependency not in ids
+        )
+        return {
+            "schema": 1,
+            "single_authoritative_store": True,
+            "record_count": len(rows),
+            "view_counts": {name: len(self.view(name)) for name in self.view_names},
+            "dangling_dependencies": dangling,
+            "integrity": "valid" if not dangling else "invalid",
+        }
+
+
+__all__ = [
+    "Contradiction", "InvalidationResult", "SharedCognitiveMemory",
+]
