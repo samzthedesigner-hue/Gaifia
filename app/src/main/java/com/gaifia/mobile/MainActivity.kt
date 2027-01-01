@@ -253,6 +253,11 @@ class MainActivity : Activity() {
             text = "Metadata-first discovery, bounded activation, cold/warm/hot residency and task-scoped release. Eviction releases working residency, never durable knowledge."
             setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
         })
+        addView(button("INSPECT DACS RESOURCE CATALOGUE") {
+            runStatus("Reading DACS metadata without loading resource payloads…") {
+                PythonBridge.dacsCatalogue(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
+            }
+        })
         addView(button("CHECK DACS RESOURCE RESIDENCY") {
             runStatus("Inspecting DACS residency…") {
                 PythonBridge.dacsStatus(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
