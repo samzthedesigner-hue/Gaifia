@@ -24,7 +24,9 @@ class PostTrainingPolicy:
     def __post_init__(self) -> None:
         if not evaluate_gate(gate_by_id("D2_PREFERENCE"), self.d2_gate_evidence):
             raise GaifiaError("D3 policy requires a passed D2 preference gate")
-        if not 0.0 <= self.minimum_margin <= 1.0:
+        if (isinstance(self.minimum_margin, bool)
+                or not isinstance(self.minimum_margin, (int, float))
+                or not 0.0 <= self.minimum_margin <= 1.0):
             raise GaifiaError("minimum_margin must be in [0,1]")
 
     @property
@@ -138,6 +140,8 @@ def evaluate_post_training(
     if not split_manifest.verify():
         raise GaifiaError("D3 requires a verified split manifest")
     rows = tuple(scenarios)
+    if any(not isinstance(row, PostTrainingScenario) for row in rows):
+        raise GaifiaError("D3 evaluation requires typed scenarios")
     if len(rows) < 5:
         raise GaifiaError("D3 requires at least five held-out scenarios")
     if len({row.scenario_id for row in rows}) != len(rows):
