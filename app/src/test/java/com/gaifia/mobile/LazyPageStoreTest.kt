@@ -31,3 +31,17 @@ class LazyPageStoreTest {
         assertFalse(store.isCreated(2))
     }
 }
+
+    @Test fun retainOnlyReleasesOtherPageViewsAndAllowsLazyRecreation() {
+        var calls = 0
+        val store = LazyPageStore { page -> "page-${page}-${++calls}" }
+        val first = store.get(1)
+        store.get(2)
+        store.get(3)
+        assertEquals(setOf(1, 2, 3), store.createdPageIds())
+        assertEquals(setOf(2, 3), store.retainOnly(1))
+        assertEquals(setOf(1), store.createdPageIds())
+        assertEquals(first, store.get(1))
+        assertEquals("page-2-4", store.get(2))
+        assertEquals(4, calls)
+    }
