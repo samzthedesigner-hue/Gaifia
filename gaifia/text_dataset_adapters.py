@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 import hashlib
+import json
 
 from .core import GaifiaError
 from .media_dataset_adapters import HFMediaDatasetPin
@@ -23,7 +24,7 @@ def _identity(row: dict[str, Any], pin: HFMediaDatasetPin,
     if not group:
         raise GaifiaError("source-family/document/conversation group ID is required")
     if not eid:
-        digest = hashlib.sha256(repr(sorted(row.items())).encode("utf-8")).hexdigest()
+        digest = hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()
         eid = f"{pin.dataset_id}:{digest[:24]}"
     locator = (f"hf://datasets/{pin.dataset_id}@{pin.revision}/"
                f"{pin.config}/{pin.split}/{eid}")
