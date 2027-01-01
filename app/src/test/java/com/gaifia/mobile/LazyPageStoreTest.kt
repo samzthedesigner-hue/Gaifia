@@ -30,7 +30,6 @@ class LazyPageStoreTest {
         assertFalse(store.isCreated(0))
         assertFalse(store.isCreated(2))
     }
-}
 
     @Test fun retainOnlyReleasesOtherPageViewsAndAllowsLazyRecreation() {
         var calls = 0
@@ -45,3 +44,4 @@ class LazyPageStoreTest {
         assertEquals("page-2-4", store.get(2))
         assertEquals(4, calls)
     }
+}
