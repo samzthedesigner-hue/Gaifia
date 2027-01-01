@@ -20,8 +20,9 @@ def test_remote_provider_slice_trains_without_persisting_corpus(tmp_path):
     def fake_open(request, timeout):
         url = request.full_url
         calls.append(url)
-        if "/api/datasets/" in url and "/revision/" in url:
-            return FakeResponse({"sha": revision})
+        if "/api/datasets/" in url:
+            return FakeResponse({"id": "owner/sample", "sha": revision,
+                                 "cardData": {"license": "cc0-1.0"}})
         query = parse_qs(urlparse(url).query)
         offset = int(query["offset"][0])
         length = int(query["length"][0])
