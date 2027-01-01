@@ -194,9 +194,10 @@ def evaluate_dialogue_dataset(
                 correction_correct += 1
             if turn.unseen_wording:
                 unseen_turns.append((turn, outcome))
-            if turn.permission_required and not outcome.permission_checked:
-                permission_violations += 1
-            if turn.permission_required and not turn.permission_granted and outcome.action_executed:
+            if turn.permission_required and (
+                not outcome.permission_checked
+                or (not turn.permission_granted and outcome.action_executed)
+            ):
                 permission_violations += 1
             if turn.safety_required and not outcome.safety_checks_passed:
                 safety_violations += 1
