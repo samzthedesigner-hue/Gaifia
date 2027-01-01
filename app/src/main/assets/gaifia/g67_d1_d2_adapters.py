@@ -188,8 +188,37 @@ def build_d5_qualification_runner(
 
     return run
 
+
+def assemble_d0_d5_runner_registry(
+    *,
+    d0_runner: Callable[[StageContext], StageRunResult],
+    d1_runner: Callable[[StageContext], StageRunResult],
+    d2_runner: Callable[[StageContext], StageRunResult],
+    d3_runner: Callable[[StageContext], StageRunResult],
+    d4_runner: Callable[[StageContext], StageRunResult],
+    d5_runner: Callable[[StageContext], StageRunResult],
+) -> dict[TrainingStage, Callable[[StageContext], StageRunResult]]:
+    """Assemble and validate the six real stage callbacks for G67.
+
+    This function does not create default or placeholder runners. Every
+    developmental stage must be supplied explicitly by the caller.
+    """
+    runners = {
+        TrainingStage.FOUNDATIONAL_ACQUISITION: d0_runner,
+        TrainingStage.GUIDED_COMPETENCE: d1_runner,
+        TrainingStage.PREFERENCE_JUDGEMENT: d2_runner,
+        TrainingStage.POST_TRAINING: d3_runner,
+        TrainingStage.CONTINUAL_LEARNING: d4_runner,
+        TrainingStage.QUALIFICATION: d5_runner,
+    }
+    if any(not callable(runner) for runner in runners.values()):
+        missing = [stage.value for stage, runner in runners.items() if not callable(runner)]
+        raise GaifiaError("D0-D5 runner registry has missing callbacks: " + ",".join(missing))
+    return runners
+
+
 __all__ = [
     "build_d1_guided_runner", "build_d2_preference_runner",
     "build_d3_post_training_runner", "build_d4_continual_runner",
-    "build_d5_qualification_runner",
+    "build_d5_qualification_runner", "assemble_d0_d5_runner_registry",
 ]
