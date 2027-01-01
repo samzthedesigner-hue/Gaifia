@@ -143,7 +143,7 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
         ready = self.memory.recomputation_queue()
         self.assertEqual([item.record_id for item in ready], ["derived-v1"])
         self.assertEqual(ready[0].replacement_dependencies, ("source-v2",))
-        with self.assertRaisesRegex(GaifiaError, "dependencies are ready"):
+        with self.assertRaisesRegex(GaifiaError, "blocked from recomputation"):
             self.memory.recompute("procedure-v1", rec(
                 "procedure-v2", "procedure", {"value": 2},
                 dependencies=("derived-v1",)))
