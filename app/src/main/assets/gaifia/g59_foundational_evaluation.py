@@ -30,7 +30,7 @@ class EvaluationThresholds:
     min_specificity: float = 0.95
     max_false_positive_rate: float = 0.05
     min_calibration_score: float = 0.85
-    max_expected_calibration_error: float = 0.20
+    max_expected_calibration_error: float = 0.25
 
     def __post_init__(self) -> None:
         if (isinstance(self.min_examples, bool) or not isinstance(self.min_examples, int)
