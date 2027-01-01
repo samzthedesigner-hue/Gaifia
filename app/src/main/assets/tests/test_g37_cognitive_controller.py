@@ -167,5 +167,6 @@ class CognitiveControllerTests(unittest.TestCase):
         self.assertEqual(payload["budget"]["limits"]["steps"], 1000)
         self.assertEqual(result.status, ControlStatus.EXECUTED)
 
+
 if __name__ == "__main__":
     unittest.main()
