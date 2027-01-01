@@ -2,7 +2,7 @@ import json
 from phone_training import inspect_runtime
 
 
-def test_runtime_inventory_discloses_autonomy_gap_without_overclaiming():
+def test_runtime_inventory_reports_native_plan_generation_scope():
     report = json.loads(inspect_runtime())
     assert report["unified_runtime"]["module_available"] is True
     assert report["unified_runtime"]["trusted_operation_catalog_available"] is True
