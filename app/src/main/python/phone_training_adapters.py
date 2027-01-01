@@ -49,7 +49,7 @@ def _program_counts(source):
             "loop_count": result.loop_count, "conditional_count": result.conditional_count}
 
 
-def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None, *, rows=None, revision=None):
+def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None, *, rows=None, revision=None, max_records=5000, max_total_bytes=50*1024*1024):
     """Run validated auxiliary adapters over DACS-staged or bounded provider rows.
 
     language_construction rows are grammar-supervision/evaluation examples.
@@ -57,6 +57,10 @@ def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None,
     Each task is split by source group before validation. Only a task whose
     held-out rows all match is promoted to durable validated competence records.
     """
+    if isinstance(max_records, bool) or not isinstance(max_records, int) or not 1 <= max_records <= 5000:
+        raise GaifiaError("auxiliary adapter max_records must be within 1..5000")
+    if isinstance(max_total_bytes, bool) or not isinstance(max_total_bytes, int) or not 1 <= max_total_bytes <= 50*1024*1024:
+        raise GaifiaError("auxiliary adapter byte budget must be within 1..50 MiB")
     state = Path(state_dir)
     if rows is None:
         meta = None
@@ -82,9 +86,19 @@ def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None,
         row_stream = rows
     groups = {"language_construction": {}, "python_structure": {}}
     rejected = []
+    total_bytes = 0
     for line_no, raw in enumerate(row_stream, 1):
+        if line_no > max_records:
+            raise GaifiaError("auxiliary adapter record budget exceeded")
         try:
-            row = raw if isinstance(raw, dict) else json.loads(raw.decode("utf-8"))
+            raw_bytes = (json.dumps(raw, ensure_ascii=False, sort_keys=True).encode("utf-8")
+                         if isinstance(raw, dict) else bytes(raw))
+            if len(raw_bytes) > 1_000_000:
+                raise GaifiaError("auxiliary adapter row exceeds 1 MiB")
+            total_bytes += len(raw_bytes)
+            if total_bytes > max_total_bytes:
+                raise GaifiaError("auxiliary adapter stream exceeds byte budget")
+            row = raw if isinstance(raw, dict) else json.loads(raw_bytes.decode("utf-8"))
             obj = json.loads(row["content"])
             kind = obj.get("task_type")
             if kind not in groups:
