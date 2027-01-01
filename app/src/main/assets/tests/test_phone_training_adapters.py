@@ -1,6 +1,7 @@
 import hashlib, json
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from phone_training_adapters import train_auxiliary_dataset_adapters
+from gaifia.g25_curriculum import fingerprint_text
 
 def _stage(tmp_path, rows):
     state=tmp_path/"state"; staged=state/"datasets"/"staged"; staged.mkdir(parents=True)
@@ -16,7 +17,7 @@ def _row(i, obj, domain):
     content=json.dumps(obj,sort_keys=True)
     return {"experience_id":f"e{i}","dataset_id":"test/aux","domain":domain,
         "group_id":f"g{i}","content":content,
-        "content_fingerprint":hashlib.sha256(content.encode()).hexdigest(),
+        "content_fingerprint":fingerprint_text(content),
         "source_locator":f"aux.jsonl#{i}"}
 
 def test_language_rows_are_consumed_and_promoted_only_after_heldout_parser_check(tmp_path):
