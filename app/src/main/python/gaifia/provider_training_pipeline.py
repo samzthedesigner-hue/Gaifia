@@ -119,6 +119,15 @@ def prepare_code_source_batch(
     rows = tuple(source_rows)
     if len(rows) > max_records:
         raise GaifiaError("code source batch exceeds record budget")
+    for index, row in enumerate(rows, 1):
+        if (not isinstance(row, dict)
+                or row.get("provider") != pin.provider
+                or row.get("repository") != pin.project
+                or row.get("revision") != pin.revision
+                or row.get("license_id") != pin.license_id):
+            raise GaifiaError(
+                f"code source row {index} is not bound to the reviewed provider/project/revision/licence pin"
+            )
     converted, adapter_rejected = adapt_source_rows(
         pin.project, "code_source_v1", rows, max_records=max_records,
     )
