@@ -98,13 +98,17 @@ def evaluate_foundational_procedure(
     procedure = store.get(procedure_id)
     if source is None or source.kind != "foundation_source_manifest":
         raise GaifiaError("procedure has no G58 source-evidence manifest")
+    if (source.provenance.source_id != pin.dataset_id
+            or source.provenance.revision != pin.version):
+        raise GaifiaError("source manifest provenance does not match the pinned dataset")
     if source.payload.get("dataset_id") != pin.dataset_id:
         raise GaifiaError("source manifest dataset does not match sealed evaluation")
     if source.payload.get("dataset_version") != pin.version:
         raise GaifiaError("source manifest version does not match sealed evaluation")
     if source.payload.get("split_manifest_digest") != split_manifest.digest:
         raise GaifiaError("source manifest split does not match sealed evaluation")
-    if procedure is None or procedure.status is not RecordStatus.ACTIVE:
+    if (procedure is None or procedure.kind != "procedure"
+            or procedure.status is not RecordStatus.ACTIVE):
         raise GaifiaError("only an active promoted procedure can be evaluated")
     if (procedure.provenance.source_id != pin.dataset_id
             or procedure.provenance.revision != pin.version):
@@ -119,8 +123,10 @@ def evaluate_foundational_procedure(
     if len({row.experience_id for row in evidence}) != len(evidence):
         raise GaifiaError("duplicate sealed test evidence IDs")
 
-    train_entities = set(source.payload.get("training_entities", ()))
-    validation_entities = set(source.payload.get("validation_entities", ()))
+    if not isinstance(source.payload.get("training_entities"), list) or not isinstance(source.payload.get("validation_entities"), list):
+        raise GaifiaError("G58 source manifest lacks entity boundaries required for sealed evaluation")
+    train_entities = set(source.payload["training_entities"])
+    validation_entities = set(source.payload["validation_entities"])
     forbidden_entities = train_entities | validation_entities
     test_entities: set[str] = set()
     groups: set[str] = set()
@@ -140,6 +146,10 @@ def evaluate_foundational_procedure(
                 test_entities.add(term.name)
         if not row.positive or not row.negative:
             raise GaifiaError("each sealed test case requires positive and negative labels")
+        if (len(set(row.positive)) != len(row.positive)
+                or len(set(row.negative)) != len(row.negative)
+                or set(row.positive) & set(row.negative)):
+            raise GaifiaError("sealed test labels must be unique and non-contradictory")
         if any(atom.predicate != target_predicate for atom in row.positive + row.negative):
             raise GaifiaError("test labels must use the requested target predicate")
         groups.add(row.group_id)
