@@ -42,3 +42,18 @@ class CodeSourceProviderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_code_file_to_curriculum_row_preserves_pin_and_digest():
+    import hashlib
+    from gaifia.code_source_providers import CodeSourceFile, code_file_to_curriculum_row
+    pin = CodeSourcePin("github", "owner/repo", "d" * 40, "MIT",
+                        "https://github.com/owner/repo")
+    source = "def main(): pass\\n"
+    file = CodeSourceFile(pin, "main.py", source,
+                          hashlib.sha256(source.encode()).hexdigest(),
+                          len(source.encode()))
+    row = code_file_to_curriculum_row(file, language="python")
+    assert row["provider"] == "github"
+    assert row["revision"] == "d" * 40
+    assert row["sha256"] == file.sha256
