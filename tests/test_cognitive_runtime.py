@@ -195,3 +195,22 @@ def test_runtime_text_entrypoint_abstains_on_unsupported_language(tmp_path):
     assert result.status == "abstained"
     assert store.get("episode:task-unsupported-text") is not None
 
+
+def test_runtime_clears_persisted_inquiry_after_typed_answer_executes(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    parse = parse_controlled_utterance("Explain photosynthesis")
+    first = runtime.run("task-resolved-inquiry", parse.intent,
+                        goal="Explain photosynthesis")
+    assert first.status == "needs_information"
+    answered = runtime.run(
+        "task-resolved-inquiry", parse.intent,
+        bindings={"knowledge_resource": CognitiveValue(
+            "knowledge_resource", {"topic": "photosynthesis",
+                                   "definition": "light-driven food production"})},
+        goal="Explain photosynthesis",
+    )
+    assert answered.status == "executed"
+    workspace = CognitiveWorkspace(store).current("task-resolved-inquiry")
+    assert workspace.open_questions == ()
+
+
