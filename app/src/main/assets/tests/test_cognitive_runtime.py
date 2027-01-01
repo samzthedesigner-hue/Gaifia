@@ -122,6 +122,9 @@ def test_runtime_exposes_bounded_g72_typed_inquiry_loop(tmp_path):
     assert len(report.questions_asked) == 1
     assert len(report.answers_accepted) == 1
     assert report.bindings["knowledge_resource"][0].data["topic"] == "water"
+    stored = runtime.memory_view("working")
+    assert len(stored) == 1
+    assert stored[0].payload["question_id"] == report.answers_accepted[0].question.question_id
 
 
 
