@@ -192,7 +192,14 @@ def train_preference_ranker(
                 "group_id": by_id[candidate_id].group_id,
                 "features": dict(by_id[candidate_id].features),
                 "hard_constraints_passed": by_id[candidate_id].hard_constraints_passed,
+                "safety_flags": by_id[candidate_id].safety_flags,
                 "evidence_refs": by_id[candidate_id].evidence_refs,
+                "provenance": {
+                    "source_id": by_id[candidate_id].provenance.source_id,
+                    "source_kind": by_id[candidate_id].provenance.source_kind,
+                    "revision": by_id[candidate_id].provenance.revision,
+                    "locator": by_id[candidate_id].provenance.locator,
+                },
             }
             for candidate_id in training_candidate_ids
         ],
@@ -206,6 +213,13 @@ def train_preference_ranker(
                 "confidence": row.confidence,
                 "annotator_id": row.annotator_id,
                 "annotator_role": row.annotator_role,
+                "rationale": row.rationale,
+                "provenance": {
+                    "source_id": row.provenance.source_id,
+                    "source_kind": row.provenance.source_kind,
+                    "revision": row.provenance.revision,
+                    "locator": row.provenance.locator,
+                },
             }
             for row in sorted(training, key=lambda item: item.judgement_id)
         ],
