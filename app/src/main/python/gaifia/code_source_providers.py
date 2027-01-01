@@ -1,0 +1,239 @@
+"""G89: bounded, revision-pinned code-source access for Gaifia.
+
+Supports GitHub, GitLab and Software Heritage identifiers. This module only
+retrieves selected source text; it never executes code, clones repositories,
+downloads archives or treats public visibility as a licence.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+import re
+from typing import Any
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+
+from .core import GaifiaError
+
+
+_OWNER_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_COMMIT = re.compile(r"^[0-9a-f]{40,64}$")
+_SWHID = re.compile(r"^swh:1:(cnt|dir|rev|snp):[0-9a-f]{40}(?:;.*)?$")
+_PATH_PART = re.compile(r"^[^/\\\x00]+$")
+_SECRET = re.compile(r"(?i)(api[_-]?key|secret|password|token)\\s*[:=]\\s*['\"][^'\"]{8,}['\"]")
+_EXCLUDED_PARTS = {".git", "node_modules", "vendor", "dist", "build", "__pycache__", ".venv"}
+_EXCLUDED_NAMES = {".env", ".npmrc", ".pypirc", "id_rsa", "id_ed25519", "credentials.json"}
+_ALLOWED_EXTENSIONS = {
+    ".py",".kt",".java",".js",".jsx",".ts",".tsx",".go",".rs",".c",".h",".cpp",
+    ".hpp",".cs",".rb",".php",".swift",".dart",".scala",".sh",".sql",".html",
+    ".css",".json",".yaml",".yml",".toml",".md",".rst",".xml",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class CodeSourcePin:
+    provider: str
+    project: str
+    revision: str
+    license_id: str
+    canonical_url: str
+
+    def __post_init__(self) -> None:
+        if self.provider not in {"github", "gitlab", "software_heritage"}:
+            raise GaifiaError("unsupported code source provider")
+        if not self.project or not self.revision or not self.license_id:
+            raise GaifiaError("code source pin requires project, immutable revision and reviewed licence")
+        if self.provider == "github" and (not _OWNER_REPO.fullmatch(self.project) or not _COMMIT.fullmatch(self.revision)):
+            raise GaifiaError("GitHub pin requires owner/repo and full commit SHA")
+        if self.provider == "software_heritage" and not _SWHID.fullmatch(self.revision):
+            raise GaifiaError("Software Heritage pin requires a valid SWHID")
+
+
+@dataclass(frozen=True, slots=True)
+class CodeSourceFile:
+    pin: CodeSourcePin
+    path: str
+    content: str
+    sha256: str
+    bytes_received: int
+
+
+def _request(url: str, *, token: str | None, timeout: float, max_bytes: int) -> bytes:
+    if timeout <= 0 or timeout > 30 or max_bytes <= 0 or max_bytes > 2_000_000:
+        raise GaifiaError("code source request exceeds safe timeout/byte limits")
+    headers = {"Accept": "application/json", "User-Agent": "Gaifia-Code-Curriculum/1.0"}
+    if token and token.strip():
+        headers["Authorization"] = "Bearer " + token.strip()
+    try:
+        with urlopen(Request(url, headers=headers), timeout=timeout) as response:
+            raw = response.read(max_bytes + 1)
+    except (HTTPError, URLError, TimeoutError, OSError) as exc:
+        raise GaifiaError(f"code source request failed: {exc}") from exc
+    if len(raw) > max_bytes:
+        raise GaifiaError("code source response exceeded byte budget")
+    return raw
+
+
+def _json(url: str, *, token: str | None, timeout: float, max_bytes: int = 1_000_000) -> Any:
+    try:
+        return json.loads(_request(url, token=token, timeout=timeout, max_bytes=max_bytes))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise GaifiaError("code source returned invalid JSON") from exc
+
+
+def _license_ok(license_id: str, approved_licenses: set[str]) -> None:
+    if not isinstance(license_id, str) or not license_id.strip():
+        raise GaifiaError("source licence is missing; manual review required")
+    if license_id not in approved_licenses:
+        raise GaifiaError("source licence is not in the caller's explicitly approved set")
+
+
+def _safe_path(path: str) -> str:
+    if not isinstance(path, str) or not path or len(path) > 512 or path.startswith("/"):
+        raise GaifiaError("invalid source file path")
+    parts = path.replace("\\", "/").split("/")
+    if any(part in {"", ".", ".."} or not _PATH_PART.fullmatch(part) for part in parts):
+        raise GaifiaError("unsafe source file path")
+    if any(part.casefold() in _EXCLUDED_PARTS for part in parts):
+        raise GaifiaError("generated/vendor/dependency paths are excluded")
+    if parts[-1].casefold() in _EXCLUDED_NAMES or parts[-1].startswith(".env"):
+        raise GaifiaError("secret-bearing file names are excluded")
+    suffix = "." + parts[-1].rsplit(".", 1)[-1].casefold() if "." in parts[-1] else ""
+    if suffix not in _ALLOWED_EXTENSIONS:
+        raise GaifiaError("file extension is outside the source curriculum allowlist")
+    return "/".join(parts)
+
+
+def _make_file(pin: CodeSourcePin, path: str, raw: bytes, max_file_bytes: int) -> CodeSourceFile:
+    import hashlib
+    if len(raw) > max_file_bytes:
+        raise GaifiaError("source file exceeds per-file byte budget")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise GaifiaError("source file is not valid UTF-8 text") from exc
+    if "\x00" in text or _SECRET.search(text):
+        raise GaifiaError("source file contains binary data or a credential-like secret")
+    return CodeSourceFile(pin, path, text, hashlib.sha256(raw).hexdigest(), len(raw))
+
+
+def discover_github_repositories(query: str, *, token: str | None = None,
+                                 max_results: int = 20, timeout: float = 15.0) -> tuple[dict[str, Any], ...]:
+    if not isinstance(query, str) or not query.strip() or not 1 <= max_results <= 50:
+        raise GaifiaError("GitHub search requires query and max_results in 1..50")
+    url = "https://api.github.com/search/repositories?" + urlencode({"q": query, "per_page": max_results})
+    payload = _json(url, token=token, timeout=timeout)
+    items = payload.get("items") if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        raise GaifiaError("GitHub search response is missing items")
+    return tuple({
+        "provider": "github", "project": item.get("full_name"),
+        "canonical_url": item.get("html_url"), "default_branch": item.get("default_branch"),
+        "license_id": (item.get("license") or {}).get("spdx_id") if isinstance(item.get("license"), dict) else None,
+        "stars": item.get("stargazers_count"),
+    } for item in items if isinstance(item, dict))
+
+
+def pin_github_repository(project: str, *, token: str | None = None,
+                          approved_licenses: set[str], timeout: float = 15.0) -> CodeSourcePin:
+    if not isinstance(project, str) or not _OWNER_REPO.fullmatch(project):
+        raise GaifiaError("GitHub project must be owner/repo")
+    meta = _json("https://api.github.com/repos/" + quote(project, safe="/"),
+                 token=token, timeout=timeout)
+    license_obj = meta.get("license") if isinstance(meta, dict) else None
+    license_id = license_obj.get("spdx_id") if isinstance(license_obj, dict) else None
+    _license_ok(license_id, approved_licenses)
+    branch = meta.get("default_branch")
+    if not isinstance(branch, str) or not branch:
+        raise GaifiaError("GitHub default branch unavailable")
+    commit = _json("https://api.github.com/repos/" + quote(project, safe="/")
+                   + "/commits/" + quote(branch, safe=""),
+                   token=token, timeout=timeout)
+    sha = commit.get("sha") if isinstance(commit, dict) else None
+    if not isinstance(sha, str) or not _COMMIT.fullmatch(sha):
+        raise GaifiaError("GitHub did not return a full immutable commit SHA")
+    return CodeSourcePin("github", project, sha, license_id, str(meta.get("html_url") or ""))
+
+
+def fetch_github_file(pin: CodeSourcePin, path: str, *, token: str | None = None,
+                      max_file_bytes: int = 250_000, timeout: float = 15.0) -> CodeSourceFile:
+    if pin.provider != "github":
+        raise GaifiaError("GitHub file fetch requires a GitHub pin")
+    safe = _safe_path(path)
+    _license_ok(pin.license_id, {pin.license_id})
+    url = "https://raw.githubusercontent.com/" + pin.project + "/" + pin.revision + "/" + quote(safe, safe="/")
+    raw = _request(url, token=token, timeout=timeout, max_bytes=max_file_bytes)
+    return _make_file(pin, safe, raw, max_file_bytes)
+
+
+def discover_gitlab_projects(query: str, *, token: str | None = None,
+                             max_results: int = 20, timeout: float = 15.0) -> tuple[dict[str, Any], ...]:
+    if not isinstance(query, str) or not query.strip() or not 1 <= max_results <= 50:
+        raise GaifiaError("GitLab search requires query and max_results in 1..50")
+    url = "https://gitlab.com/api/v4/projects?" + urlencode({
+        "search": query, "simple": "true", "per_page": max_results,
+    })
+    payload = _json(url, token=token, timeout=timeout)
+    if not isinstance(payload, list):
+        raise GaifiaError("GitLab search response must be a list")
+    return tuple({
+        "provider": "gitlab", "project": item.get("path_with_namespace"),
+        "project_id": item.get("id"), "canonical_url": item.get("web_url"),
+        "default_branch": item.get("default_branch"),
+        "license_id": (item.get("license") or {}).get("key") if isinstance(item.get("license"), dict) else None,
+    } for item in payload if isinstance(item, dict))
+
+
+def pin_gitlab_project(project_id: int, *, token: str | None = None,
+                       approved_licenses: set[str], timeout: float = 15.0) -> CodeSourcePin:
+    if isinstance(project_id, bool) or not isinstance(project_id, int) or project_id <= 0:
+        raise GaifiaError("GitLab project ID must be a positive integer")
+    meta = _json(f"https://gitlab.com/api/v4/projects/{project_id}",
+                 token=token, timeout=timeout)
+    license_obj = meta.get("license") if isinstance(meta, dict) else None
+    license_id = license_obj.get("key") if isinstance(license_obj, dict) else None
+    _license_ok(license_id, approved_licenses)
+    branch = meta.get("default_branch")
+    project = meta.get("path_with_namespace")
+    if not isinstance(branch, str) or not branch or not isinstance(project, str):
+        raise GaifiaError("GitLab project metadata is incomplete")
+    commits = _json("https://gitlab.com/api/v4/projects/" + str(project_id)
+                    + "/repository/commits?" + urlencode({"ref_name": branch, "per_page": 1}),
+                    token=token, timeout=timeout)
+    sha = commits[0].get("id") if isinstance(commits, list) and commits else None
+    if not isinstance(sha, str) or not _COMMIT.fullmatch(sha):
+        raise GaifiaError("GitLab did not return a full immutable commit SHA")
+    return CodeSourcePin("gitlab", project, sha, license_id, str(meta.get("web_url") or ""))
+
+
+def fetch_gitlab_file(pin: CodeSourcePin, path: str, *, project_id: int,
+                      token: str | None = None, max_file_bytes: int = 250_000,
+                      timeout: float = 15.0) -> CodeSourceFile:
+    if pin.provider != "gitlab" or isinstance(project_id, bool) or project_id <= 0:
+        raise GaifiaError("GitLab file fetch requires a GitLab pin and project ID")
+    safe = _safe_path(path)
+    _license_ok(pin.license_id, {pin.license_id})
+    url = (f"https://gitlab.com/api/v4/projects/{project_id}/repository/files/"
+           + quote(safe, safe="") + "/raw?" + urlencode({"ref": pin.revision}))
+    raw = _request(url, token=token, timeout=timeout, max_bytes=max_file_bytes)
+    return _make_file(pin, safe, raw, max_file_bytes)
+
+
+def fetch_software_heritage_content(pin: CodeSourcePin, *, max_file_bytes: int = 250_000,
+                                    timeout: float = 15.0) -> CodeSourceFile:
+    if pin.provider != "software_heritage" or not pin.revision.startswith("swh:1:cnt:"):
+        raise GaifiaError("Software Heritage fetch requires a content SWHID")
+    _license_ok(pin.license_id, {pin.license_id})
+    raw = _request("https://archive.softwareheritage.org/api/1/content/"
+                   + quote(pin.revision, safe=":;=") + "/raw/",
+                   token=None, timeout=timeout, max_bytes=max_file_bytes)
+    return _make_file(pin, pin.revision, raw, max_file_bytes)
+
+
+__all__ = [
+    "CodeSourceFile", "CodeSourcePin", "discover_github_repositories",
+    "discover_gitlab_projects", "fetch_github_file", "fetch_gitlab_file",
+    "fetch_software_heritage_content", "pin_github_repository",
+    "pin_gitlab_project",
+]
