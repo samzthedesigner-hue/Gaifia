@@ -117,8 +117,8 @@ def inspect_memory_views(state_dir):
 def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persist_bindings=False):
     """Run one phone text task through the unified cognitive controller.
 
-    The phone UI accepts only explicit typed knowledge-resource evidence; the
-    controlled-language frontend still decides whether the utterance is
+    The phone UI accepts explicit typed knowledge-resource or causal-model
+    evidence; the controlled-language frontend still decides whether the utterance is
     understood. No external model or network call is involved.
     """
     from gaifia.cognitive_runtime import UnifiedCognitiveRuntime
