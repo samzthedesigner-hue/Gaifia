@@ -53,7 +53,8 @@ def _asset_reference(value: Any, *, pin: HFMediaDatasetPin, field: str) -> str:
         }:
             raise GaifiaError(f"{field} URL is not an approved Hugging Face asset host")
         return candidate
-    if candidate.startswith("/") or ".." in candidate.split("/") or "\x00" in candidate:
+    normalized_path = candidate.replace("\\\\", "/")
+    if normalized_path.startswith("/") or ".." in normalized_path.split("/") or "\\x00" in normalized_path:
         raise GaifiaError(f"{field} path is unsafe")
     return (f"hf://datasets/{pin.dataset_id}@{pin.revision}/"
             + quote(normalized_path, safe="/._-"))
