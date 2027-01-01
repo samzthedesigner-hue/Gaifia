@@ -78,7 +78,7 @@ def fetch_world_bank_indicator(
         ensure_ascii=False, default=str,
     ).encode("utf-8")
     return {
-        "provider": "worldbank", "country": country.upper(),
+        "provider": "world_bank", "country": country.upper(),
         "indicator": indicator, "start_year": start_year, "end_year": end_year,
         "rows": all_rows, "pages_fetched": page_count,
         "revision": hashlib.sha256(snapshot_body).hexdigest(),
@@ -90,7 +90,7 @@ def fetch_world_bank_indicator(
 
 
 def adapt_world_bank_observations(snapshot: dict[str, Any]) -> tuple[dict[str, Any], ...]:
-    if not isinstance(snapshot, dict) or snapshot.get("provider") != "worldbank":
+    if not isinstance(snapshot, dict) or snapshot.get("provider") != "world_bank":
         raise GaifiaError("World Bank snapshot required")
     country, indicator, rows = snapshot.get("country"), snapshot.get("indicator"), snapshot.get("rows")
     if not isinstance(country, str) or not isinstance(indicator, str) or not isinstance(rows, list):
@@ -127,7 +127,7 @@ def adapt_world_bank_observations(snapshot: dict[str, Any]) -> tuple[dict[str, A
         }
         result.append({
             "experience_id": experience_id,
-            "group_id": f"worldbank:{country}:{indicator}",
+            "group_id": f"world_bank:{country}:{indicator}",
             "source_locator": source_reference + "&observation_year=" + date,
             "content": payload,
         })
