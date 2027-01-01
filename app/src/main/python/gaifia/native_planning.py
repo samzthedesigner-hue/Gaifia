@@ -16,6 +16,18 @@ from .g35_operation_runtime import (
 from .adaptive_planning import PlanCandidate
 
 
+_TASK_FAMILY_OPERATION_FAMILIES = {
+    "explain": frozenset({"explanation", "language", "reasoning", "general"}),
+    "compute": frozenset({"computation", "arithmetic", "general"}),
+    "learn": frozenset({"learning", "acquisition", "general"}),
+    "investigate": frozenset({"relational_inference", "incremental_relational_inference", "inquiry", "reasoning", "general"}),
+    "create": frozenset({"creation", "construction", "generation", "general"}),
+    "transform": frozenset({"transformation", "language", "general"}),
+    "retrieve": frozenset({"retrieval", "memory", "general"}),
+    "act": frozenset({"action"}),
+}
+
+
 
 def derive_typed_bindings(
     store,
@@ -128,7 +140,9 @@ def synthesize_plan_candidates(
                         node = OperationNode(node_id, spec.operation_id, inputs)
                         graph_nodes = (*nodes, node)
                         new_kinds = {**output_kinds, node_id: spec.output_kind}
-                        if spec.family == task_family:
+                        if spec.family in _TASK_FAMILY_OPERATION_FAMILIES.get(
+                            task_family, frozenset({task_family})
+                        ):
                             graph_data = [
                                 (item.node_id, item.operation_id,
                                  {key: (("ref", val.node_id) if isinstance(val, OutputRef)
