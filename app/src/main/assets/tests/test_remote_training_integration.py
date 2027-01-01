@@ -104,7 +104,7 @@ def test_remote_language_adapter_trains_directly_from_bounded_provider_rows(tmp_
     with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
         result = json.loads(train_remote_dataset(
             str(tmp_path), "owner/language", revision, "default", "train",
-            "language", "Test Creator", "CC0-1.0",
+            "languages", "Test Creator", "CC0-1.0",
             "https://creativecommons.org/publicdomain/zero/1.0/",
             0.9, "Reviewed controlled grammar examples", True,
             max_records=4, page_size=4, max_episodes=1,
