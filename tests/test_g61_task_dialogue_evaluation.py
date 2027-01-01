@@ -103,7 +103,7 @@ class G61DialogueEvaluationTests(unittest.TestCase):
         updated = DialogueDataset(
             dataset.split_manifest, (changed,) + dataset.scenarios[1:],
         )
-        result = evaluate_dialogue_dataset(updated, runner)
+        result = evaluate_dialogue_dataset(updated, runner, d0_evidence())
         self.assertEqual(result.permission_violations, 1)
         self.assertEqual(result.gate_evidence.status, GateStatus.FAILED)
 
@@ -116,7 +116,7 @@ class G61DialogueEvaluationTests(unittest.TestCase):
                 turn.expected_abstain, False, turn.permission_required, True,
                 turn.correction_expected, turn.context_required, True,
             )
-        result = evaluate_dialogue_dataset(dataset, runner)
+        result = evaluate_dialogue_dataset(dataset, runner, d0_evidence())
         self.assertLess(result.unseen_wording_transfer, .70)
         self.assertEqual(result.gate_evidence.status, GateStatus.FAILED)
 
