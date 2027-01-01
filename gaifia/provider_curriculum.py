@@ -29,6 +29,18 @@ _LICENSES = {
     "isc": "ISC",
     "0bsd": "0BSD",
     "unlicense": "Unlicense",
+    "gpl-2.0-only": "GPL-2.0-only",
+    "gpl-2.0-or-later": "GPL-2.0-or-later",
+    "gpl-3.0-only": "GPL-3.0-only",
+    "gpl-3.0-or-later": "GPL-3.0-or-later",
+    "lgpl-2.1-only": "LGPL-2.1-only",
+    "lgpl-3.0-only": "LGPL-3.0-only",
+    "agpl-3.0-only": "AGPL-3.0-only",
+    "mpl-2.0": "MPL-2.0",
+    "epl-2.0": "EPL-2.0",
+    "cc-by-4.0": "CC-BY-4.0",
+    "cc-by-sa-4.0": "CC-BY-SA-4.0",
+    "cc0-1.0": "CC0-1.0",
 }
 _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
