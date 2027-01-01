@@ -146,3 +146,13 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 - Promotion requires a newer procedure revision, active provenance-bound evidence, a sealed held-out transfer report, distinct source/target domains, at least four held-out examples, transfer score at or above 0.70, leakage-free evaluation and an anti-forgetting pass.
 - Failure of any gate leaves the shared store unchanged. This is a promotion mechanism over validated learner output; it does not claim that broad transfer competence is already achieved.
 - G0–G60 regression on commit 40f2ebc1d0353c1fd76cfdf11cd91d4b3852686e: 505 passed.
+
+
+### Provider-native auxiliary learning and inquiry lifecycle update
+- Extended the same bounded remote provider slice to the controlled-language construction and static Python AST adapters. Both use provenance-bound grouped examples and held-out validation; Python source is parsed as syntax and never executed. These adapters now work directly from the in-memory provider rows without writing a dataset corpus.
+- Applied independent record-count, per-row and total-byte limits to the auxiliary adapter boundary. The remote stream cursor advances only when either the registered learning session or a validated auxiliary adapter run completes.
+- Tightened native inquiry to ask only for missing inputs of a terminal operation matching the resolved task family. When a caller supplies the requested typed evidence and execution succeeds, the workspace closes its pending questions.
+- G0–G60 regression on commit 2f03043af9ade5be4eb0319de6dab7ccd0547d3a: **506 passed**, including paired G19–G23 and G27 experiments.
+- Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on the same commit.
+
+Run 2 remains in progress; no claim of broad natural-language or general programming mastery is made.
