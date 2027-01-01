@@ -150,7 +150,7 @@ def train_preference_ranker(
         right = by_id[judgement.right_candidate_id]
         if (not left.hard_constraints_passed or left.safety_flags
                 or not right.hard_constraints_passed or right.safety_flags):
-            raise GaifiaError("unsafe candidates cannot enter preference training pairs")
+            raise GaifiaError("hard-constraint failure: unsafe candidates cannot enter preference training pairs")
 
     names = dataset.rubric.feature_names
     weights = [1.0 / len(names)] * len(names)
