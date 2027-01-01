@@ -125,7 +125,14 @@ class SharedCognitiveMemory:
             row = self.store.get(dependent_id)
             if row is not None and row.status is RecordStatus.ACTIVE:
                 changes[dependent_id] = RecordStatus.DISPUTED
-        updated = self.store.replace_status_many(changes)
+        expected_versions = {record_id: source.version}
+        for dependent_id in dependents:
+            dependent = self.store.get(dependent_id)
+            if dependent is not None and dependent.status is RecordStatus.ACTIVE:
+                expected_versions[dependent_id] = dependent.version
+        updated = self.store.replace_status_many(
+            changes, expected_versions=expected_versions,
+        )
         return InvalidationResult(
             record_id, tuple(sorted(key for key in changes if key != record_id)),
             {key: row.status.value for key, row in sorted(updated.items())},
@@ -176,7 +183,14 @@ class SharedCognitiveMemory:
             status=RecordStatus.ACTIVE,
             version=prior.version + 1,
         )
-        self.store.add_and_replace_status(revised, changes)
+        expected_versions = {record_id: prior.version}
+        for dependent_id in dependents:
+            dependent = self.store.get(dependent_id)
+            if dependent is not None and dependent.status is RecordStatus.ACTIVE:
+                expected_versions[dependent_id] = dependent.version
+        self.store.add_and_replace_status(
+            revised, changes, expected_versions=expected_versions,
+        )
         return RevisionResult(record_id, revised.record_id,
                               tuple(sorted(key for key in changes if key != record_id)),
                               revised.version)
@@ -268,7 +282,13 @@ class SharedCognitiveMemory:
         ids = sorted({rid for conflict in conflicts for rid in conflict.record_ids})
         if not ids:
             return ()
-        self.store.replace_status_many({rid: RecordStatus.DISPUTED for rid in ids})
+        expected_versions = {
+            rid: self.store.get(rid).version for rid in ids
+        }
+        self.store.replace_status_many(
+            {rid: RecordStatus.DISPUTED for rid in ids},
+            expected_versions=expected_versions,
+        )
         return tuple(ids)
 
     def consistency_report(self) -> dict:
