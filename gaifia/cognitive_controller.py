@@ -1,9 +1,9 @@
-"""G37: deterministic cognitive control loop with persistent episodic memory.
+"""G37: one bounded cognitive controller with native typed plan synthesis.
 
-This is a conservative host-side controller, not a natural-language parser or
-autonomous planner. It accepts a resolved G34 frame and a trusted G35 graph,
-checks whether execution is appropriate, runs pure operations under one budget,
-and stores an auditable episode in the shared persistent cognitive store.
+The controller consumes a resolved G34 frame, derives only explicitly typed
+bindings from shared memory/activated resources, synthesizes plans from trusted
+G35 operation contracts, and executes only permitted pure operations. It is
+not unrestricted natural-language understanding or code generation.
 """
 from __future__ import annotations
 from dataclasses import asdict, dataclass, is_dataclass
@@ -165,10 +165,10 @@ def _planner_data(decision: PlanDecision | None) -> dict | None:
 
 
 class CognitiveController:
-    """One transparent control loop over intent, trusted operations and memory.
+    """One transparent control loop over intent, native planning and memory.
 
-    Only PURE operations are enabled. No learned policy, generated plan,
-    external action, or automatic language interpretation is performed.
+    Native plans compose registered typed handlers only. PURE operations are
+    enabled; external side effects and automatic permission grants remain off.
     """
     VERSION = "1"
     def __init__(self, store: PersistentCognitiveStore, registry: OperationRegistry,
@@ -182,8 +182,14 @@ class CognitiveController:
             graph: OperationGraph | None = None, *,
             budget: ResourceBudget | None = None,
             planner_decision: PlanDecision | None = None) -> CognitiveControlResult:
-        if not task_id or not task_id.strip():
-            raise GaifiaError("task_id must be non-empty")
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise GaifiaError("task_id must be a non-empty string")
+        if not isinstance(resolution, IntentResolution):
+            raise GaifiaError("controller requires a typed intent resolution")
+        if graph is not None and not isinstance(graph, OperationGraph):
+            raise GaifiaError("controller graph must be a trusted OperationGraph")
+        if budget is not None and not isinstance(budget, ResourceBudget):
+            raise GaifiaError("controller budget must be a ResourceBudget")
         if planner_decision is not None and not isinstance(planner_decision, PlanDecision):
             raise GaifiaError("planner decision must be a typed native planning result")
         intent, graph_data = _intent_data(resolution), _graph_data(graph)
@@ -296,17 +302,25 @@ class CognitiveController:
                 }):
             return self.run(task_id, resolution, None, budget=budget)
         active_budget = budget or ResourceBudget()
-        bindings = derive_typed_bindings(
-            self.store, resources,
-            max_records=max(1, active_budget.max_records),
-            max_values=max(1, active_budget.max_candidates),
-        )
-        candidates = synthesize_plan_candidates(
-            self.registry, resolution.frame.selected.task_family.value, bindings,
-            max_nodes=self.max_graph_nodes,
-            max_candidates=max(1, min(max_candidates, active_budget.max_candidates)),
-            allowed_effects=frozenset({OperationEffect.PURE}),
-        )
+        if not isinstance(active_budget, ResourceBudget):
+            raise GaifiaError("autonomous controller budget must be a ResourceBudget")
+        if (isinstance(max_candidates, bool) or not isinstance(max_candidates, int)
+                or not 1 <= max_candidates <= 4096):
+            raise GaifiaError("max_candidates must be within 1..4096")
+        if active_budget.max_records < 1 or active_budget.max_candidates < 1:
+            candidates = ()
+        else:
+            bindings = derive_typed_bindings(
+                self.store, resources,
+                max_records=active_budget.max_records,
+                max_values=active_budget.max_candidates,
+            )
+            candidates = synthesize_plan_candidates(
+                self.registry, resolution.frame.selected.task_family.value, bindings,
+                max_nodes=self.max_graph_nodes,
+                max_candidates=min(max_candidates, active_budget.max_candidates),
+                allowed_effects=frozenset({OperationEffect.PURE}),
+            )
         planner = AdaptivePlanner(
             self.registry, max_nodes=self.max_graph_nodes,
             allowed_effects=frozenset({OperationEffect.PURE}), store=self.store,
