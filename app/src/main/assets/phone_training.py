@@ -257,8 +257,9 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                 answer=value.get("data")
     questions=([question.text for question in result.inquiry.questions]
                if result.inquiry is not None else [])
-    answer_text=(answer.get("text") if isinstance(answer,dict)
-                 and isinstance(answer.get("text"),str) else realize_runtime_result(result))
+    answer_text=(str(answer.get("topic","")).strip()+": "+str(answer.get("text","")).strip()
+                 if isinstance(answer,dict) and isinstance(answer.get("text"),str)
+                 else realize_runtime_result(result))
     return json.dumps({
         "task_id":external_task_id,"status":result.status,"reason":result.reason,
         "plan_id":(result.plan.selected.plan_id
