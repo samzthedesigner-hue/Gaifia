@@ -7,7 +7,7 @@ commit durable changes.
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
-from .core import GaifiaError, ResourceBudget, stable_digest
+from .core import BudgetExceeded, GaifiaError, ResourceBudget, stable_digest
 
 @dataclass(frozen=True, slots=True)
 class TaskEnvelope:
@@ -65,6 +65,8 @@ class SequentialSpecialistCoordinator:
             return {"status":"unknown","reason":"no specialist is registered for this domain","proposals":[]}
         proposals=[]
         for spec in workers:
+            if active.cancelled:
+                break
             if not set(spec.operations).issubset(set(envelope.allowed_operations)):
                 continue
             before=active.steps_used,active.candidates_used,active.records_used
@@ -82,6 +84,14 @@ class SequentialSpecialistCoordinator:
                     "resource_use":{"steps":active.steps_used-before[0],
                     "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
                 proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
+            except BudgetExceeded as exc:
+                body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
+                      "status":"cancelled","result":None,"evidence_refs":(),
+                      "assumptions":(),"unresolved":(str(exc),),"proposed_changes":(),
+                      "resource_use":{"steps":active.steps_used-before[0],
+                      "candidates":active.candidates_used-before[1],"records":active.records_used-before[2]}}
+                proposals.append(WorkerProposal(**body,digest=stable_digest(body)))
+                break
             except Exception as exc:
                 body={"worker_id":spec.worker_id,"task_id":envelope.task_id,
                       "status":"failed","result":None,"evidence_refs":(),
