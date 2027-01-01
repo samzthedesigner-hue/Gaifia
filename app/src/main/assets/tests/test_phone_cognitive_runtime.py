@@ -81,7 +81,7 @@ def test_phone_runtime_persists_typed_knowledge_only_with_explicit_consent(tmp_p
     assert knowledge[0].provenance.source_kind == "human_teaching"
 
     recalled = json.loads(run_cognitive_text(state, "Explain photosynthesis"))
-    assert recalled["status"] == "executed"
+    assert recalled["status"] == "replayed"
     assert recalled["knowledge_persisted"] is False
     assert recalled["answer"]["text"] == "Light-driven sugar production."
 
