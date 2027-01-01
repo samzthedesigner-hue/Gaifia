@@ -136,11 +136,16 @@ def load_language_lexicon(records: Iterable[Any]) -> LanguageLexicon:
         patterns = payload.get("learned_patterns", [])
         if not isinstance(patterns, list) or len(patterns) > 1000:
             continue
-        for item in patterns:
-            if (not isinstance(item, dict) or not isinstance(item.get("surface"), list)
-                    or not isinstance(item.get("relation"), str)):
-                continue
-            lexicon = lexicon.with_relation_pattern(tuple(item["surface"]), item["relation"])
+        candidate = lexicon
+        try:
+            for item in patterns:
+                if (not isinstance(item, dict) or not isinstance(item.get("surface"), list)
+                        or not isinstance(item.get("relation"), str)):
+                    raise GaifiaError("stored language lexicon record has malformed entries")
+                candidate = candidate.with_relation_pattern(tuple(item["surface"]), item["relation"])
+        except (GaifiaError, TypeError, AttributeError):
+            continue
+        lexicon = candidate
     return lexicon
 
 
