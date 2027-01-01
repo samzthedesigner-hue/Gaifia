@@ -5,6 +5,7 @@ on:
     branches:
       - run2-complete-qualification
       - run2-final-gaps-clean
+      - training-batch-1-provider-intake
   pull_request:
     branches:
       - main
@@ -55,7 +56,7 @@ jobs:
               checked += len(left)
           print(f"PASS: {checked} source/test files match across all Android mirrors")
           PY
-      - name: Run complete G0-G76 Python regression
+      - name: Run complete G0-G82 Python regression
         env:
           PYTHONPATH: app/src/main/python:.
         run: python -m pytest -q tests
