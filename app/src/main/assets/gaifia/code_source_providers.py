@@ -238,6 +238,28 @@ def fetch_gitlab_file(pin: CodeSourcePin, path: str, *, project_id: int,
     return _make_file(pin, safe, raw, max_file_bytes)
 
 
+def discover_software_heritage_origins(query: str, *, limit: int = 20,
+                                         timeout: float = 15.0) -> tuple[dict[str, Any], ...]:
+    """Search Software Heritage origin metadata without downloading source."""
+    if not isinstance(query, str) or not query.strip() or len(query) > 300:
+        raise GaifiaError("Software Heritage origin query must be non-empty and <=300 characters")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise GaifiaError("Software Heritage origin limit must be in 1..100")
+    url = ("https://archive.softwareheritage.org/api/1/origin/search/"
+           + quote(query.strip(), safe="") + "/?" + urlencode({"limit": limit}))
+    raw = _request(url, token=None, timeout=timeout, max_bytes=1_000_000)
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise GaifiaError("Software Heritage returned invalid origin metadata") from exc
+    if not isinstance(payload, list):
+        raise GaifiaError("Software Heritage origin search response must be a list")
+    return tuple({
+        "provider": "software_heritage", "origin_url": item.get("url"),
+        "origin_type": item.get("type"),
+    } for item in payload[:limit] if isinstance(item, dict) and isinstance(item.get("url"), str))
+
+
 def fetch_software_heritage_content(pin: CodeSourcePin, *, max_file_bytes: int = 250_000,
                                     timeout: float = 15.0) -> CodeSourceFile:
     if pin.provider != "software_heritage" or not pin.revision.startswith("swh:1:cnt:"):
@@ -252,6 +274,6 @@ def fetch_software_heritage_content(pin: CodeSourcePin, *, max_file_bytes: int =
 __all__ = [
     "CodeSourceFile", "CodeSourcePin", "code_file_to_curriculum_row", "discover_github_repositories",
     "discover_gitlab_projects", "fetch_github_file", "fetch_gitlab_file",
-    "fetch_software_heritage_content", "pin_github_repository",
+    "discover_software_heritage_origins", "fetch_software_heritage_content", "pin_github_repository",
     "pin_gitlab_project",
 ]
