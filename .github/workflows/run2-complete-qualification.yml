@@ -9,6 +9,7 @@ on:
       - training-batch-2a-durable-recovery
       - training-batch-2b-android-launch
       - blueprint-closeout-lifelong-memory
+      - autonomous-training-lifecycle
   pull_request:
     branches:
       - main
