@@ -147,9 +147,11 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
             and parsed_utterance.meaning.question_kind=="why")
     is_counterfactual=(parsed_utterance.meaning is not None
             and parsed_utterance.meaning.question_kind=="counterfactual")
+    meaning_target=(parsed_utterance.meaning.target or "").casefold() if parsed_utterance.meaning else ""
+    is_transfer=("transfer" in meaning_target or "analogy" in meaning_target)
     typed={}
     for kind,value in supplied.items():
-        if kind=="knowledge_resource" and isinstance(value,dict) and not (is_why or is_counterfactual):
+        if kind=="knowledge_resource" and isinstance(value,dict) and not (is_why or is_counterfactual or is_transfer):
             topic=value.get("topic")
             definition=value.get("definition")
             if (not isinstance(topic,str) or not topic.strip() or len(topic)>256
@@ -241,6 +243,8 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                                 "mechanism":mechanism.strip(),"evidence_id":evidence_id})
             typed[kind]=(CognitiveValue(kind,{"edges":checked},
                                         ("explicit_phone_input",)),)
+        elif kind=="transfer_request" and isinstance(value,dict) and is_transfer:
+            typed[kind]=(CognitiveValue(kind,value,("explicit_phone_input",)),)
         else:
             raise ValueError("typed evidence does not match the supported utterance construction")
     registry=build_core_operation_registry()
@@ -347,6 +351,25 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
             {"model":"causal_model","meaning":"language_meaning"},
             "answer",estimated_steps=1,
         ),counterfactual)
+    elif is_transfer:
+        from gaifia.phone_transfer import run_phone_transfer_request
+        def transfer(inputs,budget):
+            report=run_phone_transfer_request(inputs["request"].data,budget=budget)
+            if report["validated"]:
+                text=(f"Cross-domain rule projection passed {report['correct_cases']}/"
+                      f"{report['cases_examined']} target cases. The result is validated "
+                      "for these supplied cases only; procedure promotion was not performed.")
+            else:
+                text=(f"Cross-domain transfer was not validated: {report.get('reason') or report['status']}. "
+                      "No procedure was promoted.")
+            return CognitiveValue("answer",{
+                "topic":"analogy transfer","text":text,
+                "validated":report["validated"],"transfer_report":report,
+            })
+        registry.register(OperationSpec(
+            "g43.analogical_transfer","1","explain",
+            {"request":"transfer_request"},"answer",estimated_steps=1,
+        ),transfer)
     else:
         def explain(inputs,budget):
             resource=inputs["resource"].data
@@ -368,6 +391,8 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     knowledge_persisted=False
     if persist_bindings and "causal_model" in typed:
         raise ValueError("causal model persistence is not enabled yet; leave save unchecked")
+    if persist_bindings and "transfer_request" in typed:
+        raise ValueError("transfer requests are task-scoped until separate qualification and promotion")
     if persist_bindings:
         knowledge_values=typed.get("knowledge_resource",())
         for value in knowledge_values:
