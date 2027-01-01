@@ -26,7 +26,7 @@ _EXCLUDED_PARTS = {".git", "node_modules", "vendor", "dist", "build", "__pycache
 _EXCLUDED_NAMES = {".env", ".npmrc", ".pypirc", "id_rsa", "id_ed25519", "credentials.json"}
 _ALLOWED_EXTENSIONS = {
     ".py",".kt",".java",".js",".jsx",".ts",".tsx",".go",".rs",".c",".h",".cpp",
-    ".hpp",".cs",".rb",".php",".swift",".dart",".scala",".sh",".sql",".html",
+    ".hpp",".cs",".rb",".php",".swift",".dart",".scala",".sh",".sql",".html",\n    ".m",".mm",".pl",".lua",".ex",".exs",".erl",".hrl",".hs",".lhs",".clj",".cljs",\n    ".cljc",".fs",".fsx",".vb",".sol",".move",".proto",".graphql",".gql",".tf",".hcl",\n    ".gradle",".properties",".ini",".cfg",".mk",".make",".vue",".svelte",".r",".jl",
     ".css",".json",".yaml",".yml",".toml",".md",".rst",".xml",
 }
 
