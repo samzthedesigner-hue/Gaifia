@@ -137,3 +137,61 @@ A production release should pass these ordered gates:
 - Preserve one shared cognitive architecture and one authoritative cognitive state; do not create a collection of disconnected specialist models.
 
 **Disposition:** use this document as a research catalogue for future implementation decisions. Nothing here is implemented merely because it is documented.
+
+
+## 9. Training-time evaluation battery used in conventional Transformer programmes
+
+The following are common evaluation categories and examples. They are references for designing Gaifia's own sealed tests, not a requirement to train or benchmark Gaifia as a Transformer. A benchmark must be licensed/used appropriately, kept out of training and tuning when reserved for final evaluation, and checked for contamination.
+
+### During pretraining
+- Training and validation cross-entropy / negative log-likelihood and perplexity where the autoregressive objective applies.
+- Held-out language-modelling performance by domain, source and sequence length.
+- Learning-rate, gradient-norm, update-norm and numerical-stability diagnostics.
+- Data mixture, deduplication, memorization and contamination audits.
+- Throughput, tokens/second, accelerator utilization, memory, energy and checkpoint/restart performance.
+- Scaling and ablation comparisons where compute/data budgets justify them.
+
+### During supervised fine-tuning
+- Held-out instruction-following and task-completion tests.
+- Format/schema adherence, multi-turn consistency and constraint-following.
+- Reasoning and mathematics tasks, with exact-answer or process-aware scoring as appropriate.
+- Code generation and repair, including executable unit tests in isolated sandboxes.
+- Multilingual and domain-specific task performance.
+- General capability regression against the pre-SFT baseline.
+
+### During preference optimization / RLHF
+- Held-out preference-pair accuracy and evaluator agreement.
+- Reward-model discrimination and calibration when a reward model is actually used.
+- Reward hacking, reward over-optimization and distribution-shift checks.
+- Helpfulness, correctness, harmlessness and instruction-hierarchy tests, scored separately.
+- Refusal precision/recall and over-refusal checks.
+- Regression tests against SFT and pre-alignment baselines.
+- Human preference studies only when real, documented human ratings are available; never claim them from synthetic or absent labels.
+
+### During safety, tool-use and pre-release evaluation
+- Prompt-injection and indirect-injection tests; malicious content in documents, code, webpages and tool outputs.
+- Tool selection, argument correctness, sequencing, permission checks, side-effect containment and error recovery.
+- Factuality, source attribution, uncertainty calibration and abstention.
+- Long-context retrieval/consistency and context-position sensitivity.
+- Robustness to paraphrase, noise, adversarial inputs and out-of-distribution prompts.
+- Privacy leakage, memorization/extraction, data poisoning and supply-chain integrity.
+- Latency, throughput, peak memory, energy/thermal behaviour and reliability under load.
+
+### Representative benchmark families to consider
+
+Examples commonly used in the wider field include general knowledge/reasoning suites (MMLU-style), grade-school and competition mathematics (GSM8K/MATH-style), code synthesis and repair (HumanEval/MBPP-style), factuality and truthfulness evaluations, reading/comprehension, multilingual suites, long-context tests, and safety/red-team suites. Benchmark names are examples, not automatic endorsements; check current versions, licensing, contamination and task validity. A score on one benchmark cannot establish general intelligence.
+
+## 10. Evaluation patterns for non-Transformer families
+
+- **CNN/vision:** held-out classification/detection/segmentation metrics, per-class error, calibration, robustness to corruption/shift, localization quality and deployment latency.
+- **RNN/sequence:** sequence loss where applicable, sequence-level task metrics, long-range dependency tests, streaming latency, state reset/continuity and gradient stability.
+- **Encoder-decoder:** source-target alignment, exact/semantic task metrics, sequence-level quality, hallucination/omission, modality alignment and out-of-domain transfer.
+- **GNN:** node/edge/graph task metrics, inductive split tests, graph leakage checks, robustness to graph perturbation and scalability.
+- **Diffusion:** sample fidelity, diversity, conditioning adherence, distribution coverage, sampling stability, safety and compute/latency.
+- **RL:** held-out environments/seeds, return distribution, constraint violations, sample efficiency, policy robustness, exploration safety and offline/online evaluation gap.
+- **Evolutionary search:** best/median candidate quality, diversity, stability across seeds, evaluation cost and held-out generalization.
+- **Continual learning:** forward/backward transfer, forgetting, retention, task-boundary robustness, recovery after correction and performance after long sequences of updates.
+- **Associative/memory systems:** delayed recall, interference, false association, contradiction handling, update/retraction correctness, transfer beyond exact stored examples and provenance integrity.
+
+These evaluation families should be translated into Gaifia-native tasks and metrics where the underlying mechanism differs. Do not force a model-specific metric onto an architecture for which it is undefined.
+
