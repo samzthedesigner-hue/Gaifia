@@ -123,6 +123,20 @@ class RemoteDatasetStreamTests(unittest.TestCase):
             with self.assertRaisesRegex(GaifiaError, "different dataset pin"):
                 RemoteStreamCheckpoint.load(path, other)
 
+    def test_optional_token_authorizes_revision_and_row_requests(self):
+        headers = []
+        def fake_open(request, timeout):
+            headers.append(request.get_header("Authorization"))
+            if "huggingface.co/api/datasets/" in request.full_url:
+                return FakeResponse({"sha": "a" * 40})
+            return FakeResponse({"rows": [{"row": {"id": 1}}], "num_rows_total": 1})
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            rows = list(stream_huggingface_rows(
+                self.pin, max_records=1, token="hf_test_secret"
+            ))
+        self.assertEqual(rows[0][0]["id"], 1)
+        self.assertEqual(headers, ["Bearer hf_test_secret", "Bearer hf_test_secret"])
+
     def test_rejects_oversized_page_size(self):
         with self.assertRaisesRegex(GaifiaError, "100-row"):
             list(stream_huggingface_rows(self.pin, page_size=101))
