@@ -18,6 +18,10 @@ class DatasetProviderRegistryTests(unittest.TestCase):
         self.assertEqual(codeberg.adapter_status, "implemented")
         self.assertIn("programming", codeberg.domains)
 
+    def test_world_bank_is_an_implemented_observation_provider(self):
+        self.assertEqual(get_provider("world_bank").adapter_status, "implemented")
+        self.assertIn("economics", get_provider("world_bank").domains)
+
     def test_wikidata_and_wikipedia_are_implemented_knowledge_sources(self):
         self.assertEqual(get_provider("wikidata").adapter_status, "implemented")
         self.assertEqual(get_provider("wikipedia").adapter_status, "implemented")
