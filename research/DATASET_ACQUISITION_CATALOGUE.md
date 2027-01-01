@@ -76,3 +76,17 @@ For every selected dataset revision and every imported record retain:
 - [Hugging Face Datasets library](https://huggingface.co/docs/datasets/index)
 
 Streaming avoids downloading an entire dataset in advance, but bytes actually read still consume bandwidth and storage/cache. Keep explicit per-provider and per-run budgets.
+
+
+## Expanded provider implementation — 2027-01-01
+
+The executable provider registry and current adapter boundaries are documented in
+`research/PROVIDER_EXPANSION_IMPLEMENTATION.md`.
+
+- Hugging Face now has bounded cross-domain dataset metadata search in addition to immutable-revision inspection and resumable row streaming. Dataset discovery seeds are recorded in `curriculum/dataset_catalogue.json` for language, facts, conversations, stories, poetry, programming, mathematics, logic, science, audio/speech, video, vision/OCR, geography/history and scientific data. Every candidate still requires a fresh metadata, licence, schema and sample review.
+- GitHub and GitLab now have bounded repository/project search, immutable commit pinning, and selected source-file retrieval. Software Heritage has origin discovery and content-SWHID retrieval. Pinned code records pass through G77's common review, licence, provenance, privacy, duplicate and byte-budget gates.
+- Bitbucket, Codeberg and SourceHut are represented in the provider registry as future code-source adapters, not falsely marked as implemented.
+- Wikidata, WordNet, Wikipedia, OpenStax, PMC, arXiv, OpenAlex, Project Gutenberg, World Bank, NASA and NOAA are catalogued for knowledge, language, literature, science and structured facts. Their provider-specific acquisition adapters remain outstanding.
+- Common Voice, LibriSpeech, VoxPopuli, Clotho, AudioSet, VATEX and WebVid are catalogued for modality-aligned audio/video learning. Release-specific asset retrieval, rights/consent checks, speaker/video-family splits and real audio/video learners remain outstanding.
+
+**Important:** provider breadth, dataset rows, transcripts and source files are not proof of mastery. Code artifacts are preserved but never executed by the importer. The existing MBPP adapter remains static Python AST analysis only; exceptional coding ability requires real multi-language learners, algorithmic and software-engineering curriculum, sandboxed execution tests, debugging/repair loops and held-out transfer evaluation. The language front end has a larger extensible lexical/construction inventory but is still not a general-English parser.
