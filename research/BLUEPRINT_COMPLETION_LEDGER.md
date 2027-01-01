@@ -487,3 +487,27 @@ The architecture-lifecycle document now also enumerates conventional Transformer
 - Failed stage candidates are quarantined and are not promoted into the committed candidate state.
 - This is an orchestration kernel, not a complete integration with every D0–D5 learner, the Android foreground service, or the final production evaluator. The production qualifier remains an injected contract and must be connected to the full release qualification suite. G85 D0 calibration, independent held-out acquisition, and compositional-transfer blockers remain open.
 - Qualification is pending the complete Python regression, Android lifecycle/build, and exact mirror-integrity workflow. Do not mark autonomous full training or production readiness complete until those checks and real learner/evaluator integration pass.
+
+### Thermal cadence correction and implementation (2027-01-01)
+
+The founder confirmed the exact operating policy:
+- Normal: 40 minutes active training, then 20 minutes rest.
+- Thermal throttling: checkpoint at the current bounded episode boundary, suspend for 25 minutes, then resume the same stage and saved in-stage progress.
+- After the first thermal recovery, remain in thermal mode: 45 minutes active training, then 20 minutes rest, repeating until another thermal event triggers another 25-minute recovery.
+- Training-window closure remains a separate safe checkpoint/pause condition; it must not discard stage progress.
+
+Implemented on branch `autonomous-training-lifecycle`:
+- G86 `CampaignPolicy` now fixes the thermal values at 25/45/20, persists thermal mode/event count/recovery deadline, and selects 40/20 or 45/20 cadence.
+- `notify_thermal_throttle` records the event and recovery deadline without discarding the saved stage-progress cursor.
+- `StageOutcome.progress_state` persists in-progress stage state after each bounded runner quantum; the next quantum receives it under `__gaifia_stage_progress__`. A passing gate clears that cursor only after promotion.
+- Root, Android Python and Android asset copies of the G86 controller were synchronized.
+- Added regression cases for the 25-minute recovery boundary, 45/20 repetition, restart persistence, and rejection of shortened thermal intervals.
+- Android `TrainingService` now uses Android thermal status MODERATE-or-higher as a throttle signal, persists cadence timers across process death, checkpoints at bounded episode boundaries, releases its partial wake lock during rest, and resumes after the 25-minute or 20-minute deadline. It remains in 45/20 mode after recovery.
+
+Not yet verified:
+- These latest thermal changes have not yet run through GitHub CI or a physical Android device; no passing result is claimed.
+- The G86 campaign coordinator is still not connected end-to-end to the Android foreground service. The Android service currently advances the existing phone curriculum/dataset session, not the complete D0-D5 autonomous campaign.
+- The D0-D5 stage-runner implementations, full campaign wiring, in-window scheduler integration on Android, and exact full-stage resume across every interruption remain open. The saved G86 stage-progress contract is implemented, but no complete stage runner currently proves its use.
+- The thermal detector uses Android API 29+ thermal status; devices/API levels without that signal need an explicit unsupported/unknown state rather than an invented thermal reading.
+
+This correction implements the agreed cadence policy in the controller and Android service, but it does not close the autonomous training programme or the remaining blueprint.
