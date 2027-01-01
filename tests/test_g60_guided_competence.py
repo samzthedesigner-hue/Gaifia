@@ -67,7 +67,8 @@ class G60Tests(unittest.TestCase):
         correction = GuidedCorrection("fix-1", demos[0].demonstration_id,
             original.positive, original.negative, "Reviewed corrected target labels", "reviewer-1")
         with tempfile.TemporaryDirectory() as d:
-            result = run_guided_competence(PersistentCognitiveStore(Path(d) / "memory.json"),
+            store = PersistentCognitiveStore(Path(d) / "memory.json")
+            result = run_guided_competence(store,
                 split, (GuidedCompetenceTask(task, demos, (correction,)),))
             self.assertEqual(result.correction_count, 1)
             correction_record = store.get("guided-correction:fix-1")
