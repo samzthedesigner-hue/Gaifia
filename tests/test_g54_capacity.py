@@ -49,7 +49,7 @@ def test_profile_requires_exact_positive_dimension_rates():
 def test_calibration_rates_are_immutable():
     p = profile()
     with pytest.raises(TypeError):
-        p.micro_ccu_per_unit[\"work_units\"] = 99
+        p.micro_ccu_per_unit["work_units"] = 99
 
 
 def test_calibrated_estimate_is_deterministic_fixed_point():
