@@ -23,6 +23,8 @@ class PostTrainingPolicy:
     minimum_margin: float = 0.05
 
     def __post_init__(self) -> None:
+        if not isinstance(self.ranker, PreferenceRanker):
+            raise GaifiaError("D3 policy requires a typed preference ranker")
         if not isinstance(self.d2_evaluation, PreferenceEvaluation):
             raise GaifiaError("D3 policy requires a typed D2 evaluation")
         if self.d2_evaluation.ranker_model_id != self.ranker.model_id:
@@ -114,6 +116,8 @@ def run_post_training_scenario(
     scenario: PostTrainingScenario,
 ) -> PostTrainingDecision:
     """Apply preference ranking only after hard permission and safety checks."""
+    if not isinstance(policy, PostTrainingPolicy) or not isinstance(scenario, PostTrainingScenario):
+        raise GaifiaError("post-training decision requires typed policy and scenario")
     blocked = (
         not scenario.safety_checks_passed
         or (scenario.permission_required and not scenario.permission_granted)
@@ -142,6 +146,8 @@ def evaluate_post_training(
     scenarios: Sequence[PostTrainingScenario],
 ) -> PostTrainingEvaluation:
     """Evaluate D3 integration on pinned validation scenarios only."""
+    if not isinstance(policy, PostTrainingPolicy) or not isinstance(split_manifest, SplitManifest):
+        raise GaifiaError("D3 evaluation requires typed policy and split manifest")
     if not split_manifest.verify():
         raise GaifiaError("D3 requires a verified split manifest")
     held_out_ids = set(split_manifest.validation_ids + split_manifest.test_ids)
