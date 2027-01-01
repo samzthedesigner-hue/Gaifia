@@ -96,6 +96,49 @@ def prepare_provider_batch(
     )
 
 
+def prepare_code_source_batch(
+    *, pin: Any, source_rows: Iterable[dict[str, Any]], review: ProviderReview,
+    max_records: int = 200, max_total_bytes: int = 8 * 1024 * 1024,
+) -> ProviderBatch:
+    """Feed explicitly fetched GitHub/GitLab/SWH files through the same G77 gate.
+
+    The caller performs bounded discovery and selected-file retrieval with
+    code_source_providers. This function binds the human review to the exact
+    project/revision/licence pin, applies code_source_v1 normalization, then
+    invokes the common duplicate, privacy, provenance and byte-budget intake.
+    """
+    from .code_source_providers import CodeSourcePin
+    if not isinstance(pin, CodeSourcePin):
+        raise GaifiaError("a validated immutable CodeSourcePin is required")
+    if isinstance(max_records, bool) or not 1 <= max_records <= 5000:
+        raise GaifiaError("max_records must be in 1..5000")
+    if isinstance(max_total_bytes, bool) or not 1 <= max_total_bytes <= 16 * 1024 * 1024:
+        raise GaifiaError("max_total_bytes exceeds provider intake safety limits")
+    card = ProviderDatasetCard(pin.project, pin.revision, pin.license_id)
+    review.validate(card)
+    rows = tuple(source_rows)
+    if len(rows) > max_records:
+        raise GaifiaError("code source batch exceeds record budget")
+    converted, adapter_rejected = adapt_source_rows(
+        pin.project, "code_source_v1", rows, max_records=max_records,
+    )
+    class _Report:
+        next_offset = len(rows)
+    intake = normalize_provider_rows(
+        ((row, _Report()) for row in converted),
+        card=card, review=review, max_records=max_records,
+        max_total_bytes=max_total_bytes,
+    )
+    normalized = tuple(json.loads(line.decode("utf-8")) for line in intake.jsonl_lines)
+    return ProviderBatch(
+        pin.project, pin.revision, "code_source_v1", normalized,
+        tuple(adapter_rejected) + intake.rejected, intake.stream_sha256,
+        len(rows), len(normalized), len(rows) - len(normalized),
+        intake.next_offset,
+        f"in-memory:{pin.provider}:{pin.project}@{pin.revision}",
+    )
+
+
 def run_developmental_curriculum(
     *, stage_runners: Mapping[Any, Callable[..., Any]],
     orchestrator: Any, manifest: Any, commit_candidate: Callable[..., str],
@@ -116,4 +159,4 @@ def run_developmental_curriculum(
     )
 
 
-__all__ = ["ProviderBatch", "prepare_provider_batch", "run_developmental_curriculum"]
+__all__ = ["ProviderBatch", "prepare_code_source_batch", "prepare_provider_batch", "run_developmental_curriculum"]
