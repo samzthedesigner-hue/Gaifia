@@ -336,7 +336,7 @@ def test_phone_runtime_validates_cross_domain_analogy_without_auto_promotion(tmp
         state, "Explain analogy transfer", request,
         task_id=first["continuation_id"],
     ))
-    assert result["status"] == "executed"
+    assert result["status"] == "executed", result
     report = result["answer"]["transfer_report"]
     assert result["answer"]["validated"] is True
     assert report["cases_examined"] == 2
