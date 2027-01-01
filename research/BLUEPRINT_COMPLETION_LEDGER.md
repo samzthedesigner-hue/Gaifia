@@ -191,7 +191,7 @@ This is a bounded, evidence-driven runtime entry point, not proof of general con
 ### Android unified cognitive task panel
 - Added an interactive Cognitive page action that routes supported utterances through the unified controller rather than a chat/LLM wrapper.
 - The current phone adapter accepts only explicit typed knowledge-resource evidence. With no evidence it asks a typed clarification question; after evidence is supplied it executes through a registered pure operation, records provenance and reuses persistent memory on subsequent requests.
-- Unsupported language remains an abstention. The phone path reports that no external LLM was used. This is a narrow verified task path, not general natural-language comprehension.
+- Unsupported language remains an abstention. The phone path reports that no external LLM was used. Idempotent replay preserves only bounded JSON-safe pure outputs, and internal execution IDs are scoped to active typed memory so clarification or relearning can continue without colliding with an earlier attempt. This is a narrow verified task path, not general natural-language comprehension.
 - Regression covers ask → typed evidence → execute, reuse of persisted typed memory without re-asking, and abstention for unsupported language.
 - G0–G60 regression on commit b7199e7454cc56cdbc631abf1da2c72857e47ef6: 516 passed.
 
