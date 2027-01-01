@@ -118,6 +118,17 @@ class PersistentCognitiveStore:
             ensure_ascii=False, sort_keys=True, separators=(",", ":"),
         )
 
+    def restore_snapshot(self, snapshot: str, *, allow_replace: bool = False) -> int:
+        """Atomically restore a fully validated snapshot into this store."""
+        if not isinstance(snapshot, str) or not snapshot:
+            raise GaifiaError("snapshot must be non-empty JSON text")
+        staged = _decode_snapshot(snapshot)
+        if self._store.records() and not allow_replace:
+            raise GaifiaError("refusing to replace a non-empty cognitive store")
+        count = len(staged.records())
+        self._commit(staged)
+        return count
+
     @staticmethod
     def _clone(store: CognitiveStore) -> CognitiveStore:
         return _decode_snapshot(_snapshot_for_store(store))
