@@ -191,4 +191,19 @@ def test_phone_runtime_replays_prior_answer_without_losing_realized_text(tmp_pat
     assert replay["answer"] == first["answer"]
     assert replay["answer_text"] == first["answer_text"]
 
+def test_phone_cognitive_task_input_limits(tmp_path):
+    from phone_training import run_cognitive_text
+    with pytest.raises(ValueError, match="1..512"):
+        run_cognitive_text(str(tmp_path / "empty"), "", "{}")
+    with pytest.raises(ValueError, match="64 KiB"):
+        run_cognitive_text(str(tmp_path / "oversized"), "explain photosynthesis",
+                           " " * (64 * 1024 + 1))
+    oversized = json.dumps({
+        "knowledge_resource": {
+            "topic": "photosynthesis", "definition": "x" * 8193,
+        }
+    })
+    with pytest.raises(ValueError, match="8192"):
+        run_cognitive_text(str(tmp_path / "long-definition"),
+                           "explain photosynthesis", oversized)
 
