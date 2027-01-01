@@ -58,3 +58,46 @@ def test_phone_runtime_preserves_abstention_for_unsupported_language(tmp_path):
     assert result["answer"] is None
     assert result["answer_text"].startswith("I cannot safely complete")
 
+
+def test_phone_runtime_persists_typed_knowledge_only_with_explicit_consent(tmp_path):
+    state = tmp_path / "state"
+    supplied = json.dumps({
+        "knowledge_resource": {
+            "topic": "photosynthesis",
+            "definition": "Light-driven sugar production.",
+        }
+    })
+    taught = json.loads(run_cognitive_text(
+        state, "Explain photosynthesis", supplied, persist_bindings=True,
+    ))
+    assert taught["status"] == "executed"
+    assert taught["knowledge_persisted"] is True
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    knowledge = [
+        row for row in store.records()
+        if row.payload.get("learning_mode") == "explicit_human_teaching"
+    ]
+    assert len(knowledge) == 1
+    assert knowledge[0].provenance.source_kind == "human_teaching"
+
+    recalled = json.loads(run_cognitive_text(state, "Explain photosynthesis"))
+    assert recalled["status"] == "executed"
+    assert recalled["knowledge_persisted"] is False
+    assert recalled["answer"]["text"] == "Light-driven sugar production."
+
+
+def test_phone_runtime_requires_revision_before_overwriting_active_knowledge(tmp_path):
+    state = tmp_path / "state"
+    first = json.dumps({"knowledge_resource": {
+        "topic": "photosynthesis", "definition": "Definition one.",
+    }})
+    run_cognitive_text(state, "Explain photosynthesis", first, persist_bindings=True)
+    second = json.dumps({"knowledge_resource": {
+        "topic": "photosynthesis", "definition": "Different definition.",
+    }})
+    import pytest
+    with pytest.raises(ValueError, match="already has active knowledge"):
+        run_cognitive_text(state, "Explain photosynthesis", second,
+                           persist_bindings=True)
+
+
