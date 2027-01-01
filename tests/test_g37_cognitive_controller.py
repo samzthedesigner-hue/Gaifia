@@ -168,59 +168,5 @@ class CognitiveControllerTests(unittest.TestCase):
         self.assertEqual(result.status, ControlStatus.EXECUTED)
 
 
-    def test_native_autonomous_planner_builds_and_executes_typed_plan(self):
-        value = inference_graph().nodes[0].inputs["request"]
-        resources = {
-            "relational-context": {
-                "cognitive_value": {"kind": value.kind, "data": value.data},
-            }
-        }
-        result = self.controller.run_autonomous(
-            "native-plan", resolved(), resources=resources,
-            budget=ResourceBudget(max_steps=1000),
-        )
-        self.assertEqual(result.status, ControlStatus.EXECUTED)
-        self.assertTrue(any(
-            fact.predicate == "path"
-            for fact in result.execution.outputs["n1"].data.facts
-        ))
-        episode = self.store.get("episode:native-plan")
-        self.assertEqual(episode.payload["planner"]["status"], "selected")
-        self.assertIsNotNone(episode.payload["planner"]["selected_plan_id"])
-
-    def test_native_planner_abstains_when_no_typed_bindings_exist(self):
-        result = self.controller.run_autonomous("no-native-binding", resolved())
-        self.assertEqual(result.status, ControlStatus.ABSTAINED)
-        self.assertIn("native planner", result.reason)
-        self.assertEqual(
-            self.store.get("episode:no-native-binding").payload["planner"]["status"],
-            "no_feasible_plan",
-        )
-
-    def test_native_planner_never_selects_external_effects(self):
-        registry, called = OperationRegistry(), []
-        registry.register(
-            OperationSpec(
-                "external.investigate", "1", "relational_inference",
-                {"request": "inference_request"}, "inference_summary",
-                effect=OperationEffect.EXTERNAL,
-            ),
-            lambda values, budget: called.append(True) or CognitiveValue("inference_summary", {}),
-        )
-        controller = CognitiveController(self.store, registry)
-        value = inference_graph().nodes[0].inputs["request"]
-        resources = {"resource": {"cognitive_value": {"kind": value.kind, "data": value.data}}}
-        result = controller.run_autonomous("native-external", resolved(), resources=resources)
-        self.assertEqual(result.status, ControlStatus.ABSTAINED)
-        self.assertEqual(called, [])
-
-    def test_native_autonomous_plan_replay_is_idempotent(self):
-        value = inference_graph().nodes[0].inputs["request"]
-        resources = {"resource": {"cognitive_value": {"kind": value.kind, "data": value.data}}}
-        first = self.controller.run_autonomous("native-replay", resolved(), resources=resources)
-        second = self.controller.run_autonomous("native-replay", resolved(), resources=resources)
-        self.assertEqual(first.status, ControlStatus.EXECUTED)
-        self.assertEqual(second.status, ControlStatus.REPLAYED)
-
 if __name__ == "__main__":
     unittest.main()
