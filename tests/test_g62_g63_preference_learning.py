@@ -210,6 +210,27 @@ class PreferenceLearningTests(unittest.TestCase):
         with self.assertRaisesRegex(GaifiaError, "hard-constraint"):
             train_preference_ranker(unsafe_dataset, prior_gates())
 
+    def test_high_annotator_disagreement_blocks_d2_promotion(self):
+        dataset = fixture()
+        extra = []
+        for index, row in enumerate(dataset.judgements_for("validation")):
+            extra.append(PairwisePreference(
+                f"disagree-{index}", row.experience_id, row.group_id,
+                row.left_candidate_id, row.right_candidate_id,
+                row.right_candidate_id, row.display_order, row.rubric_id,
+                "reviewer-2", "domain_expert", .9,
+                "Independent reviewer preferred the alternative.",
+                Provenance("reviewer-2", "expert_preference", "v1", f"review/{index}"),
+            ))
+        disputed = PreferenceDataset(
+            dataset.rubric, dataset.split_manifest, dataset.candidates,
+            dataset.judgements + tuple(extra),
+        )
+        ranker = train_preference_ranker(disputed, prior_gates())
+        evaluation = evaluate_preference_ranker(ranker, disputed)
+        self.assertGreater(evaluation.disagreement_rate, .35)
+        self.assertEqual(evaluation.gate_evidence.status, GateStatus.FAILED)
+
 
 
 class PostTrainingIntegrationTests(unittest.TestCase):
