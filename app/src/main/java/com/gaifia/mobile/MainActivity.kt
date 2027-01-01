@@ -218,6 +218,11 @@ class MainActivity : Activity() {
             text = "Gaifia maintains one provenance-aware cognitive state. Consolidation reorganises durable evidence; it must not turn unverified observations into learned competence."
             setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
         })
+        addView(button("INSPECT SHARED MEMORY INVENTORY") {
+            runStatus("Reading provenance-aware cognitive records…") {
+                PythonBridge.memoryInventory(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
+            }
+        })
         addView(button("RUN MEMORY CONSOLIDATION") {
             runStatus("Consolidating durable cognitive state…") {
                 PythonBridge.consolidate(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
