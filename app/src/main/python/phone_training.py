@@ -148,8 +148,8 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     store=PersistentCognitiveStore(state/"cognitive-state.json")
     discourse=BoundedDiscourseContext()
     prior_turns=sorted(
-        (row for row in store.records(status=RecordStatus.ACTIVE)
-         if row.kind=="discourse_turn" and isinstance(row.payload.get("text"),str)),
+        (row for row in store.records(kind="discourse_turn",status=RecordStatus.ACTIVE)
+         if isinstance(row.payload.get("text"),str)),
         key=lambda row:int(row.payload.get("turn_index",0)),
     )[-discourse.max_turns:]
     for row in prior_turns:
