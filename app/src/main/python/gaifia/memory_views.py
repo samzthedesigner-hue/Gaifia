@@ -151,6 +151,12 @@ class SharedCognitiveMemory:
             raise GaifiaError("replacement cannot depend on the record it supersedes")
         if replacement.status is not RecordStatus.ACTIVE:
             raise GaifiaError("replacement record must be active")
+        for dependency in replacement.dependencies:
+            dependency_record = self.store.get(dependency)
+            if dependency_record is None:
+                raise GaifiaError("replacement dependency is unknown: " + dependency)
+            if dependency_record.status is not RecordStatus.ACTIVE:
+                raise GaifiaError("replacement dependencies must all be active")
         dependents = self.dependent_records(record_id, recursive=True)
         changes = {record_id: RecordStatus.RETRACTED}
         for dependent_id in dependents:
