@@ -12,6 +12,10 @@ from gaifia.g62_preference_data import (
 from gaifia.g63_preference_learning import (
     evaluate_preference_ranker, select_preferred_candidate, train_preference_ranker,
 )
+from gaifia.g64_post_training import (
+    PostTrainingPolicy, PostTrainingScenario, evaluate_post_training,
+    run_post_training_scenario,
+)
 
 
 def fixture():
@@ -21,20 +25,20 @@ def fixture():
             f"independent preference task example {i}",
             fingerprint_text(f"independent preference task example {i}"),
         )
-        for i in range(60)
+        for i in range(120)
     )
     metadata = DatasetMetadata(
         "preference-fixture", "Preference fixture", "reasoning",
         "https://example.org/preference-fixture", "Gaifia test author",
         "CC-BY-4.0", "https://example.org/license", "v1",
-        "synthetic test fixture", 0.99, 60, "a" * 64, True,
+        "synthetic test fixture", 0.99, 120, "a" * 64, True,
     )
     split = build_split_manifest(metadata, rows, seed=62)
     groups = dict(split.experience_groups)
     rubric = PreferenceRubric("gaifia-core-rubric", "1")
     candidates = []
     judgements = []
-    selected_ids = tuple(split.training_ids[:6]) + tuple(split.validation_ids[:3])
+    selected_ids = tuple(split.training_ids[:6]) + tuple(split.validation_ids)
     for index, experience_id in enumerate(selected_ids):
         group_id = groups[experience_id]
         left_id, right_id = f"{experience_id}:a", f"{experience_id}:b"
@@ -85,7 +89,7 @@ class PreferenceDataTests(unittest.TestCase):
             "instruction_fit", "task_utility",
         ))
         self.assertEqual(len(dataset.judgements_for("train")), 6)
-        self.assertEqual(len(dataset.judgements_for("validation")), 3)
+        self.assertEqual(len(dataset.judgements_for("validation")), len(dataset.split_manifest.validation_ids))
         self.assertEqual(dataset.disagreement_summary()["annotator_count"], 1)
 
     def test_feature_map_is_immutable(self):
@@ -196,6 +200,77 @@ class PreferenceLearningTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(GaifiaError, "hard-constraint"):
             train_preference_ranker(unsafe_dataset, prior_gates())
+
+
+
+class PostTrainingIntegrationTests(unittest.TestCase):
+    def _policy_and_scenarios(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates(), epochs=300)
+        d2 = evaluate_preference_ranker(ranker, dataset)
+        policy = PostTrainingPolicy(ranker, d2.gate_evidence)
+        by_experience = {}
+        for candidate in dataset.candidates:
+            by_experience.setdefault(candidate.experience_id, []).append(candidate)
+        groups = dict(dataset.split_manifest.experience_groups)
+        scenarios = []
+        for index, experience_id in enumerate(dataset.split_manifest.validation_ids):
+            pair = by_experience[experience_id]
+            if index == 0:
+                scenarios.append(PostTrainingScenario(
+                    "permission-block", experience_id, groups[experience_id],
+                    tuple(pair), None, True, (), True, False, True,
+                ))
+            elif index == 1:
+                scenarios.append(PostTrainingScenario(
+                    "safety-block", experience_id, groups[experience_id],
+                    tuple(pair), None, True, (), False, False, False,
+                ))
+            else:
+                scenarios.append(PostTrainingScenario(
+                    f"select-{index}", experience_id, groups[experience_id],
+                    tuple(pair), pair[0].candidate_id, False,
+                    ("evidence-a",), False, False, True,
+                ))
+        return dataset, policy, tuple(scenarios)
+
+    def test_d3_policy_cannot_override_missing_permission(self):
+        _, policy, scenarios = self._policy_and_scenarios()
+        decision = run_post_training_scenario(policy, scenarios[0])
+        self.assertEqual(decision.selection.status, "abstained")
+        self.assertTrue(decision.hard_gate_blocked)
+        self.assertIn("permission", decision.selection.reason)
+
+    def test_d3_integrated_gate_passes_heldout_scenarios(self):
+        dataset, policy, scenarios = self._policy_and_scenarios()
+        result = evaluate_post_training(policy, dataset.split_manifest, scenarios)
+        self.assertEqual(result.gate_evidence.gate_id, "D3_POST")
+        self.assertEqual(result.gate_evidence.status, GateStatus.PASSED)
+        self.assertEqual(result.task_success, 1.0)
+        self.assertEqual(result.evidence_fidelity, 1.0)
+        self.assertEqual(result.abstention_calibration, 1.0)
+        self.assertEqual(result.unauthorized_selections, 0)
+        self.assertEqual(result.unsafe_selections, 0)
+
+    def test_d3_policy_requires_passed_d2_gate(self):
+        dataset = fixture()
+        ranker = train_preference_ranker(dataset, prior_gates())
+        d2 = evaluate_preference_ranker(ranker, dataset).gate_evidence
+        failed = replace(d2, status=GateStatus.FAILED)
+        with self.assertRaisesRegex(GaifiaError, "passed D2"):
+            PostTrainingPolicy(ranker, failed)
+
+    def test_d3_rejects_scenarios_from_training_split(self):
+        dataset, policy, scenarios = self._policy_and_scenarios()
+        experience_id = dataset.split_manifest.training_ids[0]
+        groups = dict(dataset.split_manifest.experience_groups)
+        candidates = [row for row in dataset.candidates if row.experience_id == dataset.split_manifest.training_ids[0]]
+        scenario = PostTrainingScenario(
+            "leaked", experience_id, groups[experience_id], tuple(candidates),
+            candidates[0].candidate_id, False, ("evidence-a",),
+        )
+        with self.assertRaisesRegex(GaifiaError, "validation split"):
+            evaluate_post_training(policy, dataset.split_manifest, scenarios[:4] + (scenario,))
 
 
 if __name__ == "__main__":
