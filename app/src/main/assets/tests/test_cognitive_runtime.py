@@ -51,6 +51,24 @@ def test_runtime_uses_same_authoritative_store_for_all_memory_views(tmp_path):
         "meta_procedural", "lexical",
     )
 
+def test_runtime_exposes_shared_memory_retraction_and_consistency(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    store.add(CognitiveRecord(
+        "source-fact", "semantic_fact", {"claim_key": "rain", "polarity": True},
+        Provenance("human-source", "verified_fact", "v1", "fact/rain"),
+    ))
+    store.add(CognitiveRecord(
+        "derived-concept", "semantic_concept", {"claim_key": "rain-derived"},
+        Provenance("gaifia", "induction", "v1", "concept/rain"),
+        dependencies=("source-fact",),
+    ))
+    assert runtime.memory_view("semantic")
+    invalidation = runtime.retract_memory("source-fact")
+    assert invalidation.invalidated_record_ids == ("derived-concept",)
+    assert store.get("derived-concept").status.value == "disputed"
+    assert runtime.memory_consistency_report()["integrity"] == "valid"
+
+
 
 def test_unified_runtime_activates_only_relevant_resource_and_executes(tmp_path):
     runtime, store, dacs, registry = _runtime(tmp_path)
