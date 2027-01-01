@@ -10,6 +10,7 @@ from gaifia.g35_operation_runtime import (
 )
 from gaifia.language_frontend import parse_controlled_utterance
 from gaifia.persistent_store import PersistentCognitiveStore
+from gaifia.core import CognitiveRecord, Provenance
 
 
 def _runtime(tmp_path):
@@ -91,6 +92,24 @@ def test_unified_runtime_defers_on_resource_miss_without_claiming_unknown(tmp_pa
     assert "not proof" in result.reason
     assert store.get("episode:task-resource-miss") is None
     assert dacs.stats()["active_task"] is None
+
+
+def test_unified_runtime_uses_shared_memory_to_supply_native_plan(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    store.add(CognitiveRecord(
+        "knowledge:photosynthesis", "semantic_fact",
+        {"cognitive_value": {
+            "kind": "knowledge_resource",
+            "data": {"topic": "photosynthesis",
+                     "definition": "light-driven food production"},
+        }},
+        Provenance("lesson-photosynthesis", "human_teaching", revision="r1"),
+    ))
+    parse = parse_controlled_utterance("Explain photosynthesis")
+    result = runtime.run("task-memory-plan", parse.intent)
+    assert result.status == "executed"
+    assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
+    assert store.get("episode:task-memory-plan") is not None
 
 
 def test_unified_runtime_synthesizes_native_plan_without_host_candidates(tmp_path):
