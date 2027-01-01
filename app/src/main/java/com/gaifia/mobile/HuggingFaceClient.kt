@@ -117,20 +117,23 @@ object HuggingFaceClient {
         var reused = 0
         var failures = 0
         try {
-            for (future in futures) {
-                val (domain, entry) = try {
-                    future.get()
+            for ((index, future) in futures.withIndex()) {
+                val domain = domains[index]
+                var futureFailed = false
+                val entry = try {
+                    future.get().second
                 } catch (error: Exception) {
-                    failures++
-                    Pair("request-error", JSONObject()
+                    futureFailed = true
+                    JSONObject()
+                        .put("query", domain)
                         .put("cacheStatus", "unavailable")
-                        .put("error", error.message ?: "metadata request failed"))
+                        .put("error", error.message ?: "metadata request failed")
                 }
                 domainResults.put(domain, entry)
                 when (entry.optString("cacheStatus")) {
                     "refreshed" -> refreshed++
                     "fresh_cache", "stale_cache" -> reused++
-                    else -> failures++
+                    "unavailable" -> if (!futureFailed) failures++
                 }
             }
         } finally {
@@ -164,16 +167,22 @@ object HuggingFaceClient {
             .put("datasetFilesDownloaded", false)
             .put("modelWeightsDownloaded", false)
             .put("domains", domainResults)
-        cacheFile.parentFile?.mkdirs()
-        val temporary = File(cacheFile.parentFile, cacheFile.name + ".tmp")
-        temporary.writeText(cache.toString())
-        if (cacheFile.exists() && !cacheFile.delete()) {
-            temporary.delete()
-            throw IllegalStateException("Could not replace the previous metadata cache.")
+        val cacheDirectory = cacheFile.absoluteFile.parentFile
+            ?: throw IllegalStateException("Metadata cache directory is unavailable.")
+        if (!cacheDirectory.exists() && !cacheDirectory.mkdirs()) {
+            throw IllegalStateException("Could not create the metadata cache directory.")
         }
-        if (!temporary.renameTo(cacheFile)) {
+        val temporary = File.createTempFile(".${cacheFile.name}.", ".tmp", cacheDirectory)
+        try {
+            java.io.FileOutputStream(temporary).use { output ->
+                output.write(cache.toString().toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            // POSIX rename on the same filesystem atomically replaces an existing cache.
+            android.system.Os.rename(temporary.absolutePath, cacheFile.absolutePath)
+        } catch (error: Exception) {
             temporary.delete()
-            throw IllegalStateException("Could not finalize the metadata cache.")
+            throw IllegalStateException("Could not atomically finalize the metadata cache.", error)
         }
 
         val out = StringBuilder()
