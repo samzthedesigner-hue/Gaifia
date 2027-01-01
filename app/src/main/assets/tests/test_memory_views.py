@@ -99,5 +99,34 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
         with self.assertRaisesRegex(GaifiaError, "record budget"):
             bounded.dependent_records("source")
 
+
+    def test_revision_atomically_supersedes_source_and_disputes_dependents(self):
+        self.store.add(rec("source-v1", "semantic_fact", {"claim_key": "sky", "polarity": True}))
+        self.store.add(rec("derived-v1", "semantic_fact", dependencies=("source-v1",)))
+        replacement = rec("source-v2", "semantic_fact",
+                          {"claim_key": "sky", "polarity": False})
+        result = self.memory.revise("source-v1", replacement)
+        self.assertEqual(result.prior_record_id, "source-v1")
+        self.assertEqual(result.replacement_record_id, "source-v2")
+        self.assertEqual(result.invalidated_record_ids, ("derived-v1",))
+        self.assertEqual(result.replacement_version, 2)
+        self.assertEqual(self.store.get("source-v1").status, RecordStatus.RETRACTED)
+        self.assertEqual(self.store.get("derived-v1").status, RecordStatus.DISPUTED)
+        revised = self.store.get("source-v2")
+        self.assertEqual(revised.status, RecordStatus.ACTIVE)
+        self.assertEqual(revised.version, 2)
+        self.assertEqual(revised.payload["supersedes_record_id"], "source-v1")
+        reopened = PersistentCognitiveStore(self.path)
+        self.assertEqual(reopened.get("source-v2").payload["polarity"], False)
+        self.assertEqual(reopened.get("derived-v1").status, RecordStatus.DISPUTED)
+
+    def test_revision_failure_leaves_prior_state_unchanged(self):
+        self.store.add(rec("source-v1", "semantic_fact"))
+        before = self.store.snapshot()
+        replacement = rec("source-v2", "semantic_fact", dependencies=("missing",))
+        with self.assertRaisesRegex(GaifiaError, "missing"):
+            self.memory.revise("source-v1", replacement)
+        self.assertEqual(self.store.snapshot(), before)
+
 if __name__ == "__main__":
     unittest.main()
