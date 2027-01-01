@@ -4,9 +4,11 @@ from unittest.mock import patch
 from urllib.parse import urlparse, parse_qs
 
 from gaifia.core import GaifiaError
+from gaifia.g25_curriculum import DatasetMetadata
 from gaifia.remote_dataset_stream import (
-    RemoteDatasetPin, RemoteStreamCheckpoint, stream_huggingface_rows,
-    stream_huggingface_rows_resumable,
+    RemoteDatasetPin, RemoteStreamCheckpoint, RemoteStreamReport,
+    compute_huggingface_stream_digest, prepare_huggingface_curriculum,
+    stream_huggingface_rows, stream_huggingface_rows_resumable,
 )
 
 
@@ -165,6 +167,55 @@ class RemoteDatasetStreamTests(unittest.TestCase):
             with self.assertRaisesRegex(GaifiaError, "did not match"):
                 list(stream_huggingface_rows(self.pin, max_records=1))
         self.assertEqual(len(calls), 1)
+
+    def test_remote_digest_and_g57_curriculum_preparation_do_not_write_corpus(self):
+        rows = [
+            {
+                "experience_id": f"remote-{index}",
+                "group_id": f"remote-group-{index // 2}",
+                "content": f"Reviewed reasoning experience {index}.",
+                "safety_reviewed": True,
+                "contains_personal_data": False,
+                "source_locator": f"row/{index}",
+            }
+            for index in range(12)
+        ]
+        def fake_stream(pin, **kwargs):
+            for index, row in enumerate(rows[:kwargs["max_records"]]):
+                yield row, RemoteStreamReport(
+                    pin.dataset_id, pin.revision, pin.config, pin.split,
+                    index + 1, 1, (index + 1) * 100, .01, False, index + 1,
+                )
+        with patch("gaifia.remote_dataset_stream.stream_huggingface_rows",
+                   side_effect=fake_stream):
+            digest = compute_huggingface_stream_digest(
+                self.pin, max_records=12, max_total_bytes=100_000,
+            )
+            metadata = DatasetMetadata(
+                self.pin.dataset_id, "Reviewed reasoning set", "reasoning",
+                "https://huggingface.co/datasets/owner/sample", "Gaifia reviewers",
+                "CC0-1.0", "https://spdx.org/licenses/CC0-1.0.html",
+                self.pin.revision, "Reviewed, pinned remote reasoning rows.",
+                .95, 12, digest.stream_sha256, True, False,
+            )
+            prepared = prepare_huggingface_curriculum(
+                self.pin, metadata, max_records=12, max_total_bytes=100_000,
+            )
+        self.assertEqual(len(prepared.experiences), 12)
+        self.assertTrue(prepared.split_manifest.verify())
+        self.assertEqual(prepared.stream_sha256, digest.stream_sha256)
+        self.assertEqual(prepared.bytes_read, digest.canonical_bytes)
+
+    def test_remote_curriculum_rejects_revision_or_fingerprint_mismatch(self):
+        metadata = DatasetMetadata(
+            self.pin.dataset_id, "Reviewed reasoning set", "reasoning",
+            "https://huggingface.co/datasets/owner/sample", "Gaifia reviewers",
+            "CC0-1.0", "https://spdx.org/licenses/CC0-1.0.html",
+            "b" * 40, "Reviewed, pinned remote reasoning rows.",
+            .95, 3, "c" * 64, True, False,
+        )
+        with self.assertRaisesRegex(GaifiaError, "immutable remote pin"):
+            prepare_huggingface_curriculum(self.pin, metadata)
 
 
 if __name__ == "__main__":
