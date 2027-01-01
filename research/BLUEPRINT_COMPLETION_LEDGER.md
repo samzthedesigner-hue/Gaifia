@@ -115,7 +115,7 @@ Run 1 is limited to the first implementation wave. The remaining blueprint work 
 
 ### Remaining Run 2 work
 - Natural-language-to-typed-binding comprehension, broader inquiry/hypothesis/evidence loops, and general compositional language remain incomplete.
-- Learning breadth, explicit relearning/transfer qualification, cross-domain anti-forgetting and sealed evaluation need further implementation and evidence.
+- Added an atomic procedure-revision gate for unlearning/relearning: it requires a newer validated procedure, independent cross-domain held-out evidence, leakage-free results, anti-forgetting pass and a minimum transfer score. Broader learning breadth, more domains and wider sealed-evaluation coverage remain open.
 - Portable cognitive-state export/import is now implemented with integrity and compatibility checks; offline held-out inference after import, broader recovery qualification, security review, cancellation/failure-isolation tests and target-device resource/endurance benchmarks remain open.
 - The external-AI teacher and external dataset curation workflow remain excluded as requested.
 
@@ -138,5 +138,11 @@ Run 2 remains open. Broad natural-language comprehension, wider developmental le
 - Integrated the envelope into the existing Android portable checkpoint export/import flow. Import validates the envelope against the raw cognitive snapshot and the runtime source hashes before restoring state; runtime source is verified but never installed or executed.
 - Portable checkpoints now exclude dataset corpora and raw external training-session journals. Provider credentials are not exported; credential-like fields inside cognitive records are rejected.
 - Added round-trip, tamper, incompatible-version, overwrite-protection, byte-limit, credential-exclusion and full checkpoint-package tests.
-- G0–G60 regression on commit ef2e456588a06f8f5e2854a005f90754a7372264: 495 passed.
+- G0–G60 regression on commit 40f2ebc1d0353c1fd76cfdf11cd91d4b3852686e: 505 passed.
 - Android arm64 build, lazy-page lifecycle tests, APK verification and artifact upload succeeded on commit 2f7a38affd8d235f8f88d2034a273aa21571308f. A later checkpoint-import confirmation UI change is awaiting its own build.
+
+### Relearning and transfer gate
+- Added a validated procedure revision manager and an atomic store transaction that retracts the old procedure, disputes all active transitive dependents, and commits the replacement procedure in one transaction.
+- Promotion requires a newer procedure revision, active provenance-bound evidence, a sealed held-out transfer report, distinct source/target domains, at least four held-out examples, transfer score at or above 0.70, leakage-free evaluation and an anti-forgetting pass.
+- Failure of any gate leaves the shared store unchanged. This is a promotion mechanism over validated learner output; it does not claim that broad transfer competence is already achieved.
+- G0–G60 regression on commit 40f2ebc1d0353c1fd76cfdf11cd91d4b3852686e: 505 passed.
