@@ -1,6 +1,7 @@
 """G85 executable D0 bridge tests: real acquisition, sealed evaluation, no fake pass."""
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from gaifia.core import Atom, Term, TermKind
@@ -82,6 +83,24 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertNotIn("held_out_acquisition", report.gate_evidence.metrics)
             self.assertEqual(report.split_manifest_digest, split.digest)
             self.assertEqual(len(report.candidate_state_digest), 64)
+
+    def test_rejects_test_entity_leakage_before_mutating_cognitive_memory(self):
+        split, task, sealed = make_fixture()
+        leaking = replace(
+            sealed[0],
+            facts=(atom("parent", "train0a", "sealed-x"),
+                   atom("parent", "sealed-x", "sealed-y")),
+            positive=(atom("grandparent", "train0a", "sealed-y"),),
+            negative=(atom("grandparent", "train0a", "sealed-x"),),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            with self.assertRaisesRegex(ValueError, "overlap training or validation"):
+                run_d0_foundational_stage(
+                    store, split, (task,), {task.procedure_id: (leaking,)},
+                )
+            self.assertIsNone(store.get("foundation-source:" + task.procedure_id))
+            self.assertIsNone(store.get(task.procedure_id))
 
     def test_rejects_missing_or_mismatched_test_evidence(self):
         split, task, sealed = make_fixture()
