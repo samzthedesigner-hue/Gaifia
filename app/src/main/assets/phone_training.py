@@ -97,6 +97,23 @@ def inspect_memory_inventory(state_dir):
     },sort_keys=True)
 
 
+
+def inspect_memory_views(state_dir):
+    """Inspect six logical views without creating separate memory stores."""
+    from gaifia.memory_views import SharedCognitiveMemory
+    store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
+    memory=SharedCognitiveMemory(store)
+    report=memory.consistency_report()
+    report["views"]={
+        name:[{"record_id":row.record_id,"kind":row.kind,
+               "status":row.status.value,"version":row.version,
+               "provenance_source":row.provenance.source_id}
+              for row in memory.view(name)]
+        for name in memory.view_names
+    }
+    report["architecture"]="six logical views over one authoritative store"
+    return json.dumps(report,sort_keys=True)
+
 def inspect_dacs_catalogue(state_dir):
     """Return bounded metadata-only DACS inventory without opening payloads."""
     manager=DemandActivatedSubsystems(Path(state_dir),
