@@ -24,3 +24,26 @@ def test_phone_memory_views_expose_six_indexes_over_one_store(tmp_path):
         "meta_procedural", "lexical",
     }
     assert before == PersistentCognitiveStore(state / "cognitive-state.json").snapshot()
+
+def test_phone_selective_forgetting_retracts_one_record_and_invalidates_dependents(tmp_path):
+    from phone_training import forget_cognitive_record
+    from gaifia.core import RecordStatus
+    state = tmp_path / "forget-state"
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    store.add(CognitiveRecord(
+        "source", "semantic_fact", {"claim_key": "x", "polarity": True},
+        Provenance("lesson", "human_teaching", revision="1"),
+    ))
+    store.add(CognitiveRecord(
+        "derived", "semantic_fact", {"derived_from": "source"},
+        Provenance("inference", "gaifia_reasoning", revision="1"),
+        dependencies=("source",),
+    ))
+    result = json.loads(forget_cognitive_record(state, "source"))
+    assert result["status"] == "retracted"
+    assert result["invalidated_dependents"] == ["derived"]
+    assert result["audit_record_preserved"] is True
+    assert store.get("source").status is RecordStatus.RETRACTED
+    assert store.get("derived").status is RecordStatus.DISPUTED
+
+
