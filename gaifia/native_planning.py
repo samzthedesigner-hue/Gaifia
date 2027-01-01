@@ -20,7 +20,7 @@ _TASK_FAMILY_OPERATION_FAMILIES = {
     "explain": frozenset({"explanation", "language", "reasoning", "general"}),
     "compute": frozenset({"computation", "arithmetic", "general"}),
     "learn": frozenset({"learning", "acquisition", "general"}),
-    "investigate": frozenset({"relational_inference", "inquiry", "reasoning", "general"}),
+    "investigate": frozenset({"relational_inference", "incremental_relational_inference", "inquiry", "reasoning", "general"}),
     "create": frozenset({"creation", "construction", "generation", "general"}),
     "transform": frozenset({"transformation", "language", "general"}),
     "retrieve": frozenset({"retrieval", "memory", "general"}),
