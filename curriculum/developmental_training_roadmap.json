@@ -94,14 +94,15 @@
     "G55",
     "G56",
     "G57",
-    "G58"
+    "G58",
+    "G59"
   ],
   "milestone_status": {
     "G55": "implemented_and_verified_in_full_regression",
     "G56": "implemented_and_verified_in_full_regression_with_experience_to_group_binding",
     "G57": "implemented_and_verified_in_full_regression",
     "G58": "implemented_and_verified_in_full_regression_429_tests_and_all_benchmarks_passed",
-    "G59": "not_started",
+    "G59": "implemented_sealed_test_evaluation_harness_ci_pending",
     "G60": "not_started",
     "G61": "not_started",
     "G62": "not_started",
