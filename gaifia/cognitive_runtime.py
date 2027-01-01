@@ -21,10 +21,10 @@ from .dacs import (
 )
 from .memory_consolidation import ConsolidationResult, MemoryConsolidator
 from .memory_views import SharedCognitiveMemory
-from .g35_operation_runtime import OperationGraph, OperationRegistry
+from .g35_operation_runtime import CognitiveValue, OperationGraph, OperationRegistry
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
-from .native_planning import synthesize_plan_candidates
+from .native_planning import derive_typed_bindings, synthesize_plan_candidates
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,8 +132,18 @@ class UnifiedCognitiveRuntime:
                 if not task_family:
                     candidates = ()
                 else:
+                    native_bindings = derive_typed_bindings(self.store, active_resources)
+                    if bindings is not None:
+                        if not isinstance(bindings, Mapping):
+                            raise GaifiaError("typed task bindings must be a mapping")
+                        for kind, values in bindings.items():
+                            if isinstance(values, CognitiveValue):
+                                values = (values,)
+                            else:
+                                values = tuple(values)
+                            native_bindings[kind] = (*native_bindings.get(kind, ()), *values)
                     candidates = synthesize_plan_candidates(
-                        self.registry, task_family, bindings or {},
+                        self.registry, task_family, native_bindings,
                         max_nodes=min(self.controller.max_graph_nodes, 16),
                     )
             else:
