@@ -210,6 +210,35 @@ class MainActivity : Activity() {
             text = "One shared cognitive state; demand-activated subsystems; sequential proposal-only specialist workers. Resource eviction must never erase durable learned state."
             setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
         })
+        val cognitiveUtterance = EditText(this@MainActivity).apply {
+            hint = "Ask Gaifia using a supported construction, e.g. Explain photosynthesis"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            minLines = 2
+        }
+        val cognitiveBindings = EditText(this@MainActivity).apply {
+            hint = "Optional typed evidence JSON: {\"knowledge_resource\":{\"topic\":\"photosynthesis\",\"definition\":\"...\"}}"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            minLines = 3
+        }
+        addView(cognitiveUtterance)
+        addView(cognitiveBindings)
+        addView(button("RUN THROUGH UNIFIED COGNITIVE CONTROLLER") {
+            val utterance = cognitiveUtterance.text.toString().trim()
+            if (utterance.isEmpty()) {
+                status.text = "Enter a cognitive task first."
+            } else {
+                runStatus("Interpreting and executing through the shared cognitive runtime…") {
+                    PythonBridge.runCognitiveText(
+                        this@MainActivity,
+                        java.io.File(filesDir,"gaifia-state").absolutePath,
+                        utterance,
+                        cognitiveBindings.text.toString(),
+                    )
+                }
+            }
+        })
         addView(button("INSPECT COGNITIVE RUNTIME") {
             runStatus("Inspecting runtime…") { PythonBridge.inspect(this@MainActivity) }
         })
