@@ -157,7 +157,7 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
 
     Supported constructions:
       * subject + copula/relation + object, with scoped 'not';
-      * 'what is <subject>?' and 'why <proposition>?';
+      * 'what is <subject>?', 'why <proposition>?', and explicit 'what if <variable> is absent/present?' interventions;
       * 'is <subject> [not] <object>?' yes/no questions;
       * explicit imperative verbs such as 'explain <topic>';
       * 'if <proposition>, then <proposition>' conditionals.
@@ -205,6 +205,27 @@ def parse_controlled_utterance(text: str) -> LanguageParse:
         return _abstain(text, all_tokens, "conditional does not match the supported clause grammar")
 
     # Wh-question construction.
+    if (tokens[0].normalized == "what" and len(tokens) > 2
+            and tokens[1].normalized == "if"):
+        clause = tuple(tokens[2:])
+        proposition = _proposition(clause, _span(clause)) if clause else None
+        if (proposition is not None
+                and proposition.relation in {"is", "are"}
+                and proposition.object.casefold() in {
+                    "absent", "false", "off", "inactive", "not present",
+                    "present", "true", "on", "active",
+                }):
+            meaning = Meaning(
+                "counterfactual-question", SpeechAct.QUESTION,
+                TaskFamily.EXPLAIN, question_kind="counterfactual",
+                condition=proposition, target=proposition.subject,
+                source_span=_span(tokens),
+            )
+            return LanguageParse(ParseStatus.PARSED, text, all_tokens, meaning,
+                                 _make_intent(text, meaning),
+                                 "controlled counterfactual intervention parsed")
+        return _abstain(text, all_tokens, "what-if question requires an explicit variable state")
+
     if tokens[0].normalized == "what" and len(tokens) >= 3 and tokens[1].normalized == "is":
         target = _phrase(tokens[2:])
         meaning = Meaning("wh-question", SpeechAct.QUESTION, TaskFamily.EXPLAIN,
