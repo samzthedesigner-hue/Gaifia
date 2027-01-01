@@ -139,6 +139,7 @@ def stream_huggingface_rows_resumable(
     page_size: int = 50,
     max_page_bytes: int = 2_000_000,
     timeout: float = 20.0,
+    token: str | None = None,
 ) -> Iterator[tuple[dict[str, Any], RemoteStreamReport]]:
     """Resume from a durable cursor and acknowledge each row after consumer advance.
 
@@ -151,14 +152,14 @@ def stream_huggingface_rows_resumable(
     for row, report in stream_huggingface_rows(
         pin, max_records=max_records, page_size=page_size,
         max_page_bytes=max_page_bytes, timeout=timeout,
-        start_offset=checkpoint.next_offset,
+        start_offset=checkpoint.next_offset, token=token,
     ):
         yield row, report
         checkpoint = RemoteStreamCheckpoint(
             pin, report.next_offset, checkpoint.rows_acknowledged + 1)
         checkpoint.save(checkpoint_path)
 
-def _get_json(url: str, *, timeout: float, max_response_bytes: int) -> tuple[dict[str, Any], int]:
+def _get_json(url: str, *, timeout: float, max_response_bytes: int, token: str | None = None) -> tuple[dict[str, Any], int]:
     request = Request(url, headers={
         "Accept": "application/json",
         "User-Agent": "Gaifia-Remote-Curriculum/1.0",
@@ -180,10 +181,10 @@ def _get_json(url: str, *, timeout: float, max_response_bytes: int) -> tuple[dic
     return payload, len(raw)
 
 
-def verify_remote_revision(pin: RemoteDatasetPin, *, timeout: float = 15.0) -> None:
+def verify_remote_revision(pin: RemoteDatasetPin, *, timeout: float = 15.0, token: str | None = None) -> None:
     """Confirm the requested immutable commit exists before reading any rows."""
     url = f"{_HUB}/api/datasets/{pin.dataset_id}/revision/{pin.revision}"
-    payload, _ = _get_json(url, timeout=timeout, max_response_bytes=1_000_000)
+    payload, _ = _get_json(url, timeout=timeout, max_response_bytes=1_000_000, token=token)
     sha = payload.get("sha")
     if sha != pin.revision:
         raise GaifiaError("Hugging Face revision response did not match the requested commit SHA")
@@ -198,6 +199,7 @@ def stream_huggingface_rows(
     timeout: float = 20.0,
     verify_revision: bool = True,
     start_offset: int = 0,
+    token: str | None = None,
 ) -> Iterator[tuple[dict[str, Any], RemoteStreamReport]]:
     """Yield (row, cumulative_report) without downloading the complete dataset.
 
@@ -219,7 +221,7 @@ def stream_huggingface_rows(
         raise GaifiaError("timeout must be in (0, 120] seconds")
 
     if verify_revision:
-        verify_remote_revision(pin, timeout=timeout)
+        verify_remote_revision(pin, timeout=timeout, token=token)
 
     started = time.monotonic()
     offset = start_offset
@@ -238,7 +240,7 @@ def stream_huggingface_rows(
         })
         payload, byte_count = _get_json(
             f"{_API}/rows?{query}", timeout=timeout,
-            max_response_bytes=max_page_bytes,
+            max_response_bytes=max_page_bytes, token=token,
         )
         pages += 1
         received += byte_count
