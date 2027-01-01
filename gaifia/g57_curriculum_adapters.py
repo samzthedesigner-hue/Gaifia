@@ -55,7 +55,7 @@ class AdapterSpec:
             raise GaifiaError("adapter must declare unique supported domains")
         object.__setattr__(self, "supported_domains", domains)
         if not callable(self.decode):
-            raise GaifiaError("adapter decoder must be callable"
+            raise GaifiaError("adapter decoder must be callable")
 
 
 @dataclass(frozen=True, slots=True)
