@@ -200,7 +200,7 @@ This is a bounded, evidence-driven runtime entry point, not proof of general con
 - Shared ResourceBudget counters and cancellation are thread-safe. Each worker receives its own copy of a read-only shared-state snapshot and a per-worker step/candidate/record budget; workers can return proposals but cannot mutate durable memory.
 - Worker failures are isolated; shared-budget cancellation stops queued work and is observed cooperatively by running workers. Results are normalized by worker ID for deterministic presentation.
 - Regression covers concurrent execution, isolated state copies, per-worker budget enforcement, failure isolation, cancellation and global budget accounting. Android device contention and endurance qualification remain open.
-- G0–G60 regression on commit 535074eb4beeff81fd7aa96d3826ca2b2668f172: 526 passed.
+- G0–G60 regression on commit 7b5f143e5f5e02bf711dd312a5c8ffc9eab83b1b: 527 passed.
 
 
 ### User-facing language realization and explicit learning consent
