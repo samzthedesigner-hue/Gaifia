@@ -1,5 +1,5 @@
 """G27: continuous-session recovery, determinism and safety tests."""
-import json, tempfile, unittest
+import json, tempfile, unittest, fcntl, os
 from unittest.mock import patch
 from pathlib import Path
 from gaifia.arithmetic_induction import ArithmeticExample
@@ -81,6 +81,22 @@ class G27TrainingSessionTests(unittest.TestCase):
             reopened = PersistentCognitiveStore(sp)
             self.assertIsNotNone(reopened.get("experience:procedure:addition"))
             self.assertIsNotNone(reopened.get("procedure:addition"))
+
+    def test_second_writer_times_out_instead_of_racing_journal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sp, jp = Path(folder)/"memory.json", Path(folder)/"session.json"
+            lock_path = Path(str(jp) + ".lock")
+            lock_path.touch()
+            with lock_path.open("r+") as held:
+                fcntl.flock(held.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with self.assertRaisesRegex(GaifiaError, "already active"):
+                    run_training_session(PersistentCognitiveStore(sp), jp,
+                        "fixed", curriculum(), lock_timeout_seconds=0.01)
+                fcntl.flock(held.fileno(), fcntl.LOCK_UN)
+            # Lock is released by the OS; a subsequent process can recover.
+            progress = run_training_session(PersistentCognitiveStore(sp), jp,
+                "fixed", curriculum(), max_episodes=0)
+            self.assertEqual(progress.next_episode, 0)
 
     def test_completed_session_is_idempotent(self):
         with tempfile.TemporaryDirectory() as folder:
