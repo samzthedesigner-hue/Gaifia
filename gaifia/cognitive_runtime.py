@@ -115,14 +115,21 @@ class UnifiedCognitiveRuntime:
     def run_typed_inquiry(
         self,
         task_family: str,
-        initial_bindings: Mapping[str, tuple[CognitiveValue, ...]],
         answer_provider: Callable,
         *,
+        initial_bindings: Mapping[str, tuple[CognitiveValue, ...]] | None = None,
+        resources: Mapping[str, Any] | None = None,
         max_questions: int = 8,
     ) -> AutonomousInquiryReport:
-        """Run the bounded G72 question/answer loop without executing an operation."""
+        """Run G72 inquiry over shared memory plus explicitly supplied resources."""
+        merged: dict[str, tuple[CognitiveValue, ...]] = {
+            kind: tuple(values)
+            for kind, values in derive_typed_bindings(self.store, resources).items()
+        }
+        for kind, values in (initial_bindings or {}).items():
+            merged[kind] = merged.get(kind, ()) + tuple(values)
         return _run_typed_inquiry_loop(
-            self.registry, task_family, initial_bindings, answer_provider,
+            self.registry, task_family, merged, answer_provider,
             max_questions=max_questions,
         )
 
