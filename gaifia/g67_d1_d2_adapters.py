@@ -19,6 +19,12 @@ from .g63_preference_learning import (
     PreferenceRanker, evaluate_preference_ranker, train_preference_ranker,
 )
 from .g67_staged_training import StageContext, StageRunResult
+from .g64_post_training import (
+    PostTrainingEvaluation, PostTrainingPolicy, PostTrainingScenario, evaluate_post_training,
+)
+from .g65_continual_learning import (
+    ContinualLearningDecision, evaluate_continual_update,
+)
 
 
 def build_d1_guided_runner(
@@ -89,4 +95,72 @@ def build_d2_preference_runner(
     return run
 
 
-__all__ = ["build_d1_guided_runner", "build_d2_preference_runner"]
+def build_d3_post_training_runner(
+    *,
+    post_training_workload: Callable[[StageContext], tuple[
+        PostTrainingPolicy, object, tuple[PostTrainingScenario, ...],
+    ]],
+    candidate_snapshot: Callable[[StageContext, PostTrainingPolicy], str],
+) -> Callable[[StageContext], StageRunResult]:
+    """Run the actual G64 hard-gated preference integration evaluation."""
+    if not callable(post_training_workload) or not callable(candidate_snapshot):
+        raise GaifiaError("D3 requires a real post-training workload and snapshot callback")
+
+    def run(context: StageContext) -> StageRunResult:
+        if context.stage is not TrainingStage.POST_TRAINING:
+            raise GaifiaError("D3 runner received a non-D3 context")
+        policy, split_manifest, scenarios = post_training_workload(context)
+        if not isinstance(policy, PostTrainingPolicy):
+            raise GaifiaError("D3 workload must provide a passed-D2 PostTrainingPolicy")
+        if split_manifest.digest != context.manifest.split_manifest_digest:
+            raise GaifiaError("D3 validation split differs from frozen G67 manifest")
+        evaluation = evaluate_post_training(policy, split_manifest, scenarios)
+        if not isinstance(evaluation, PostTrainingEvaluation):
+            raise GaifiaError("G64 returned an invalid evaluation")
+        digest = candidate_snapshot(context, policy)
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise GaifiaError("D3 candidate snapshot callback must return a SHA-256 digest")
+        return StageRunResult(digest, evaluation.gate_evidence)
+
+    return run
+
+
+def build_d4_continual_runner(
+    *,
+    continual_workload: Callable[[StageContext], tuple[
+        PreferenceRanker, PreferenceRanker, PreferenceDataset, PreferenceDataset,
+        dict[str, float], dict[str, float], bool, bool,
+    ]],
+    candidate_snapshot: Callable[[StageContext, ContinualLearningDecision], str],
+) -> Callable[[StageContext], StageRunResult]:
+    """Run G65 new-skill/replay evaluation with rollback and resource checks."""
+    if not callable(continual_workload) or not callable(candidate_snapshot):
+        raise GaifiaError("D4 requires a real continual workload and snapshot callback")
+
+    def run(context: StageContext) -> StageRunResult:
+        if context.stage is not TrainingStage.CONTINUAL_LEARNING:
+            raise GaifiaError("D4 runner received a non-D4 context")
+        (previous, candidate, new_data, replay_data, usage, limits,
+         rollback_verified, provenance_preserved) = continual_workload(context)
+        if not isinstance(previous, PreferenceRanker) or not isinstance(candidate, PreferenceRanker):
+            raise GaifiaError("D4 workload must provide previous and candidate rankers")
+        if not isinstance(new_data, PreferenceDataset) or not isinstance(replay_data, PreferenceDataset):
+            raise GaifiaError("D4 workload must provide typed new-skill and replay datasets")
+        decision = evaluate_continual_update(
+            previous, candidate, new_data, replay_data, context.prior_gate_evidence,
+            resource_usage=usage, resource_limits=limits,
+            rollback_verified=rollback_verified,
+            provenance_preserved=provenance_preserved,
+        )
+        digest = candidate_snapshot(context, decision)
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise GaifiaError("D4 candidate snapshot callback must return a SHA-256 digest")
+        return StageRunResult(digest, decision.gate_evidence)
+
+    return run
+
+
+__all__ = [
+    "build_d1_guided_runner", "build_d2_preference_runner",
+    "build_d3_post_training_runner", "build_d4_continual_runner",
+]
