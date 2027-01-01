@@ -37,6 +37,8 @@ jobs:
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Build arm64 Android APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Run lazy page lifecycle unit tests
+        run: gradle --no-daemon :app:testDebugUnitTest
       - name: Verify APK
         run: test -s app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
