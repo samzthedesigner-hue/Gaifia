@@ -81,7 +81,7 @@ def synthesize_plan_candidates(
                         node = OperationNode(node_id, spec.operation_id, inputs)
                         graph_nodes = (*nodes, node)
                         new_kinds = {**output_kinds, node_id: spec.output_kind}
-                        if spec.family in {task_family, "general"}:
+                        if spec.family == task_family:
                             graph_data = [
                                 (item.node_id, item.operation_id,
                                  {key: (("ref", val.node_id) if isinstance(val, OutputRef)
