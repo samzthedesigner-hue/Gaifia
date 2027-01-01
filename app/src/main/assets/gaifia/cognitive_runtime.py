@@ -21,6 +21,10 @@ from .dacs import (
 )
 from .memory_consolidation import ConsolidationResult, MemoryConsolidator
 from .memory_views import SharedCognitiveMemory
+from .portable_state import (
+    DEFAULT_MAX_BYTES, export_portable_state as _export_portable_state,
+    import_portable_state as _import_portable_state,
+)
 from .g35_operation_runtime import CognitiveValue, OperationGraph, OperationRegistry
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
@@ -100,6 +104,16 @@ class UnifiedCognitiveRuntime:
         self.memory = SharedCognitiveMemory(store)
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
+
+    def export_portable_state(self, destination, *, max_bytes: int = DEFAULT_MAX_BYTES) -> dict:
+        return _export_portable_state(self.store, destination, max_bytes=max_bytes)
+
+    def import_portable_state(
+        self, source, *, allow_replace: bool = False, max_bytes: int = DEFAULT_MAX_BYTES,
+    ) -> dict:
+        return _import_portable_state(
+            self.store, source, allow_replace=allow_replace, max_bytes=max_bytes,
+        )
 
     def memory_view(self, name: str, *, status: RecordStatus = RecordStatus.ACTIVE):
         """Read one logical view from the single authoritative cognitive store."""
