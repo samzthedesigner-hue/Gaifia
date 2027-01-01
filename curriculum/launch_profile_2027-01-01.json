@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "profile_id": "gaifia-cpu-phone-launch-2027-01-01",
+  "status": "ready_for_owner_dataset_pins",
+  "architecture": {
+    "execution": "local_cpu",
+    "pretrained_weights": false,
+    "transformer_core": false,
+    "moe": false,
+    "mamba": false,
+    "external_llm_core": false,
+    "single_shared_cognitive_state": true,
+    "sequential_workers": true
+  },
+  "runtime": {
+    "python": "3.11",
+    "android_abi": "arm64-v8a",
+    "max_workers": 1,
+    "max_wall_seconds_per_episode": 120,
+    "max_steps_per_episode": 20000000,
+    "max_candidates_per_episode": 500000,
+    "max_records": 100000,
+    "max_depth": 128,
+    "max_process_memory_mb": 384,
+    "pause_if_available_ram_below_mb": 300,
+    "pause_if_unplugged_battery_percent_at_or_below": 15,
+    "pause_at_episode_boundary": true
+  },
+  "data_policy": {
+    "provider": "huggingface_dataset_server",
+    "stream_only": true,
+    "persist_full_remote_corpus": false,
+    "max_page_records": 25,
+    "max_page_bytes": 1000000,
+    "max_total_in_memory_bytes": 16777216,
+    "require_immutable_revision": true,
+    "require_provider_licence_match": true,
+    "require_explicit_owner_review": true,
+    "require_source_family_disjoint_splits": true,
+    "unsupported_rows": "reject_or_keep_as_observation_never_claim_learned"
+  },
+  "curriculum": {
+    "stages": ["D0", "D1", "D2", "D3", "D4", "D5"],
+    "require_all_stage_runners": true,
+    "require_held_out_gate_evidence": true,
+    "require_transactional_candidate_promotion": true,
+    "require_independent_evaluator_for_release": true
+  },
+  "checkpoint": {
+    "local_directory": "gaifia-state",
+    "portable_export": "owner_selected_storage",
+    "include_cognitive_state": true,
+    "include_training_journals": true,
+    "include_metrics": true,
+    "include_remote_corpus": false,
+    "include_provider_cursor": true,
+    "resume_requires_same_manifest_revision_seed_and_learner_versions": true
+  },
+  "owner_pins_required_before_provider_launch": [
+    "dataset_id",
+    "immutable_dataset_revision",
+    "config",
+    "split",
+    "licence_id",
+    "licence_url",
+    "review_record",
+    "source_family_split_manifest_digest",
+    "learner_adapter_version",
+    "evaluator_version",
+    "random_seed"
+  ],
+  "launch_command_desktop": "python -m gaifia.training_launch --manifest <approved-manifest.json> --state-dir <durable-state-dir> --max-episodes 1 --max-memory-mb 384",
+  "launch_command_android": "Open GAIFIA > Training > Start / Resume; keep the foreground training notification active.",
+  "resume_procedure": [
+    "Keep the same state directory and exact approved manifest.",
+    "Restart the app or desktop process after interruption.",
+    "Inspect latest-training-report.json and the checkpoint journal.",
+    "Resume only when the run-manifest digest matches; otherwise create a new reviewed run.",
+    "Never count staged, rejected, deferred, or unvalidated rows as learned capability."
+  ],
+  "qualification_boundary": {
+    "training_machinery_ready": "subject to final branch CI and owner-supplied real dataset pins",
+    "capabilities_acquired": "must be established by actual held-out learner evidence",
+    "production_release": "requires independent evaluator attestation, target-device endurance data, and stable private signing key"
+  }
+}

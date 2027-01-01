@@ -277,6 +277,11 @@ class MainActivity : Activity() {
         })
         addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
         addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
+        addView(button("INSPECT LAST CHECKPOINT & TRAINING REPORT") {
+            runStatus("Inspecting durable training progress and resume identity…") {
+                PythonBridge.trainingStatus(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
+            }
+        })
         addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
             startService(Intent(this@MainActivity, TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE))
             status.text = "Pause requested; the current checkpoint will be respected."

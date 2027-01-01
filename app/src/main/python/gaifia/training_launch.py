@@ -96,7 +96,7 @@ def load_manifest(path: str | os.PathLike[str]) -> tuple[dict[str, Any], tuple[L
     return raw, tuple(episodes), manifest_digest
 
 
-def run_launch(
+def _run_launch_unlocked(
     manifest_path: str | os.PathLike[str],
     state_dir: str | os.PathLike[str],
     *,
@@ -197,6 +197,28 @@ def run_launch(
         os.fsync(stream.fileno())
     return result
 
+
+
+def run_launch(manifest_path, state_dir, *args, **kwargs):
+    """Serialize desktop/CPU launches and persist a manifest-bound run checkpoint."""
+    from .training_run_control import TrainingProcessLock, RunCheckpoint
+    manifest, episodes, digest = load_manifest(manifest_path)
+    revision = kwargs.get("code_revision") or os.environ.get("GITHUB_SHA") or "local-unpinned"
+    frozen = {"manifest_sha256": digest, "code_revision": revision,
+              "python_version": ".".join(platform.python_version_tuple()[:2]),
+              "session_id": manifest.get("session_id", DEFAULT_SESSION_ID)}
+    state = Path(state_dir)
+    with TrainingProcessLock(state / "training-process.lock"):
+        checkpoint = RunCheckpoint(state / "run-checkpoint.json", frozen)
+        result = _run_launch_unlocked(manifest_path, state_dir, *args, **kwargs)
+        checkpoint.save(cursor=int(result["next_episode"]),
+            phase="complete" if result["complete"] else "acquisition",
+            status="complete" if result["complete"] else "paused",
+            metrics={"learned":len(result["learned"]),
+                     "not_learned":len(result["not_learned"]),
+                     "deferred":len(result["deferred"]),
+                     "invalid":len(result["invalid"])})
+        return result
 
 def _apply_memory_limit(max_memory_mb: int) -> None:
     if max_memory_mb < 256:

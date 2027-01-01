@@ -17,6 +17,7 @@ from gaifia.g25_curriculum import DatasetMetadata, Experience, assess_dataset, I
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.programming_analysis import analyze_python_source
+from gaifia.training_run_control import TrainingProcessLock, RunCheckpoint
 
 def _read_plan(path):
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -595,8 +596,14 @@ def advance_training(plan_path,state_dir,max_episodes=1):
                           max_records=100000,max_wall_seconds=120.0)
     cpu=time.process_time()
     if not tracemalloc.is_tracing(): tracemalloc.start()
-    progress=run_training_session(store,state/"training-session.json",plan["session_id"],episodes,
-        max_episodes=max_episodes,budget_per_episode=budget)
+    frozen={"session_id":plan["session_id"],"plan_sha256":hashlib.sha256(Path(plan_path).read_bytes()).hexdigest()}
+    with TrainingProcessLock(state/"training-process.lock"):
+        progress=run_training_session(store,state/"training-session.json",plan["session_id"],episodes,
+            max_episodes=max_episodes,budget_per_episode=budget)
+        RunCheckpoint(state/"run-checkpoint.json",frozen).save(
+            cursor=progress.next_episode,phase="complete" if not progress.paused else "acquisition",
+            status="complete" if not progress.paused else "paused",
+            metrics={"learned":len(progress.learned),"invalid":len(progress.invalid)})
     current,peak=tracemalloc.get_traced_memory()
     report={"session_id":progress.session_id,"total_episodes":progress.total_episodes,
         "next_episode":progress.next_episode,"completed":list(progress.completed),
@@ -923,6 +930,28 @@ def dacs_status(state_dir):
         warm_limit_bytes=8*1024*1024,hot_limit_bytes=2*1024*1024)
     return json.dumps(manager.stats(),sort_keys=True)
 
+def training_status(state_dir):
+    """Read-only status for the active or most recently checkpointed run."""
+    state=Path(state_dir)
+    names=("run-checkpoint.json","external-run-checkpoint.json",
+           "latest-training-report.json","latest-external-training-report.json",
+           "latest-remote-training-report.json")
+    reports={}
+    for name in names:
+        path=state/name
+        if path.is_file():
+            try: reports[name]=json.loads(path.read_text(encoding="utf-8"))
+            except (OSError,ValueError): reports[name]={"status":"unreadable"}
+    lock=state/"training-process.lock"
+    lock_owner=None
+    if lock.exists():
+        try: lock_owner=json.loads(lock.read_text(encoding="utf-8"))
+        except (OSError,ValueError): lock_owner={"status":"unreadable"}
+    return json.dumps({"state_directory_exists":state.is_dir(),
+        "process_lock_present":lock.exists(),"process_lock":lock_owner,
+        "reports":reports,"resume_policy":"same manifest and state directory required",
+        "remote_corpus_persisted":False},sort_keys=True)
+
 def inspect_training_plan(plan_path):
     plan=_read_plan(plan_path)
     return json.dumps({"session_id":plan["session_id"],"gates":plan.get("gates",[]),
@@ -1245,8 +1274,15 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
     store=PersistentCognitiveStore(state/"cognitive-state.json")
     budget=ResourceBudget(max_steps=100_000_000,max_depth=128,max_candidates=2_000_000,
         max_records=100_000,max_wall_seconds=7200.0)
-    progress=run_training_session(store,journal,session_id,episodes,
-        max_episodes=max_episodes,budget_per_episode=budget)
+    frozen={"dataset_id":dataset_id,"revision":revision,"session_id":session_id,
+            "local_filename":local_filename,"episodes":[x.episode_id for x in episodes]}
+    with TrainingProcessLock(state/"training-process.lock"):
+        progress=run_training_session(store,journal,session_id,episodes,
+            max_episodes=max_episodes,budget_per_episode=budget)
+        checkpoint=RunCheckpoint(state/"external-run-checkpoints"/(session_id+".json"),frozen)
+        checkpoint.save(cursor=progress.next_episode,phase="complete" if progress.complete else "acquisition",
+            status="complete" if progress.complete else "paused",
+            metrics={"learned":len(progress.learned),"invalid":len(progress.invalid)})
     result={"status":"complete" if progress.complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
         "episodes_total":progress.total_episodes,"next_episode":progress.next_episode,

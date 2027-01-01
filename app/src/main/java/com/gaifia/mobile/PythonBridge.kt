@@ -17,6 +17,10 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("inspect_runtime").toString()
     }
+    fun trainingStatus(context: Context, statePath: String): String {
+        start(context)
+        return module("phone_training").callAttr("training_status", statePath).toString()
+    }
     fun inspectPlan(context: Context, planPath: String): String {
         start(context)
         return module("phone_training").callAttr("inspect_training_plan", planPath).toString()
