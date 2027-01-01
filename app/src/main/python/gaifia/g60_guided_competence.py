@@ -16,6 +16,7 @@ from .g58_foundational_acquisition import (
     run_foundational_acquisition,
 )
 from .persistent_store import PersistentCognitiveStore
+from .procedure_lifecycle import RelationalRuleAdapter
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,9 +158,13 @@ def run_guided_competence(
                 "demonstration_id": d.demonstration_id, "task_id": d.task_id,
                 "experience_id": evidence.experience_id,
                 "intent_label": d.intent_label, "steps": d.steps,
-                "explanation_digest": stable_digest(d.explanation),
+                "explanation": d.explanation,
                 "correction_id": correction.correction_id if correction else None,
                 "correction_digest": stable_digest(correction) if correction else None,
+                "correction_rationale": correction.rationale if correction else None,
+                "correction_reviewer": correction.reviewer_id if correction else None,
+                "corrected_positive": [RelationalRuleAdapter._atom(a) for a in correction.corrected_positive] if correction else [],
+                "corrected_negative": [RelationalRuleAdapter._atom(a) for a in correction.corrected_negative] if correction else [],
             })
         # Keep validation strictly held out; it cannot be supplied as a demonstration.
         if {x.experience_id for x in train_evidence} & {
@@ -189,6 +194,23 @@ def run_guided_competence(
                 raise GaifiaError("existing demonstration record differs from resume input")
         else:
             store.add(CognitiveRecord(rid, "guided_demonstration", payload, provenance))
+    for correction in corrections:
+        correction_record_id = "guided-correction:" + correction.correction_id
+        correction_payload = {
+            "schema": 1, "correction_id": correction.correction_id,
+            "demonstration_id": correction.demonstration_id,
+            "rationale": correction.rationale, "reviewer_id": correction.reviewer_id,
+            "corrected_positive": [RelationalRuleAdapter._atom(a) for a in correction.corrected_positive],
+            "corrected_negative": [RelationalRuleAdapter._atom(a) for a in correction.corrected_negative],
+            "split_manifest_digest": split_manifest.digest,
+        }
+        existing = store.get(correction_record_id)
+        if existing is not None:
+            if existing.kind != "guided_correction" or existing.payload != correction_payload:
+                raise GaifiaError("existing correction record differs from resume input")
+        else:
+            store.add(CognitiveRecord(correction_record_id, "guided_correction",
+                                      correction_payload, provenance))
     return GuidedCompetenceResult(
         acquisition, len(demos), len(corrections),
         stable_digest({"split": split_manifest.digest, "guidance": guidance_rows}),
