@@ -20,6 +20,7 @@ from .dacs import (
     DemandActivatedSubsystems,
 )
 from .memory_consolidation import ConsolidationResult, MemoryConsolidator
+from .memory_views import SharedCognitiveMemory
 from .g35_operation_runtime import OperationGraph, OperationRegistry
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
@@ -71,6 +72,7 @@ class UnifiedCognitiveRuntime:
         self.controller = CognitiveController(store, registry, max_graph_nodes=max_graph_nodes)
         self.planner = AdaptivePlanner(registry, max_nodes=max_graph_nodes, store=store)
         self.workspace = CognitiveWorkspace(store)
+        self.memory = SharedCognitiveMemory(store)
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
 
