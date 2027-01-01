@@ -237,12 +237,17 @@ class UnifiedCognitiveRuntime:
                                               open_questions=questions)
                 residency = self.dacs.stats()
                 status = "needs_information" if inquiry.status == "needs_information" else "abstained"
+                control = self.controller.run(
+                    task_id, resolution, None, budget=active_budget,
+                    planner_decision=decision,
+                )
                 return RuntimeResult(
-                    task_id, status, inquiry.reason, activation, decision, None,
+                    task_id, status, inquiry.reason, activation, decision, control,
                     worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
                 )
             control = self.controller.run(
                 task_id, resolution, graph, budget=active_budget,
+                planner_decision=decision,
             )
             if control.status is ControlStatus.EXECUTED:
                 current_workspace = self.workspace.current(task_id)
