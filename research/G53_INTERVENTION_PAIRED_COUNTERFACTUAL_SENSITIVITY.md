@@ -24,4 +24,4 @@ Synthetic tests cover intervention-sensitive relation detection, symbol renaming
 
 ## Limits and next gate
 
-Inputs remain caller-structured events with caller-provided outcomes and intervention metadata. G53 does not infer interventions from passive observation, discover arbitrary causal graphs, or autonomously gather experiments. G54 should investigate temporal prediction with explicit forecast horizons, prediction-time cutoffs, and strict prevention of future-information leakage before any causal claim is considered.
+Inputs remain caller-structured events with caller-provided outcomes and intervention metadata. G53 does not infer interventions from passive observation, discover arbitrary causal graphs, or autonomously gather experiments. The next research gate was subsequently redirected by project decision to G54 cognitive-capacity calibration. Temporal prediction with explicit forecast horizons, prediction-time cutoffs, and strict prevention of future-information leakage remains an open research direction.
