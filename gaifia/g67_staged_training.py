@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import MappingProxyType
 from typing import Callable, Mapping
 
 from .core import GaifiaError, ResourceBudget, stable_digest
@@ -49,6 +50,8 @@ class StagedTrainingManifest:
         )
         if not _valid_digest(self.parent_state_digest):
             raise GaifiaError("staged training requires an initial parent-state digest")
+        object.__setattr__(self, "configuration", MappingProxyType(dict(self.configuration)))
+        object.__setattr__(self, "budgets", MappingProxyType(dict(self.budgets)))
 
     @property
     def digest(self) -> str:
@@ -83,6 +86,10 @@ class StageContext:
     prior_gate_evidence: Mapping[str, GateEvidence]
     parent_state_digest: str
     budget: ResourceBudget
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "prior_gate_evidence",
+                           MappingProxyType(dict(self.prior_gate_evidence)))
 
 
 @dataclass(frozen=True, slots=True)
