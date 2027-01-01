@@ -44,3 +44,22 @@ def test_unregistered_dataset_rows_are_not_claimed_as_training(tmp_path):
     result=json.loads(train_staged_dataset(str(state),dataset,filename,1))
     assert result["status"]=="no_trainable_records"
     assert "no_registered_adapter_for_task_type" in result["rejected"][0]
+
+def test_dacs_catalogue_inspection_is_metadata_only_and_does_not_load_payloads(tmp_path):
+    from phone_training import inspect_dacs_catalogue
+    state=tmp_path/"state"
+    state.mkdir()
+    payload=b'{"catalogue_test":"payload remains cold"}'
+    (state/"resource.json").write_bytes(payload)
+    manager=DemandActivatedSubsystems(state)
+    manager.register(ResourceDescriptor("resource","resource.json","r1",
+        hashlib.sha256(payload).hexdigest(),len(payload),"application/json","global",
+        domain_tags=("mathematics",)))
+    report=json.loads(inspect_dacs_catalogue(str(state)))
+    assert report["metadata_only"] is True
+    assert report["payloads_opened"] is False
+    assert report["catalogue_count"]==1
+    assert report["resources"][0]["resource_id"]=="resource"
+    assert report["resources"][0]["domain_tags"]==["mathematics"]
+    assert report["residency"]["warm_entries"]==0
+    assert report["residency"]["hot_entries"]==0
