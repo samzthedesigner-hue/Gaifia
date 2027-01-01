@@ -194,6 +194,12 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     """
     state=Path(state_dir); out=Path(output_path); out.parent.mkdir(parents=True,exist_ok=True)
     plan=_read_plan(plan_path)
+    from gaifia.portable_state import export_portable_state
+    cognitive_store=PersistentCognitiveStore(state/"cognitive-state.json")
+    portable_fd,portable_name=tempfile.mkstemp(prefix="gaifia-portable-",suffix=".json")
+    os.close(portable_fd)
+    portable_path=Path(portable_name)
+    portable_report=export_portable_state(cognitive_store,portable_path)
     report_path=state/"latest-training-report.json"
     report=json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
     session_path=state/"training-session.json"
@@ -212,8 +218,11 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     source_files.extend(sorted((runtime_root/"gaifia").glob("*.py")))
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
     hashes={}
-    with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for name in ("cognitive-state.json","training-session.json","training-metrics.jsonl",
+    try:
+      with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+        z.writestr("cognitive-state/cognitive-state.json",cognitive_store.snapshot())
+        z.write(portable_path,"cognitive-state/portable-state.json")
+        for name in ("training-session.json","training-metrics.jsonl",
                      "latest-training-report.json","latest-external-training-report.json",
                      "latest-regression-report.json","gate-qualification.json","catalogue.json"):
             p=state/name
@@ -225,13 +234,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 if p.is_file():
                     z.write(p,"external-sessions/"+p.relative_to(external_root).as_posix())
                     external_session_count+=1
-        dataset_root=state/"datasets"
         dataset_file_count=0
-        if dataset_root.exists():
-            for p in sorted(dataset_root.rglob("*")):
-                if p.is_file():
-                    z.write(p,"datasets/"+p.relative_to(dataset_root).as_posix())
-                    dataset_file_count+=1
         z.write(plan_path,"curriculum/phone_full_training.json")
         for source in source_files:
             if source.is_file():
@@ -240,7 +243,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 hashes[rel]=hashlib.sha256(raw).hexdigest()
                 z.writestr("runtime/"+rel,raw)
         manifest={
-            "schema":2,"project":"Gaifia","format":"portable-cognitive-checkpoint",
+            "schema":3,"project":"Gaifia","format":"portable-cognitive-checkpoint",
             "nominal_parameter_target":350000000,
             "parameter_count_is_intelligence_metric":False,
             "neural_parameter_tensor_allocated":False,
@@ -248,7 +251,11 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "training_location":"android_local_device_only",
             "session_complete":session_complete,
             "external_session_files_included":external_session_count,
-            "dataset_files_included":dataset_file_count,
+            "dataset_files_included":0,
+            "dataset_corpora_included":False,
+            "portable_state_included":True,
+            "portable_state_schema":1,
+            "portable_state_digest":portable_report["package_digest"],
             "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
             "blueprint_gate_status":gates.get("gates",{}),
@@ -261,9 +268,13 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 acceptance gate and held-out evaluations to pass."
         }
         z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
+    finally:
+        try: portable_path.unlink()
+        except FileNotFoundError: pass
     return json.dumps({"path":str(out),"session_complete":session_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
-        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint"},sort_keys=True)
+        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint",
+        "portable_state_included":True,"dataset_corpora_included":False},sort_keys=True)
 
 def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                             max_uncompressed_bytes=268435456,max_entries=5000):
@@ -279,7 +290,7 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
     if archive_path.stat().st_size>max_package_bytes:
         raise ValueError("portable checkpoint exceeds compressed size limit")
     allowed_state={
-        "cognitive-state.json","training-session.json","training-metrics.jsonl",
+        "cognitive-state.json","portable-state.json","training-session.json","training-metrics.jsonl",
         "latest-training-report.json","latest-external-training-report.json",
         "latest-regression-report.json","gate-qualification.json","catalogue.json",
     }
@@ -306,7 +317,7 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
             manifest=json.loads(archive.read("package-manifest.json").decode("utf-8"))
         except (KeyError,UnicodeDecodeError,json.JSONDecodeError) as exc:
             raise ValueError("portable checkpoint manifest is missing or invalid") from exc
-        if (not isinstance(manifest,dict) or manifest.get("schema")!=2
+        if (not isinstance(manifest,dict) or manifest.get("schema") not in (2,3)
                 or manifest.get("project")!="Gaifia"
                 or manifest.get("format")!="portable-cognitive-checkpoint"):
             raise ValueError("unsupported portable checkpoint manifest")
@@ -333,11 +344,27 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
         snapshot=state_entries.get("cognitive-state.json")
         if snapshot is None:
             raise ValueError("portable checkpoint has no cognitive state snapshot")
+        portable_snapshot=state_entries.get("portable-state.json")
+        if manifest.get("schema")==3 and portable_snapshot is None:
+            raise ValueError("portable checkpoint is missing the versioned cognitive-state envelope")
         with tempfile.TemporaryDirectory() as temporary:
             validation_path=Path(temporary)/"cognitive-state.json"
             validation_path.write_bytes(snapshot)
             validated_store=PersistentCognitiveStore(validation_path)
+            if portable_snapshot is not None:
+                from gaifia.portable_state import import_portable_state
+                portable_path=Path(temporary)/"portable-state.json"
+                portable_path.write_bytes(portable_snapshot)
+                portable_report=import_portable_state(
+                    validated_store,portable_path,allow_replace=True)
+                if validated_store.snapshot().encode("utf-8") != snapshot:
+                    raise ValueError("portable state envelope disagrees with cognitive snapshot")
+                if manifest.get("portable_state_digest") not in (None,
+                        json.loads(portable_snapshot.decode("utf-8")).get("package_digest")):
+                    raise ValueError("portable state manifest digest mismatch")
             for name,raw in state_entries.items():
+                if name=="portable-state.json":
+                    continue
                 if name.endswith(".json") and name!="cognitive-state.json":
                     try: json.loads(raw.decode("utf-8"))
                     except (UnicodeDecodeError,json.JSONDecodeError) as exc:
