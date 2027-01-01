@@ -49,7 +49,7 @@ def _program_counts(source):
             "loop_count": result.loop_count, "conditional_count": result.conditional_count}
 
 
-def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename):
+def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None, *, rows=None, revision=None):
     """Run validated auxiliary adapters over the same DACS-verified staged file.
 
     language_construction rows are grammar-supervision/evaluation examples.
@@ -58,25 +58,31 @@ def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename):
     held-out rows all match is promoted to durable validated competence records.
     """
     state = Path(state_dir)
-    meta = None
-    for path in (state / "datasets" / "staged").glob("*.metadata.json"):
-        try:
-            candidate = json.loads(path.read_text(encoding="utf-8"))
-            if candidate.get("dataset_id") == dataset_id:
-                meta = candidate
-                break
-        except (OSError, ValueError):
-            continue
-    if meta is None:
-        raise GaifiaError("dataset provenance metadata is missing")
-    revision = str(meta.get("revision", "unknown"))
-    dacs = DemandActivatedSubsystems(state, warm_limit_bytes=8*1024*1024,
-                                     hot_limit_bytes=2*1024*1024)
-    resource_id = "staged:" + dataset_id + ":" + local_filename
+    if rows is None:
+        meta = None
+        for path in (state / "datasets" / "staged").glob("*.metadata.json"):
+            try:
+                candidate = json.loads(path.read_text(encoding="utf-8"))
+                if candidate.get("dataset_id") == dataset_id:
+                    meta = candidate
+                    break
+            except (OSError, ValueError):
+                continue
+        if meta is None:
+            raise GaifiaError("dataset provenance metadata is missing")
+        revision = str(meta.get("revision", "unknown"))
+        dacs = DemandActivatedSubsystems(state, warm_limit_bytes=8*1024*1024,
+                                         hot_limit_bytes=2*1024*1024)
+        resource_id = "staged:" + dataset_id + ":" + str(local_filename)
+        row_stream = dacs.stream_lines(resource_id, max_bytes=50*1024*1024,
+                                       max_records=5000, max_line_bytes=1_000_000)
+    else:
+        if not isinstance(revision, str) or not revision.strip():
+            raise GaifiaError("remote auxiliary rows require a pinned revision")
+        row_stream = rows
     groups = {"language_construction": {}, "python_structure": {}}
     rejected = []
-    for line_no, raw in enumerate(dacs.stream_lines(resource_id, max_bytes=50*1024*1024,
-                    max_records=5000, max_line_bytes=1_000_000), 1):
+    for line_no, raw in enumerate(row_stream, 1):
         try:
             row = json.loads(raw.decode("utf-8"))
             obj = json.loads(row["content"])
