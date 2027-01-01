@@ -28,7 +28,6 @@ from .native_planning import derive_typed_bindings, synthesize_plan_candidates
 from .native_inquiry import InquiryResult, generate_native_inquiry
 
 
-@dataclass(frozen=True, slots=True)
 def _meaning_payload(meaning):
     if meaning is None:
         return None
@@ -52,6 +51,7 @@ def _meaning_payload(meaning):
     }
 
 
+@dataclass(frozen=True, slots=True)
 class RuntimeResult:
     task_id: str
     status: str
