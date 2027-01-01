@@ -42,6 +42,14 @@ class Contradiction:
 
 
 @dataclass(frozen=True, slots=True)
+class RecomputeCandidate:
+    record_id: str
+    kind: str
+    replacement_dependencies: tuple[str, ...]
+    next_version: int
+
+
+@dataclass(frozen=True, slots=True)
 class RevisionResult:
     prior_record_id: str
     replacement_record_id: str
@@ -167,6 +175,63 @@ class SharedCognitiveMemory:
                               tuple(sorted(key for key in changes if key != record_id)),
                               revised.version)
 
+    def recomputation_queue(self) -> tuple[RecomputeCandidate, ...]:
+        """Return disputed records whose dependencies are now all usable.
+
+        Retracted dependencies are remapped only through one active replacement
+        carrying the corresponding supersedes_record_id. Dependents of disputed
+        records remain blocked until their prerequisites are recomputed.
+        """
+        rows = self.store.records()
+        if len(rows) > self.max_scan:
+            raise GaifiaError("recomputation scan exceeds configured record budget")
+        by_id = {row.record_id: row for row in rows}
+        replacements: dict[str, list[str]] = {}
+        for row in rows:
+            supersedes = row.payload.get("supersedes_record_id")
+            if row.status is RecordStatus.ACTIVE and isinstance(supersedes, str):
+                replacements.setdefault(supersedes, []).append(row.record_id)
+        candidates = []
+        for row in rows:
+            if row.status is not RecordStatus.DISPUTED:
+                continue
+            remapped = []
+            ready = True
+            for dependency in row.dependencies:
+                source = by_id.get(dependency)
+                if source is None:
+                    ready = False
+                    break
+                if source.status is RecordStatus.ACTIVE:
+                    remapped.append(dependency)
+                elif source.status is RecordStatus.RETRACTED:
+                    active_replacements = replacements.get(dependency, ())
+                    if len(active_replacements) != 1:
+                        ready = False
+                        break
+                    remapped.append(active_replacements[0])
+                else:
+                    ready = False
+                    break
+            if ready:
+                candidates.append(RecomputeCandidate(
+                    row.record_id, row.kind, tuple(sorted(remapped)), row.version + 1,
+                ))
+        return tuple(sorted(candidates, key=lambda item: (len(item.replacement_dependencies),
+                                                            item.record_id)))
+
+    def recompute(self, record_id: str, replacement: CognitiveRecord) -> RevisionResult:
+        """Commit a caller-recomputed record only when its dependencies are ready."""
+        candidate = next((item for item in self.recomputation_queue()
+                          if item.record_id == record_id), None)
+        if candidate is None:
+            raise GaifiaError("record is blocked from recomputation until dependencies are repaired")
+        if tuple(sorted(replacement.dependencies)) != candidate.replacement_dependencies:
+            raise GaifiaError("recomputed record dependencies do not match the repair plan")
+        if replacement.version not in (1, candidate.next_version):
+            raise GaifiaError("recomputed record version is incompatible")
+        return self.revise(record_id, replacement)
+
     def contradictions(self, *, record_id: str | None = None) -> tuple[Contradiction, ...]:
         """Find explicit opposite-polarity claims sharing a caller-defined key."""
         if record_id is not None and self.store.get(record_id) is None:
@@ -218,5 +283,5 @@ class SharedCognitiveMemory:
 
 
 __all__ = [
-    "Contradiction", "InvalidationResult", "RevisionResult", "SharedCognitiveMemory",
+    "Contradiction", "InvalidationResult", "RecomputeCandidate", "RevisionResult", "SharedCognitiveMemory",
 ]
