@@ -232,3 +232,16 @@ Counterfactual intervention, causal discovery, and broad causal-science mastery 
 - Android arm64 APK build, lazy-page lifecycle tests, APK verification and artifact upload passed on commit b803e1e910be194b6c1cadd3f36524ab31d118e5.
 
 Run 2 remains open; broad language understanding, general-purpose transfer, target-device qualification, and remaining integration/acceptance gates are not yet complete.
+
+### Run 2 integration checkpoint and release preparation (2027-01-01)
+
+- Added a bounded G42/G43 phone adapter for cross-domain relational-concept alignment and held-out target-case transfer validation. The adapter accepts typed source/target rules, caller-designated target cases, and pinned provenance; it reports false-positive/false-negative IDs and a digest. It does not claim independent evaluator attestation, automatic promotion, or general transfer mastery.
+- Routed explicit analogy/transfer requests through the shared Android cognitive runtime and registered operation path. Transfer requests remain task-scoped and cannot be persisted as learned procedures.
+- Normalized explicit counterfactual intervention polarity, including absent/not-present versus present states; unsupported constructions abstain. Structural-model validation rejects cyclic or baseline-inconsistent models and reports only caller-supplied evidence references.
+- Hardened provider streaming: removed the public-cache directive, preserved optional bearer-token authorization for both immutable-revision verification and row pages, bounded metadata responses, rejected oversized responses, disabled redirects for fixed metadata endpoints, and capped search queries. Dataset rows are streamed in bounded pages; no corpus mirror is written.
+- Added four-worker cap stress coverage for shared-budget accounting and per-worker state isolation.
+- Mirrored all 75 Gaifia Python modules and all 86 root test modules into both Android Python and Android regression assets. Git blob comparison on this branch reports zero missing files and zero mismatches in either mirror.
+- All workflows on this branch are manual-only. Added a manual arm64 GitHub Release workflow that runs the Python regression suite and Android lifecycle tests, builds and verifies the installable APK, and publishes the APK plus SHA-256 checksum. It uses the installable debug-signed variant; seamless production upgrades still require a persistent private signing keystore.
+- No workflow has been triggered for these branch changes. The latest previously recorded full regression was 536 tests on the earlier main-branch commit; the new G42/G43 phone integration and final provider/mirror hardening have not yet been executed by CI. No current APK build is claimed.
+
+Run 2 remains open. Broad natural-language comprehension, broader developmental learning and general cross-domain transfer, independent evaluator attestation, high-contention/device concurrency, and representative-phone performance/endurance qualification remain unproven. The external-AI teacher and dataset-curation workflow remains excluded as requested.
