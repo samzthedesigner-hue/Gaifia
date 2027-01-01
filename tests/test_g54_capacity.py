@@ -46,6 +46,12 @@ def test_profile_requires_exact_positive_dimension_rates():
         CCUCalibration("p", "1", "cpu", "b1", "e1", rates, calibrated=True)
 
 
+def test_calibration_rates_are_immutable():
+    p = profile()
+    with pytest.raises(TypeError):
+        p.micro_ccu_per_unit[\"work_units\"] = 99
+
+
 def test_calibrated_estimate_is_deterministic_fixed_point():
     usage = ResourceVector(work_units=10, peak_memory_bytes=20, read_bytes=5)
     result = profile().estimate_micro_ccu(usage)
