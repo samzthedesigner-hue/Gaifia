@@ -190,3 +190,23 @@ if __name__ == "__main__":
         self.assertEqual(rows[0]["license_id"], "CC-BY-4.0")
         self.assertEqual(rows[1]["gated"], True)
         self.assertEqual(rows[0]["revision"], "b" * 40)
+
+
+    def test_huggingface_domain_discovery_uses_domain_terms_and_deduplicates(self):
+        from gaifia.remote_dataset_stream import search_huggingface_domain
+        calls = []
+        def fake_open(request, timeout):
+            calls.append(request.full_url)
+            return FakeResponse([
+                {"id": "owner/poetry-a", "sha": "a" * 40,
+                 "cardData": {"license": "CC0-1.0"}, "tags": []},
+                {"id": "owner/poetry-b", "sha": "b" * 40,
+                 "cardData": {"license": "MIT"}, "tags": []},
+            ])
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            rows = search_huggingface_domain("poetry", limit=3)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all("search=" in url for url in calls))
+        with self.assertRaises(GaifiaError):
+            search_huggingface_domain("unsupported-domain")
