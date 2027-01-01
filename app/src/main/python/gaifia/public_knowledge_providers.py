@@ -128,6 +128,8 @@ def adapt_wikidata_entity(snapshot: dict[str, Any]) -> tuple[dict[str, Any], ...
                 "qualifiers": {
                     "wikidata_qualifiers": qualifiers,
                     "reference_count": len(refs),
+                    "wikidata_references": refs[:20],
+                    "references_truncated": len(refs) > 20,
                     "statement_rank": statement.get("rank", "normal"),
                 },
             }
