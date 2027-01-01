@@ -59,6 +59,29 @@ jobs:
         env:
           PYTHONPATH: app/src/main/python
         run: python -m pytest -q tests
+      - name: Verify root and Android source/test mirrors are identical
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          pairs = (
+              (Path("gaifia"), Path("app/src/main/python/gaifia")),
+              (Path("gaifia"), Path("app/src/main/assets/gaifia")),
+              (Path("tests"), Path("app/src/main/assets/tests")),
+          )
+          checked = 0
+          for source, mirror in pairs:
+              source_files = {p.relative_to(source).as_posix(): p for p in source.rglob("*") if p.is_file()}
+              mirror_files = {p.relative_to(mirror).as_posix(): p for p in mirror.rglob("*") if p.is_file()}
+              if source_files.keys() != mirror_files.keys():
+                  missing = sorted(source_files.keys() - mirror_files.keys())
+                  extra = sorted(mirror_files.keys() - source_files.keys())
+                  raise SystemExit(f"mirror file-set mismatch for {mirror}: missing={missing}, extra={extra}")
+              for name, original in source_files.items():
+                  if original.read_bytes() != mirror_files[name].read_bytes():
+                      raise SystemExit(f"mirror content mismatch: {mirror / name}")
+              checked += len(source_files)
+          print(f"Verified {checked} source/test mirror files byte-for-byte")
+          PY
       - name: Run Android lifecycle unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build arm64 installable APK
