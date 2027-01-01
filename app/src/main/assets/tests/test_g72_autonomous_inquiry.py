@@ -18,7 +18,7 @@ def test_loop_asks_only_missing_types_then_reports_ready_without_execution():
     calls = []
     def answer(question):
         calls.append(question)
-        return CognitiveValue("number", len(calls))
+        return CognitiveValue("number", len(calls), ("user:reviewer-1",))
     report = run_typed_inquiry_loop(registry(), "arithmetic", {}, answer)
     assert report.status == "ready"
     assert len(report.questions_asked) == 2
@@ -49,6 +49,14 @@ def test_question_budget_is_hard_bounded():
     )
     assert report.status == "budget_exhausted"
     assert report.questions_asked == ()
+
+def test_unprovenanced_answer_is_not_admitted():
+    report = run_typed_inquiry_loop(
+        registry(), "arithmetic", {},
+        lambda question: CognitiveValue("number", 1),
+    )
+    assert report.status == "invalid_answer"
+    assert report.bindings == {}
 
 
 def test_initial_binding_kind_mismatch_is_rejected():
