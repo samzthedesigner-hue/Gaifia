@@ -22,8 +22,15 @@ def _identity(row: dict[str, Any], dataset_id: str, index: int) -> tuple[str, st
     if not isinstance(prompt, str) or not prompt.strip():
         raise GaifiaError("source row has no usable prompt")
     digest = hashlib.sha256(" ".join(prompt.casefold().split()).encode()).hexdigest()
-    eid = str(row.get("id") or f"{dataset_id}:{digest[:20]}")
+    stable_key = row.get("id") or row.get("task_id")
+    eid = str(stable_key or f"{dataset_id}:{digest[:20]}")
     group = row.get("group_id") or row.get("source_family")
+    if not group and row.get("task_id") is not None:
+        group = f"{dataset_id}:task-family:{row['task_id']}"
+    if not group and dataset_id.casefold().endswith("gsm8k"):
+        template = re.sub(r"-?\\d+(?:[,.]\\d+)?", "<number>", question.casefold())
+        template = " ".join(re.sub(r"[^a-z<> ]", " ", template).split())
+        group = f"{dataset_id}:template:{hashlib.sha256(template.encode()).hexdigest()[:20]}"
     if not isinstance(group, str) or not group.strip():
         raise GaifiaError("stable source-family group_id is required; adapter will not fabricate one")
     return eid, group, prompt.strip()
@@ -36,11 +43,17 @@ def _gsm8k(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
         raise GaifiaError("GSM8K answer must be text")
     # Accept only a clearly stated final binary equation; never infer an
     # operation from the prose or silently turn a word problem into arithmetic.
-    candidates = [line.strip() for line in answer.splitlines() if line.strip()]
-    equation = next((_EQUATION.fullmatch(line) for line in reversed(candidates)
-                     if _EQUATION.fullmatch(line)), None)
+    candidates = [line.strip().replace(",", "") for line in answer.splitlines() if line.strip()]
+    final_match = re.search(r"####\\s*(-?\\d+)\\s*$", answer.strip())
+    final_value = int(final_match.group(1)) if final_match else None
+    equation = None
+    for line in reversed(candidates):
+        match = _EQUATION.fullmatch(line)
+        if match and (final_value is None or int(match.group(4)) == final_value):
+            equation = match
+            break
     if equation is None:
-        raise GaifiaError("GSM8K row lacks an explicit supported final binary equation")
+        raise GaifiaError("GSM8K row lacks an explicit supported binary equation matching its final answer")
     x, operator, y, output = equation.groups()
     x, y, output = int(x), int(y), int(output)
     expected = x + y if operator == "+" else x * y
