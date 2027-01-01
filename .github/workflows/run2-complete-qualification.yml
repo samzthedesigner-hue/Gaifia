@@ -16,6 +16,7 @@ on:
       - training-batch-1-provider-intake
       - training-batch-2a-durable-recovery
       - training-batch-2b-android-launch
+      - blueprint-closeout-lifelong-memory
   workflow_dispatch:
 
 permissions:
