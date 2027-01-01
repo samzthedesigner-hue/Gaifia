@@ -9,8 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Mapping
 
-from .core import CognitiveValue, GaifiaError
-from .g35_operation_runtime import OperationRegistry, OperationEffect
+from .core import GaifiaError
+from .g35_operation_runtime import CognitiveValue, OperationRegistry
 from .native_inquiry import InquiryQuestion, generate_native_inquiry
 
 
