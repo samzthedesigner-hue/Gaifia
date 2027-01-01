@@ -133,7 +133,7 @@ def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[st
                 "source", "sha256")
     if any(not isinstance(row.get(key), str) or not row[key].strip() for key in required):
         raise GaifiaError("code source row requires provider, revision, licence, path, language, source and SHA-256")
-    if row["provider"] not in {"github", "gitlab", "software_heritage"}:
+    if row["provider"] not in {"github", "gitlab", "codeberg", "software_heritage"}:
         raise GaifiaError("unsupported code source provider")
     if not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]):
         raise GaifiaError("code source row requires a SHA-256 content digest")
