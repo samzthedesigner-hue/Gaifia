@@ -174,7 +174,7 @@ class PreferenceDataset:
         if len(by_id) != len(candidates):
             raise GaifiaError("preference candidate IDs must be unique")
         groups = dict(self.split_manifest.experience_groups)
-        if set(self.rubric.feature_names) != set(DEFAULT_FEATURES):
+        if tuple(self.rubric.feature_names) != DEFAULT_FEATURES:
             raise GaifiaError("unsupported preference feature schema")
         for candidate in candidates:
             if candidate.rubric_id != self.rubric.rubric_id:
