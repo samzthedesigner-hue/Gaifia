@@ -96,7 +96,7 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("train_remote_curriculum",
             statePath,datasetId,revision,config,split,domain,creator,licenseId,licenseUrl,
-            quality,provenance,reviewed,500,50,1,token,16*1024*1024).toString()
+            quality,provenance,reviewed,500,50,1,token,8*1024*1024).toString()
     }
     fun trainStaged(context: Context, statePath: String, datasetId: String, localFilename: String): String {
         start(context)
