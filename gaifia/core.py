@@ -130,6 +130,8 @@ class ResourceBudget:
     steps_used: int = 0
     candidates_used: int = 0
     records_used: int = 0
+    cancelled: bool = False
+    cancel_reason: str | None = None
     _started: float = field(default_factory=time.monotonic, repr=False)
 
     def __post_init__(self) -> None:
@@ -137,7 +139,15 @@ class ResourceBudget:
                self.max_records) < 0 or self.max_wall_seconds < 0:
             raise GaifiaError("budget limits cannot be negative")
 
+    def cancel(self, reason: str = "task cancelled") -> None:
+        if not isinstance(reason, str) or not reason.strip():
+            raise GaifiaError("cancellation reason must be non-empty text")
+        self.cancelled = True
+        self.cancel_reason = reason.strip()
+
     def _check_time(self) -> None:
+        if self.cancelled:
+            raise BudgetExceeded(self.cancel_reason or "task cancelled")
         if time.monotonic() - self._started > self.max_wall_seconds:
             raise BudgetExceeded("wall-time budget exhausted")
 
