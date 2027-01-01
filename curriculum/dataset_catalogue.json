@@ -12,7 +12,14 @@
     "keep_benchmark_test_splits_sealed": true,
     "raw_corpora_in_git": false,
     "target_runtime": "phone_cpu_first_bounded_memory",
-    "existing_trainer_scope": "arithmetic_and_nary_symbolic_integer_domains_only"
+    "existing_trainer_scope": "arithmetic_and_nary_symbolic_integer_domains_only",
+    "provider_side_streaming": true,
+    "persist_raw_remote_corpora": false,
+    "provider_cache": "respect_upstream_http_cache_headers",
+    "remote_page_size_max": 100,
+    "remote_stream_record_cap": 5000,
+    "remote_revision": "full_commit_sha_required",
+    "note": "Remote rows are requested in bounded pages; no full corpus is downloaded, bundled, or mirrored. The provider/CDN retains control of its own cache. Raw remote pages are not persisted by Gaifia."
   },
   "sources": [
     {
