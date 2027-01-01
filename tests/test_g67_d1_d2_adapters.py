@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from gaifia.core import GaifiaError, stable_digest
 from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage
-from gaifia.g67_d1_d2_adapters import build_d5_qualification_runner
+from gaifia.g67_d1_d2_adapters import build_d5_qualification_runner, assemble_d0_d5_runner_registry
 
 
 def evidence():
@@ -41,6 +41,21 @@ class G67StageAdapterTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(GaifiaError, "typed D5"):
             runner(SimpleNamespace(stage=TrainingStage.QUALIFICATION))
+
+
+    def test_registry_requires_all_six_real_callbacks(self):
+        from gaifia.g67_staged_training import STAGE_ORDER
+        callback = lambda context: None
+        registry = assemble_d0_d5_runner_registry(
+            d0_runner=callback, d1_runner=callback, d2_runner=callback,
+            d3_runner=callback, d4_runner=callback, d5_runner=callback,
+        )
+        self.assertEqual(set(registry), set(STAGE_ORDER))
+        with self.assertRaisesRegex(GaifiaError, "missing callbacks"):
+            assemble_d0_d5_runner_registry(
+                d0_runner=callback, d1_runner=None, d2_runner=callback,
+                d3_runner=callback, d4_runner=callback, d5_runner=callback,
+            )
 
 
 if __name__ == "__main__":
