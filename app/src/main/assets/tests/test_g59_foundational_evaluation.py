@@ -12,7 +12,9 @@ from gaifia.g58_foundational_acquisition import (
 )
 from gaifia.g59_foundational_evaluation import (
     EvaluationThresholds, evaluate_foundational_procedure,
+    foundational_gate_evidence,
 )
+from gaifia.g55_training_contract import GateStatus, gate_by_id
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -87,7 +89,18 @@ class G59FoundationalEvaluationTests(unittest.TestCase):
         self.assertEqual(result.true_negative, 2)
         self.assertEqual(result.always_negative_baseline_accuracy, 0.5)
         self.assertEqual(result.calibration_status,
-                         "not_estimable_deterministic_binary_adapter")
+                         "validation_fitted_two_bin_beta_smoothed")
+        self.assertAlmostEqual(result.positive_prediction_confidence, 0.75)
+        self.assertAlmostEqual(result.negative_prediction_confidence, 0.75)
+        self.assertAlmostEqual(result.calibration_score, 0.9375)
+        self.assertAlmostEqual(result.brier_score, 0.0625)
+        self.assertAlmostEqual(result.expected_calibration_error, 0.125)
+        d0 = foundational_gate_evidence(result, retention_passed=True)
+        self.assertEqual(d0.gate_id, "D0_FOUNDATION")
+        self.assertEqual(d0.status, GateStatus.PASSED)
+        self.assertTrue(foundational_gate_evidence(
+            result, retention_passed=False,
+        ).status is GateStatus.FAILED)
         self.assertEqual(self.store.snapshot(), before)
 
     def test_training_or_validation_ids_cannot_be_used_as_sealed_test(self):
@@ -137,6 +150,17 @@ class G59FoundationalEvaluationTests(unittest.TestCase):
     def test_invalid_thresholds_are_rejected(self):
         with self.assertRaises(GaifiaError):
             EvaluationThresholds(min_accuracy=1.1)
+
+    def test_d0_gate_requires_explicit_retention_evidence(self):
+        result = evaluate_foundational_procedure(
+            self.store, self.split, self.task.procedure_id,
+            self.task.target_predicate, self.test,
+        )
+        evidence = foundational_gate_evidence(result, retention_passed=False)
+        gate = gate_by_id("D0_FOUNDATION")
+        self.assertEqual(evidence.status, GateStatus.FAILED)
+        self.assertFalse(evidence.hard_constraints_passed)
+        self.assertEqual(set(evidence.metrics), set(gate.required_metrics))
 
 
 if __name__ == "__main__":
