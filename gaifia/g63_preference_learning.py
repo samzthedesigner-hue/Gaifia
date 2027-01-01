@@ -10,7 +10,8 @@ import math
 from types import MappingProxyType
 from typing import Mapping, Sequence
 
-from .core import GaifiaError, stable_digest
+from .core import CognitiveRecord, GaifiaError, Provenance, RecordStatus, stable_digest
+from .persistent_store import PersistentCognitiveStore
 from .g55_training_contract import (
     GateEvidence, GateStatus, TrainingStage, evaluate_gate, gate_by_id,
 )
@@ -390,8 +391,77 @@ def evaluate_preference_ranker(
     )
 
 
+def _ranker_payload(ranker: PreferenceRanker) -> dict:
+    return {
+        "schema": 1,
+        "model_id": ranker.model_id,
+        "rubric_id": ranker.rubric_id,
+        "feature_names": ranker.feature_names,
+        "weights": dict(ranker.weights),
+        "training_digest": ranker.training_digest,
+        "training_split_manifest_digest": ranker.training_split_manifest_digest,
+        "training_experience_ids": ranker.training_experience_ids,
+        "version": ranker.version,
+    }
+
+
+def commit_preference_ranker(
+    store: PersistentCognitiveStore,
+    ranker: PreferenceRanker,
+    *,
+    record_id: str,
+    provenance: Provenance,
+) -> CognitiveRecord:
+    """Persist an initially qualified D2 ranker idempotently."""
+    if not isinstance(store, PersistentCognitiveStore) or not isinstance(ranker, PreferenceRanker):
+        raise GaifiaError("preference ranker persistence requires typed store and ranker")
+    if not isinstance(provenance, Provenance):
+        raise GaifiaError("preference ranker persistence requires provenance")
+    if not isinstance(record_id, str) or not record_id.strip():
+        raise GaifiaError("preference ranker record ID is required")
+    payload = _ranker_payload(ranker)
+    existing = store.get(record_id)
+    if existing is not None:
+        if (existing.kind == "preference_ranker" and existing.status is RecordStatus.ACTIVE
+                and existing.payload == payload):
+            return existing
+        raise GaifiaError("preference ranker record ID is already bound to different state")
+    record = CognitiveRecord(
+        record_id, "preference_ranker", payload, provenance,
+        status=RecordStatus.ACTIVE,
+    )
+    store.add(record)
+    return record
+
+
+def load_preference_ranker(
+    store: PersistentCognitiveStore,
+    record_id: str,
+) -> PreferenceRanker:
+    """Reload a previously qualified ranker from durable cognitive state."""
+    if not isinstance(store, PersistentCognitiveStore):
+        raise GaifiaError("preference ranker reload requires the authoritative cognitive store")
+    record = store.get(record_id)
+    if (record is None or record.kind != "preference_ranker"
+            or record.status is not RecordStatus.ACTIVE):
+        raise GaifiaError("active preference ranker record is missing")
+    payload = record.payload
+    if not isinstance(payload, dict) or payload.get("schema") != 1:
+        raise GaifiaError("unsupported persisted preference ranker schema")
+    try:
+        return PreferenceRanker(
+            payload["model_id"], payload["rubric_id"],
+            tuple(payload["feature_names"]), dict(payload["weights"]),
+            payload["training_digest"], payload["training_split_manifest_digest"],
+            tuple(payload["training_experience_ids"]), payload.get("version", "1"),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise GaifiaError("persisted preference ranker is malformed") from exc
+
+
 __all__ = [
     "PreferenceEvaluation", "PreferenceRanker", "PreferenceSelection",
-    "evaluate_preference_ranker", "select_preferred_candidate",
+    "commit_preference_ranker", "evaluate_preference_ranker",
+    "load_preference_ranker", "select_preferred_candidate",
     "train_preference_ranker",
 ]
