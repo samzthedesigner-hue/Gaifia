@@ -165,6 +165,8 @@ def evaluate_foundational_procedure(
         max_wall_seconds=10,
     )
     tp = fp = tn = fn = 0
+    processed = 0
+    evaluated_groups: set[str] = set()
     execution_errors: list[str] = []
     for row in evidence:
         try:
@@ -194,9 +196,9 @@ def evaluate_foundational_procedure(
     false_positive_rate = _ratio(fp, fp + tn)
     baseline = _ratio(tn + fn, total)
     reasons: list[str] = []
-    if len(evidence) < thresholds.min_examples:
+    if processed < thresholds.min_examples:
         reasons.append("insufficient sealed test examples")
-    if len(groups) < thresholds.min_independent_groups:
+    if len(evaluated_groups) < thresholds.min_independent_groups:
         reasons.append("insufficient independent sealed test groups")
     if not total:
         reasons.append("no labelled test outcomes")
@@ -214,7 +216,7 @@ def evaluate_foundational_procedure(
     report = {
         "procedure_id": procedure_id, "dataset_id": pin.dataset_id,
         "split_manifest_digest": split_manifest.digest,
-        "examples_evaluated": len(evidence), "independent_groups": len(groups),
+        "examples_evaluated": processed, "independent_groups": len(evaluated_groups),
         "confusion": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
         "metrics": {"accuracy": accuracy, "precision": precision,
                     "recall": recall, "specificity": specificity,
@@ -224,8 +226,8 @@ def evaluate_foundational_procedure(
         "calibration_status": "not_estimable_deterministic_binary_adapter",
     }
     return FoundationalEvaluationResult(
-        procedure_id, pin.dataset_id, split_manifest.digest, len(evidence),
-        len(groups), tp, fp, tn, fn, accuracy, precision, recall,
+        procedure_id, pin.dataset_id, split_manifest.digest, processed,
+        len(evaluated_groups), tp, fp, tn, fn, accuracy, precision, recall,
         specificity, false_positive_rate, baseline, not reasons,
         tuple(reasons), "not_estimable_deterministic_binary_adapter",
         stable_digest(report),
