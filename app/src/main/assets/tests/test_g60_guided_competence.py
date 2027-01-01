@@ -70,6 +70,10 @@ class G60Tests(unittest.TestCase):
             result = run_guided_competence(PersistentCognitiveStore(Path(d) / "memory.json"),
                 split, (GuidedCompetenceTask(task, demos, (correction,)),))
             self.assertEqual(result.correction_count, 1)
+            correction_record = store.get("guided-correction:fix-1")
+            self.assertEqual(correction_record.kind, "guided_correction")
+            self.assertEqual(correction_record.payload["reviewer_id"], "reviewer-1")
+            self.assertEqual(correction_record.payload["rationale"], "Reviewed corrected target labels")
 
     def test_rejects_demo_from_validation_partition(self):
         split, task, demos = fixture()
