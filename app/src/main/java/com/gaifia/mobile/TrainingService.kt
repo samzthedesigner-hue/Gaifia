@@ -38,14 +38,18 @@ class TrainingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STATUS_REQUEST -> { publishPersistedStatus(); return START_NOT_STICKY }
+            ACTION_STATUS_REQUEST -> { publishPersistedStatus(); stopSelf(startId); return START_NOT_STICKY }
             ACTION_PAUSE, ACTION_STOP_AFTER_CHECKPOINT -> {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    startForeground(NOTIFICATION_ID, notification("Applying checkpoint-safe training control…"))
+                }
                 val stop = intent.action == ACTION_STOP_AFTER_CHECKPOINT
                 if (stop) stopAfterCheckpoint.set(true) else pauseRequested.set(true)
                 if (!workerRunning) {
                     publish(if (stop) "stopped" else "paused",
                         if (stop) "Training stopped. The last committed checkpoint is preserved."
                         else "Training is paused. Resume to continue from the last committed checkpoint.")
+                    stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf(startId)
                 } else {
                     publish(if (stop) "stopping" else "pausing",
