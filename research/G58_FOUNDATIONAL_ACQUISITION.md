@@ -1,6 +1,6 @@
 # G58 — Provenance-bound foundational acquisition
 
-**Status:** Implemented; regression verification is being corrected. No broad training run was launched.
+**Status:** Implemented and verified. GitHub Actions run 391 passed all 429 repository tests and every configured benchmark/session step. No broad training run was launched.
 
 ## What it does
 - Accepts reviewed, typed relational annotations anchored to exact G56 experience IDs.
@@ -13,7 +13,7 @@
 - Supports domain tags from G25; the current learning representation is relational, not a general natural-language learner.
 
 ## Tests
-Tests cover chain acquisition and restart replay, branching acquisition, source provenance persistence, ID/group/split mismatch, target leakage, tampered manifests and budget exhaustion. CI initially exposed two real issues: G56 did not record the experience-to-group mapping needed to validate downstream annotations, and one G56 duplicate-content fixture was incorrect. Both have been corrected. The latest regression run is pending.
+Tests cover chain acquisition and restart replay, branching acquisition, source provenance persistence, ID/group/split mismatch, target leakage, tampered manifests and budget exhaustion. CI initially exposed several integration/test-fixture issues. G56 now records the experience-to-group mapping; the duplicate-content, split-tampering and target-label checks were corrected. The full regression and configured benchmarks now pass.
 
 ## Boundaries
 - Raw text is not automatically parsed into facts; annotations must be reviewed and typed.
