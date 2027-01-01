@@ -123,6 +123,7 @@ def _validate_task_against_split(task: FoundationalTask, split: SplitManifest) -
     train_ids = set(split.training_ids)
     valid_ids = set(split.validation_ids)
     group_assignments = dict(split.group_assignments)
+    experience_groups = dict(split.experience_groups)
     used: set[str] = set()
     for expected, rows, allowed in (
         ("train", task.training, train_ids),
@@ -136,6 +137,8 @@ def _validate_task_against_split(task: FoundationalTask, split: SplitManifest) -
             if row.experience_id in used:
                 raise GaifiaError("an experience ID is reused across task splits")
             used.add(row.experience_id)
+            if experience_groups.get(row.experience_id) != row.group_id:
+                raise GaifiaError("experience ID is not bound to the supplied source group")
             if group_assignments.get(row.group_id) != expected:
                 raise GaifiaError("evidence group does not match its pinned split")
             for atom in row.facts + row.positive + row.negative:
