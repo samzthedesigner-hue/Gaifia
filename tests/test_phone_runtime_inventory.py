@@ -11,5 +11,10 @@ def test_runtime_inventory_reports_native_plan_generation_scope():
     assert report["unified_runtime"]["host_supplied_plan_candidates_required"] is False
     assert report["unified_runtime"]["typed_bindings_required"] is True
     assert report["unified_runtime"]["raw_language_to_typed_bindings"] is False
+    assert report["unified_runtime"]["native_inquiry_available"] is True
+    assert report["unified_runtime"]["shared_memory_views_available"] is True
+    assert set(report["unified_runtime"]["binding_sources"]) == {
+        "active_shared_memory", "activated_dacs_resources", "explicit_typed_inputs"
+    }
     assert report["neural_weights"] is False
     assert report["external_llm_core"] is False
