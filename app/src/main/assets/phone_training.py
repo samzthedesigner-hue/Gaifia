@@ -1311,8 +1311,11 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     start_offset=checkpoint.next_offset
     provider=inspect_huggingface_dataset(dataset_id,token=token)
     from gaifia.provider_curriculum import (
-        ProviderDatasetCard, ProviderReview, normalize_provider_rows,
+        ProviderDatasetCard, ProviderReview, canonical_license, normalize_provider_rows,
     )
+    license_id=canonical_license(license_id)
+    if not license_id:
+        raise ValueError("provider licence is missing or outside the approved allowlist")
     card=ProviderDatasetCard(
         dataset_id=dataset_id, revision=str(provider.get("revision") or ""),
         license_id=str(provider.get("license_id") or ""),
