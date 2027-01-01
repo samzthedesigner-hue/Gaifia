@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Callable
 
 from .core import GaifiaError
-from .g55_training_contract import TrainingStage
+from .g55_training_contract import GateEvidence, TrainingStage
 from .g61_task_dialogue_evaluation import (
     DialogueDataset, DialogueEvaluation, DialogueOutcome, DialogueScenario,
     DialogueTurn, evaluate_dialogue_dataset,
@@ -160,7 +160,36 @@ def build_d4_continual_runner(
     return run
 
 
+
+def build_d5_qualification_runner(
+    *,
+    qualification_evaluator: Callable[[StageContext], GateEvidence],
+    candidate_snapshot: Callable[[StageContext, GateEvidence], str],
+) -> Callable[[StageContext], StageRunResult]:
+    """Bind a genuine cross-domain D5 evaluator to the staged gate.
+
+    The evaluator must run sealed, held-out cross-domain reasoning and
+    robustness tests. G68 independent-human release attestation remains a
+    separate final release requirement and is not fabricated here.
+    """
+    if not callable(qualification_evaluator) or not callable(candidate_snapshot):
+        raise GaifiaError("D5 requires a sealed qualification evaluator and snapshot callback")
+
+    def run(context: StageContext) -> StageRunResult:
+        if context.stage is not TrainingStage.QUALIFICATION:
+            raise GaifiaError("D5 runner received a non-D5 context")
+        evidence = qualification_evaluator(context)
+        if not isinstance(evidence, GateEvidence) or evidence.gate_id != "D5_QUALIFICATION":
+            raise GaifiaError("D5 evaluator must return typed D5_QUALIFICATION evidence")
+        digest = candidate_snapshot(context, evidence)
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise GaifiaError("D5 candidate snapshot callback must return a SHA-256 digest")
+        return StageRunResult(digest, evidence)
+
+    return run
+
 __all__ = [
     "build_d1_guided_runner", "build_d2_preference_runner",
     "build_d3_post_training_runner", "build_d4_continual_runner",
+    "build_d5_qualification_runner",
 ]
