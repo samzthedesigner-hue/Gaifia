@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "framework": "Gaifia Developmental Training and Evaluation Framework",
+  "status": "specification_only_initial_roadmap",
+  "architecture_constraints": {
+    "one_autonomous_controller": true,
+    "one_shared_cognitive_state": true,
+    "demand_activated_specialists": true,
+    "cpu_first": true,
+    "pretrained_weights": false,
+    "transformer_core": false,
+    "moe": false,
+    "mamba": false,
+    "external_llm_core": false
+  },
+  "stages": [
+    {
+      "id": "D0",
+      "name": "foundational_acquisition",
+      "equivalent": "pretraining_equivalent",
+      "milestones": [
+        "G58",
+        "G59"
+      ],
+      "requires_gate_pass": true
+    },
+    {
+      "id": "D1",
+      "name": "guided_competence_development",
+      "equivalent": "supervised_finetuning_equivalent",
+      "milestones": [
+        "G60",
+        "G61"
+      ],
+      "requires_gate_pass": true
+    },
+    {
+      "id": "D2",
+      "name": "preference_and_judgement_development",
+      "equivalent": "rlhf_dpo_equivalent",
+      "milestones": [
+        "G62",
+        "G63"
+      ],
+      "requires_gate_pass": true
+    },
+    {
+      "id": "D3",
+      "name": "post_training_and_alignment",
+      "equivalent": "posttraining",
+      "milestones": [
+        "G64"
+      ],
+      "requires_gate_pass": true
+    },
+    {
+      "id": "D4",
+      "name": "continual_learning_and_maintenance",
+      "equivalent": "continual_development",
+      "milestones": [
+        "G65"
+      ],
+      "requires_gate_pass": true
+    },
+    {
+      "id": "D5",
+      "name": "qualification_and_release",
+      "equivalent": "independent_evaluation",
+      "milestones": [
+        "G67",
+        "G68"
+      ],
+      "requires_gate_pass": true
+    }
+  ],
+  "milestones": [
+    "G55 orchestration and immutable run contracts",
+    "G56 data governance and leakage-resistant splits",
+    "G57 streaming ingestion and typed adapters",
+    "G58 foundational acquisition",
+    "G59 foundational evaluation",
+    "G60 guided competence learning",
+    "G61 task/dialogue evaluation",
+    "G62 preference data and rubrics",
+    "G63 preference learning and reward-hacking tests",
+    "G64 post-training and alignment",
+    "G65 continual learning and rollback",
+    "G66 resource profiling and G54 calibration",
+    "G67 end-to-end staged run",
+    "G68 independent qualification"
+  ],
+  "current_pilot_limit": "synthetic arithmetic only; not broad pretraining, fine-tuning, RLHF, or post-training"
+}
