@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private var trainingRunStatus: TextView? = null
     @Volatile private var pendingCognitiveTaskId: String? = null
     @Volatile private var pendingCognitiveUtterance: String? = null
     private lateinit var tokenStore: SecureTokenStore
@@ -62,6 +63,7 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val message = intent?.getStringExtra("message") ?: return
             status.text = message
+            trainingRunStatus?.text = "${intent.getStringExtra("state")?.uppercase() ?: "TRAINING"} — $message"
         }
     }
 
@@ -280,12 +282,13 @@ class MainActivity : Activity() {
             setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
         })
         addView(section("PERSISTED RUN STATUS"))
-        addView(TextView(this@MainActivity).apply {
+        trainingRunStatus = TextView(this@MainActivity).apply {
             val prefs = getSharedPreferences("gaifia_training_runtime", MODE_PRIVATE)
             text = "${prefs.getString("state", "idle")?.uppercase()} — ${prefs.getString("message", "No training run recorded.")}"
             setTextColor(Color.WHITE); textSize = 12f; setPadding(12, 10, 12, 10)
             setBackgroundColor(Color.rgb(17,38,65))
-        })
+        }
+        addView(trainingRunStatus)
         addView(button("REFRESH TRAINING STATUS") {
             startService(Intent(this@MainActivity, TrainingService::class.java).setAction(TrainingService.ACTION_STATUS_REQUEST))
             status.text = "Requesting persisted training status…"
