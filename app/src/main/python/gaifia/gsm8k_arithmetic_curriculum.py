@@ -123,7 +123,9 @@ def train_gsm8k_arithmetic(
     digest = hashlib.sha256(
         f"{dataset_id}|{revision}|{digest_payload}".encode("utf-8")
     ).hexdigest()
-    reasons = tuple(rejected)
+    if rejected:
+        raise GaifiaError("typed curriculum input contains rejected rows: " + "; ".join(rejected[:8]))
+    reasons = ()
     return ArithmeticCurriculumReport(
         dataset_id, revision, digest, training_groups, validation_groups, test_groups,
         len(partitions["train"]), len(partitions["validation"]), len(partitions["test"]),
