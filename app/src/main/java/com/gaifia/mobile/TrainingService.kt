@@ -51,7 +51,7 @@ class TrainingService : Service() {
             workerRunning = true
             thread(name = "Gaifia-Local-Training") { runTraining(startId, externalId, externalFile) }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun runTraining(startId: Int, externalDatasetId: String? = null, externalFilename: String? = null) {
