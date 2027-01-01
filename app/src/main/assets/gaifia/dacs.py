@@ -439,11 +439,15 @@ class DemandActivatedSubsystems:
             count = 0
             used = 0
             with path.open("rb") as source:
-                for line in source:
-                    count += 1
-                    used += len(line)
+                while True:
+                    # readline(size) caps allocation before checking line length.
+                    line = source.readline(max_line_bytes + 1)
+                    if not line:
+                        break
                     if len(line) > max_line_bytes:
                         raise GaifiaError("JSONL line budget exhausted")
+                    count += 1
+                    used += len(line)
                     if used > max_bytes or count > max_records:
                         raise GaifiaError("JSONL stream budget exhausted")
                     yield line
