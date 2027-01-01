@@ -25,6 +25,7 @@ from .g35_operation_runtime import CognitiveValue, OperationGraph, OperationRegi
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
 from .native_planning import derive_typed_bindings, synthesize_plan_candidates
+from .native_inquiry import InquiryResult, generate_native_inquiry
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,6 +40,7 @@ class RuntimeResult:
     consolidations: tuple[ConsolidationResult, ...]
     resource_ids: tuple[str, ...]
     residency_before_release: Mapping[str, Any]
+    inquiry: InquiryResult | None = None
 
 
 PlanFactory = Callable[[Mapping[str, Any]], Iterable[PlanCandidate]]
@@ -134,6 +136,7 @@ class UnifiedCognitiveRuntime:
         consolidations: tuple[ConsolidationResult, ...] = ()
         active_resources: dict[str, Any] = {}
         residency = {}
+        inquiry = None
         self.dacs.begin_task(task_id)
         try:
             if goal:
@@ -158,27 +161,26 @@ class UnifiedCognitiveRuntime:
                 for resource_id in activation.loaded_ids:
                     active_resources[resource_id] = self.dacs.load(resource_id)
 
+            task_family = None
+            if resolution.frame is not None:
+                task_family = resolution.frame.selected.task_family.value
+            native_bindings = derive_typed_bindings(self.store, active_resources)
+            if bindings is not None:
+                if not isinstance(bindings, Mapping):
+                    raise GaifiaError("typed task bindings must be a mapping")
+                for kind, values in bindings.items():
+                    if not isinstance(kind, str) or not kind.strip():
+                        raise GaifiaError("typed binding kinds must be non-empty strings")
+                    if isinstance(values, CognitiveValue):
+                        values = (values,)
+                    else:
+                        values = tuple(values)
+                    native_bindings[kind] = (*native_bindings.get(kind, ()), *values)
             if plan_candidates is None:
-                task_family = None
-                if resolution.frame is not None:
-                    task_family = resolution.frame.selected.task_family.value
-                if not task_family:
-                    candidates = ()
-                else:
-                    native_bindings = derive_typed_bindings(self.store, active_resources)
-                    if bindings is not None:
-                        if not isinstance(bindings, Mapping):
-                            raise GaifiaError("typed task bindings must be a mapping")
-                        for kind, values in bindings.items():
-                            if isinstance(values, CognitiveValue):
-                                values = (values,)
-                            else:
-                                values = tuple(values)
-                            native_bindings[kind] = (*native_bindings.get(kind, ()), *values)
-                    candidates = synthesize_plan_candidates(
-                        self.registry, task_family, native_bindings,
-                        max_nodes=min(self.controller.max_graph_nodes, 16),
-                    )
+                candidates = (synthesize_plan_candidates(
+                    self.registry, task_family, native_bindings,
+                    max_nodes=min(self.controller.max_graph_nodes, 16),
+                ) if task_family else ())
             else:
                 candidates = (plan_candidates(active_resources)
                               if callable(plan_candidates) else plan_candidates)
@@ -196,6 +198,20 @@ class UnifiedCognitiveRuntime:
             graph: OperationGraph | None = (
                 decision.selected.graph if decision.selected is not None else None
             )
+            if graph is None and task_family:
+                inquiry = generate_native_inquiry(self.registry, task_family, native_bindings)
+                workspace = self.workspace.current(task_id)
+                if workspace is not None and inquiry.status == "needs_information":
+                    questions = tuple(question.text for question in inquiry.questions)
+                    if workspace.open_questions != questions:
+                        self.workspace.update(task_id, expected_revision=workspace.revision,
+                                              open_questions=questions)
+                residency = self.dacs.stats()
+                status = "needs_information" if inquiry.status == "needs_information" else "abstained"
+                return RuntimeResult(
+                    task_id, status, inquiry.reason, activation, decision, None,
+                    worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
+                )
             control = self.controller.run(
                 task_id, resolution, graph, budget=active_budget,
             )
