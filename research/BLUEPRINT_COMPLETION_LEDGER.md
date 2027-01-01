@@ -404,4 +404,12 @@ This matrix accounts for every heading in the founder-approved 19-section bluepr
 8. Complete production release signing/update continuity with the owner's stable private signing key; debug APK success is not a production release.
 9. Run one final integrated qualification from the authoritative merged candidate: complete Python regression, exact root/Chaquopy/assets/test parity, Android lifecycle tests, arm64 APK metadata checks, and evidence-backed D0-D5 evaluation.
 
-The blueprint is now fully enumerated in this ledger, but it is **not closed**. The post-blueprint capability programme remains a separate, unstarted implementation phase until these blueprint acceptance items are resolved or explicitly accepted as deferred by the founder. External-AI dataset teaching remains excluded unless the founder changes that instruction.
+The blueprint is fully enumerated but remains **open** until the acceptance work above is implemented and evidenced. Do not begin post-blueprint work as part of this completion run.
+
+### Outside-blueprint boundary — founder-confirmed
+
+The only outside-blueprint topic the founder has identified is the parameter/capacity design discussed under advanced methods of Option 3: GADM, with a proposed initial target of 350M capacity units (CCU, not neural-network weights), dynamic allocation, evidence-based expansion, continuous meaningful adjustment without an arbitrary lifetime adjustment cap, and consolidation/compression/recycling before expansion. This is recorded as a separate future topic only; it is not a blueprint completion item and must not be implemented during this blueprint-closeout task.
+
+No multimodal understanding, image generation/editing, image-to-video/text-to-video, voice generation/interaction, or audio-understanding capability has been approved for Gaifia. Earlier attribution of those capabilities was an assistant error. Do not add them to Gaifia's scope or task lists unless the founder explicitly requests them.
+
+External-AI teacher/dataset curation remains excluded as previously instructed.
