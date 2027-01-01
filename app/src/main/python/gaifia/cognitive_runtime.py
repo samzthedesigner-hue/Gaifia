@@ -1,9 +1,9 @@
 """Unified orchestration boundary for Gaifia's implemented G35-G53 stack.
 
-One controller coordinates typed planning, DACS resource activation, the shared
-operation runtime, persistent working memory, episodic consolidation and
-proposal-only specialist workers. It does not create plans or execute generated
-code; trusted host adapters supply plan candidates and optional plan factories.
+One controller coordinates native typed plan synthesis, DACS resource activation,
+the shared operation runtime, persistent working memory, episodic consolidation
+and proposal-only specialist workers. It composes only registered operations;
+optional trusted plan factories may extend, but are not required for, planning.
 """
 from __future__ import annotations
 
@@ -46,8 +46,10 @@ PlanFactory = Callable[[Mapping[str, Any]], Iterable[PlanCandidate]]
 class UnifiedCognitiveRuntime:
     """Single orchestration path over one store, controller and resource budget.
 
-    The optional plan factory receives only explicitly activated DACS resources.
-    It must return trusted, typed G35 graphs. Specialist workers can submit
+    The native planner composes typed graphs from registered operation contracts
+    and admitted bindings. An optional plan factory receives only explicitly
+    activated DACS resources and may supply additional trusted G35 graphs.
+    Specialist workers can submit
     proposals, but cannot commit durable state; the central controller remains
     the only execution and episode-commit authority.
     """
@@ -61,7 +63,7 @@ class UnifiedCognitiveRuntime:
         dacs: DemandActivatedSubsystems,
         *,
         workers: SequentialSpecialistCoordinator | None = None,
-        max_graph_nodes: int = 32,
+        max_graph_nodes: int = 16,
     ):
         self.store = store
         self.registry = registry
