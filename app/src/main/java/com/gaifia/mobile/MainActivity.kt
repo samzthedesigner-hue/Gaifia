@@ -84,7 +84,19 @@ class MainActivity : Activity() {
             registerReceiver(receiver, filter)
         }
     }
-    override fun onStop() { super.onStop(); runCatching { unregisterReceiver(receiver) } }
+    override fun onStop() {
+        saveFormState()
+        super.onStop()
+        runCatching { unregisterReceiver(receiver) }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            saveFormState()
+            pageCache.retainOnly(currentPage)
+        }
+    }
 
     private lateinit var pageHost: FrameLayout
     private val pageCache = LazyPageStore<View> { page -> createPage(page) }
@@ -154,15 +166,19 @@ class MainActivity : Activity() {
         pageHost.addView(view, FrameLayout.LayoutParams(-1, -1))
     }
 
-    private fun createPage(page: Int): View = when (page) {
-        0 -> overviewPage()
-        1 -> cognitivePage()
-        2 -> trainingPage()
-        3 -> buildLegacyTrainingPage()
-        4 -> memoryPage()
-        5 -> resourcePage()
-        6 -> evaluationPage()
-        else -> settingsPage()
+    private fun createPage(page: Int): View {
+        val view = when (page) {
+            0 -> overviewPage()
+            1 -> cognitivePage()
+            2 -> trainingPage()
+            3 -> buildLegacyTrainingPage()
+            4 -> memoryPage()
+            5 -> resourcePage()
+            6 -> evaluationPage()
+            else -> settingsPage()
+        }
+        restoreFormState()
+        return view
     }
 
     private fun overviewPage(): View = pageScroll {
@@ -554,6 +570,100 @@ class MainActivity : Activity() {
     }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
     private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 6 }
+
+    private fun saveFormState() {
+        val edit = getSharedPreferences("gaifia_ui_state", MODE_PRIVATE).edit()
+        if (::searchInput.isInitialized) edit.putString("search", searchInput.text.toString())
+        if (::datasetIdInput.isInitialized) edit.putString("dataset_id", datasetIdInput.text.toString())
+        if (::datasetFileInput.isInitialized) edit.putString("dataset_file", datasetFileInput.text.toString())
+        if (::datasetDomainInput.isInitialized) edit.putString("dataset_domain", datasetDomainInput.text.toString())
+        if (::datasetCreatorInput.isInitialized) edit.putString("dataset_creator", datasetCreatorInput.text.toString())
+        if (::datasetLicenseUrlInput.isInitialized) edit.putString("dataset_license_url", datasetLicenseUrlInput.text.toString())
+        if (::datasetQualityInput.isInitialized) edit.putString("dataset_quality", datasetQualityInput.text.toString())
+        if (::datasetProvenanceInput.isInitialized) edit.putString("dataset_provenance", datasetProvenanceInput.text.toString())
+        if (::resourceUrlInput.isInitialized) edit.putString("resource_url", resourceUrlInput.text.toString())
+        if (::resourceTitleInput.isInitialized) edit.putString("resource_title", resourceTitleInput.text.toString())
+        if (::resourceNotesInput.isInitialized) edit.putString("resource_notes", resourceNotesInput.text.toString())
+        if (::customDatasetNameInput.isInitialized) edit.putString("custom_name", customDatasetNameInput.text.toString())
+        if (::customDatasetTextInput.isInitialized) edit.putString("custom_text", customDatasetTextInput.text.toString())
+        if (::customDatasetDomainInput.isInitialized) edit.putString("custom_domain", customDatasetDomainInput.text.toString())
+        if (::customDatasetCreatorInput.isInitialized) edit.putString("custom_creator", customDatasetCreatorInput.text.toString())
+        if (::customDatasetLicenseInput.isInitialized) edit.putString("custom_license", customDatasetLicenseInput.text.toString())
+        if (::customDatasetLicenseUrlInput.isInitialized) edit.putString("custom_license_url", customDatasetLicenseUrlInput.text.toString())
+        if (::customDatasetQualityInput.isInitialized) edit.putString("custom_quality", customDatasetQualityInput.text.toString())
+        if (::customDatasetProvenanceInput.isInitialized) edit.putString("custom_provenance", customDatasetProvenanceInput.text.toString())
+        if (::datasetReviewCheck.isInitialized) edit.putBoolean("dataset_review", datasetReviewCheck.isChecked)
+        if (::customDatasetReviewCheck.isInitialized) edit.putBoolean("custom_review", customDatasetReviewCheck.isChecked)
+        if (::customDatasetFormatGroup.isInitialized) edit.putInt("custom_format", customDatasetFormatGroup.checkedRadioButtonId)
+        if (::resourceKindInput.isInitialized) edit.putInt("resource_kind", resourceKindInput.selectedItemPosition)
+        if (::trainingScheduleEnabled.isInitialized) edit.putBoolean("schedule_enabled_ui", trainingScheduleEnabled.isChecked)
+        if (::trainingStartPicker.isInitialized) {
+            edit.putInt("start_hour_ui", trainingStartPicker.hour)
+            edit.putInt("start_minute_ui", trainingStartPicker.minute)
+        }
+        if (::trainingStopPicker.isInitialized) {
+            edit.putInt("stop_hour_ui", trainingStopPicker.hour)
+            edit.putInt("stop_minute_ui", trainingStopPicker.minute)
+        }
+        edit.putString("custom_file_path", selectedCustomDatasetFile?.absolutePath)
+        edit.apply()
+    }
+
+    private fun restoreFormState() {
+        val prefs = getSharedPreferences("gaifia_ui_state", MODE_PRIVATE)
+        fun restoreText(key: String, field: EditText) {
+            val value = prefs.getString(key, null)
+            if (value != null && field.text.toString() != value) field.setText(value)
+        }
+        if (::searchInput.isInitialized) restoreText("search", searchInput)
+        if (::datasetIdInput.isInitialized) restoreText("dataset_id", datasetIdInput)
+        if (::datasetFileInput.isInitialized) restoreText("dataset_file", datasetFileInput)
+        if (::datasetDomainInput.isInitialized) restoreText("dataset_domain", datasetDomainInput)
+        if (::datasetCreatorInput.isInitialized) restoreText("dataset_creator", datasetCreatorInput)
+        if (::datasetLicenseUrlInput.isInitialized) restoreText("dataset_license_url", datasetLicenseUrlInput)
+        if (::datasetQualityInput.isInitialized) restoreText("dataset_quality", datasetQualityInput)
+        if (::datasetProvenanceInput.isInitialized) restoreText("dataset_provenance", datasetProvenanceInput)
+        if (::resourceUrlInput.isInitialized) restoreText("resource_url", resourceUrlInput)
+        if (::resourceTitleInput.isInitialized) restoreText("resource_title", resourceTitleInput)
+        if (::resourceNotesInput.isInitialized) restoreText("resource_notes", resourceNotesInput)
+        if (::customDatasetNameInput.isInitialized) restoreText("custom_name", customDatasetNameInput)
+        if (::customDatasetTextInput.isInitialized) restoreText("custom_text", customDatasetTextInput)
+        if (::customDatasetDomainInput.isInitialized) restoreText("custom_domain", customDatasetDomainInput)
+        if (::customDatasetCreatorInput.isInitialized) restoreText("custom_creator", customDatasetCreatorInput)
+        if (::customDatasetLicenseInput.isInitialized) restoreText("custom_license", customDatasetLicenseInput)
+        if (::customDatasetLicenseUrlInput.isInitialized) restoreText("custom_license_url", customDatasetLicenseUrlInput)
+        if (::customDatasetQualityInput.isInitialized) restoreText("custom_quality", customDatasetQualityInput)
+        if (::customDatasetProvenanceInput.isInitialized) restoreText("custom_provenance", customDatasetProvenanceInput)
+        if (::datasetReviewCheck.isInitialized) datasetReviewCheck.isChecked = prefs.getBoolean("dataset_review", datasetReviewCheck.isChecked)
+        if (::customDatasetReviewCheck.isInitialized) customDatasetReviewCheck.isChecked = prefs.getBoolean("custom_review", customDatasetReviewCheck.isChecked)
+        if (::customDatasetFormatGroup.isInitialized) {
+            val selected = prefs.getInt("custom_format", -1)
+            if (selected != -1 && customDatasetFormatGroup.findViewById<RadioButton>(selected) != null)
+                customDatasetFormatGroup.check(selected)
+        }
+        if (::resourceKindInput.isInitialized) {
+            val selected = prefs.getInt("resource_kind", resourceKindInput.selectedItemPosition)
+            if (selected in 0 until resourceKindInput.count) resourceKindInput.setSelection(selected)
+        }
+        if (::trainingScheduleEnabled.isInitialized)
+            trainingScheduleEnabled.isChecked = prefs.getBoolean("schedule_enabled_ui", trainingScheduleEnabled.isChecked)
+        if (::trainingStartPicker.isInitialized) {
+            trainingStartPicker.hour = prefs.getInt("start_hour_ui", trainingStartPicker.hour)
+            trainingStartPicker.minute = prefs.getInt("start_minute_ui", trainingStartPicker.minute)
+        }
+        if (::trainingStopPicker.isInitialized) {
+            trainingStopPicker.hour = prefs.getInt("stop_hour_ui", trainingStopPicker.hour)
+            trainingStopPicker.minute = prefs.getInt("stop_minute_ui", trainingStopPicker.minute)
+        }
+        val path = prefs.getString("custom_file_path", null)
+        if (!path.isNullOrBlank()) {
+            val file = java.io.File(path)
+            if (file.isFile) {
+                selectedCustomDatasetFile = file
+                if (::customDatasetFileLabel.isInitialized) customDatasetFileLabel.text = "Selected: ${file.name}"
+            }
+        }
+    }
 
     private fun saveTrainingSchedule() {
         val startHour = trainingStartPicker.hour
