@@ -100,6 +100,11 @@ def run_typed_inquiry_loop(
                 inquiry.candidate_operations, bindings,
                 "user did not provide the requested typed evidence",
             )
+        try:
+            if isinstance(value, CognitiveValue):
+                stable_digest(value.data)
+        except (TypeError, ValueError, GaifiaError):
+            value = None
         if (not isinstance(value, CognitiveValue)
                 or value.kind != next_question.expected_kind or not value.provenance):
             return AutonomousInquiryReport(
