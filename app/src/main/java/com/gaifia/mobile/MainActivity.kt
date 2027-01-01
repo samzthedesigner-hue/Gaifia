@@ -26,8 +26,12 @@ class MainActivity : Activity() {
     private lateinit var searchInput: EditText
     private lateinit var datasetIdInput: EditText
     private lateinit var datasetFileInput: EditText
+    private lateinit var datasetRevisionInput: EditText
+    private lateinit var datasetConfigInput: EditText
+    private lateinit var datasetSplitInput: EditText
     private lateinit var datasetDomainInput: EditText
     private lateinit var datasetCreatorInput: EditText
+    private lateinit var datasetLicenseIdInput: EditText
     private lateinit var datasetLicenseUrlInput: EditText
     private lateinit var datasetQualityInput: EditText
     private lateinit var datasetProvenanceInput: EditText
@@ -528,18 +532,23 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.rgb(17,38,65))
         }
         content.addView(datasetIdInput, matchWrap())
-        content.addView(button("INSPECT DATASET CARD AND FILES") { inspectDataset() })
-        datasetFileInput = EditText(this).apply {
-            hint = "Exact JSONL filename shown in dataset card"
-            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-            setBackgroundColor(Color.rgb(17,38,65))
-        }
+        content.addView(button("INSPECT DATASET CARD AND IMMUTABLE REVISION") { inspectDataset() })
+        datasetRevisionInput = metadataField("Exact 40-character dataset revision SHA from inspection")
+        content.addView(datasetRevisionInput, matchWrap())
+        datasetConfigInput = metadataField("Dataset config (usually default)")
+        datasetConfigInput.setText("default")
+        content.addView(datasetConfigInput, matchWrap())
+        datasetSplitInput = metadataField("Provider split (e.g. train)")
+        datasetSplitInput.setText("train")
+        content.addView(datasetSplitInput, matchWrap())
+        datasetFileInput = metadataField("Local staged JSONL filename (only for local imports)")
         content.addView(datasetFileInput, matchWrap())
-        content.addView(button("DOWNLOAD REVIEWED JSONL — MAX 50 MiB") { downloadDataset() })
         datasetDomainInput = metadataField("Domain (e.g. mathematics, programming, natural_sciences)")
         content.addView(datasetDomainInput, matchWrap())
-        datasetCreatorInput = metadataField("Dataset creator / owner")
+        datasetCreatorInput = metadataField("Dataset creator / rights holder")
         content.addView(datasetCreatorInput, matchWrap())
+        datasetLicenseIdInput = metadataField("Exact licence ID (e.g. CC0-1.0, CC-BY-4.0, MIT)")
+        content.addView(datasetLicenseIdInput, matchWrap())
         datasetLicenseUrlInput = metadataField("Explicit HTTPS licence URL")
         content.addView(datasetLicenseUrlInput, matchWrap())
         datasetQualityInput = metadataField("Quality assessment score (0.0–1.0)")
@@ -552,7 +561,8 @@ class MainActivity : Activity() {
             setTextColor(Color.LTGRAY)
         }
         content.addView(datasetReviewCheck, matchWrap())
-        content.addView(button("VALIDATE WITH G25/G33 AND STAGE — DO NOT TRAIN") { reviewAndStageDataset() })
+        content.addView(button("STREAM & TRAIN BOUNDED PROVIDER SLICE — NO CORPUS DOWNLOAD") { streamRemoteDataset() })
+        content.addView(button("VALIDATE LOCAL FILE WITH G25/G33 AND STAGE") { reviewAndStageDataset() })
         content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
         content.addView(button("START / RESUME TRAINING FROM STAGED DATASET") { startExternalTraining() })
         content.addView(TextView(this).apply {
@@ -586,8 +596,12 @@ class MainActivity : Activity() {
         if (::searchInput.isInitialized) edit.putString("search", searchInput.text.toString())
         if (::datasetIdInput.isInitialized) edit.putString("dataset_id", datasetIdInput.text.toString())
         if (::datasetFileInput.isInitialized) edit.putString("dataset_file", datasetFileInput.text.toString())
+        if (::datasetRevisionInput.isInitialized) edit.putString("dataset_revision", datasetRevisionInput.text.toString())
+        if (::datasetConfigInput.isInitialized) edit.putString("dataset_config", datasetConfigInput.text.toString())
+        if (::datasetSplitInput.isInitialized) edit.putString("dataset_split", datasetSplitInput.text.toString())
         if (::datasetDomainInput.isInitialized) edit.putString("dataset_domain", datasetDomainInput.text.toString())
         if (::datasetCreatorInput.isInitialized) edit.putString("dataset_creator", datasetCreatorInput.text.toString())
+        if (::datasetLicenseIdInput.isInitialized) edit.putString("dataset_license_id", datasetLicenseIdInput.text.toString())
         if (::datasetLicenseUrlInput.isInitialized) edit.putString("dataset_license_url", datasetLicenseUrlInput.text.toString())
         if (::datasetQualityInput.isInitialized) edit.putString("dataset_quality", datasetQualityInput.text.toString())
         if (::datasetProvenanceInput.isInitialized) edit.putString("dataset_provenance", datasetProvenanceInput.text.toString())
@@ -628,8 +642,12 @@ class MainActivity : Activity() {
         if (::searchInput.isInitialized) restoreText("search", searchInput)
         if (::datasetIdInput.isInitialized) restoreText("dataset_id", datasetIdInput)
         if (::datasetFileInput.isInitialized) restoreText("dataset_file", datasetFileInput)
+        if (::datasetRevisionInput.isInitialized) restoreText("dataset_revision", datasetRevisionInput)
+        if (::datasetConfigInput.isInitialized) restoreText("dataset_config", datasetConfigInput)
+        if (::datasetSplitInput.isInitialized) restoreText("dataset_split", datasetSplitInput)
         if (::datasetDomainInput.isInitialized) restoreText("dataset_domain", datasetDomainInput)
         if (::datasetCreatorInput.isInitialized) restoreText("dataset_creator", datasetCreatorInput)
+        if (::datasetLicenseIdInput.isInitialized) restoreText("dataset_license_id", datasetLicenseIdInput)
         if (::datasetLicenseUrlInput.isInitialized) restoreText("dataset_license_url", datasetLicenseUrlInput)
         if (::datasetQualityInput.isInitialized) restoreText("dataset_quality", datasetQualityInput)
         if (::datasetProvenanceInput.isInitialized) restoreText("dataset_provenance", datasetProvenanceInput)
@@ -872,15 +890,32 @@ class MainActivity : Activity() {
             runOnUiThread { status.text = result }
         }.start()
     }
-    private fun downloadDataset() {
+    private fun streamRemoteDataset() {
         val id = datasetIdInput.text.toString().trim()
-        val filename = datasetFileInput.text.toString().trim()
-        val token = tokenStore.read()
-        status.text = "Checking licence, revision, file listing and size before download…"
+        val revision = datasetRevisionInput.text.toString().trim()
+        val config = datasetConfigInput.text.toString().trim()
+        val split = datasetSplitInput.text.toString().trim()
+        val domain = datasetDomainInput.text.toString().trim()
+        val creator = datasetCreatorInput.text.toString().trim()
+        val licenseId = datasetLicenseIdInput.text.toString().trim()
+        val licenseUrl = datasetLicenseUrlInput.text.toString().trim()
+        val quality = datasetQualityInput.text.toString().toDoubleOrNull()
+        val provenance = datasetProvenanceInput.text.toString().trim()
+        val reviewed = datasetReviewCheck.isChecked
+        if (id.isBlank() || revision.isBlank() || config.isBlank() || split.isBlank() ||
+            domain.isBlank() || creator.isBlank() || licenseId.isBlank() ||
+            licenseUrl.isBlank() || quality == null || provenance.isBlank() || !reviewed) {
+            status.text = "Complete the pinned dataset, licence, quality and safety/privacy review fields first."
+            return
+        }
+        status.text = "Streaming up to 500 pinned provider rows into bounded on-device learners. No corpus file is saved…"
         Thread {
             val result = runCatching {
-                HuggingFaceClient.downloadReviewedJsonl(id,filename,token,java.io.File(filesDir,"gaifia-state/datasets/downloaded"))
-            }.getOrElse { "Dataset download blocked/failed: ${it.message}" }
+                PythonBridge.trainRemoteDataset(this,
+                    java.io.File(filesDir,"gaifia-state").absolutePath,
+                    id,revision,config,split,domain,creator,licenseId,licenseUrl,
+                    quality,provenance,reviewed)
+            }.getOrElse { "Remote stream/training rejected: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
     }
