@@ -5,13 +5,19 @@ from pathlib import Path
 from phone_training import export_cognitive_package, import_cognitive_package
 from gaifia.core import CognitiveRecord, Provenance
 from gaifia.persistent_store import PersistentCognitiveStore
+from gaifia.g35_operation_runtime import CognitiveValue, OperationRegistry, OperationSpec
+from gaifia.native_planning import derive_typed_bindings, synthesize_plan_candidates
 
 
 def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(tmp_path):
     state = tmp_path / "source-state"
     store = PersistentCognitiveStore(state / "cognitive-state.json")
     store.add(CognitiveRecord(
-        "fact:portable", "semantic_fact", {"claim": "portable"},
+        "fact:portable", "semantic_fact", {
+            "claim": "portable",
+            "cognitive_value": {"kind": "portable_fact",
+                                "data": {"topic": "portable cognition"}},
+        },
         Provenance("source-1", "test", revision="r1"),
     ))
     dataset_dir = state / "datasets" / "staged"
@@ -51,6 +57,19 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
     assert imported["status"] == "imported"
     assert imported["records_restored"] == 1
     assert imported["dataset_corpora_restored"] is False
-    assert PersistentCognitiveStore(target / "cognitive-state.json").get("fact:portable") is not None
+    imported_store = PersistentCognitiveStore(target / "cognitive-state.json")
+    assert imported_store.get("fact:portable") is not None
+    registry = OperationRegistry()
+    registry.register(OperationSpec(
+        "portable.describe", "1", "explain",
+        {"resource": "portable_fact"}, "description",
+    ), lambda inputs, budget: CognitiveValue(
+        "description", {"topic": inputs["resource"].data["topic"]},
+    ))
+    candidates = synthesize_plan_candidates(
+        registry, "explain", derive_typed_bindings(imported_store),
+    )
+    assert len(candidates) == 1
+    assert candidates[0].graph.nodes[0].operation_id == "portable.describe"
     assert not (target / "datasets").exists()
     assert not (target / "external-sessions").exists()
