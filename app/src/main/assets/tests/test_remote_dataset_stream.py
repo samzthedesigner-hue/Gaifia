@@ -1,0 +1,76 @@
+"""Tests for bounded provider-side dataset streaming; no corpus downloads."""
+import unittest
+from unittest.mock import patch
+from urllib.parse import urlparse, parse_qs
+
+from gaifia.core import GaifiaError
+from gaifia.remote_dataset_stream import (
+    RemoteDatasetPin, stream_huggingface_rows,
+)
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        import json
+        self.raw = json.dumps(payload).encode()
+    def __enter__(self): return self
+    def __exit__(self, *args): return False
+    def read(self, size=-1): return self.raw[:size]
+
+
+class RemoteDatasetStreamTests(unittest.TestCase):
+    def setUp(self):
+        self.pin = RemoteDatasetPin(
+            "owner/sample", "a" * 40, "default", "train"
+        )
+
+    def test_revision_is_mandatory_and_immutable(self):
+        with self.assertRaisesRegex(GaifiaError, "full 40-character"):
+            RemoteDatasetPin("owner/sample", "main", "default", "train")
+
+    def test_streams_small_pages_and_never_persists_corpus(self):
+        calls = []
+        def fake_open(request, timeout):
+            url = request.full_url
+            calls.append(url)
+            if "huggingface.co/api/datasets/" in url:
+                return FakeResponse({"sha": "a" * 40})
+            query = parse_qs(urlparse(url).query)
+            offset = int(query["offset"][0])
+            rows = ([{"row": {"id": i}} for i in range(offset, min(offset + 2, 5))])
+            return FakeResponse({"rows": rows, "num_rows_total": 5})
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            items = list(stream_huggingface_rows(
+                self.pin, max_records=5, page_size=2
+            ))
+        self.assertEqual([row["id"] for row, _ in items], [0, 1, 2, 3, 4])
+        self.assertEqual(items[-1][1].pages_read, 3)
+        self.assertFalse(items[-1][1].persisted_corpus)
+        self.assertTrue(all("revision=" in url for url in calls if "/rows?" in url))
+
+    def test_rejects_oversized_page_size(self):
+        with self.assertRaisesRegex(GaifiaError, "100-row"):
+            list(stream_huggingface_rows(self.pin, page_size=101))
+
+    def test_rejects_bad_row_envelope(self):
+        def fake_open(request, timeout):
+            if "huggingface.co/api/datasets/" in request.full_url:
+                return FakeResponse({"sha": "a" * 40})
+            return FakeResponse({"rows": [{"wrong": {}}], "num_rows_total": 1})
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            with self.assertRaisesRegex(GaifiaError, "malformed row"):
+                list(stream_huggingface_rows(self.pin, max_records=1))
+
+    def test_revision_mismatch_stops_before_rows(self):
+        calls = []
+        def fake_open(request, timeout):
+            calls.append(request.full_url)
+            return FakeResponse({"sha": "b" * 40})
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            with self.assertRaisesRegex(GaifiaError, "did not match"):
+                list(stream_huggingface_rows(self.pin, max_records=1))
+        self.assertEqual(len(calls), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
