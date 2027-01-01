@@ -66,6 +66,7 @@ def test_dacs_catalogue_inspection_is_metadata_only_and_does_not_load_payloads(t
 
 def test_remote_curriculum_uses_only_group_disjoint_training_split(tmp_path):
     from unittest.mock import patch
+    from pathlib import Path
     import phone_training
     from gaifia.remote_dataset_stream import RemoteStreamReport
 
