@@ -1,4 +1,4 @@
-# G54 — Cognitive Capacity Calibration and Measurement
+# G54 — GADM-002: Cognitive Capacity Calibration and Measurement
 
 **Status:** Initial executable measurement framework implemented; the 350M target remains provisional and is not calibrated.
 
@@ -17,7 +17,7 @@ Record R = (W, M, S, I_r, I_w, D, V), where W is deterministic instrumented work
 
 The vector must not be collapsed prematurely. Different workloads can have equal scalar estimates but radically different memory or I/O bottlenecks.
 
-A calibration profile assigns a positive integer rate q_i (micro-CCU per unit) to each dimension. The scalar estimate is CCU_micro = sum(R_i * q_i), and CCU = CCU_micro / 1,000,000. Rates are profile-specific and must be derived from repeatable reference measurements. The profile includes a benchmark revision, device class, calibration evidence identifier and validity status. The implementation refuses uncalibrated profiles and rejects missing dimensions, negative counters, overflow and mismatched profile versions. It does not ship fabricated conversion rates.
+A calibration profile assigns a positive integer rate q_i (micro-CCU per unit) to each dimension. The scalar estimate is CCU_micro = sum(R_i * q_i), and CCU = CCU_micro / 1,000,000. Rates are profile-specific and must be derived from repeatable reference measurements. The profile includes a benchmark revision, device class, calibration evidence identifier and validity status. The calibrated flag is an explicit trusted-profile attestation, not an automatic proof that the evidence is sound; profile publication must include the benchmark results and independent review. The implementation refuses uncalibrated profiles and rejects missing dimensions, negative counters, overflow and mismatched profile versions. It does not ship fabricated conversion rates.
 
 ## Capacity is not intelligence
 - Capacity describes the amount and shape of resource demand the system can accommodate.
