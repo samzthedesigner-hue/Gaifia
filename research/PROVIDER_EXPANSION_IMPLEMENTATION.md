@@ -6,7 +6,7 @@
 
 - `gaifia.dataset_provider_registry` catalogs cross-domain learning sources and modalities, including Hugging Face, GitHub, GitLab, Software Heritage, Bitbucket, Codeberg, SourceHut, Wikidata, WordNet, Wikipedia, OpenStax, PMC, arXiv, OpenAlex, Project Gutenberg, Common Voice, LibriSpeech, VoxPopuli, Clotho, AudioSet, VATEX, WebVid, World Bank, NASA and NOAA.
 - Hugging Face dataset search now returns bounded metadata candidates (ID, immutable revision when available, licence, tags, gated/private flags and downloads). Existing revision-pinned Dataset Viewer streaming remains the only implemented HF row-stream path.
-- GitHub and GitLab adapters support bounded repository/project discovery, immutable commit pinning, and selected-file retrieval. Software Heritage supports bounded origin discovery and content-SWHID retrieval.
+- GitHub, GitLab and Codeberg adapters support bounded repository/project discovery, immutable commit pinning, and selected-file retrieval. GitHub handles truncated recursive trees with a bounded directory fallback; GitLab file listing uses bounded pagination. Software Heritage supports origin discovery, visit-to-snapshot-to-revision-to-directory resolution, directory listing and content-SWHID retrieval.
 - Retrieved code files can be converted into `code_source_v1` rows and passed through the same G77 provenance/licence/review/deduplication/byte-budget intake as HF rows. Only explicitly approved licences are accepted; paths, file size, UTF-8 content, content digest and credential-like secrets are checked. No source code is executed.
 - G77 recognizes a `code_artifact` record carrying provider, repository, immutable revision, licence, path, language, source and SHA-256. This preserves source material; it is not yet a code-mastery learner.
 - The HF discovery catalogue now contains search seeds across language, facts, dialogue, stories, poetry, programming, mathematics, logic, science, audio/speech, video, vision/OCR, geography/history and scientific data. These are discovery candidates, not licence approvals or training-ready claims.
@@ -19,8 +19,8 @@
 | Hugging Face | Metadata search, revision inspection, bounded resumable row streaming; only registered source adapters can normalize rows |
 | GitHub | Repository search, licence review, immutable commit pinning, bounded selected-file fetch |
 | GitLab | Project search, licence review, immutable commit pinning, bounded selected-file fetch |
-| Software Heritage | Origin search and content-SWHID fetch; an origin/snapshot-to-file traversal and automated original-licence resolution remain outstanding |
-| Bitbucket, Codeberg, SourceHut | Catalogued discovery targets; provider-specific API adapters remain outstanding |
+| Software Heritage | Origin search, visit/snapshot/revision/directory resolution, directory listing and content-SWHID fetch; automated original-licence resolution remains outstanding |
+| Codeberg | Public repository discovery, explicit reviewed-licence pinning, immutable commit pinning, bounded tree listing and selected-file fetch |\n| Bitbucket, SourceHut | Catalogued discovery targets; provider-specific API adapters remain outstanding |
 | Wikidata, WordNet, Wikipedia, OpenStax, PMC, arXiv, OpenAlex, Gutenberg, World Bank, NASA, NOAA | Catalogued domain sources; dedicated fetch/normalization adapters remain outstanding |
 | Common Voice, LibriSpeech, VoxPopuli, Clotho, AudioSet, VATEX, WebVid | Catalogued audio/video sources; release-specific media fetchers, licence/consent review, modality-aligned manifests and actual audio/video learners remain outstanding |
 
