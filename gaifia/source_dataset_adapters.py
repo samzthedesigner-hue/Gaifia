@@ -173,7 +173,7 @@ def adapt_source_rows(dataset_id: str, source_format: str,
                       rows: Iterable[dict[str, Any]], *, max_records: int = 500,
                       max_row_bytes: int = 1_000_000, revision: str | None = None,
                       config: str = "default", split: str = "train") -> tuple[tuple[dict[str, Any], ...], tuple[str, ...]]:
-    """Convert a bounded HF row iterator into G77 canonical typed records."""
+    """Convert bounded provider rows into G77 canonical typed records."""
     if not isinstance(dataset_id, str):
         raise GaifiaError("dataset identity must be text")
     valid_identity = (re.fullmatch(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+){1,4}", dataset_id)
