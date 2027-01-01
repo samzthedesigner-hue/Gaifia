@@ -704,7 +704,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
 def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creator,
                          license_id,license_url,quality_score,provenance_note,
                          human_review_confirmed,max_records=500,page_size=50,
-                         max_episodes=1):
+                         max_episodes=1,token=None):
     """Stream a bounded pinned provider slice directly into registered learners.
 
     Only a small in-memory slice is held. The corpus is never written to disk.
@@ -733,7 +733,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     last_report=None
     for index,(row,report) in enumerate(stream_huggingface_rows(
             pin,max_records=max_records,page_size=page_size,
-            max_page_bytes=2_000_000,start_offset=start_offset),1):
+            max_page_bytes=2_000_000,start_offset=start_offset,token=token),1):
         if not isinstance(row,dict):
             raise ValueError("provider row must be an object")
         experience_id=row.get("experience_id")
