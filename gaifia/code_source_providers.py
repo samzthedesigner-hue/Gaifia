@@ -40,12 +40,14 @@ class CodeSourcePin:
     canonical_url: str
 
     def __post_init__(self) -> None:
-        if self.provider not in {"github", "gitlab", "software_heritage"}:
+        if self.provider not in {"github", "gitlab", "codeberg", "software_heritage"}:
             raise GaifiaError("unsupported code source provider")
         if not self.project or not self.revision or not self.license_id:
             raise GaifiaError("code source pin requires project, immutable revision and reviewed licence")
         if self.provider == "github" and (not _OWNER_REPO.fullmatch(self.project) or not _COMMIT.fullmatch(self.revision)):
             raise GaifiaError("GitHub pin requires owner/repo and full commit SHA")
+        if self.provider == "codeberg" and (not _OWNER_REPO.fullmatch(self.project) or not _COMMIT.fullmatch(self.revision)):
+            raise GaifiaError("Codeberg pin requires owner/repo and full commit SHA")
         if self.provider == "gitlab" and not _COMMIT.fullmatch(self.revision):
             raise GaifiaError("GitLab pin requires a full commit SHA")
         if self.provider == "software_heritage" and not _SWHID.fullmatch(self.revision):
@@ -185,6 +187,66 @@ def fetch_github_file(pin: CodeSourcePin, path: str, *, token: str | None = None
     return _make_file(pin, safe, raw, max_file_bytes)
 
 
+def discover_codeberg_repositories(query: str, *, max_results: int = 20,
+                                       timeout: float = 15.0) -> tuple[dict[str, Any], ...]:
+    if not isinstance(query, str) or not query.strip() or not 1 <= max_results <= 50:
+        raise GaifiaError("Codeberg search requires query and max_results in 1..50")
+    url = "https://codeberg.org/api/v1/repos/search?" + urlencode({
+        "q": query.strip(), "limit": max_results,
+    })
+    payload = _json(url, token=None, timeout=timeout)
+    items = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        raise GaifiaError("Codeberg search response is missing data")
+    return tuple({
+        "provider": "codeberg", "project": item.get("full_name"),
+        "canonical_url": item.get("html_url"), "default_branch": item.get("default_branch"),
+        "license_id": item.get("license"),
+    } for item in items if isinstance(item, dict))
+
+
+def pin_codeberg_repository(
+    project: str, *, reviewed_license_id: str, approved_licenses: set[str],
+    timeout: float = 15.0,
+) -> CodeSourcePin:
+    if not isinstance(project, str) or not _OWNER_REPO.fullmatch(project):
+        raise GaifiaError("Codeberg project must be owner/repo")
+    _license_ok(reviewed_license_id, approved_licenses)
+    meta = _json("https://codeberg.org/api/v1/repos/" + quote(project, safe="/"),
+                 token=None, timeout=timeout)
+    branch = meta.get("default_branch") if isinstance(meta, dict) else None
+    if not isinstance(branch, str) or not branch:
+        raise GaifiaError("Codeberg repository default branch unavailable")
+    commits = _json("https://codeberg.org/api/v1/repos/" + quote(project, safe="/")
+                    + "/commits?" + urlencode({"sha": branch, "limit": 1}),
+                    token=None, timeout=timeout)
+    sha = commits[0].get("sha") if isinstance(commits, list) and commits else None
+    if not isinstance(sha, str) or not _COMMIT.fullmatch(sha):
+        raise GaifiaError("Codeberg did not return a full immutable commit SHA")
+    return CodeSourcePin("codeberg", project, sha, reviewed_license_id,
+                         str(meta.get("html_url") or ""))
+
+
+def fetch_codeberg_file(pin: CodeSourcePin, path: str, *,
+                        max_file_bytes: int = 250_000,
+                        timeout: float = 15.0) -> CodeSourceFile:
+    if pin.provider != "codeberg":
+        raise GaifiaError("Codeberg file fetch requires a Codeberg pin")
+    safe = _safe_path(path)
+    _license_ok(pin.license_id, {pin.license_id})
+    url = ("https://codeberg.org/api/v1/repos/" + quote(pin.project, safe="/")
+           + "/contents/" + quote(safe, safe="/") + "?" + urlencode({"ref": pin.revision}))
+    payload = _json(url, token=None, timeout=timeout, max_bytes=max_file_bytes * 2)
+    if not isinstance(payload, dict) or payload.get("encoding") != "base64":
+        raise GaifiaError("Codeberg file response is not a base64 content object")
+    import base64
+    try:
+        raw = base64.b64decode(payload.get("content", ""), validate=True)
+    except (ValueError, TypeError) as exc:
+        raise GaifiaError("Codeberg file content is invalid base64") from exc
+    return _make_file(pin, safe, raw, max_file_bytes)
+
+
 def discover_gitlab_projects(query: str, *, token: str | None = None,
                              max_results: int = 20, timeout: float = 15.0) -> tuple[dict[str, Any], ...]:
     if not isinstance(query, str) or not query.strip() or not 1 <= max_results <= 50:
@@ -273,7 +335,7 @@ def fetch_software_heritage_content(pin: CodeSourcePin, *, max_file_bytes: int =
 
 __all__ = [
     "CodeSourceFile", "CodeSourcePin", "code_file_to_curriculum_row", "discover_github_repositories",
-    "discover_gitlab_projects", "fetch_github_file", "fetch_gitlab_file",
+    "discover_codeberg_repositories", "pin_codeberg_repository", "fetch_codeberg_file",\n    "discover_gitlab_projects", "fetch_github_file", "fetch_gitlab_file",
     "discover_software_heritage_origins", "fetch_software_heritage_content", "pin_github_repository",
     "pin_gitlab_project",
 ]
