@@ -314,11 +314,9 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
         "active_knowledge":active_knowledge,
     },sort_keys=True,separators=(",",":"),ensure_ascii=False)
     context_digest=hashlib.sha256(task_context.encode("utf-8")).hexdigest()[:20]
-    external_task_id=task_id or ("phone-task:"+hashlib.sha256(
-        utterance.strip().lower().encode("utf-8")).hexdigest()[:20])
-    # The public task ID remains stable; internal attempt IDs change only when
-    # the typed evidence or active knowledge revision changes.
-    stable_task_id=external_task_id+":ctx:"+context_digest
+    # An explicit ID resumes a pending clarification. A fresh task is keyed
+    # by the current evidence snapshot so changed memory creates a new task.
+    stable_task_id=task_id or ("phone-task:"+context_digest)
     result=runtime.run_text(
         stable_task_id,utterance,bindings=typed,goal=utterance,
         target_output_kind="answer",
