@@ -113,7 +113,7 @@ def _validate_task(payload: Any) -> str | None:
     if not isinstance(payload, dict):
         return "task_content_must_be_object"
     task_type = payload.get("task_type")
-    if task_type not in _TASK_TYPES:
+    if not isinstance(task_type, str) or task_type not in _TASK_TYPES:
         return "unsupported_task_type"
     if not isinstance(payload.get("task_id"), str) or not payload["task_id"].strip():
         return "task_id_required"
