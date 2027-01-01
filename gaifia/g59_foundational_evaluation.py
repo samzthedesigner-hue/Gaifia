@@ -1,0 +1,228 @@
+"""G59: sealed, provenance-aware foundational evaluation.
+
+Evaluation reads the test partition only after G58 acquisition. It never
+updates cognitive state, and it rejects any test evidence that is not bound
+to the sealed G56 test IDs and independent entity set.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from typing import Iterable
+
+from .core import BudgetExceeded, GaifiaError, RecordStatus, ResourceBudget, stable_digest
+from .g58_foundational_acquisition import FoundationalEvidence
+from .g56_data_governance import SplitManifest
+from .persistent_store import PersistentCognitiveStore
+from .procedure_lifecycle import (
+    ProcedureRegistry, RelationalRuleAdapter, execute_procedure,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationThresholds:
+    min_examples: int = 1
+    min_independent_groups: int = 1
+    min_accuracy: float = 0.95
+    min_precision: float = 0.95
+    min_recall: float = 0.95
+    min_specificity: float = 0.95
+    max_false_positive_rate: float = 0.05
+
+    def __post_init__(self) -> None:
+        if (isinstance(self.min_examples, bool) or not isinstance(self.min_examples, int)
+                or self.min_examples < 1):
+            raise GaifiaError("min_examples must be a positive integer")
+        if (isinstance(self.min_independent_groups, bool)
+                or not isinstance(self.min_independent_groups, int)
+                or self.min_independent_groups < 1):
+            raise GaifiaError("min_independent_groups must be a positive integer")
+        for name in ("min_accuracy", "min_precision", "min_recall",
+                     "min_specificity", "max_false_positive_rate"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+                raise GaifiaError(f"{name} must be finite and within [0, 1]")
+
+
+@dataclass(frozen=True, slots=True)
+class FoundationalEvaluationResult:
+    procedure_id: str
+    dataset_id: str
+    split_manifest_digest: str
+    examples_evaluated: int
+    independent_groups: int
+    true_positive: int
+    false_positive: int
+    true_negative: int
+    false_negative: int
+    accuracy: float
+    precision: float
+    recall: float
+    specificity: float
+    false_positive_rate: float
+    always_negative_baseline_accuracy: float
+    passed: bool
+    reasons: tuple[str, ...]
+    calibration_status: str
+    report_digest: str
+
+
+def _ratio(numerator: int, denominator: int) -> float:
+    return numerator / denominator if denominator else 0.0
+
+
+def evaluate_foundational_procedure(
+    store: PersistentCognitiveStore,
+    split_manifest: SplitManifest,
+    procedure_id: str,
+    target_predicate: str,
+    test_evidence: Iterable[FoundationalEvidence],
+    *,
+    thresholds: EvaluationThresholds | None = None,
+    budget: ResourceBudget | None = None,
+) -> FoundationalEvaluationResult:
+    """Evaluate a promoted G31/G32 procedure against G56's sealed test split."""
+    if not split_manifest.verify():
+        raise GaifiaError("sealed evaluation requires a verified split manifest")
+    if not procedure_id.strip() or not target_predicate.strip():
+        raise GaifiaError("procedure ID and target predicate are required")
+    thresholds = thresholds or EvaluationThresholds()
+    evidence = tuple(test_evidence)
+    if not evidence:
+        raise GaifiaError("sealed evaluation requires test evidence")
+    if any(not isinstance(row, FoundationalEvidence) for row in evidence):
+        raise GaifiaError("test evidence must use FoundationalEvidence records")
+
+    pin = split_manifest.dataset_pin
+    source = store.get("foundation-source:" + procedure_id)
+    procedure = store.get(procedure_id)
+    if source is None or source.kind != "foundation_source_manifest":
+        raise GaifiaError("procedure has no G58 source-evidence manifest")
+    if source.payload.get("dataset_id") != pin.dataset_id:
+        raise GaifiaError("source manifest dataset does not match sealed evaluation")
+    if source.payload.get("dataset_version") != pin.version:
+        raise GaifiaError("source manifest version does not match sealed evaluation")
+    if source.payload.get("split_manifest_digest") != split_manifest.digest:
+        raise GaifiaError("source manifest split does not match sealed evaluation")
+    if procedure is None or procedure.status is not RecordStatus.ACTIVE:
+        raise GaifiaError("only an active promoted procedure can be evaluated")
+    if (procedure.provenance.source_id != pin.dataset_id
+            or procedure.provenance.revision != pin.version):
+        raise GaifiaError("procedure provenance does not match the pinned dataset")
+
+    train_ids = {row["experience_id"] for row in source.payload["training_evidence"]}
+    validation_ids = {row["experience_id"] for row in source.payload["validation_evidence"]}
+    forbidden_ids = train_ids | validation_ids
+    test_ids = set(split_manifest.test_ids)
+    id_to_group = dict(split_manifest.experience_groups)
+    group_to_split = dict(split_manifest.group_assignments)
+    if len({row.experience_id for row in evidence}) != len(evidence):
+        raise GaifiaError("duplicate sealed test evidence IDs")
+
+    train_entities = set(source.payload.get("training_entities", ()))
+    validation_entities = set(source.payload.get("validation_entities", ()))
+    forbidden_entities = train_entities | validation_entities
+    test_entities: set[str] = set()
+    groups: set[str] = set()
+    for row in evidence:
+        if row.experience_id in forbidden_ids:
+            raise GaifiaError("sealed test evidence overlaps training or validation")
+        if row.experience_id not in test_ids:
+            raise GaifiaError("evidence ID is not assigned to the sealed test split")
+        if id_to_group.get(row.experience_id) != row.group_id:
+            raise GaifiaError("test evidence ID is not bound to its source group")
+        if group_to_split.get(row.group_id) != "test":
+            raise GaifiaError("test evidence group is not assigned to the sealed test split")
+        if any(atom.predicate == target_predicate for atom in row.facts):
+            raise GaifiaError("target predicate leakage in sealed test facts")
+        for atom in row.facts + row.positive + row.negative:
+            for term in atom.arguments:
+                test_entities.add(term.name)
+        if not row.positive or not row.negative:
+            raise GaifiaError("each sealed test case requires positive and negative labels")
+        if any(atom.predicate != target_predicate for atom in row.positive + row.negative):
+            raise GaifiaError("test labels must use the requested target predicate")
+        groups.add(row.group_id)
+    overlap = forbidden_entities & test_entities
+    if overlap:
+        raise GaifiaError("sealed test entities overlap training or validation entities")
+
+    adapter = RelationalRuleAdapter()
+    registry = ProcedureRegistry()
+    registry.register(adapter)
+    budget = budget or ResourceBudget(
+        max_steps=1_000_000, max_candidates=1_000, max_records=1_000,
+        max_wall_seconds=10,
+    )
+    tp = fp = tn = fn = 0
+    execution_errors: list[str] = []
+    for row in evidence:
+        try:
+            output = execute_procedure(
+                store, procedure_id, registry,
+                {"facts": [adapter._atom(atom) for atom in row.facts]},
+                budget,
+            )
+        except BudgetExceeded:
+            execution_errors.append("evaluation resource budget exhausted")
+            break
+        derived = {
+            atom for atom in output.facts
+            if atom.predicate == target_predicate
+        }
+        positives, negatives = set(row.positive), set(row.negative)
+        tp += len(positives & derived)
+        fn += len(positives - derived)
+        fp += len(negatives & derived)
+        tn += len(negatives - derived)
+
+    total = tp + fp + tn + fn
+    accuracy = _ratio(tp + tn, total)
+    precision = _ratio(tp, tp + fp)
+    recall = _ratio(tp, tp + fn)
+    specificity = _ratio(tn, tn + fp)
+    false_positive_rate = _ratio(fp, fp + tn)
+    baseline = _ratio(tn + fn, total)
+    reasons: list[str] = []
+    if len(evidence) < thresholds.min_examples:
+        reasons.append("insufficient sealed test examples")
+    if len(groups) < thresholds.min_independent_groups:
+        reasons.append("insufficient independent sealed test groups")
+    if not total:
+        reasons.append("no labelled test outcomes")
+    if accuracy < thresholds.min_accuracy:
+        reasons.append("accuracy below threshold")
+    if precision < thresholds.min_precision:
+        reasons.append("precision below threshold")
+    if recall < thresholds.min_recall:
+        reasons.append("recall below threshold")
+    if specificity < thresholds.min_specificity:
+        reasons.append("specificity below threshold")
+    if false_positive_rate > thresholds.max_false_positive_rate:
+        reasons.append("false-positive rate above threshold")
+    reasons.extend(execution_errors)
+    report = {
+        "procedure_id": procedure_id, "dataset_id": pin.dataset_id,
+        "split_manifest_digest": split_manifest.digest,
+        "examples_evaluated": len(evidence), "independent_groups": len(groups),
+        "confusion": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
+        "metrics": {"accuracy": accuracy, "precision": precision,
+                    "recall": recall, "specificity": specificity,
+                    "false_positive_rate": false_positive_rate,
+                    "always_negative_baseline_accuracy": baseline},
+        "passed": not reasons, "reasons": reasons,
+        "calibration_status": "not_estimable_deterministic_binary_adapter",
+    }
+    return FoundationalEvaluationResult(
+        procedure_id, pin.dataset_id, split_manifest.digest, len(evidence),
+        len(groups), tp, fp, tn, fn, accuracy, precision, recall,
+        specificity, false_positive_rate, baseline, not reasons,
+        tuple(reasons), "not_estimable_deterministic_binary_adapter",
+        stable_digest(report),
+    )
+
+
+__all__ = [
+    "EvaluationThresholds", "FoundationalEvaluationResult",
+    "evaluate_foundational_procedure",
+]
