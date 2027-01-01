@@ -335,3 +335,13 @@ These additions close implementation slices for contextual language, correction 
 - Wired the new intake gate into both Android Python copies. The root, Chaquopy and Android asset copies of the new provider module are byte-identical; the Android bridge changes are mirrored.
 - This batch hardens intake, not capability breadth. Existing learners still accept only their registered task schemas. Raw GSM8K/MBPP/general text rows are not automatically converted into competence; source-specific, answer-verified adapters and broader domain learners remain future work.
 - Tests were added for revision-bound review, licence/access rejection, task-schema validation, missing group IDs, duplicates, risk flags and byte limits. Qualification is pending; no test pass or device launch is claimed until CI runs.
+
+
+### Training expansion Batch 1 — data-to-curriculum foundation (G81–G83; implementation pushed, qualification pending)
+
+- G81 adds source-specific bounded adapters for GSM8K and MBPP raw rows. GSM8K conversion accepts only explicit, arithmetically consistent final binary addition/multiplication equations; it does not infer operations from prose. MBPP conversion produces static Python AST-shape tasks from reference source without executing code. Both require an explicit source-family group ID and reject unsupported/malformed records.
+- G82 connects revision-pinned Hugging Face streaming to provider metadata/review gates, source adapters and G77–G80 normalization. It processes bounded pages in memory, persists only the cursor checkpoint, preserves the provider offset, and does not download or persist the corpus.
+- G83 adds the provider-to-D0–D5 orchestration boundary. It binds the staged manifest to the exact accepted intake digest, requires all six stage runners, delegates sequential held-out gate checks and transactional candidate promotion to G67, and refuses to launch if the curriculum builder or any stage is missing.
+- Mirrored the new modules and focused source-adapter tests across root, Chaquopy Python and Android assets. Qualification workflow now triggers on the Batch 1 branch and includes the new regression test.
+- Important limitation: G83 requires a curriculum builder that maps accepted typed rows into real learner-specific episodes and split manifests. It does not fabricate missing domain learners. The currently supported GSM8K/MBPP adapters are narrow and do not establish general language or programming competence.
+- Implementation commits are pushed to the Batch 1 branch and included in PR #7. CI, complete mirror verification, Android build and device tests have not yet been run/verified for this updated head; do not mark the batch qualified yet.
