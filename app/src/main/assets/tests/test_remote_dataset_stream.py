@@ -5,7 +5,8 @@ from urllib.parse import urlparse, parse_qs
 
 from gaifia.core import GaifiaError
 from gaifia.remote_dataset_stream import (
-    RemoteDatasetPin, stream_huggingface_rows,
+    RemoteDatasetPin, RemoteStreamCheckpoint, stream_huggingface_rows,
+    stream_huggingface_rows_resumable,
 )
 
 
@@ -73,6 +74,52 @@ class RemoteDatasetStreamTests(unittest.TestCase):
         for offset in (-1, True):
             with self.assertRaisesRegex(GaifiaError, "start_offset"):
                 list(stream_huggingface_rows(self.pin, start_offset=offset))
+
+    def test_durable_checkpoint_resumes_without_persisting_rows(self):
+        import tempfile
+        from pathlib import Path
+        calls = []
+        def fake_open(request, timeout):
+            url = request.full_url
+            calls.append(url)
+            if "huggingface.co/api/datasets/" in url:
+                return FakeResponse({"sha": "a" * 40})
+            query = parse_qs(urlparse(url).query)
+            offset = int(query["offset"][0])
+            rows = [{"row": {"id": i}} for i in range(offset, min(offset + 2, 5))]
+            return FakeResponse({"rows": rows, "num_rows_total": 5})
+        with tempfile.TemporaryDirectory() as folder:
+            checkpoint = Path(folder) / "cursor.json"
+            with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+                first = list(stream_huggingface_rows_resumable(
+                    self.pin, checkpoint, max_records=2, page_size=2))
+            saved = RemoteStreamCheckpoint.load(checkpoint, self.pin)
+            self.assertEqual(saved.next_offset, 2)
+            self.assertEqual(saved.rows_acknowledged, 2)
+            with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+                second = list(stream_huggingface_rows_resumable(
+                    self.pin, checkpoint, max_records=3, page_size=2))
+            self.assertEqual([row["id"] for row, _ in first], [0, 1])
+            self.assertEqual([row["id"] for row, _ in second], [2, 3, 4])
+            final = RemoteStreamCheckpoint.load(checkpoint, self.pin)
+            self.assertEqual(final.next_offset, 5)
+            self.assertEqual(final.rows_acknowledged, 5)
+            self.assertNotIn("rows", checkpoint.read_text(encoding="utf-8"))
+
+    def test_checkpoint_rejects_tampering_and_wrong_pin(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "cursor.json"
+            RemoteStreamCheckpoint(self.pin, 2, 2).save(path)
+            text = path.read_text(encoding="utf-8").replace('"next_offset":2', '"next_offset":3')
+            path.write_text(text, encoding="utf-8")
+            with self.assertRaisesRegex(GaifiaError, "integrity"):
+                RemoteStreamCheckpoint.load(path, self.pin)
+            RemoteStreamCheckpoint(self.pin, 2, 2).save(path)
+            other = RemoteDatasetPin("owner/other", "a" * 40, "default", "train")
+            with self.assertRaisesRegex(GaifiaError, "different dataset pin"):
+                RemoteStreamCheckpoint.load(path, other)
 
     def test_rejects_oversized_page_size(self):
         with self.assertRaisesRegex(GaifiaError, "100-row"):
