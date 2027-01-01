@@ -123,6 +123,8 @@ class UnifiedCognitiveRuntime:
         persist_answers: bool = True,
     ) -> AutonomousInquiryReport:
         """Run G72 inquiry over shared memory and optionally persist typed answers."""
+        if not isinstance(persist_answers, bool):
+            raise GaifiaError("persist_answers must be boolean")
         merged: dict[str, tuple[CognitiveValue, ...]] = {
             kind: tuple(values)
             for kind, values in derive_typed_bindings(self.store, resources).items()
