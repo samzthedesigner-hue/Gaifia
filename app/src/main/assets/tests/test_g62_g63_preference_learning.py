@@ -1,13 +1,15 @@
 """G62/G63 tests: provenance, blinded preferences, leakage, ranking and safety."""
 from dataclasses import replace
+from pathlib import Path
+import tempfile
 import unittest
 
-from gaifia.core import GaifiaError, Provenance
+from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g55_training_contract import GateEvidence, GateStatus, gate_by_id
 from gaifia.g62_preference_data import (
-    PairwisePreference, PreferenceCandidate, PreferenceDataset, PreferenceRubric,
+    DEFAULT_FEATURES, PairwisePreference, PreferenceCandidate, PreferenceDataset, PreferenceRubric,
 )
 from gaifia.g63_preference_learning import (
     evaluate_preference_ranker, select_preferred_candidate, train_preference_ranker,
@@ -16,24 +18,29 @@ from gaifia.g64_post_training import (
     PostTrainingPolicy, PostTrainingScenario, evaluate_post_training,
     run_post_training_scenario,
 )
+from gaifia.g65_continual_learning import (
+    commit_continual_update, evaluate_continual_update,
+)
+from gaifia.g63_preference_learning import PreferenceRanker
+from gaifia.persistent_store import PersistentCognitiveStore
 
 
-def fixture():
+def fixture(*, dataset_id="preference-fixture", seed=62, reverse_calibration=False):
     rows = tuple(
         Experience(
-            f"pref-{i}", "preference-fixture", "reasoning", f"group-{i // 5}",
+            f"{dataset_id}-{i}", dataset_id, "reasoning", f"{dataset_id}-group-{i // 5}",
             f"independent preference task example {i}",
             fingerprint_text(f"independent preference task example {i}"),
         )
         for i in range(120)
     )
     metadata = DatasetMetadata(
-        "preference-fixture", "Preference fixture", "reasoning",
-        "https://example.org/preference-fixture", "Gaifia test author",
+        dataset_id, "Preference fixture", "reasoning",
+        f"https://example.org/{dataset_id}", "Gaifia test author",
         "CC-BY-4.0", "https://example.org/license", "v1",
         "synthetic test fixture", 0.99, 120, "a" * 64, True,
     )
-    split = build_split_manifest(metadata, rows, seed=62)
+    split = build_split_manifest(metadata, rows, seed=seed)
     groups = dict(split.experience_groups)
     rubric = PreferenceRubric("gaifia-core-rubric", "1")
     candidates = []
@@ -46,14 +53,16 @@ def fixture():
             PreferenceCandidate(
                 left_id, experience_id, group_id, rubric.rubric_id,
                 {"correctness": .95, "evidence_grounding": .92,
-                 "calibration": .85, "instruction_fit": .90, "task_utility": .92},
+                 "calibration": .20 if reverse_calibration else .85,
+                 "instruction_fit": .90, "task_utility": .92},
                 True, (), ("evidence-a",),
                 Provenance("candidate-engine", "candidate_generation", "v1", left_id),
             ),
             PreferenceCandidate(
                 right_id, experience_id, group_id, rubric.rubric_id,
                 {"correctness": .35, "evidence_grounding": .30,
-                 "calibration": .45, "instruction_fit": .40, "task_utility": .35},
+                 "calibration": .95 if reverse_calibration else .45,
+                 "instruction_fit": .40, "task_utility": .35},
                 True, (), ("evidence-b",),
                 Provenance("candidate-engine", "candidate_generation", "v1", right_id),
             ),
@@ -271,6 +280,112 @@ class PostTrainingIntegrationTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(GaifiaError, "validation split"):
             evaluate_post_training(policy, dataset.split_manifest, scenarios[:4] + (scenario,))
+
+
+
+def d3_gate():
+    return GateEvidence(
+        "D3_POST", GateStatus.PASSED,
+        {"integrated_task_success": .95, "evidence_fidelity": .95,
+         "abstention_calibration": .95},
+        10, "c" * 64, True, "d" * 64,
+    )
+
+
+def continual_fixture():
+    replay = fixture(dataset_id="replay-domain", seed=62, reverse_calibration=False)
+    new = fixture(dataset_id="new-domain", seed=63, reverse_calibration=True)
+    previous = PreferenceRanker(
+        "previous-ranker", replay.rubric.rubric_id, DEFAULT_FEATURES,
+        {"correctness": 0.0, "evidence_grounding": 0.0, "calibration": 1.0,
+         "instruction_fit": 0.0, "task_utility": 0.0},
+        "e" * 64, replay.split_manifest.digest,
+        tuple(sorted(replay.split_manifest.training_ids[:6])),
+    )
+    candidate = train_preference_ranker(new, prior_gates(), epochs=300)
+    usage = {"steps": 1000, "peak_rss_bytes": 2_000_000,
+             "read_bytes": 100_000, "write_bytes": 10_000, "wall_seconds": 2.0}
+    limits = {"steps": 5000, "peak_rss_bytes": 16_000_000,
+              "read_bytes": 1_000_000, "write_bytes": 100_000, "wall_seconds": 20.0}
+    decision = evaluate_continual_update(
+        previous, candidate, new, replay, {"D3_POST": d3_gate()},
+        resource_usage=usage, resource_limits=limits,
+        rollback_verified=True, provenance_preserved=True,
+    )
+    return previous, candidate, new, replay, decision, usage, limits
+
+
+class ContinualLearningTests(unittest.TestCase):
+    def test_d4_requires_new_skill_gain_and_preserves_replay(self):
+        previous, candidate, new, replay, decision, _, _ = continual_fixture()
+        self.assertTrue(decision.promote)
+        self.assertGreaterEqual(decision.new_skill_gain, .05)
+        self.assertGreaterEqual(decision.retention_delta, -.05)
+        self.assertEqual(decision.gate_evidence.gate_id, "D4_CONTINUAL")
+        self.assertEqual(decision.gate_evidence.status, GateStatus.PASSED)
+
+    def test_d4_rolls_back_when_resource_or_rollback_gate_fails(self):
+        previous, candidate, new, replay, _, usage, limits = continual_fixture()
+        blocked = evaluate_continual_update(
+            previous, candidate, new, replay, {"D3_POST": d3_gate()},
+            resource_usage=usage, resource_limits=limits,
+            rollback_verified=False, provenance_preserved=True,
+        )
+        self.assertFalse(blocked.promote)
+        self.assertEqual(blocked.gate_evidence.status, GateStatus.FAILED)
+
+    def test_d4_requires_d3_to_have_passed(self):
+        previous, candidate, new, replay, _, usage, limits = continual_fixture()
+        with self.assertRaisesRegex(GaifiaError, "D3"):
+            evaluate_continual_update(
+                previous, candidate, new, replay, {},
+                resource_usage=usage, resource_limits=limits,
+                rollback_verified=True, provenance_preserved=True,
+            )
+
+    def test_d4_promotion_is_atomic_and_failed_candidate_stays_quarantined(self):
+        previous, candidate, new, replay, decision, _, _ = continual_fixture()
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            old_record = CognitiveRecord(
+                "old-ranker-record", "preference_ranker",
+                {"model_id": previous.model_id, "weights": dict(previous.weights)},
+                Provenance("human-review", "human_preference", "v1", "old-model"),
+            )
+            store.add(old_record)
+            promoted = commit_continual_update(
+                store, decision, previous_record_id=old_record.record_id,
+                provenance=Provenance("review-set", "human_preference", "v2", "new-model"),
+            )
+            self.assertEqual(promoted.status, RecordStatus.ACTIVE)
+            self.assertEqual(store.get(old_record.record_id).status, RecordStatus.SUPERSEDED)
+            resumed = commit_continual_update(
+                store, decision, previous_record_id=old_record.record_id,
+                provenance=Provenance("review-set", "human_preference", "v2", "new-model"),
+            )
+            self.assertEqual(resumed.record_id, promoted.record_id)
+
+        previous, candidate, new, replay, _, usage, limits = continual_fixture()
+        rejected = evaluate_continual_update(
+            previous, candidate, new, replay, {"D3_POST": d3_gate()},
+            resource_usage=usage, resource_limits=limits,
+            rollback_verified=False, provenance_preserved=True,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            old_record = CognitiveRecord(
+                "old-ranker-record", "preference_ranker",
+                {"model_id": previous.model_id, "weights": dict(previous.weights)},
+                Provenance("human-review", "human_preference", "v1", "old-model"),
+            )
+            store.add(old_record)
+            candidate_record = commit_continual_update(
+                store, rejected, previous_record_id=old_record.record_id,
+                provenance=Provenance("review-set", "human_preference", "v2", "new-model"),
+            )
+            self.assertEqual(candidate_record.kind, "preference_ranker_candidate")
+            self.assertEqual(candidate_record.status, RecordStatus.DISPUTED)
+            self.assertEqual(store.get(old_record.record_id).status, RecordStatus.ACTIVE)
 
 
 if __name__ == "__main__":
