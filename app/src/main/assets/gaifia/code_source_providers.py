@@ -21,7 +21,7 @@ _OWNER_REPO = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _COMMIT = re.compile(r"^[0-9a-f]{40,64}$")
 _SWHID = re.compile(r"^swh:1:(cnt|dir|rev|snp):[0-9a-f]{40}(?:;.*)?$")
 _PATH_PART = re.compile(r"^[^/\\\x00]+$")
-_SECRET = re.compile(r"(?i)(api[_-]?key|secret|password|token)\\s*[:=]\\s*['\"][^'\"]{8,}['\"]")
+_SECRET = re.compile(r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*['\"][^'\"]{8,}['\"]")
 _EXCLUDED_PARTS = {".git", "node_modules", "vendor", "dist", "build", "__pycache__", ".venv"}
 _EXCLUDED_NAMES = {".env", ".npmrc", ".pypirc", "id_rsa", "id_ed25519", "credentials.json"}
 _ALLOWED_EXTENSIONS = {
@@ -46,6 +46,8 @@ class CodeSourcePin:
             raise GaifiaError("code source pin requires project, immutable revision and reviewed licence")
         if self.provider == "github" and (not _OWNER_REPO.fullmatch(self.project) or not _COMMIT.fullmatch(self.revision)):
             raise GaifiaError("GitHub pin requires owner/repo and full commit SHA")
+        if self.provider == "gitlab" and not _COMMIT.fullmatch(self.revision):
+            raise GaifiaError("GitLab pin requires a full commit SHA")
         if self.provider == "software_heritage" and not _SWHID.fullmatch(self.revision):
             raise GaifiaError("Software Heritage pin requires a valid SWHID")
 
