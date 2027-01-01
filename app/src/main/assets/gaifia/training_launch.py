@@ -238,8 +238,25 @@ def load_launch_profile(path: str | os.PathLike[str]) -> tuple[dict[str, Any], s
         value = budgets[key]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
             raise GaifiaError(f"launch profile budget {key} must be non-negative numeric")
+        if key != "max_wall_seconds" and not isinstance(value, int):
+            raise GaifiaError(f"launch profile budget {key} must be an integer")
     if budgets["max_memory_mb"] < 256 or budgets["max_episodes"] < 1:
         raise GaifiaError("launch profile memory must be >=256 MiB and episodes >=1")
+    expected = raw.get("expected_source")
+    runtime = raw.get("runtime")
+    if not isinstance(expected, dict) or not isinstance(runtime, dict):
+        raise GaifiaError("launch profile source and runtime constraints are required")
+    try:
+        manifest_raw = json.loads(Path(manifest).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise GaifiaError(f"launch profile manifest cannot be read: {exc}") from exc
+    source = manifest_raw.get("source", {})
+    if (source.get("source_kind") != expected.get("kind") or source.get("license") != expected.get("license") or source.get("revision") != expected.get("revision")):
+        raise GaifiaError("launch profile source pin does not match curriculum manifest")
+    if runtime.get("execution") != "cpu" or runtime.get("pretrained_weights") is not False:
+        raise GaifiaError("launch profile must require CPU execution without pretrained weights")
+    if runtime.get("external_llm_core") is not False or runtime.get("full_dataset_download") is not False:
+        raise GaifiaError("launch profile forbids external LLM core and full-corpus downloads")
     digest = hashlib.sha256(json.dumps(raw, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
     return raw, digest
 
