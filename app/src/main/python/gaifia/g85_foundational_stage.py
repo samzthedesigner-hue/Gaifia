@@ -1,110 +1,3 @@
-"""G85: executable D0 bridge from governed evidence to native learners.
-
-This module deliberately reports a blocked D0 gate when calibrated evaluation is
-not available. It never converts intake counts, synthetic fixtures, or successful
-data parsing into evidence of learned competence.
-"""
-from __future__ import annotations
-
-from dataclasses import dataclass
-from typing import Iterable, Mapping
-
-from .core import GaifiaError, ResourceBudget, stable_digest
-from .g55_training_contract import GateEvidence, GateStatus, gate_by_id
-from .g56_data_governance import SplitManifest
-from .g58_foundational_acquisition import (
-    FoundationalAcquisitionResult, FoundationalEvidence, FoundationalTask,
-    run_foundational_acquisition,
-)
-from .g59_foundational_evaluation import (
-    EvaluationThresholds, FoundationalEvaluationResult,
-    evaluate_foundational_procedure,
-)
-from .persistent_store import PersistentCognitiveStore
-
-
-@dataclass(frozen=True, slots=True)
-class D0FoundationalReport:
-    dataset_id: str
-    dataset_version: str
-    split_manifest_digest: str
-    acquisition: FoundationalAcquisitionResult
-    evaluations: tuple[FoundationalEvaluationResult, ...]
-    gate_evidence: GateEvidence
-    candidate_state_digest: str
-    promotion_ready: bool
-    blockers: tuple[str, ...]
-
-    def __post_init__(self) -> None:
-        if not self.dataset_id or not self.dataset_version:
-            raise GaifiaError("D0 report requires pinned dataset identity")
-        if len(self.split_manifest_digest) != 64:
-            raise GaifiaError("D0 report requires a verified split digest")
-        if len(self.candidate_state_digest) != 64:
-            raise GaifiaError("D0 candidate state digest is invalid")
-        if self.promotion_ready and (self.blockers or self.gate_evidence.status is not GateStatus.PASSED):
-            raise GaifiaError("D0 cannot be promotion-ready while blocked")
-
-
-def _preflight_sealed_inputs(
-    split_manifest: SplitManifest,
-    tasks: tuple[FoundationalTask, ...],
-    test_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
-) -> None:
-    """Reject malformed/leaking sealed inputs before the learner mutates memory."""
-    id_to_group = dict(split_manifest.experience_groups)
-    group_to_split = dict(split_manifest.group_assignments)
-    test_ids = set(split_manifest.test_ids)
-    seen_ids: set[str] = set()
-    for task in tasks:
-        rows = test_rows[task.procedure_id]
-        if not rows:
-            raise GaifiaError(f"{task.task_id}:sealed test evidence is empty")
-        train_entities = {
-            term.name
-            for row in task.training
-            for atom in row.facts + row.positive + row.negative
-            for term in atom.arguments
-        }
-        validation_entities = {
-            term.name
-            for row in task.validation
-            for atom in row.facts + row.positive + row.negative
-            for term in atom.arguments
-        }
-        if train_entities & validation_entities:
-            raise GaifiaError(f"{task.task_id}:training and validation entities overlap")
-        forbidden_entities = train_entities | validation_entities
-        for row in rows:
-            if row.experience_id in seen_ids:
-                raise GaifiaError("sealed test experience IDs must be globally unique")
-            seen_ids.add(row.experience_id)
-            if row.experience_id not in test_ids:
-                raise GaifiaError("sealed evidence ID is not assigned to the test split")
-            if id_to_group.get(row.experience_id) != row.group_id:
-                raise GaifiaError("sealed evidence ID is not bound to its source group")
-            if group_to_split.get(row.group_id) != "test":
-                raise GaifiaError("sealed evidence group is not assigned to the test split")
-            if any(atom.predicate == task.target_predicate for atom in row.facts):
-                raise GaifiaError("target predicate leakage in sealed test facts")
-            if not row.positive or not row.negative:
-                raise GaifiaError("each sealed test case requires positive and negative labels")
-            if (len(set(row.positive)) != len(row.positive)
-                    or len(set(row.negative)) != len(row.negative)
-                    or set(row.positive) & set(row.negative)):
-                raise GaifiaError("sealed test labels must be unique and non-contradictory")
-            if any(atom.predicate != task.target_predicate
-                   for atom in row.positive + row.negative):
-                raise GaifiaError("sealed test labels must use the task target predicate")
-            test_entities = {
-                term.name
-                for atom in row.facts + row.positive + row.negative
-                for term in atom.arguments
-            }
-            if forbidden_entities & test_entities:
-                raise GaifiaError("sealed test entities overlap training or validation entities")
-
-
 def run_d0_foundational_stage(
     store: PersistentCognitiveStore,
     split_manifest: SplitManifest,
@@ -138,8 +31,32 @@ def run_d0_foundational_stage(
         raise GaifiaError("D0 test evidence keys must exactly match unique task procedure IDs")
     _preflight_sealed_inputs(split_manifest, task_rows, test_rows)
 
+    # Learn/evaluate against an isolated candidate snapshot. A blocked or failed
+    # gate must never leave an unqualified procedure in durable user memory.
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    with TemporaryDirectory(prefix="gaifia-d0-candidate-") as candidate_dir:
+        candidate_store = PersistentCognitiveStore(Path(candidate_dir) / "candidate.json")
+        candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
+        return _run_d0_candidate(
+            candidate_store, split_manifest, task_rows, test_rows,
+            thresholds=thresholds, budget=budget,
+        )
+
+
+def _run_d0_candidate(
+    candidate_store: PersistentCognitiveStore,
+    split_manifest: SplitManifest,
+    task_rows: tuple[FoundationalTask, ...],
+    test_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
+    *,
+    thresholds: EvaluationThresholds | None,
+    budget: ResourceBudget | None,
+) -> D0FoundationalReport:
+    """Run acquisition/evaluation in an isolated candidate store."""
     acquisition = run_foundational_acquisition(
-        store, split_manifest, task_rows, budget=budget,
+        candidate_store, split_manifest, task_rows, budget=budget,
     )
     evaluations = []
     blockers: list[str] = []
@@ -153,7 +70,7 @@ def run_d0_foundational_stage(
             continue
         try:
             evaluation = evaluate_foundational_procedure(
-                store, split_manifest, task.procedure_id, task.target_predicate,
+                candidate_store, split_manifest, task.procedure_id, task.target_predicate,
                 test_rows[task.procedure_id], thresholds=thresholds, budget=budget,
             )
         except GaifiaError as exc:
@@ -216,7 +133,7 @@ def run_d0_foundational_stage(
         split_manifest.dataset_pin.version,
         split_manifest.digest,
         acquisition, tuple(evaluations), evidence,
-        stable_digest(store.snapshot()), passed, tuple(blockers),
+        stable_digest(candidate_store.snapshot()), passed, tuple(blockers),
     )
 
 
