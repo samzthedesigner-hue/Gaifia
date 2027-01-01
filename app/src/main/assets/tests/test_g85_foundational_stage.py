@@ -75,6 +75,11 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertEqual(report.gate_evidence.status, GateStatus.BLOCKED)
             self.assertFalse(report.promotion_ready)
             self.assertTrue(any("calibration" in reason for reason in report.blockers))
+            self.assertTrue(any("compositional transfer" in reason for reason in report.blockers))
+            self.assertTrue(any("held-out acquisition" in reason for reason in report.blockers))
+            self.assertNotIn("calibration", report.gate_evidence.metrics)
+            self.assertNotIn("compositional_transfer", report.gate_evidence.metrics)
+            self.assertNotIn("held_out_acquisition", report.gate_evidence.metrics)
             self.assertEqual(report.split_manifest_digest, split.digest)
             self.assertEqual(len(report.candidate_state_digest), 64)
 
