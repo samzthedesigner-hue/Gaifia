@@ -64,7 +64,7 @@ class BoundedDiscourseContext:
         if meaning is None:
             return ()
         values = []
-        for value in (meaning.subject, meaning.object, meaning.target):
+        for value in (meaning.subject, meaning.target):
             if isinstance(value, str) and value.strip():
                 cleaned = value.strip()
                 if cleaned.casefold() not in BoundedDiscourseContext.PRONOUNS and cleaned not in values:
