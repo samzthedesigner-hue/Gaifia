@@ -49,6 +49,7 @@ def derive_typed_bindings(
     rows = store.records(status=RecordStatus.ACTIVE)
     if len(rows) > max_records:
         raise GaifiaError("native binding scan exceeds its record budget")
+    logical_memory = SharedCognitiveMemory(store, max_scan=max_records)
     available: dict[str, list[CognitiveValue]] = {}
 
     def add(spec, provenance):
@@ -64,8 +65,12 @@ def derive_typed_bindings(
         available.setdefault(kind, []).append(value)
 
     for record in rows:
+        memberships = logical_memory.memberships(record.record_id)
+        if not memberships:
+            continue
         add(record.payload.get("cognitive_value"),
-            (record.record_id, record.provenance.source_id))
+            (record.record_id, record.provenance.source_id,
+             "memory_views:" + ",".join(memberships)))
     if resources is not None:
         if not isinstance(resources, Mapping):
             raise GaifiaError("activated resources must be a mapping")
