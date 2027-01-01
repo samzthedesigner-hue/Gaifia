@@ -115,6 +115,9 @@ class OperationRegistry:
         self._entries[spec.operation_id] = (spec, handler)
     def get(self, operation_id: str):
         return self._entries.get(operation_id)
+    def specs(self) -> tuple[OperationSpec, ...]:
+        """Return a deterministic read-only snapshot of trusted operation contracts."""
+        return tuple(self._entries[key][0] for key in sorted(self._entries))
 
 def _trace_digest(trace: tuple[OperationTrace, ...]) -> str:
     return stable_digest([{
