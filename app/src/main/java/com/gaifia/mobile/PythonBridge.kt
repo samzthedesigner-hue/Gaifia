@@ -75,11 +75,11 @@ object PythonBridge {
     fun trainRemoteDataset(context: Context, statePath: String, datasetId: String,
                            revision: String, config: String, split: String, domain: String,
                            creator: String, licenseId: String, licenseUrl: String,
-                           quality: Double, provenance: String, reviewed: Boolean): String {
+                           quality: Double, provenance: String, reviewed: Boolean, token: String?): String {
         start(context)
         return module("phone_training").callAttr("train_remote_dataset",
             statePath,datasetId,revision,config,split,domain,creator,licenseId,licenseUrl,
-            quality,provenance,reviewed,500,50,1).toString()
+            quality,provenance,reviewed,500,50,1,token).toString()
     }
     fun trainStaged(context: Context, statePath: String, datasetId: String, localFilename: String): String {
         start(context)
