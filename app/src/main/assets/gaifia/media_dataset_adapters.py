@@ -56,7 +56,7 @@ def _asset_reference(value: Any, *, pin: HFMediaDatasetPin, field: str) -> str:
     if candidate.startswith("/") or ".." in candidate.split("/") or "\x00" in candidate:
         raise GaifiaError(f"{field} path is unsafe")
     return (f"hf://datasets/{pin.dataset_id}@{pin.revision}/"
-            + quote(candidate, safe="/._-"))
+            + quote(normalized_path, safe="/._-"))
 
 
 def adapt_hf_audio_record(
@@ -78,6 +78,7 @@ def adapt_hf_audio_record(
     if not isinstance(segments, list) or not segments:
         raise GaifiaError("audio row requires source-provided timestamped segments")
     normalized_segments = []
+    previous_start = -1
     for segment in segments:
         if not isinstance(segment, dict):
             raise GaifiaError("audio segment must be an object")
@@ -85,10 +86,11 @@ def adapt_hf_audio_record(
         text = segment.get("text")
         if (isinstance(start, bool) or not isinstance(start, int)
                 or isinstance(end, bool) or not isinstance(end, int)
-                or start < 0 or end <= start
+                or start < 0 or end <= start or start < previous_start
                 or not isinstance(text, str) or not text.strip()):
             raise GaifiaError("audio segments require text and valid source timestamps")
         normalized_segments.append({"start_ms": start, "end_ms": end, "text": text.strip()})
+        previous_start = start
     content = {
         "task_type": "audio_transcription", "task_id": "hf-audio-aligned-transcription",
         "audio_asset": audio_ref, "transcript": transcript.strip(),
@@ -117,25 +119,31 @@ def adapt_hf_video_record(
     if not isinstance(speech, list):
         raise GaifiaError("video speech_segments must be a list")
     normalized_frames = []
+    previous_frame_time = -1
     for frame in frames:
         if not isinstance(frame, dict):
             raise GaifiaError("video frame must be an object")
         timestamp = frame.get("timestamp_ms")
-        if isinstance(timestamp, bool) or not isinstance(timestamp, int) or timestamp < 0:
+        if (isinstance(timestamp, bool) or not isinstance(timestamp, int)
+                or timestamp < 0 or timestamp < previous_frame_time):
             raise GaifiaError("video frame requires a non-negative source timestamp")
         image_ref = _asset_reference(frame.get("image_asset", frame.get("image")),
                                      pin=pin, field="video frame")
         normalized_frames.append({"timestamp_ms": timestamp, "image_asset": image_ref})
+        previous_frame_time = timestamp
     normalized_speech = []
+    previous_speech_start = -1
     for segment in speech:
         if not isinstance(segment, dict):
             raise GaifiaError("video speech segment must be an object")
         start, end, text = segment.get("start_ms"), segment.get("end_ms"), segment.get("text")
         if (isinstance(start, bool) or not isinstance(start, int)
                 or isinstance(end, bool) or not isinstance(end, int)
-                or start < 0 or end <= start or not isinstance(text, str)):
+                or start < 0 or end <= start or start < previous_speech_start
+                or not isinstance(text, str)):
             raise GaifiaError("video speech segments require text and valid source timestamps")
         normalized_speech.append({"start_ms": start, "end_ms": end, "text": text})
+        previous_speech_start = start
     content = {
         "task_type": "video_understanding", "task_id": "hf-video-aligned-understanding",
         "video_asset": video_ref, "frames": normalized_frames,
