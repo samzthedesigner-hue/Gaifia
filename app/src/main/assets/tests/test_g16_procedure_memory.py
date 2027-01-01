@@ -124,5 +124,5 @@ def _persist_corruption(store, record_id, field, value):
     store.restore(json.dumps(envelope))
 
 
-if __name == "__main__":
+if __name__ == "__main__":
     unittest.main()
