@@ -43,7 +43,8 @@ def test_phone_selective_forgetting_retracts_one_record_and_invalidates_dependen
     assert result["status"] == "retracted"
     assert result["invalidated_dependents"] == ["derived"]
     assert result["audit_record_preserved"] is True
-    assert store.get("source").status is RecordStatus.RETRACTED
-    assert store.get("derived").status is RecordStatus.DISPUTED
+    reopened = PersistentCognitiveStore(state / "cognitive-state.json")
+    assert reopened.get("source").status is RecordStatus.RETRACTED
+    assert reopened.get("derived").status is RecordStatus.DISPUTED
 
 
