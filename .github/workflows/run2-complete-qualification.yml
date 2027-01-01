@@ -54,7 +54,7 @@ jobs:
               checked += len(left)
           print(f"PASS: {checked} source/test files match across all Android mirrors")
           PY
-      - name: Run complete G0-G68 Python regression
+      - name: Run complete G0-G72 Python regression
         env:
           PYTHONPATH: app/src/main/python:.
         run: python -m pytest -q tests
