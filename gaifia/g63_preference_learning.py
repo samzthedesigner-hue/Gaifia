@@ -84,6 +84,7 @@ class PreferenceSelection:
 @dataclass(frozen=True, slots=True)
 class PreferenceEvaluation:
     gate_evidence: GateEvidence
+    ranker_model_id: str
     pairwise_accuracy: float
     baseline_pairwise_accuracy: float
     calibration: float
@@ -370,8 +371,8 @@ def evaluate_preference_ranker(
         metrics, count, held_out_digest, safety_ok, report_digest,
     )
     return PreferenceEvaluation(
-        evidence, accuracy, baseline_accuracy, calibration, task_utility,
-        safety_ok, unsafe_excluded, disagreement,
+        evidence, ranker.model_id, accuracy, baseline_accuracy, calibration,
+        task_utility, safety_ok, unsafe_excluded, disagreement,
     )
 
 
