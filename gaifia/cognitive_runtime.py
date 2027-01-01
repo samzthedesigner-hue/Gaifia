@@ -21,6 +21,7 @@ from .dacs import (
 )
 from .memory_consolidation import ConsolidationResult, MemoryConsolidator
 from .memory_views import SharedCognitiveMemory
+from .native_memory import NativeCognitiveMemory
 from .g35_operation_runtime import CognitiveValue, OperationGraph, OperationRegistry
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
@@ -98,8 +99,33 @@ class UnifiedCognitiveRuntime:
         self.planner = AdaptivePlanner(registry, max_nodes=max_graph_nodes, store=store)
         self.workspace = CognitiveWorkspace(store)
         self.memory = SharedCognitiveMemory(store)
+        self.native_memory = NativeCognitiveMemory(store)
         self.consolidator = MemoryConsolidator(store)
         self.workers = workers
+
+    def remember(self, text: str, *, source_id: str, source_kind: str,
+                 record_id: str | None = None, tags: Iterable[str] = ()):
+        """Persist a new memory in Gaifia's native cognitive state."""
+        return self.native_memory.learn(
+            text, source_id=source_id, source_kind=source_kind,
+            record_id=record_id, tags=tags,
+        )
+
+    def recall_memory(self, query: str, *, limit: int = 10):
+        """Recall directly from Gaifia's local cognitive memory."""
+        return self.native_memory.recall(query, limit=limit)
+
+    def unlearn_memory(self, record_id: str):
+        """Retract incorrect knowledge and invalidate dependent records."""
+        return self.native_memory.unlearn(record_id)
+
+    def relearn_memory(self, record_id: str, corrected_text: str, *,
+                       source_id: str, source_kind: str, tags: Iterable[str] = ()):
+        """Store a corrected version and preserve the full revision lineage."""
+        return self.native_memory.relearn(
+            record_id, corrected_text, source_id=source_id,
+            source_kind=source_kind, tags=tags,
+        )
 
     def run_text(
         self,
@@ -123,6 +149,24 @@ class UnifiedCognitiveRuntime:
         from .language_frontend import parse_controlled_utterance
         parsed = parse_controlled_utterance(utterance)
         native_bindings = dict(bindings or {})
+        # Recall relevant knowledge directly from Gaifia's own persistent memory.
+        # This local path does not call an external database, vector store or RAG service.
+        recalled = self.native_memory.recall(utterance, limit=8)
+        if recalled:
+            memory_values = tuple(
+                CognitiveValue(
+                    "memory_text",
+                    {"text": row.payload["text"], "tags": tuple(row.payload.get("tags", ()))},
+                    (row.record_id, row.provenance.source_id),
+                )
+                for row in recalled
+            )
+            existing_memory = native_bindings.get("memory_text", ())
+            if isinstance(existing_memory, CognitiveValue):
+                existing_memory = (existing_memory,)
+            else:
+                existing_memory = tuple(existing_memory)
+            native_bindings["memory_text"] = (*existing_memory, *memory_values)
         if parsed.meaning is not None:
             native_bindings["language_meaning"] = (
                 CognitiveValue("language_meaning", _meaning_payload(parsed.meaning),

@@ -95,9 +95,10 @@
     "G81 source-specific GSM8K and MBPP raw-row adapters into registered typed experiences",
     "G82 bounded revision-pinned provider streaming through source adapters and G77-G80 intake",
     "G83 provider-to-D0-D5 staged curriculum orchestration with manifest binding and required learner runners",
-    "G84 executable GSM8K-to-G14 arithmetic learner bridge with group-disjoint held-out validation and test"
+    "G84 executable GSM8K-to-G14 arithmetic learner bridge with group-disjoint held-out validation and test",
+    "G87 native local-first cognitive memory with lifelong learn/unlearn/relearn and direct recall"
   ],
-  "current_pilot_limit": "G84 adds an executable G14 arithmetic learner bridge from accepted GSM8K typed rows, with source-family-disjoint train/validation/test partitions. This is narrow arithmetic procedure induction only. MBPP remains static AST shape; no program correctness learner. Full D0-D5 requires real evidence-producing stage runners and is not qualified. General prose understanding and broad domain competence are not claimed.",
+  "current_pilot_limit": "G84 adds an executable G14 arithmetic learner bridge from accepted GSM8K typed rows, with source-family-disjoint train/validation/test partitions. This is narrow arithmetic procedure induction only. MBPP remains static AST shape; no program correctness learner. Full D0-D5 requires real evidence-producing stage runners and is not qualified. General prose understanding and broad domain competence are not claimed. Native local-first cognitive memory (G87) is implemented as a bounded embedded-store recall/revision service; UnifiedCognitiveRuntime now exposes remember/recall/unlearn/relearn and supplies relevant local recalls as typed memory context to supported operations. CI regression, mirror parity, Android lifecycle tests and arm64 APK build passed; Android Memory page now exposes save, recall, correct/relearn and selective retraction through the local Python bridge. Full CI passed 645 Python tests, byte-for-byte mirrors, Android lifecycle tests and arm64 APK build/package verification; physical target-device endurance and broad retrieval quality remain open.",
   "implemented_milestones": [
     "G55",
     "G56",
@@ -112,7 +113,8 @@
     "G81",
     "G82",
     "G83",
-    "G84"
+    "G84",
+    "G87"
   ],
   "milestone_status": {
     "G55": "implemented_and_verified_in_full_regression",
@@ -144,7 +146,8 @@
     "G81": "implemented_qualification_pending_narrow_source_formats",
     "G82": "implemented_qualification_pending_cursor_stream_no_corpus_download",
     "G83": "orchestration_boundary_implemented_real_learner_curriculum_builder_required",
-    "G84": "implemented_qualification_pending_narrow_arithmetic_learner"
+    "G84": "implemented_qualification_pending_narrow_arithmetic_learner",
+    "G87": "implemented_and_CI_qualified_run_53155155192_645_python_tests_mirror_integrity_android_lifecycle_arm64_apk_passed; physical_device_and_broad_retrieval_quality_pending"
   },
   "training_expansion_batches": {
     "batch_one": {

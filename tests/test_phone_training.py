@@ -63,3 +63,22 @@ def test_dacs_catalogue_inspection_is_metadata_only_and_does_not_load_payloads(t
     assert report["resources"][0]["domain_tags"]==["mathematics"]
     assert report["residency"]["warm_entries"]==0
     assert report["residency"]["hot_entries"]==0
+
+
+def test_native_memory_phone_bridge_remembers_recalls_and_relearns(tmp_path):
+    from phone_training import remember_native_memory, recall_native_memory, relearn_native_memory
+    state = tmp_path / "phone-state"
+    saved = json.loads(remember_native_memory(
+        state, "The original answer is incorrect.", '["test","memory"]'))
+    assert saved["status"] == "remembered"
+    assert saved["external_database_required"] is False
+    recalled = json.loads(recall_native_memory(state, "original answer"))
+    assert recalled["count"] == 1
+    old_id = recalled["memories"][0]["record_id"]
+    revised = json.loads(relearn_native_memory(
+        state, old_id, "The corrected answer is verified."))
+    assert revised["status"] == "relearned"
+    after = json.loads(recall_native_memory(state, "corrected answer"))
+    assert after["count"] == 1
+    assert after["memories"][0]["record_id"] == revised["new_record_id"]
+    assert json.loads(recall_native_memory(state, "original"))["count"] == 0

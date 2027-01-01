@@ -14,7 +14,7 @@ Architecture constraints: one autonomous controller; one shared provenance-aware
 | DACS v2 | Metadata catalogue, bounded dependency-aware activation, SHA-256 checks, cold/warm/hot residency, JSONL streaming, task-scoped release; mirrored Android | Engine implemented; device-scale profiling and end-to-end app use remain |
 | Unified runtime | Coordinates DACS, planner, controller, workspace, consolidation and proposal-only workers | Partial; plan candidates/factories remain host supplied and no full natural-language agent loop exists |
 | Specialist workers | Sequential proposal-only coordinator | Partial; task coverage, scheduling, cancellation, isolation and acceptance evidence remain |
-| Shared memory views | One native persistent cognitive state with working, episodic, semantic/conceptual, procedural, meta-procedural, lexical/constructional and evidence-history views | Partial; must prove local core storage/recall with no external DB/RAG dependency, plus full cross-view revision, restart recovery and consistency |
+| Shared memory views | One native persistent cognitive state with working, episodic, semantic/conceptual, procedural, meta-procedural, lexical/constructional and evidence-history views; G87 adds direct local-first memory learn/recall/unlearn/relearn | Partial; full cross-view integration, broad retrieval quality, restart/power-loss and device qualification remain |
 | Training/data lifecycle | G55-G60 contracts, governance, streaming intake, narrow registered adapters | Partial; broad domain schemas/learners and provider-to-learner streaming remain |
 | Android application UI | One long vertically scrolling screen in MainActivity.kt | Pages not implemented; no real navigation or per-page lazy construction |
 | Android runtime lazy loading | DACS engine copied into Android runtime | Engine exists; page-level lazy rendering is separate and unfinished |
@@ -29,7 +29,7 @@ Architecture constraints: one autonomous controller; one shared provenance-aware
 
 3. Unified cognitive runtime: complete the single controller/scheduler path from input interpretation through inquiry, resource selection, planning, execution, evidence checking, memory revision, response and stop/abstain. Remove host-supplied plan dependence where the blueprint requires native selection. Enforce shared budgets and sequential workers initially.
 
-4. Memory and knowledge: complete Gaifia's own native memory as core cognitive state. Core storage, retention and recall must work locally without an external database, vector service or RAG dependency. Complete logical views over one authoritative provenance-aware store: working, episodic, semantic/conceptual, procedural, meta-procedural, lexical/constructional and evidence history. External databases/retrieval may only be optional supporting aids; their absence must not break core memory. Complete versioning, contradiction handling, learn → unlearn → relearn, dependency invalidation/recomputation, selective forgetting, consolidation, rollback and restart recovery. Prove cross-view consistency, durable recall and no knowledge loss on resource/cache eviction.
+4. Memory and knowledge: complete Gaifia's own native memory as core cognitive state. G87 now provides a direct local-first store-backed memory API with bounded recall and versioned learn/unlearn/relearn; qualify it and integrate it through the full cognitive runtime. Core storage, retention and recall must work locally without an external database, vector service or RAG dependency. Complete logical views over one authoritative provenance-aware store: working, episodic, semantic/conceptual, procedural, meta-procedural, lexical/constructional and evidence history. External databases/retrieval may only be optional supporting aids; their absence must not break core memory. Complete versioning, contradiction handling, learn → unlearn → relearn, dependency invalidation/recomputation, selective forgetting, consolidation, rollback and restart recovery. Prove cross-view consistency, durable recall and no knowledge loss on resource/cache eviction.
 
 5. Learning and development: complete native acquisition, unlearning/revision, relearning, consolidation and transfer for blueprint-supported domains. Add missing domain schemas/adapters and held-out tests. Do not count observations, retrieved rows or failed validation as learned competence. Complete preference/judgement and meta-procedural learning where specified, with provenance, counterexamples and rollback. Maintain anti-forgetting regression and sealed evaluation.
 
@@ -410,6 +410,72 @@ The blueprint is fully enumerated but remains **open** until the acceptance work
 
 The only outside-blueprint topic the founder has identified is the parameter/capacity design discussed under advanced methods of Option 3: GADM, with a proposed initial target of 350M capacity units (CCU, not neural-network weights), dynamic allocation, evidence-based expansion, continuous meaningful adjustment without an arbitrary lifetime adjustment cap, and consolidation/compression/recycling before expansion. This is recorded as a separate future topic only; it is not a blueprint completion item and must not be implemented during this blueprint-closeout task.
 
-No multimodal understanding, image generation/editing, image-to-video/text-to-video, voice generation/interaction, or audio-understanding capability has been approved for Gaifia. Earlier attribution of those capabilities was an assistant error. Do not add them to Gaifia's scope or task lists unless the founder explicitly requests them.
+Founder-approved post-blueprint scope clarification (2027-01-01): Gaifia must itself develop audio-to-text capability (speech/audio recognition and transcription) and video-to-text capability (including speech transcripts, subtitles/captions and visible-text extraction). This is a future workstream to begin only after the existing blueprint closeout; it is not permission to skip or replace current blueprint acceptance work. Chromium may provide optional extraction tools, but Gaifia must develop and evaluate its own extraction competence. Chromium is not a source of training examples. Training examples must come from governed provider-hosted datasets with paired audio/transcripts and video/transcripts/subtitle/visible-text annotations, with provenance, licence/safety review, independent splits and held-out evaluation. Stream/cache records rather than downloading giant corpora where possible. TTS remains excluded. Do not start this workstream during the current blueprint-closeout run.
 
 External-AI teacher/dataset curation remains excluded as previously instructed.
+
+
+### G87 — native local-first cognitive memory (implementation pushed; qualification pending)
+
+- Added `NativeCognitiveMemory` backed directly by Gaifia's own persistent cognitive store. Learn, retain, recall, unlearn and relearn work locally without an external database, vector service or RAG dependency.
+- Recall uses bounded direct retrieval over active native memory records; retraction removes records from active recall while preserving audit history; relearning creates a versioned replacement and invalidates dependent records through the shared memory service.
+- Added regression tests for process-restart recall, direct local memory, unlearning, corrected relearning, dependent invalidation and scan budgets. UnifiedCognitiveRuntime now exposes remember/recall/unlearn/relearn and injects relevant local recalls as typed memory context into supported task operations.
+- Mirrored source and tests across root, Android Python and Android assets. Qualification run `53153629813` passed complete Python regression, byte-for-byte mirror integrity, Android lifecycle tests and arm64 APK build/package verification. Physical target-device performance, broad retrieval quality and endurance qualification remain pending.
+
+
+## Post-blueprint research queue — 2027-01-01
+
+- **Adaptive Cognitive Plasticity (ACP):** research proposal for Gaifia-native associative, homeostatic, inhibitory, eligibility-trace, three-factor, structural and metaplastic regulation over the existing shared cognitive state. This ports principles, not NOESIS architecture or a biological-neuron implementation.
+- **Lossless compact-state packaging:** investigate canonicalization, deduplication, graph factorization, dictionary/entropy coding, exact delta encoding and selective lazy residency as the safe interpretation of a compact container with selectively expandable contents. Preserve provenance, dependencies and exact reconstruction.
+- **Quantization policy:** no default lossy quantization. Any lower-precision auxiliary-weight representation is opt-in and must pass frozen behavioural, transfer, calibration, robustness, safety and regression gates against an exact reference. If fidelity cannot be demonstrated, retain exact weights.
+- **Auxiliary Neural Substrate (ANS):** optional lightweight neural weights may support narrow tasks but must never become Gaifia's core intelligence, memory authority or reasoning substrate. Native cognition must remain functional with ANS disabled.
+- These are proposals, not implemented capabilities or current blueprint acceptance items. See `research/ADAPTIVE_COGNITIVE_PLASTICITY_AND_COMPACT_STATE.md`. Keep them deferred until blueprint closeout.
+
+## Post-blueprint capability programme — native Mythos-like capability targets
+
+The founder's target is to develop selected frontier-level capabilities associated with Mythos **through Gaifia's own cognitive architecture**. This is capability reproduction, not copying Mythos, its weights, its implementation, or another frontier model. These targets are a distinct post-blueprint programme and must not be treated as already implemented or as grounds to skip blueprint closeout.
+
+Capability targets to map into G61 onward, with explicit cognitive mechanisms, measurable milestones, and progressively harder qualification experiments:
+
+- Autonomous software engineering: understand repositories and tasks, plan changes, edit code, run tests, diagnose failures, revise and verify results.
+- Deep research and scientific discovery: formulate questions and hypotheses, gather and assess evidence, design discriminating experiments, reason over results and preserve provenance.
+- Long-horizon autonomous work: decompose goals, schedule and resume work, maintain state/checkpoints, manage dependencies and recover from interruptions.
+- Advanced reasoning, problem-solving and transfer: solve difficult multi-step problems, compose learned procedures, detect limits and demonstrate transfer to held-out tasks.
+- Defensive cybersecurity in controlled environments: reason about vulnerabilities, inspect and test authorized targets, validate findings and operate within strict permission boundaries.
+- Controlled computer and tool operation: learn tool affordances, select and sequence actions, validate tool outputs, handle errors and require authorization for consequential actions.
+- Self-evaluation and adaptation: detect uncertainty and errors, evaluate outcomes, learn from failures, revise strategies and measure improvement without self-authorizing changes to protected controls.
+- Integrated autonomous agency: native inquiry, planning, memory, research-method learning, learned tool use, identity/personality continuity, safeguards and controlled self-development operating through one shared cognitive architecture.
+
+These capabilities must emerge from Gaifia's shared controller, cognitive state, learning/consolidation lifecycle, protected execution, validation, provenance, resource governance, checkpoints and rollback. Do not implement them as separate brains or use MoE/Mamba. External AI must not become a required operational core; external-AI teacher/data curation remains excluded unless the founder separately changes that constraint.
+
+Each capability needs a mechanism map, staged implementation, measurable acceptance criteria, adversarial and failure tests, held-out transfer tests, and resource-bounded qualification. Do not claim parity with Mythos or frontier systems without direct, reproducible evidence.
+
+Reference: `research/MYTHOS_CAPABILITY_REPRODUCTION_ROADMAP.md`.
+
+## Additional post-blueprint research — autonomous training and architecture lifecycle (2027-01-01)
+
+The founder has directed that the newly identified training automation and transferable model-lifecycle research be documented. The following specifications are now recorded:
+
+- `research/AUTONOMOUS_TRAINING_LIFECYCLE_AND_ORCHESTRATION.md`: unattended campaign state machine; conventional pretraining/SFT/preference-alignment stages mapped to Gaifia-native developmental learning; honest loss-versus-native-metric reporting; automatic bounded parameter tuning with canary evaluation and rollback; mandatory 40-minute training / 20-minute rest cadence; timezone-aware daily scheduling windows; atomic checkpoints; interruption/recovery/replay; stage gates and production qualification.
+- `research/MODEL_ARCHITECTURE_TRAINING_LIFECYCLES_AND_TRANSFER.md`: Transformer lifecycle as a reference only, plus CNN, RNN/LSTM/GRU, encoder-decoder, GNN, diffusion, JEPA, reinforcement learning, evolutionary optimization, reservoir, associative/memory-based, neuro-symbolic and continual-learning lifecycles. It identifies transferable data, evaluation, optimization, reliability and deployment practices without changing Gaifia's core architecture.
+- `research/MYTHOS_CAPABILITY_REPRODUCTION_ROADMAP.md`: native capability development milestones G61+ and their qualification approach.
+
+### Training automation constraints
+
+- Once the owner starts a preflight-approved campaign, ordinary stage progression, monitoring, parameter adjustment, checkpointing, recovery and gate decisions are intended to run without routine user intervention.
+- The 40/20 cadence is campaign-wide and cannot be bypassed by parallel learners. Thermal/resource safeguards may extend rest or pause; they cannot shorten mandatory rest.
+- Training is permitted only inside configured timezone-aware daily windows. At window closure, the system checkpoints at a safe boundary; rest time continues in real time; the next training burst waits until both the rest deadline and an allowed window are active.
+- Differentiable auxiliary learners may report real training/validation losses and gradient diagnostics. Gaifia-native non-gradient learners must report objective-specific acquisition, held-out transfer, calibration, retention, correction, anti-forgetting and resource metrics; no synthetic scalar loss may be invented.
+- The pipeline may use SFT/RLHF/DPO lifecycle concepts as references, but Gaifia must not adopt a Transformer objective or require external AI teachers/raters. Native preference learning is conditional on genuine preference data and held-out evaluation.
+- No production-ready claim is allowed until the exact release candidate passes functional, sealed-evaluation, safety/security, recovery, offline, packaging and representative-device resource gates.
+
+These documents are specifications, not implementation evidence. They do not establish that the unattended pipeline, automatic tuning, 40/20 scheduler, arbitrary daily-window scheduler or production qualification is already implemented.
+
+### Blueprint status reconciliation
+
+The founder believes the authoritative Gaifia blueprint PDF requirements are now covered without stubs and has directed work to proceed to the newly documented post-blueprint programme. The last repository evidence in this ledger still lists specific blueprint acceptance items as open, including G85/D0-D5 genuine learner integration, independent evaluator attestation, broad held-out developmental evidence, complete lifecycle/recovery qualification and physical Android qualification. Therefore, this ledger does not silently mark those items complete: the owner's direction to proceed with research documentation is recorded, while formal blueprint closure remains evidence-dependent and must be reconciled against the exact final implementation/test results before any production-readiness claim.
+
+
+### Evaluation reference expansion
+
+The architecture-lifecycle document now also enumerates conventional Transformer training-time diagnostics and test families for pretraining, SFT, preference optimization/RLHF, safety, tool use and pre-release qualification, plus architecture-specific evaluation patterns for CNN, recurrent, encoder-decoder, graph, diffusion, reinforcement-learning, evolutionary, continual and associative/memory systems. These remain comparative test-design references. Gaifia must use native metrics where conventional loss/perplexity is undefined; benchmark scores cannot be substituted for capability evidence.

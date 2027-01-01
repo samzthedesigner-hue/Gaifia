@@ -12,7 +12,17 @@ from pathlib import Path
 import tempfile
 from threading import RLock
 from functools import wraps
+from contextlib import contextmanager
 from typing import Any
+
+try:
+    import fcntl as _fcntl
+except ImportError:  # Windows
+    _fcntl = None
+try:
+    import msvcrt as _msvcrt
+except ImportError:  # POSIX
+    _msvcrt = None
 
 from .core import (
     CognitiveRecord, CognitiveStore, GaifiaError, Provenance, RecordStatus,
@@ -27,7 +37,9 @@ def _synchronized(method):
     @wraps(method)
     def guarded(self, *args, **kwargs):
         with self._lock:
-            return method(self, *args, **kwargs)
+            with self._file_lock():
+                self._refresh_from_disk()
+                return method(self, *args, **kwargs)
     return guarded
 
 
@@ -107,10 +119,45 @@ class PersistentCognitiveStore:
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self._lock = RLock()
         self.path = Path(path)
+        with self._file_lock():
+            if self.path.exists():
+                self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
+            else:
+                self._store = CognitiveStore()
+
+    @contextmanager
+    def _file_lock(self):
+        """Serialize readers/writers across processes using an OS advisory lock."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = self.path.with_name(self.path.name + ".lock")
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        locked = False
+        try:
+            if _fcntl is not None:
+                _fcntl.flock(fd, _fcntl.LOCK_EX)
+                locked = True
+            elif _msvcrt is not None:
+                if os.fstat(fd).st_size == 0:
+                    os.write(fd, b"\\0")
+                os.lseek(fd, 0, os.SEEK_SET)
+                _msvcrt.locking(fd, _msvcrt.LK_LOCK, 1)
+                locked = True
+            else:
+                raise GaifiaError("OS-backed cognitive-memory locking is unavailable")
+            yield
+        finally:
+            if locked:
+                if _fcntl is not None:
+                    _fcntl.flock(fd, _fcntl.LOCK_UN)
+                elif _msvcrt is not None:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    _msvcrt.locking(fd, _msvcrt.LK_UNLCK, 1)
+            os.close(fd)
+
+    def _refresh_from_disk(self) -> None:
+        """Refresh the in-memory index while holding the inter-process lock."""
         if self.path.exists():
             self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
-        else:
-            self._store = CognitiveStore()
 
     @_synchronized
     def get(self, record_id: str) -> CognitiveRecord | None:
@@ -194,6 +241,15 @@ class PersistentCognitiveStore:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
+            try:
+                directory_fd = os.open(self.path.parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                try:
+                    os.fsync(directory_fd)
+                finally:
+                    os.close(directory_fd)
+            except OSError:
+                # Some platforms do not support fsync on directory handles.
+                pass
         except Exception:
             try:
                 os.unlink(temporary)
@@ -212,7 +268,10 @@ class PersistentCognitiveStore:
         return self.replace_status_many({record_id: status})[record_id]
 
     @_synchronized
-    def replace_status_many(self, changes: dict[str, RecordStatus]) -> dict[str, CognitiveRecord]:
+    def replace_status_many(
+        self, changes: dict[str, RecordStatus], *,
+        expected_versions: dict[str, int] | None = None,
+    ) -> dict[str, CognitiveRecord]:
         """Atomically apply a set of status transitions to the shared store."""
         if not isinstance(changes, dict) or not changes:
             raise GaifiaError("status changes must be a non-empty mapping")
@@ -223,6 +282,16 @@ class PersistentCognitiveStore:
         missing = sorted(key for key in changes if self._store.get(key) is None)
         if missing:
             raise GaifiaError("unknown records in status change: " + ", ".join(missing))
+        if expected_versions is not None:
+            if set(expected_versions) != set(changes):
+                raise GaifiaError("expected versions must cover every status-change record")
+            stale = sorted(
+                key for key, version in expected_versions.items()
+                if isinstance(version, bool) or not isinstance(version, int)
+                or self._store.get(key).version != version
+            )
+            if stale:
+                raise GaifiaError("stale cognitive-memory revision; records changed: " + ", ".join(stale))
         staged = self._clone(self._store)
         updated = {key: staged.replace_status(key, value)
                    for key, value in sorted(changes.items())}
@@ -231,7 +300,8 @@ class PersistentCognitiveStore:
 
     @_synchronized
     def add_and_replace_status(
-        self, record: CognitiveRecord, changes: dict[str, RecordStatus]
+        self, record: CognitiveRecord, changes: dict[str, RecordStatus], *,
+        expected_versions: dict[str, int] | None = None,
     ) -> dict[str, CognitiveRecord]:
         """Atomically add a revision and transition prior records in one snapshot."""
         if not isinstance(record, CognitiveRecord):
@@ -249,6 +319,16 @@ class PersistentCognitiveStore:
         missing = sorted(key for key in changes if self._store.get(key) is None)
         if missing:
             raise GaifiaError("unknown records in status change: " + ", ".join(missing))
+        if expected_versions is not None:
+            if set(expected_versions) != set(changes):
+                raise GaifiaError("expected versions must cover every status-change record")
+            stale = sorted(
+                key for key, version in expected_versions.items()
+                if isinstance(version, bool) or not isinstance(version, int)
+                or self._store.get(key).version != version
+            )
+            if stale:
+                raise GaifiaError("stale cognitive-memory revision; records changed: " + ", ".join(stale))
         staged = self._clone(self._store)
         staged.add(record)
         updated = {key: staged.replace_status(key, value)

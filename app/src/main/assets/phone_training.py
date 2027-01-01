@@ -560,6 +560,66 @@ def forget_cognitive_record(state_dir,record_id):
     },sort_keys=True)
 
 
+
+
+def remember_native_memory(state_dir,text,tags_json="[]"):
+    """Save an explicit user memory directly into Gaifia's local cognitive state."""
+    from gaifia.native_memory import NativeCognitiveMemory
+    if not isinstance(tags_json,str) or len(tags_json.encode("utf-8"))>8192:
+        raise ValueError("memory tags must be JSON text within 8 KiB")
+    tags=json.loads(tags_json or "[]")
+    if not isinstance(tags,list) or any(not isinstance(tag,str) for tag in tags):
+        raise ValueError("memory tags must be a JSON string array")
+    store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
+    row=NativeCognitiveMemory(store).learn(
+        text,source_id="android-user",source_kind="user_provided",tags=tags,
+    )
+    return json.dumps({
+        "status":"remembered","record_id":row.record_id,"text":row.payload["text"],
+        "version":row.version,"storage":"native_local_cognitive_memory",
+        "external_database_required":False,"rag_required":False,
+    },sort_keys=True)
+
+
+def recall_native_memory(state_dir,query,limit=10):
+    """Recall locally stored Gaifia memories without external retrieval."""
+    from gaifia.native_memory import NativeCognitiveMemory
+    store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
+    rows=NativeCognitiveMemory(store).recall(query,limit=limit)
+    return json.dumps({
+        "status":"recalled","count":len(rows),
+        "memories":[{
+            "record_id":row.record_id,"text":row.payload["text"],
+            "tags":list(row.payload.get("tags",())),
+            "version":row.version,"source_id":row.provenance.source_id,
+            "source_kind":row.provenance.source_kind,
+        } for row in rows],
+        "storage":"native_local_cognitive_memory",
+        "external_database_required":False,"rag_required":False,
+    },sort_keys=True)
+
+
+def relearn_native_memory(state_dir,record_id,corrected_text,tags_json="[]"):
+    """Replace a recalled memory with a provenance-bound corrected version."""
+    from gaifia.native_memory import NativeCognitiveMemory
+    if not isinstance(tags_json,str) or len(tags_json.encode("utf-8"))>8192:
+        raise ValueError("memory tags must be JSON text within 8 KiB")
+    tags=json.loads(tags_json or "[]")
+    if not isinstance(tags,list) or any(not isinstance(tag,str) for tag in tags):
+        raise ValueError("memory tags must be a JSON string array")
+    store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
+    result=NativeCognitiveMemory(store).relearn(
+        record_id,corrected_text,source_id="android-user-correction",
+        source_kind="user_correction",tags=tags,
+    )
+    return json.dumps({
+        "status":"relearned","old_record_id":result.prior_record_id,
+        "new_record_id":result.replacement_record_id,
+        "version":result.replacement_version,
+        "invalidated_dependents":list(result.invalidated_record_ids),
+    },sort_keys=True)
+
+
 def inspect_dacs_catalogue(state_dir):
     """Return bounded metadata-only DACS inventory without opening payloads."""
     manager=DemandActivatedSubsystems(Path(state_dir),

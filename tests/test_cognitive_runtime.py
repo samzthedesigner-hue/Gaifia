@@ -214,3 +214,28 @@ def test_runtime_clears_persisted_inquiry_after_typed_answer_executes(tmp_path):
     assert workspace.open_questions == ()
 
 
+
+
+
+def test_runtime_remembers_and_reuses_native_memory_without_external_retrieval(tmp_path):
+    runtime, store, _, registry = _runtime(tmp_path)
+    runtime.remember(
+        "Photosynthesis converts light energy into chemical energy.",
+        source_id="lesson-photosynthesis", source_kind="human_teaching",
+        record_id="memory:photosynthesis", tags=("biology",),
+    )
+    assert runtime.recall_memory("photosynthesis light")[0].record_id == "memory:photosynthesis"
+
+    def explain_from_memory(inputs, budget):
+        budget.consume_steps()
+        return CognitiveValue("answer", {"text": inputs["memory"].data["text"]})
+
+    registry.register(OperationSpec(
+        "test.explain_from_memory", "1", "explain",
+        {"memory": "memory_text"}, "answer", estimated_steps=1,
+    ), explain_from_memory)
+    result = runtime.run_text("task-recall-memory", "Explain photosynthesis")
+    assert result.status == "executed"
+    assert "chemical energy" in result.control.execution.outputs["n1"].data["text"]
+    assert store.get("memory:photosynthesis") is not None
+    assert runtime.native_memory.status()["external_database_required"] is False

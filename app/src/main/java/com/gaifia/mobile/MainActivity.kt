@@ -317,6 +317,9 @@ class MainActivity : Activity() {
                 PythonBridge.memoryViews(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
+        addView(button("SAVE TO GAIFIA'S NATIVE MEMORY") { rememberMemoryDialog() })
+        addView(button("RECALL FROM NATIVE MEMORY") { recallMemoryDialog() })
+        addView(button("CORRECT / RELEARN A MEMORY") { relearnMemoryDialog() })
         addView(button("SELECTIVELY FORGET / RETRACT A RECORD") { forgetRecordDialog() })
         addView(button("RUN MEMORY CONSOLIDATION") {
             runStatus("Consolidating durable cognitive state…") {
@@ -324,6 +327,73 @@ class MainActivity : Activity() {
             }
         })
         addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+    }
+
+
+    private fun rememberMemoryDialog() {
+        val input = EditText(this).apply {
+            hint = "What should Gaifia remember?"
+            minLines = 3
+            gravity = android.view.Gravity.TOP
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Save to Gaifia's own memory")
+            .setMessage("Stored locally in Gaifia's cognitive state. No external database or RAG is required.")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("SAVE MEMORY") { _, _ ->
+                val value = input.text.toString().trim()
+                if (value.isEmpty()) status.text = "Enter something to remember."
+                else runStatus("Saving directly to Gaifia's native memory…") {
+                    PythonBridge.rememberMemory(this@MainActivity,
+                        java.io.File(filesDir,"gaifia-state").absolutePath, value)
+                }
+            }.show()
+    }
+
+    private fun recallMemoryDialog() {
+        val input = EditText(this).apply { hint = "Search what Gaifia should recall" }
+        AlertDialog.Builder(this)
+            .setTitle("Recall from native memory")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("RECALL") { _, _ ->
+                val query = input.text.toString().trim()
+                if (query.isEmpty()) status.text = "Enter a recall query."
+                else runStatus("Searching Gaifia's own local memory…") {
+                    PythonBridge.recallMemory(this@MainActivity,
+                        java.io.File(filesDir,"gaifia-state").absolutePath, query)
+                }
+            }.show()
+    }
+
+    private fun relearnMemoryDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 8)
+        }
+        val recordId = EditText(this).apply { hint = "Exact memory record ID" }
+        val corrected = EditText(this).apply {
+            hint = "Corrected knowledge or experience"
+            minLines = 3
+            gravity = android.view.Gravity.TOP
+        }
+        container.addView(recordId)
+        container.addView(corrected)
+        AlertDialog.Builder(this)
+            .setTitle("Unlearn and relearn")
+            .setMessage("The old version is retained in the audit history; dependent memories are invalidated.")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("RELEARN") { _, _ ->
+                val id = recordId.text.toString().trim()
+                val value = corrected.text.toString().trim()
+                if (id.isEmpty() || value.isEmpty()) status.text = "Both the record ID and correction are required."
+                else runStatus("Revising native memory and preserving its history…") {
+                    PythonBridge.relearnMemory(this@MainActivity,
+                        java.io.File(filesDir,"gaifia-state").absolutePath, id, value)
+                }
+            }.show()
     }
 
     private fun forgetRecordDialog() {
