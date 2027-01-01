@@ -239,6 +239,11 @@ class MainActivity : Activity() {
                 PythonBridge.memoryInventory(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
+        addView(button("INSPECT SIX LOGICAL MEMORY VIEWS") {
+            runStatus("Inspecting working, episodic, semantic, procedural, meta-procedural and lexical views…") {
+                PythonBridge.memoryViews(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
+            }
+        })
         addView(button("RUN MEMORY CONSOLIDATION") {
             runStatus("Consolidating durable cognitive state…") {
                 PythonBridge.consolidate(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
