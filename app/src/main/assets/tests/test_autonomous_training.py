@@ -90,6 +90,7 @@ class G86Tests(unittest.TestCase):
             run = lambda s, r, st: outcome(s, passed=False)
             self.assertEqual(c.advance(run, lambda _: True,
                                        now=datetime(2027, 1, 1, 10, 0, tzinfo=timezone.utc)), "ready")
+            self.assertEqual(c.snapshot()["candidate_state"], {})
             self.assertEqual(c.advance(run, lambda _: True,
                                        now=datetime(2027, 1, 1, 10, 1, tzinfo=timezone.utc)), "failed_safe")
 
