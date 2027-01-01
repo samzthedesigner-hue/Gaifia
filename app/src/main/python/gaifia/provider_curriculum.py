@@ -1,0 +1,269 @@
+"""G77-G80: fail-closed provider curriculum intake.
+
+This module validates the provider snapshot, explicit human review, row identity,
+task schema and bounded normalization before data reaches G33 or a learner.
+It does not treat arbitrary text as training data and never executes code.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+import re
+from typing import Any, Iterable
+
+from .core import GaifiaError
+
+_SHA = re.compile(r"^[0-9a-f]{40}$")
+_HEX = re.compile(r"^[0-9a-f]{64}$")
+_DATASET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")
+_LICENSES = {
+    "cc0-1.0": "CC0-1.0",
+    "cc-by-4.0": "CC-BY-4.0",
+    "cc-by-3.0": "CC-BY-3.0",
+    "cc-by-sa-4.0": "CC-BY-SA-4.0",
+    "mit": "MIT",
+    "apache-2.0": "Apache-2.0",
+    "bsd-2-clause": "BSD-2-Clause",
+    "bsd-3-clause": "BSD-3-Clause",
+    "isc": "ISC",
+    "0bsd": "0BSD",
+    "unlicense": "Unlicense",
+}
+_TASK_TYPES = frozenset({
+    "arithmetic", "nary_integer_expression", "relational_chain",
+    "relational_branching", "language_construction", "python_structure",
+})
+
+
+def canonical_license(value: str) -> str:
+    if not isinstance(value, str):
+        return ""
+    return _LICENSES.get(value.strip().casefold(), "")
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderDatasetCard:
+    dataset_id: str
+    revision: str
+    license_id: str
+    gated: bool = False
+    private: bool = False
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.dataset_id, str) or not _DATASET.fullmatch(self.dataset_id):
+            raise GaifiaError("provider card has an invalid dataset identity")
+        if not isinstance(self.revision, str) or not _SHA.fullmatch(self.revision):
+            raise GaifiaError("provider card revision must be a full commit SHA")
+        if not canonical_license(self.license_id):
+            raise GaifiaError("provider card licence is missing or not allowlisted")
+        if not isinstance(self.gated, bool) or not isinstance(self.private, bool):
+            raise GaifiaError("provider access flags must be booleans")
+        if self.gated or self.private:
+            raise GaifiaError("gated or private datasets require a separate access review")
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderReview:
+    dataset_id: str
+    revision: str
+    license_id: str
+    reviewer: str
+    review_id: str
+    rights_approved: bool
+    safety_approved: bool
+    privacy_approved: bool
+    benchmark_approved: bool
+    quality_approved: bool
+
+    def validate(self, card: ProviderDatasetCard) -> None:
+        if (self.dataset_id, self.revision) != (card.dataset_id, card.revision):
+            raise GaifiaError("human review is not bound to the exact provider dataset revision")
+        if canonical_license(self.license_id) != canonical_license(card.license_id):
+            raise GaifiaError("review licence does not match the provider card")
+        if not isinstance(self.reviewer, str) or not self.reviewer.strip():
+            raise GaifiaError("reviewer identity is required")
+        if not isinstance(self.review_id, str) or not self.review_id.strip():
+            raise GaifiaError("review record identity is required")
+        flags = (self.rights_approved, self.safety_approved, self.privacy_approved,
+                 self.benchmark_approved, self.quality_approved)
+        if any(type(flag) is not bool or not flag for flag in flags):
+            raise GaifiaError("rights, safety, privacy, benchmark and quality approvals are all required")
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderIntakeResult:
+    jsonl_lines: tuple[bytes, ...]
+    stream_sha256: str
+    rows_seen: int
+    rows_accepted: int
+    rows_rejected: int
+    bytes_normalized: int
+    next_offset: int
+    rejected: tuple[str, ...]
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _validate_task(payload: Any) -> str | None:
+    if not isinstance(payload, dict):
+        return "task_content_must_be_object"
+    task_type = payload.get("task_type")
+    if task_type not in _TASK_TYPES:
+        return "unsupported_task_type"
+    if not isinstance(payload.get("task_id"), str) or not payload["task_id"].strip():
+        return "task_id_required"
+    if task_type == "arithmetic":
+        if not all(_is_int(payload.get(k)) for k in ("x", "y", "output")):
+            return "arithmetic_requires_integer_x_y_output"
+    elif task_type == "nary_integer_expression":
+        values = payload.get("inputs")
+        if (not isinstance(values, list) or not 2 <= len(values) <= 16
+                or not all(_is_int(x) for x in values) or not _is_int(payload.get("output"))):
+            return "nary_requires_2_to_16_integer_inputs_and_integer_output"
+    elif task_type in ("relational_chain", "relational_branching"):
+        required = ("target_predicate", "training_facts", "training_positive",
+                    "training_negative", "validation_facts", "validation_positive",
+                    "validation_negative")
+        if (not isinstance(payload.get("target_predicate"), str)
+                or not payload["target_predicate"].strip()
+                or any(not isinstance(payload.get(k), list) for k in required[1:])):
+            return "relational_episode_has_invalid_fields"
+    elif task_type == "language_construction":
+        required = ("utterance", "construction", "speech_act", "task_family",
+                    "subject", "relation", "object", "polarity")
+        if (any(k not in payload for k in required)
+                or any(not isinstance(payload[k], str) or not payload[k].strip()
+                       for k in required[:-1])
+                or type(payload["polarity"]) is not bool):
+            return "language_construction_has_invalid_fields"
+    elif task_type == "python_structure":
+        if (not isinstance(payload.get("source"), str)
+                or not isinstance(payload.get("expected"), dict)):
+            return "python_structure_requires_source_and_expected_shape"
+    return None
+
+
+def normalize_provider_rows(
+    stream: Iterable[tuple[dict[str, Any], Any]],
+    *,
+    card: ProviderDatasetCard,
+    review: ProviderReview,
+    max_records: int = 500,
+    max_row_bytes: int = 1_000_000,
+    max_total_bytes: int = 16 * 1024 * 1024,
+) -> ProviderIntakeResult:
+    """Normalize only registered task records from one reviewed pinned stream.
+
+    Every row must carry a stable experience ID and a real source-family group
+    ID. Missing group IDs are rejected instead of inventing one per row, which
+    would leak near-duplicates across train/validation partitions.
+    """
+    review.validate(card)
+    for name, value in (("max_records", max_records), ("max_row_bytes", max_row_bytes),
+                        ("max_total_bytes", max_total_bytes)):
+        if not _is_int(value) or value <= 0:
+            raise GaifiaError(name + " must be a positive integer")
+    if max_records > 5000 or max_row_bytes > 1_000_000 or max_total_bytes > 16 * 1024 * 1024:
+        raise GaifiaError("provider intake limits exceed the hard safety ceiling")
+
+    lines: list[bytes] = []
+    rejected: list[str] = []
+    seen_ids: set[str] = set()
+    seen_content: set[str] = set()
+    digest = hashlib.sha256()
+    total = 0
+    rows_seen = 0
+    next_offset = 0
+
+    for index, item in enumerate(stream, 1):
+        rows_seen += 1
+        if not isinstance(item, tuple) or len(item) != 2:
+            raise GaifiaError("provider stream items must be (row, report) pairs")
+        row, report = item
+        if not isinstance(row, dict):
+            rejected.append(f"{index}:row_not_object")
+            continue
+        next_offset = getattr(report, "next_offset", next_offset)
+        raw = row.get("row", row)
+        if not isinstance(raw, dict):
+            rejected.append(f"{index}:row_payload_not_object")
+            continue
+        if raw.get("contains_personal_data") is True or raw.get("pii_detected") is True:
+            rejected.append(f"{index}:personal_data_flagged")
+            continue
+        if raw.get("benchmark_contaminated") is True or raw.get("rights_cleared") is False:
+            rejected.append(f"{index}:benchmark_or_rights_flagged")
+            continue
+        experience_id = raw.get("experience_id")
+        group_id = raw.get("group_id")
+        if not isinstance(experience_id, (str, int)) or not str(experience_id).strip():
+            rejected.append(f"{index}:stable_experience_id_required")
+            continue
+        if not isinstance(group_id, str) or not group_id.strip():
+            rejected.append(f"{index}:source_family_group_id_required")
+            continue
+        content = raw.get("content")
+        if isinstance(content, dict):
+            payload = content
+            content_text = json.dumps(content, ensure_ascii=False, sort_keys=True,
+                                      separators=(",", ":"), allow_nan=False)
+        elif isinstance(content, str):
+            content_text = content
+            try:
+                payload = json.loads(content)
+            except (ValueError, RecursionError):
+                rejected.append(f"{index}:content_not_valid_json")
+                continue
+        else:
+            rejected.append(f"{index}:structured_content_required")
+            continue
+        reason = _validate_task(payload)
+        if reason:
+            rejected.append(f"{index}:{reason}")
+            continue
+        if len(content_text.encode("utf-8")) > max_row_bytes:
+            rejected.append(f"{index}:row_byte_limit_exceeded")
+            continue
+        content_hash = hashlib.sha256(" ".join(content_text.casefold().split()).encode("utf-8")).hexdigest()
+        eid = str(experience_id).strip()
+        if eid in seen_ids or content_hash in seen_content:
+            rejected.append(f"{index}:duplicate_experience_or_content")
+            continue
+        locator = raw.get("source_locator")
+        if locator is not None and (not isinstance(locator, str) or not locator.strip()):
+            rejected.append(f"{index}:invalid_source_locator")
+            continue
+        if locator is None:
+            locator = f"provider-row:{index}"
+        normalized = {
+            "experience_id": eid,
+            "group_id": group_id.strip(),
+            "content": content_text,
+            "safety_reviewed": True,
+            "contains_personal_data": False,
+            "source_locator": locator,
+        }
+        encoded = (json.dumps(normalized, ensure_ascii=False, sort_keys=True,
+                              separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+        if len(lines) >= max_records or total + len(encoded) > max_total_bytes:
+            rejected.append(f"{index}:intake_budget_exhausted")
+            continue
+        lines.append(encoded)
+        digest.update(encoded)
+        total += len(encoded)
+        seen_ids.add(eid)
+        seen_content.add(content_hash)
+
+    return ProviderIntakeResult(
+        tuple(lines), digest.hexdigest(), rows_seen, len(lines), len(rejected),
+        total, next_offset, tuple(rejected[:500]),
+    )
+
+
+__all__ = [
+    "ProviderDatasetCard", "ProviderIntakeResult", "ProviderReview",
+    "canonical_license", "normalize_provider_rows",
+]
