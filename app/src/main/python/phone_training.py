@@ -243,7 +243,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 hashes[rel]=hashlib.sha256(raw).hexdigest()
                 z.writestr("runtime/"+rel,raw)
         manifest={
-            "schema":2,"project":"Gaifia","format":"portable-cognitive-checkpoint",
+            "schema":3,"project":"Gaifia","format":"portable-cognitive-checkpoint",
             "nominal_parameter_target":350000000,
             "parameter_count_is_intelligence_metric":False,
             "neural_parameter_tensor_allocated":False,
@@ -290,7 +290,7 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
     if archive_path.stat().st_size>max_package_bytes:
         raise ValueError("portable checkpoint exceeds compressed size limit")
     allowed_state={
-        "cognitive-state.json","training-session.json","training-metrics.jsonl",
+        "cognitive-state.json","portable-state.json","training-session.json","training-metrics.jsonl",
         "latest-training-report.json","latest-external-training-report.json",
         "latest-regression-report.json","gate-qualification.json","catalogue.json",
     }
@@ -317,7 +317,7 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
             manifest=json.loads(archive.read("package-manifest.json").decode("utf-8"))
         except (KeyError,UnicodeDecodeError,json.JSONDecodeError) as exc:
             raise ValueError("portable checkpoint manifest is missing or invalid") from exc
-        if (not isinstance(manifest,dict) or manifest.get("schema")!=2
+        if (not isinstance(manifest,dict) or manifest.get("schema") not in (2,3)
                 or manifest.get("project")!="Gaifia"
                 or manifest.get("format")!="portable-cognitive-checkpoint"):
             raise ValueError("unsupported portable checkpoint manifest")
@@ -344,11 +344,27 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
         snapshot=state_entries.get("cognitive-state.json")
         if snapshot is None:
             raise ValueError("portable checkpoint has no cognitive state snapshot")
+        portable_snapshot=state_entries.get("portable-state.json")
+        if manifest.get("schema")==3 and portable_snapshot is None:
+            raise ValueError("portable checkpoint is missing the versioned cognitive-state envelope")
         with tempfile.TemporaryDirectory() as temporary:
             validation_path=Path(temporary)/"cognitive-state.json"
             validation_path.write_bytes(snapshot)
             validated_store=PersistentCognitiveStore(validation_path)
+            if portable_snapshot is not None:
+                from gaifia.portable_state import import_portable_state
+                portable_path=Path(temporary)/"portable-state.json"
+                portable_path.write_bytes(portable_snapshot)
+                portable_report=import_portable_state(
+                    validated_store,portable_path,allow_replace=True)
+                if validated_store.snapshot().encode("utf-8") != snapshot:
+                    raise ValueError("portable state envelope disagrees with cognitive snapshot")
+                if manifest.get("portable_state_digest") not in (None,
+                        json.loads(portable_snapshot.decode("utf-8")).get("package_digest")):
+                    raise ValueError("portable state manifest digest mismatch")
             for name,raw in state_entries.items():
+                if name=="portable-state.json":
+                    continue
                 if name.endswith(".json") and name!="cognitive-state.json":
                     try: json.loads(raw.decode("utf-8"))
                     except (UnicodeDecodeError,json.JSONDecodeError) as exc:
