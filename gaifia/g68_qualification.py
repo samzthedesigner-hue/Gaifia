@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import base64
+import binascii
 from types import MappingProxyType
 from typing import Callable, Mapping
 
@@ -151,6 +153,44 @@ class QualificationAttestation:
         }).encode("ascii")
 
 
+def build_ed25519_verifier(public_keys: Mapping[str, str | bytes]) -> Callable[[str, str, bytes, str], bool]:
+    """Build a verifier from trusted reviewer public keys; private keys never enter Gaifia."""
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    except ImportError as exc:
+        raise GaifiaError("cryptography is required for Ed25519 qualification verification") from exc
+    trusted = {}
+    for key_id, encoded in public_keys.items():
+        if not isinstance(key_id, str) or not key_id.strip():
+            raise GaifiaError("trusted reviewer key ID is required")
+        try:
+            raw = (bytes.fromhex(encoded) if isinstance(encoded, str) and len(encoded) == 64
+                   else base64.b64decode(encoded, validate=True) if isinstance(encoded, str)
+                   else bytes(encoded))
+            if len(raw) != 32:
+                raise ValueError("Ed25519 public key must be 32 bytes")
+            trusted[key_id] = Ed25519PublicKey.from_public_bytes(raw)
+        except (ValueError, TypeError, binascii.Error) as exc:
+            raise GaifiaError(f"invalid Ed25519 public key: {key_id}") from exc
+
+    def verify(key_id: str, algorithm: str, message: bytes, signature: str) -> bool:
+        key = trusted.get(key_id)
+        if key is None or algorithm != SIGNATURE_ALGORITHM:
+            return False
+        try:
+            raw_signature = (
+                bytes.fromhex(signature) if len(signature) == 128
+                else base64.b64decode(signature, validate=True)
+            )
+            key.verify(raw_signature, message)
+            return True
+        except (InvalidSignature, ValueError, TypeError, binascii.Error):
+            return False
+
+    return verify
+
+
 @dataclass(frozen=True, slots=True)
 class QualificationDecision:
     qualified: bool
@@ -214,5 +254,5 @@ def qualify_release(
 
 __all__ = [
     "QualificationAttestation", "QualificationDecision", "QualificationReport",
-    "RELEASE_SCOPE", "SIGNATURE_ALGORITHM", "qualify_release",
+    "RELEASE_SCOPE", "SIGNATURE_ALGORITHM", "build_ed25519_verifier", "qualify_release",
 ]
