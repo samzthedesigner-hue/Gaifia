@@ -113,6 +113,9 @@ def evaluate_continual_update(
     candidate_new = evaluate_preference_ranker(candidate_ranker, new_dataset)
     previous_new_accuracy = _pairwise_accuracy(previous_ranker, new_dataset, "validation")
     previous_replay = evaluate_preference_ranker(previous_ranker, replay_dataset)
+    if (not evaluate_gate(gate_by_id("D2_PREFERENCE"), candidate_new.gate_evidence)
+            or not evaluate_gate(gate_by_id("D2_PREFERENCE"), previous_replay.gate_evidence)):
+        raise GaifiaError("D4 requires passed D2 preference evaluations for candidate and replay")
     candidate_replay_accuracy = _pairwise_accuracy(candidate_ranker, replay_dataset, "validation")
 
     new_gain = candidate_new.pairwise_accuracy - previous_new_accuracy
