@@ -14,8 +14,10 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import android.widget.FrameLayout
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -83,12 +85,171 @@ class MainActivity : Activity() {
     }
     override fun onStop() { super.onStop(); runCatching { unregisterReceiver(receiver) } }
 
+    private lateinit var pageHost: FrameLayout
+    private val pageCache = mutableMapOf<Int, View>()
+    private var currentPage = 0
+    private val pageNames = listOf("Overview", "Cognitive system", "Training & data", "Evaluation")
+
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 24, 22, 24)
+            setPadding(18, 18, 18, 12)
             setBackgroundColor(Color.rgb(7, 20, 38))
         }
+        root.addView(TextView(this).apply {
+            text = "GAIFIA"
+            textSize = 28f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }, matchWrap())
+        root.addView(TextView(this).apply {
+            text = "ONE COGNITIVE STATE • ONE LEARNING SYSTEM"
+            textSize = 10f
+            setTextColor(Color.rgb(115,167,255))
+        }, matchWrap())
+        status = TextView(this).apply {
+            text = "Preparing the local cognitive runtime…"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(12, 10, 12, 10)
+            setBackgroundColor(Color.rgb(17,38,65))
+        }
+        root.addView(status, matchWrap())
+
+        val navigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 8, 0, 8)
+        }
+        pageNames.forEachIndexed { index, label ->
+            navigation.addView(Button(this).apply {
+                text = label
+                textSize = 10f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.rgb(27,65,111))
+                setOnClickListener { showPage(index) }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 3
+            })
+        }
+        root.addView(navigation, matchWrap())
+        pageHost = FrameLayout(this)
+        root.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        showPage(savedInstanceStatePage())
+    }
+
+    private fun savedInstanceStatePage(): Int =
+        (lastNonConfigurationInstance as? Int)?.coerceIn(0, pageNames.lastIndex) ?: 0
+
+    private fun showPage(page: Int) {
+        if (page !in pageNames.indices) return
+        currentPage = page
+        val view = pageCache.getOrPut(page) { createPage(page) }
+        (view.parent as? ViewGroup)?.removeView(view)
+        pageHost.removeAllViews()
+        pageHost.addView(view, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun createPage(page: Int): View = when (page) {
+        0 -> overviewPage()
+        1 -> cognitivePage()
+        2 -> buildLegacyTrainingPage()
+        else -> evaluationPage()
+    }
+
+    private fun overviewPage(): View = pageScroll {
+        addView(section("DEVELOPMENT STATUS"))
+        addView(TextView(this@MainActivity).apply {
+            text = "Gaifia is a CPU-first developmental cognitive system. The app creates each section only when first opened and retains its view while navigating during this activity."
+            setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
+        })
+        addView(button("OPEN COGNITIVE SYSTEM") { showPage(1) })
+        addView(button("OPEN TRAINING & DATA") { showPage(2) })
+        addView(button("OPEN EVALUATION") { showPage(3) })
+        addView(button("INSPECT RUNTIME") {
+            runStatus("Inspecting the local cognitive runtime…") { PythonBridge.inspect(this@MainActivity) }
+        })
+    }
+
+    private fun cognitivePage(): View = pageScroll {
+        addView(section("COGNITIVE RUNTIME & RESOURCE RESIDENCY"))
+        addView(TextView(this@MainActivity).apply {
+            text = "One shared cognitive state; demand-activated subsystems; sequential proposal-only specialist workers. Resource eviction must never erase durable learned state."
+            setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
+        })
+        addView(button("INSPECT COGNITIVE RUNTIME") {
+            runStatus("Inspecting runtime…") { PythonBridge.inspect(this@MainActivity) }
+        })
+        addView(button("CHECK DACS RESOURCE RESIDENCY") {
+            runStatus("Inspecting DACS residency…") {
+                PythonBridge.dacsStatus(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
+            }
+        })
+        addView(button("RUN MEMORY CONSOLIDATION") {
+            runStatus("Consolidating durable cognitive state…") {
+                PythonBridge.consolidate(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
+            }
+        })
+        addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+    }
+
+    private fun evaluationPage(): View = pageScroll {
+        addView(section("EVALUATION & DEVELOPMENTAL GATES"))
+        addView(TextView(this@MainActivity).apply {
+            text = "A passing regression is evidence for tested behaviour, not proof of general intelligence or completion of every developmental gate."
+            setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
+        })
+        addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
+        addView(button("QUALIFY G0–G6 DEVELOPMENTAL GATES") {
+            status.text = "Running stage-specific acceptance suites. Incomplete gates remain blocked."
+            Thread {
+                val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
+                val result = runCatching {
+                    copyRuntimeAssets(runtimeSource)
+                    PythonBridge.qualifyGates(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath, runtimeSource.absolutePath)
+                }.getOrElse { "Gate qualification failed: ${it.message}" }
+                runOnUiThread { status.text = result }
+            }.start()
+        })
+        addView(button("RUN FULL COGNITIVE ENGINE REGRESSION") {
+            status.text = "Running bundled cognitive engine tests…"
+            Thread {
+                val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
+                val result = runCatching {
+                    copyRuntimeAssets(runtimeSource)
+                    PythonBridge.runRegression(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath, runtimeSource.absolutePath)
+                }.getOrElse { "Regression failed to start: ${it.message}" }
+                runOnUiThread { status.text = result }
+            }.start()
+        })
+    }
+
+    private fun pageScroll(build: LinearLayout.() -> Unit): View {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(4, 4, 4, 16)
+            build()
+        }
+        return ScrollView(this).apply { addView(content) }
+    }
+
+    private fun runStatus(loading: String, operation: () -> String) {
+        status.text = loading
+        Thread {
+            val result = runCatching(operation).getOrElse { "Operation failed: ${it.message}" }
+            runOnUiThread { status.text = result }
+        }.start()
+    }
+
+    override fun onRetainNonConfigurationInstance(): Any = currentPage
+
+    @Deprecated("Use dispatcher-based back handling")
+    override fun onBackPressed() {
+        if (currentPage != 0) showPage(0) else super.onBackPressed()
+    }
+
+    private fun buildLegacyTrainingPage(): View {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(TextView(this).apply {
@@ -108,7 +269,6 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE); setPadding(14,14,14,14)
             setBackgroundColor(Color.rgb(17,38,65))
         }
-        content.addView(status, matchWrap())
         content.addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
         content.addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
         content.addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
@@ -326,8 +486,7 @@ class MainActivity : Activity() {
             textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,8,0,20)
         })
         scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
-        setContentView(root)
+        return scroll
     }
 
     private fun section(title: String) = TextView(this).apply {
