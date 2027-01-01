@@ -62,3 +62,22 @@ if __name__ == "__main__":
         }
         with self.assertRaisesRegex(GaifiaError, "not bound to the reviewed"):
             prepare_code_source_batch(pin=pin, source_rows=[row], review=review)
+
+
+    def test_codeberg_file_can_enter_the_same_reviewed_curriculum_batch(self):
+        pin = CodeSourcePin("codeberg", "owner/repo", "e" * 40, "MIT",
+                            "https://codeberg.org/owner/repo")
+        source = "def greet(): return 'hello'\\n"
+        row = {
+            "provider": "codeberg", "repository": "owner/repo",
+            "revision": pin.revision, "license_id": "MIT",
+            "path": "src/greet.py", "language": "python", "source": source,
+            "sha256": hashlib.sha256(source.encode()).hexdigest(),
+            "group_id": "owner/repo",
+        }
+        review = ProviderReview(
+            "owner/repo", pin.revision, "MIT", "owner", "review-codeberg",
+            True, True, True, True, True,
+        )
+        batch = prepare_code_source_batch(pin=pin, source_rows=[row], review=review)
+        self.assertEqual(batch.rows_accepted, 1)
