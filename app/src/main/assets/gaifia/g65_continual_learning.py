@@ -69,6 +69,8 @@ def _validate_resource_vectors(
     usage: Mapping[str, int | float],
     limits: Mapping[str, int | float],
 ) -> bool:
+    if not isinstance(usage, Mapping) or not isinstance(limits, Mapping):
+        raise GaifiaError("continual resource usage and limits must be mappings")
     if set(usage) != set(RESOURCE_KEYS) or set(limits) != set(RESOURCE_KEYS):
         raise GaifiaError("continual resource vectors must contain every declared dimension")
     for mapping in (usage, limits):
