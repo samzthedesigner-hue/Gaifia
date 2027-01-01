@@ -363,7 +363,8 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                 if manifest.get("schema")==3 and (
                         manifest.get("portable_state_included") is not True
                         or manifest.get("portable_state_digest") != portable_digest
-                        or manifest.get("dataset_corpora_included") is not False):
+                        or manifest.get("dataset_corpora_included") is not False
+                        or manifest.get("remote_stream_cursors_included") is not False):
                     raise ValueError("portable state manifest digest or corpus policy mismatch")
             for name,raw in state_entries.items():
                 if name=="portable-state.json":
