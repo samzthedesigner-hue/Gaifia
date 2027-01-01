@@ -7,13 +7,13 @@ optional trusted plan factories may extend, but are not required for, planning.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Iterable, Mapping
 
 from .adaptive_planning import AdaptivePlanner, PlanCandidate, PlanDecision
 from .cognitive_controller import CognitiveController, CognitiveControlResult, ControlStatus
 from .cognitive_workspace import CognitiveWorkspace
-from .core import CognitiveRecord, GaifiaError, RecordStatus, ResourceBudget
+from .core import CognitiveRecord, GaifiaError, Provenance, RecordStatus, ResourceBudget, stable_digest
 from .dacs import (
     ActivationReport,
     ActivationRequirements,
@@ -30,6 +30,8 @@ from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
 from .native_planning import derive_typed_bindings, synthesize_plan_candidates
 from .native_inquiry import InquiryResult, generate_native_inquiry
+from .g69_contextual_language import BoundedDiscourseContext, ContextResolution, ContextStatus
+from .g70_user_correction_learning import CorrectionLearningReport, UserCorrectionMemory
 
 
 def _meaning_payload(meaning):
@@ -68,6 +70,8 @@ class RuntimeResult:
     resource_ids: tuple[str, ...]
     residency_before_release: Mapping[str, Any]
     inquiry: InquiryResult | None = None
+    context_resolution: ContextResolution | None = None
+    correction_report: CorrectionLearningReport | None = None
 
 
 PlanFactory = Callable[[Mapping[str, Any]], Iterable[PlanCandidate]]
@@ -128,6 +132,19 @@ class UnifiedCognitiveRuntime:
     def revise_memory(self, record_id: str, replacement: CognitiveRecord):
         return self.memory.revise(record_id, replacement)
 
+    def learn_user_correction(
+        self, *, record_id: str, source_text: str, corrected_text: str,
+        context_key: str, provenance: Provenance,
+    ) -> CorrectionLearningReport:
+        return self.correction_memory.learn(
+            record_id=record_id, source_text=source_text,
+            corrected_text=corrected_text, context_key=context_key,
+            provenance=provenance,
+        )
+
+    def suggest_user_correction(self, source_text: str, context_key: str):
+        return self.correction_memory.suggest(source_text, context_key)
+
     def run_text(
         self,
         task_id: str,
@@ -142,29 +159,64 @@ class UnifiedCognitiveRuntime:
         max_active_resources: int = 4,
         max_resource_bytes: int = 8 * 1024 * 1024,
     ) -> RuntimeResult:
-        """Interpret a supported controlled-language utterance and run the unified path.
-
-        Unsupported or ambiguous language is preserved as an abstention by the
-        frontend; this method does not silently coerce free text into typed data.
-        """
+        """Resolve bounded discourse context, then use the unified typed runtime."""
         from .language_frontend import parse_controlled_utterance
-        parsed = parse_controlled_utterance(utterance)
+        context = self.discourse_context.add(utterance)
+        if context.status is ContextStatus.NEEDS_CLARIFICATION:
+            control = None
+            if context.parse is not None:
+                control = self.controller.run(
+                    task_id, context.parse.intent, None, budget=budget,
+                )
+            return RuntimeResult(
+                task_id, "needs_information", context.reason, None, None,
+                control, None, (), (), self.dacs.stats(), None, context, None,
+            )
+        if context.status in {ContextStatus.RESOLVED, ContextStatus.CORRECTION}:
+            parsed = context.parse
+            effective_utterance = context.resolved_text or utterance
+        else:
+            parsed = parse_controlled_utterance(utterance)
+            effective_utterance = utterance
         native_bindings = dict(bindings or {})
         if parsed.meaning is not None:
             native_bindings["language_meaning"] = (
                 CognitiveValue("language_meaning", _meaning_payload(parsed.meaning),
                                ("controlled_language_parser",)),
             )
-        return self.run(
+        result = self.run(
             task_id, parsed.intent, None,
             bindings=native_bindings,
             resource_requirements=resource_requirements,
-            goal=goal or utterance,
+            goal=goal or effective_utterance,
             worker_envelope=worker_envelope,
             budget=budget,
             target_output_kind=target_output_kind,
             max_active_resources=max_active_resources,
             max_resource_bytes=max_resource_bytes,
+        )
+        correction_report = None
+        if context.status is ContextStatus.CORRECTION and len(self.discourse_context.turns) >= 2:
+            previous = self.discourse_context.turns[-2]
+            source_text = previous.resolved_text
+            corrected_text = effective_utterance
+            if source_text.casefold() != corrected_text.casefold():
+                context_key = stable_digest(_meaning_payload(previous.parse.meaning) or source_text)
+                record_id = "language-correction:" + stable_digest({
+                    "task_id": task_id, "source": source_text,
+                    "corrected": corrected_text, "context": context_key,
+                })[:24]
+                if self.store.get(record_id) is None:
+                    correction_report = self.correction_memory.learn(
+                        record_id=record_id, source_text=source_text,
+                        corrected_text=corrected_text, context_key=context_key,
+                        provenance=Provenance(
+                            "local-user", "user_correction", "1", task_id,
+                        ),
+                    )
+        return replace(
+            result, context_resolution=context,
+            correction_report=correction_report,
         )
 
     def run(
