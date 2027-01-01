@@ -69,6 +69,8 @@ def _validate_resource_vectors(
     usage: Mapping[str, int | float],
     limits: Mapping[str, int | float],
 ) -> bool:
+    if not isinstance(usage, Mapping) or not isinstance(limits, Mapping):
+        raise GaifiaError("continual resource usage and limits must be mappings")
     if set(usage) != set(RESOURCE_KEYS) or set(limits) != set(RESOURCE_KEYS):
         raise GaifiaError("continual resource vectors must contain every declared dimension")
     for mapping in (usage, limits):
@@ -94,6 +96,11 @@ def evaluate_continual_update(
     maximum_retention_drop: float = 0.05,
 ) -> ContinualLearningDecision:
     """Compare a new candidate on new skills and frozen replay before promotion."""
+    if (not isinstance(previous_ranker, PreferenceRanker)
+            or not isinstance(candidate_ranker, PreferenceRanker)
+            or not isinstance(new_dataset, PreferenceDataset)
+            or not isinstance(replay_dataset, PreferenceDataset)):
+        raise GaifiaError("D4 requires typed rankers and preference datasets")
     d3 = prior_gate_evidence.get("D3_POST")
     if not isinstance(d3, GateEvidence) or not evaluate_gate(gate_by_id("D3_POST"), d3):
         raise GaifiaError("D4 is blocked until D3 post-training passes")
@@ -113,6 +120,9 @@ def evaluate_continual_update(
     candidate_new = evaluate_preference_ranker(candidate_ranker, new_dataset)
     previous_new_accuracy = _pairwise_accuracy(previous_ranker, new_dataset, "validation")
     previous_replay = evaluate_preference_ranker(previous_ranker, replay_dataset)
+    if (not evaluate_gate(gate_by_id("D2_PREFERENCE"), candidate_new.gate_evidence)
+            or not evaluate_gate(gate_by_id("D2_PREFERENCE"), previous_replay.gate_evidence)):
+        raise GaifiaError("D4 requires passed D2 preference evaluations for candidate and replay")
     candidate_replay_accuracy = _pairwise_accuracy(candidate_ranker, replay_dataset, "validation")
 
     new_gain = candidate_new.pairwise_accuracy - previous_new_accuracy
@@ -180,6 +190,8 @@ def commit_continual_update(
     """Atomically promote a qualified ranker or quarantine a rejected candidate."""
     if not isinstance(store, PersistentCognitiveStore):
         raise GaifiaError("continual update requires the authoritative cognitive store")
+    if not isinstance(decision, ContinualLearningDecision):
+        raise GaifiaError("continual update requires a typed evaluation decision")
     if not isinstance(provenance, Provenance):
         raise GaifiaError("continual update requires provenance")
     if not isinstance(previous_record_id, str) or not previous_record_id.strip():
