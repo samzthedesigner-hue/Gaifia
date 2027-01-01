@@ -194,3 +194,10 @@ This is a bounded, evidence-driven runtime entry point, not proof of general con
 - Unsupported language remains an abstention. The phone path reports that no external LLM was used. This is a narrow verified task path, not general natural-language comprehension.
 - Regression covers ask → typed evidence → execute, reuse of persisted typed memory without re-asking, and abstention for unsupported language.
 - G0–G60 regression on commit b7199e7454cc56cdbc631abf1da2c72857e47ef6: 516 passed.
+
+### Bounded parallel specialist execution
+- Added an optional bounded-parallel coordinator (hard cap: four workers) while retaining sequential execution as the default.
+- Shared ResourceBudget counters and cancellation are thread-safe. Each worker receives its own copy of a read-only shared-state snapshot and a per-worker step/candidate/record budget; workers can return proposals but cannot mutate durable memory.
+- Worker failures are isolated; shared-budget cancellation stops queued work and is observed cooperatively by running workers. Results are normalized by worker ID for deterministic presentation.
+- Regression covers concurrent execution, isolated state copies, per-worker budget enforcement, failure isolation, cancellation and global budget accounting. Android device contention and endurance qualification remain open.
+- G0–G60 regression on commit 535074eb4beeff81fd7aa96d3826ca2b2668f172: 526 passed.
