@@ -147,7 +147,7 @@
     "G82": "implemented_qualification_pending_cursor_stream_no_corpus_download",
     "G83": "orchestration_boundary_implemented_real_learner_curriculum_builder_required",
     "G84": "implemented_qualification_pending_narrow_arithmetic_learner",
-    "G87": "implemented_and_CI_qualified_run_53153629813_python_regression_mirror_integrity_android_lifecycle_and_arm64_build_passed_target_device_qualification_pending"
+    "G87": "implemented_and_CI_qualified_run_53154627092_full_python_regression_mirror_integrity_multiprocess_memory_tests_android_lifecycle_and_arm64_build_passed_physical_device_qualification_pending"
   },
   "training_expansion_batches": {
     "batch_one": {
