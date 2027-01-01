@@ -115,12 +115,19 @@ class G17LifecycleTests(unittest.TestCase):
             evidence, _ = self.evidence()
             promote_procedure(store, "good", self.adapter,
                 self.adapter.encode_rule(self.rule), evidence, self.provenance)
-            record = store.get("good")
-            object.__setattr__(record, "payload", {
-                **record.payload, "domain": "arbitrary_import"
-            })
+            _persist_corruption(store, "good", "domain", "arbitrary_import")
             with self.assertRaisesRegex(GaifiaError, "unknown"):
                 execute_procedure(store, "good", self.registry, {"facts": []})
+
+
+def _persist_corruption(store, record_id, field, value):
+    import json
+    from gaifia.core import stable_digest
+    envelope = json.loads(store.snapshot())
+    row = next(item for item in envelope["records"] if item["record_id"] == record_id)
+    row["payload"][field] = value
+    envelope["digest"] = stable_digest(envelope["records"])
+    store.restore(json.dumps(envelope))
 
 
 if __name__ == "__main__":
