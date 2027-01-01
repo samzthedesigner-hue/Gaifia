@@ -170,7 +170,7 @@ class CognitiveController:
     Native plans compose registered typed handlers only. PURE operations are
     enabled; external side effects and automatic permission grants remain off.
     """
-    VERSION = "1"
+    VERSION = "2"
     def __init__(self, store: PersistentCognitiveStore, registry: OperationRegistry,
                  *, max_graph_nodes: int = 32):
         if max_graph_nodes < 1:
