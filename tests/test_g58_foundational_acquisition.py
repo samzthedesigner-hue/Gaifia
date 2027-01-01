@@ -170,7 +170,7 @@ class G58FoundationalAcquisitionTests(unittest.TestCase):
             task.validation, min_body_length=2, max_body_length=2)
         with tempfile.TemporaryDirectory() as folder:
             store = PersistentCognitiveStore(Path(folder) / "memory.json")
-            with self.assertRaisesRegex(GaifiaError, "group does not match"):
+            with self.assertRaisesRegex(GaifiaError, "not bound to the supplied source group"):
                 run_foundational_acquisition(store, split, (bad,))
             self.assertEqual(store.records(), ())
         leaked = FoundationalEvidence(
