@@ -94,6 +94,23 @@ def test_unified_runtime_defers_on_resource_miss_without_claiming_unknown(tmp_pa
     assert dacs.stats()["active_task"] is None
 
 
+def test_unified_runtime_asks_for_missing_typed_evidence_and_persists_question(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    parse = parse_controlled_utterance("Explain photosynthesis")
+    result = runtime.run(
+        "task-inquiry", parse.intent, goal="Explain photosynthesis",
+    )
+    assert result.status == "needs_information"
+    assert result.control is None
+    assert len(result.inquiry.questions) == 1
+    question = result.inquiry.questions[0]
+    assert question.input_name == "resource"
+    assert question.expected_kind == "knowledge_resource"
+    workspace = CognitiveWorkspace(store).current("task-inquiry")
+    assert workspace.open_questions == (question.text,)
+    assert store.get("episode:task-inquiry") is None
+
+
 def test_unified_runtime_derives_native_bindings_from_activated_dacs_resource(tmp_path):
     runtime, store, dacs, _ = _runtime(tmp_path)
     payload = {"cognitive_value": {
