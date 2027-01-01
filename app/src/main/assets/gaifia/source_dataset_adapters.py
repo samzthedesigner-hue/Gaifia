@@ -13,7 +13,6 @@ from typing import Any, Iterable
 
 from .core import GaifiaError
 
-_INT = re.compile(r"(?<![A-Za-z0-9_])-?\d+(?![A-Za-z0-9_])")
 _EQUATION = re.compile(r"^\s*(-?\d+)\s*([+*])\s*(-?\d+)\s*=\s*(-?\d+)\s*$")
 
 
@@ -28,7 +27,7 @@ def _identity(row: dict[str, Any], dataset_id: str, index: int) -> tuple[str, st
     if not group and row.get("task_id") is not None:
         group = f"{dataset_id}:task-family:{row['task_id']}"
     if not group and dataset_id.casefold().endswith("gsm8k"):
-        template = re.sub(r"-?\\d+(?:[,.]\\d+)?", "<number>", question.casefold())
+        template = re.sub(r"-?\d+(?:[,.]\d+)?", "<number>", prompt.casefold())
         template = " ".join(re.sub(r"[^a-z<> ]", " ", template).split())
         group = f"{dataset_id}:template:{hashlib.sha256(template.encode()).hexdigest()[:20]}"
     if not isinstance(group, str) or not group.strip():
@@ -44,7 +43,7 @@ def _gsm8k(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
     # Accept only a clearly stated final binary equation; never infer an
     # operation from the prose or silently turn a word problem into arithmetic.
     candidates = [line.strip().replace(",", "") for line in answer.splitlines() if line.strip()]
-    final_match = re.search(r"####\\s*(-?\\d+)\\s*$", answer.strip())
+    final_match = re.search(r"####\s*(-?\d+)\s*$", answer.strip())
     final_value = int(final_match.group(1)) if final_match else None
     equation = None
     for line in reversed(candidates):
