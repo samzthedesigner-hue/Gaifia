@@ -52,6 +52,7 @@ class RemoteStreamReport:
     bytes_received: int
     elapsed_seconds: float
     persisted_corpus: bool = False
+    next_offset: int = 0
 
 
 def _get_json(url: str, *, timeout: float, max_response_bytes: int) -> tuple[dict[str, Any], int]:
@@ -94,6 +95,7 @@ def stream_huggingface_rows(
     max_page_bytes: int = 2_000_000,
     timeout: float = 20.0,
     verify_revision: bool = True,
+    start_offset: int = 0,
 ) -> Iterator[tuple[dict[str, Any], RemoteStreamReport]]:
     """Yield (row, cumulative_report) without downloading the complete dataset.
 
@@ -109,6 +111,8 @@ def stream_huggingface_rows(
         raise GaifiaError("page_size cannot exceed the provider's 100-row page limit")
     if max_records > 100_000:
         raise GaifiaError("max_records exceeds the hard remote-stream safety cap")
+    if isinstance(start_offset, bool) or not isinstance(start_offset, int) or start_offset < 0:
+        raise GaifiaError("start_offset must be a non-negative integer")
     if timeout <= 0 or timeout > 120:
         raise GaifiaError("timeout must be in (0, 120] seconds")
 
@@ -116,7 +120,7 @@ def stream_huggingface_rows(
         verify_remote_revision(pin, timeout=timeout)
 
     started = time.monotonic()
-    offset = 0
+    offset = start_offset
     pages = 0
     received = 0
     yielded = 0
@@ -141,13 +145,14 @@ def stream_huggingface_rows(
             raise GaifiaError("provider response is missing its rows array")
         if not rows:
             break
-        for wrapped in rows:
+        for row_index, wrapped in enumerate(rows):
             if not isinstance(wrapped, dict) or not isinstance(wrapped.get("row"), dict):
                 raise GaifiaError("provider returned a malformed row envelope")
             yielded += 1
             report = RemoteStreamReport(
                 pin.dataset_id, pin.revision, pin.config, pin.split,
                 yielded, pages, received, time.monotonic() - started, False,
+                offset + row_index + 1,
             )
             yield wrapped["row"], report
             if yielded >= max_records:
