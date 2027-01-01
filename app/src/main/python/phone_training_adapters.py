@@ -13,7 +13,7 @@ from pathlib import Path
 from gaifia.core import CognitiveRecord, GaifiaError, Provenance, stable_digest
 from gaifia.dacs import DemandActivatedSubsystems
 from gaifia.g25_curriculum import Experience, split_experiences
-from gaifia.language_frontend import ParseStatus, parse_controlled_utterance
+from gaifia.language_frontend import LanguageLexicon, ParseStatus, parse_controlled_utterance
 from gaifia.programming_analysis import analyze_python_source
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -128,10 +128,27 @@ def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None,
                 continue
             mismatches = []
             digests = []
+            candidate_lexicon = LanguageLexicon()
+            if kind == "language_construction":
+                # Learn relation constructions from training groups only. Held-out
+                # examples are evaluated after this candidate grammar is frozen.
+                try:
+                    for training_exp in split.training:
+                        _, training_obj, _ = by_id[training_exp.experience_id]
+                        candidate_lexicon = candidate_lexicon.with_relation_example(
+                            str(training_obj.get("utterance", "")),
+                            str(training_obj.get("subject", "")),
+                            str(training_obj.get("relation", "")),
+                            str(training_obj.get("object", "")),
+                        )
+                except GaifiaError:
+                    mismatches.append(training_exp.experience_id)
             for exp in split.training + split.validation:
                 _, obj, row = by_id[exp.experience_id]
                 if kind == "language_construction":
-                    parsed = parse_controlled_utterance(str(obj.get("utterance", "")))
+                    parsed = parse_controlled_utterance(
+                        str(obj.get("utterance", "")), lexicon=candidate_lexicon,
+                    )
                     actual = _actual_language(parsed) if parsed.status is ParseStatus.PARSED else None
                     expected = _expected_language(obj)
                     if actual != expected:
@@ -172,6 +189,27 @@ def train_auxiliary_dataset_adapters(state_dir, dataset_id, local_filename=None,
             existing = store.get(rid)
             if existing is None:
                 store.add(CognitiveRecord(rid, "validated_dataset_competence", payload, provenance))
+            if kind == "language_construction" and candidate_lexicon.learned_patterns():
+                learned_patterns = [
+                    {"surface": list(surface), "relation": relation}
+                    for surface, relation in candidate_lexicon.learned_patterns()
+                ]
+                lexicon_payload = {
+                    "schema": 1, "learned_patterns": learned_patterns,
+                    "dataset_id": dataset_id, "revision": revision,
+                    "task_id": task_id, "evidence_digest": report["evidence_digest"],
+                }
+                lexicon_id = "learned-language-lexicon:" + hashlib.sha256(
+                    (dataset_id + "|" + revision + "|" + task_id).encode()).hexdigest()
+                prior_lexicon = store.get(lexicon_id)
+                if prior_lexicon is None:
+                    store.add(CognitiveRecord(
+                        lexicon_id, "learned_language_lexicon",
+                        lexicon_payload, provenance,
+                    ))
+                elif (prior_lexicon.kind != "learned_language_lexicon"
+                      or prior_lexicon.payload != lexicon_payload):
+                    raise GaifiaError("existing learned language lexicon conflicts with pinned dataset")
             elif existing.kind != "validated_dataset_competence" or existing.payload != payload:
                 raise GaifiaError("existing validated competence conflicts with pinned dataset")
     return {"adapter_reports": reports, "rejected": rejected,
