@@ -532,3 +532,11 @@ Qualification boundary: these are local-filesystem locks, not distributed locks 
 - Mirrored G67 into both Android Python trees and mirrored its test into Android assets.
 
 This closes the generic G67 in-stage cursor contract. It does **not** claim that the concrete D0-D5 learners already emit these partial results or that Android invokes G67; those integrations remain separate unfinished work.
+
+
+### G85-to-G67 D0 adapter implementation (2027-01-01)
+- Added `gaifia/g67_d0_adapter.py` and Android Python/assets mirrors. It binds a real G85 foundational-stage callback to G67's typed stage-runner contract, verifies the frozen split digest and D0 stage identity, and passes through only G85's genuine gate evidence.
+- The adapter explicitly refuses to offer G85's isolated temporary candidate snapshot for promotion, even if a future report incorrectly marks it promotion-ready. A durable candidate-state handoff is still required.
+- Added root and Android asset tests for blocked-evidence passthrough, split mismatch, stage mismatch and isolated-candidate rejection.
+- G67's new resumable progress fields also had a missing `dataclasses.field` import; corrected in root and both Android mirrors.
+- No GitHub Actions run was returned for the latest direct-push commits. These changes are committed but not CI-verified. D1-D5 still lack a complete real runner registry; no full D0-D5 training launch is claimed.
