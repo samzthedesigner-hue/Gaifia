@@ -163,8 +163,6 @@ def _get_json(url: str, *, timeout: float, max_response_bytes: int, token: str |
     request = Request(url, headers={
         "Accept": "application/json",
         "User-Agent": "Gaifia-Remote-Curriculum/1.0",
-        # Permit normal intermediary/provider caching; never force a local mirror.
-        "Cache-Control": "public, max-age=300",
     })
     if token and token.strip():
         request.add_header("Authorization", "Bearer " + token.strip())
