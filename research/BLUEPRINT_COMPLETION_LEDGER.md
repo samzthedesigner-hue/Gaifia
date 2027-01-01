@@ -474,3 +474,8 @@ These documents are specifications, not implementation evidence. They do not est
 ### Blueprint status reconciliation
 
 The founder believes the authoritative Gaifia blueprint PDF requirements are now covered without stubs and has directed work to proceed to the newly documented post-blueprint programme. The last repository evidence in this ledger still lists specific blueprint acceptance items as open, including G85/D0-D5 genuine learner integration, independent evaluator attestation, broad held-out developmental evidence, complete lifecycle/recovery qualification and physical Android qualification. Therefore, this ledger does not silently mark those items complete: the owner's direction to proceed with research documentation is recorded, while formal blueprint closure remains evidence-dependent and must be reconciled against the exact final implementation/test results before any production-readiness claim.
+
+
+### Evaluation reference expansion
+
+The architecture-lifecycle document now also enumerates conventional Transformer training-time diagnostics and test families for pretraining, SFT, preference optimization/RLHF, safety, tool use and pre-release qualification, plus architecture-specific evaluation patterns for CNN, recurrent, encoder-decoder, graph, diffusion, reinforcement-learning, evolutionary, continual and associative/memory systems. These remain comparative test-design references. Gaifia must use native metrics where conventional loss/perplexity is undefined; benchmark scores cannot be substituted for capability evidence.
