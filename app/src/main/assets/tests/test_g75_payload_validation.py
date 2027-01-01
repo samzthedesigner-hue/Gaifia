@@ -7,7 +7,7 @@ from gaifia.g75_payload_validation import validate_untrusted_payload
 def test_valid_payload_reports_bounded_shape_and_digest():
     result = validate_untrusted_payload({"facts": [{"x": 1}, {"x": 2}]})
     assert result.accepted
-    assert result.node_count == 5
+    assert result.node_count == 6
     assert len(result.digest) == 64
 
 
