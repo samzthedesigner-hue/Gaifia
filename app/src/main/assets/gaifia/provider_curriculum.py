@@ -189,12 +189,15 @@ def _validate_task(payload: Any) -> str | None:
     elif task_type == "programming_task":
         if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
                 for k in ("prompt", "language", "reference_solution"))
-                or not isinstance(payload.get("tests"), list) or not payload["tests"]):
+                or not isinstance(payload.get("tests"), list) or not payload["tests"]
+                or any(not ((isinstance(test, str) and test.strip())
+                            or isinstance(test, dict)) for test in payload["tests"])):
             return "programming_task_requires_prompt_language_reference_solution_and_tests"
     elif task_type == "algorithmic_task":
         if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
                 for k in ("problem", "algorithm", "complexity", "source_reference"))
-                or not isinstance(payload.get("test_cases"), list) or not payload["test_cases"]):
+                or not isinstance(payload.get("test_cases"), list) or not payload["test_cases"]
+                or any(not isinstance(case, dict) for case in payload["test_cases"])):
             return "algorithmic_task_requires_problem_algorithm_complexity_tests_and_source"
     elif task_type == "code_artifact":
         required = ("provider", "repository", "revision", "license_id",
