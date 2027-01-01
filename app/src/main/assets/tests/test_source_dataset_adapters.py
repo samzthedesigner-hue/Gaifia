@@ -63,3 +63,32 @@ class SourceAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_typed_multidomain_adapter_preserves_only_explicit_source_labels():
+    row = {
+        "experience_id": "audio-1", "group_id": "recording-family-1",
+        "source_locator": "clips/audio-1",
+        "content": {
+            "task_type": "audio_transcription", "task_id": "aligned-audio-1",
+            "audio_asset": "hf://audio/clip-1", "language": "en",
+            "transcript": "hello",
+            "segments": [{"start_ms": 0, "end_ms": 500, "text": "hello"}],
+        },
+    }
+    converted, rejected = adapt_source_rows(
+        "owner/dataset", "gaifia_typed_v1", [row],
+    )
+    assert not rejected
+    assert converted[0]["content"]["audio_asset"] == "hf://audio/clip-1"
+    assert converted[0]["group_id"] == "recording-family-1"
+
+
+def test_typed_multidomain_adapter_rejects_missing_ids_and_unstructured_labels():
+    rows = [
+        {"group_id": "family", "content": {"task_type": "text_comprehension"}},
+        {"experience_id": "x", "group_id": "family", "content": "answer"},
+    ]
+    converted, rejected = adapt_source_rows("owner/dataset", "gaifia_typed_v1", rows)
+    assert not converted
+    assert len(rejected) == 2
