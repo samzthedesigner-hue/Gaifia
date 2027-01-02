@@ -26,7 +26,7 @@ class ProviderSpec:
     def __post_init__(self) -> None:
         if not self.provider_id or not self.domains or not self.source_kinds:
             raise GaifiaError("provider spec requires identity, domains and source kinds")
-        if self.adapter_status not in {"implemented", "catalogue_only", "manual_review"}:
+        if self.adapter_status not in {"implemented", "metadata_only", "catalogue_only", "manual_review"}:
             raise GaifiaError("unknown provider adapter status")
 
 
@@ -37,6 +37,10 @@ _PROVIDER_ROWS = (
     ("github", ("programming","software_engineering","documentation","tests","algorithms"), ("code","text"), ("repository","file","release_metadata"), "implemented", "https://github.com", "Repository and file discovery; public visibility is not a licence. Review repository and file provenance; exclude secrets, generated/vendor blobs and unsafe payloads."),
     ("gitlab", ("programming","software_engineering","documentation","tests","algorithms"), ("code","text"), ("project","repository","file"), "implemented", "https://gitlab.com", "Use public API or explicitly authorised token; inspect project licence and individual file provenance."),
     ("software_heritage", ("programming","software_history","repository_provenance"), ("code","metadata"), ("origin","snapshot","revision","directory","content"), "implemented", "https://www.softwareheritage.org", "Resolve SWHIDs to immutable origin/snapshot/content; preserve original repository licence and origin."),
+
+    ("sourceforge", ("programming","software_engineering","documentation","tests"), ("code","text","metadata"), ("project","git_repository","revision_metadata"), "metadata_only", "https://sourceforge.net", "SourceForge Allura REST can discover project and Git mount metadata. Source file retrieval is not yet implemented; clone URLs and project-level licence labels require further per-repository review."),
+    ("fdroid", ("programming","android","mobile_development","software_engineering"), ("code","metadata","text"), ("package","source_repository","release_metadata"), "metadata_only", "https://f-droid.org", "F-Droid signed index metadata exposes package source URLs and licences. Verify signed index, source revision and upstream licence; APKs are not training source."),
+    ("huggingface_code_datasets", ("programming","software_engineering","algorithms","code_search","code_generation","debugging"), ("code","text","structured"), ("dataset","code_pair","problem_solution","repository_sample"), "implemented", "https://huggingface.co/datasets", "Use the Hugging Face dataset-server revision-pinned streaming adapter; dataset candidates still require exact revision, licence, split and task validation."),
     ("bitbucket", ("programming","software_engineering","documentation"), ("code","text"), ("repository","file"), "catalogue_only", "https://bitbucket.org", "Repository discovery only until API and licence adapter is implemented."),
     ("codeberg", ("programming","software_engineering","documentation"), ("code","text"), ("repository","file"), "implemented", "https://codeberg.org", "Forgejo-compatible source; inspect repository licence and file history."),
     ("sourcehut", ("programming","software_engineering","documentation"), ("code","text"), ("repository","file"), "catalogue_only", "https://sr.ht", "Repository discovery only; per-project terms and source provenance required."),
