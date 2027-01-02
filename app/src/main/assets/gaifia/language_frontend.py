@@ -19,7 +19,7 @@ from .g34_intent_frame import (
 )
 
 
-_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_'-]*|[0-9]+|[?.!,;:]")
+_TOKEN = re.compile(r"[^\W\d_][\w'-]*|[0-9]+|[?.!,;:]", re.UNICODE)
 _RESERVED = {
     "is", "are", "was", "were", "be", "not", "no", "if", "then",
     "what", "who", "where", "when", "why", "how", "do", "does",
@@ -81,7 +81,7 @@ class LanguageLexicon:
             raise GaifiaError("language lexicon contains duplicate relation patterns")
         for pattern, relation in self.relation_patterns:
             if (not 1 <= len(pattern) <= 4 or not relation.strip()
-                    or any(not re.fullmatch(r"[a-z][a-z0-9_-]*", word.casefold()) for word in pattern)):
+                    or any(not re.fullmatch(r"[^\W\d_][\w'-]*", word, re.UNICODE) for word in pattern)):
                 raise GaifiaError("invalid relation construction in language lexicon")
         if len({form.casefold() for form, _ in self.action_forms}) != len(self.action_forms):
             raise GaifiaError("language lexicon contains duplicate action forms")
@@ -94,7 +94,7 @@ class LanguageLexicon:
                               canonical_relation: str) -> "LanguageLexicon":
         pattern = tuple(word.casefold().strip() for word in surface_pattern)
         if (not 1 <= len(pattern) <= 4 or not canonical_relation.strip()
-                or any(not re.fullmatch(r"[a-z][a-z0-9_-]*", word) for word in pattern)):
+                or any(not re.fullmatch(r"[^\W\d_][\w'-]*", word, re.UNICODE) for word in pattern)):
             raise GaifiaError("learned relation pattern is invalid")
         existing = dict((tuple(word.casefold() for word in words), relation)
                         for words, relation in self.relation_patterns)
@@ -106,6 +106,41 @@ class LanguageLexicon:
             relation_patterns=self.relation_patterns + ((pattern, canonical_relation),),
             action_forms=self.action_forms,
         )
+
+    def with_action_form(self, surface_form: str, task_family: TaskFamily) -> "LanguageLexicon":
+        """Add a human-labelled action word in any Unicode-script language."""
+        tokens = tuple(token.normalized for token in tokenize(surface_form))
+        if (len(tokens) != 1 or not tokens[0]
+                or not isinstance(task_family, TaskFamily)
+                or task_family is TaskFamily.UNKNOWN):
+            raise GaifiaError("learned action form requires one word and a known task family")
+        existing = dict((form.casefold(), family) for form, family in self.action_forms)
+        if tokens[0] in existing:
+            if existing[tokens[0]] is not task_family:
+                raise GaifiaError("conflicting task-family labels for the same action form")
+            return self
+        if len(self.action_forms) >= 256:
+            raise GaifiaError("language action inventory reached its 256-entry limit")
+        return LanguageLexicon(
+            relation_patterns=self.relation_patterns,
+            action_forms=self.action_forms + ((tokens[0], task_family),),
+        )
+
+    def to_payload(self) -> dict[str, Any]:
+        """Serialize the learned overlay for provenance-bound persistent memory."""
+        defaults = set(_DEFAULT_RELATIONS)
+        default_actions = set(_DEFAULT_ACTIONS)
+        return {
+            "schema": 2,
+            "learned_patterns": [
+                {"surface": list(surface), "relation": relation}
+                for surface, relation in self.relation_patterns if (surface, relation) not in defaults
+            ],
+            "learned_actions": [
+                {"surface": surface, "task_family": family.value}
+                for surface, family in self.action_forms if (surface, family) not in default_actions
+            ],
+        }
 
     def with_relation_example(self, utterance: str, subject: str,
                               canonical_relation: str, object_phrase: str) -> "LanguageLexicon":
@@ -131,10 +166,12 @@ def load_language_lexicon(records: Iterable[Any]) -> LanguageLexicon:
         if getattr(record, "kind", None) != "learned_language_lexicon":
             continue
         payload = getattr(record, "payload", None)
-        if not isinstance(payload, dict) or payload.get("schema") != 1:
+        if not isinstance(payload, dict) or payload.get("schema") not in (1, 2):
             continue
         patterns = payload.get("learned_patterns", [])
-        if not isinstance(patterns, list) or len(patterns) > 1000:
+        actions = payload.get("learned_actions", []) if payload.get("schema") == 2 else []
+        if (not isinstance(patterns, list) or len(patterns) > 1000
+                or not isinstance(actions, list) or len(actions) > 256):
             continue
         candidate = lexicon
         try:
@@ -143,7 +180,13 @@ def load_language_lexicon(records: Iterable[Any]) -> LanguageLexicon:
                         or not isinstance(item.get("relation"), str)):
                     raise GaifiaError("stored language lexicon record has malformed entries")
                 candidate = candidate.with_relation_pattern(tuple(item["surface"]), item["relation"])
-        except (GaifiaError, TypeError, AttributeError):
+            for item in actions:
+                if not isinstance(item, dict) or not isinstance(item.get("surface"), str):
+                    raise GaifiaError("stored language action record has malformed entries")
+                candidate = candidate.with_action_form(
+                    item["surface"], TaskFamily(item.get("task_family")),
+                )
+        except (GaifiaError, TypeError, AttributeError, ValueError):
             continue
         lexicon = candidate
     return lexicon
