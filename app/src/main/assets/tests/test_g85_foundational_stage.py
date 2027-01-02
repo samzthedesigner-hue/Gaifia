@@ -16,6 +16,11 @@ from gaifia.g55_training_contract import GateStatus, TrainingStage
 from gaifia.g67_d0_adapter import bind_d0_foundational_campaign
 from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.persistent_store import PersistentCognitiveStore
+from gaifia.provider_curriculum import ProviderDatasetCard, ProviderReview
+from gaifia.g67_workload_providers import (
+    D0FoundationalWorkload, build_d0_foundational_stage_binding,
+    d0_workload_manifest_pins,
+)
 
 
 def atom(predicate, left, right):
@@ -27,16 +32,16 @@ def atom(predicate, left, right):
 
 def make_fixture():
     rows = tuple(
-        Experience(f"row-{i}", "g85-dataset", "social_sciences", f"group-{i}",
+        Experience(f"row-{i}", "gaifia/g85-dataset", "social_sciences", f"group-{i}",
                    f"reviewed unique source statement {i}",
                    fingerprint_text(f"reviewed unique source statement {i}"))
         for i in range(40)
     )
     metadata = DatasetMetadata(
-        dataset_id="g85-dataset", title="Reviewed D0 fixture",
-        domain="social_sciences", source_url="https://example.org/curriculum",
+        dataset_id="gaifia/g85-dataset", title="Reviewed D0 fixture",
+        domain="social_sciences", source_url="https://huggingface.co/datasets/gaifia/g85-dataset",
         creator="Gaifia test authors", license_id="CC-BY-4.0",
-        license_url="https://example.org/license", version="release-1",
+        license_url="https://example.org/license", version="1111111111111111111111111111111111111111",
         provenance_note="Reviewed test fixture", quality_score=0.95,
         record_count=40, content_fingerprint="a" * 64, safety_reviewed=True,
     )
@@ -69,16 +74,16 @@ def make_fixture():
 
 def make_held_out_challenge():
     rows = tuple(
-        Experience(f"held-row-{i}", "g85-heldout-dataset", "social_sciences",
+        Experience(f"held-row-{i}", "gaifia/g85-heldout-dataset", "social_sciences",
                    f"held-group-{i}", f"heldout unique source statement {i}",
                    fingerprint_text(f"heldout unique source statement {i}"))
         for i in range(40)
     )
     metadata = DatasetMetadata(
-        dataset_id="g85-heldout-dataset", title="Independent held-out acquisition",
-        domain="social_sciences", source_url="https://example.org/heldout",
+        dataset_id="gaifia/g85-heldout-dataset", title="Independent held-out acquisition",
+        domain="social_sciences", source_url="https://huggingface.co/datasets/gaifia/g85-heldout-dataset",
         creator="Gaifia test authors", license_id="CC-BY-4.0",
-        license_url="https://example.org/license", version="release-2",
+        license_url="https://example.org/license", version="2222222222222222222222222222222222222222",
         provenance_note="Independent held-out challenge fixture", quality_score=0.95,
         record_count=40, content_fingerprint="b" * 64, safety_reviewed=True,
     )
@@ -110,16 +115,16 @@ def make_held_out_challenge():
 
 def make_transfer_challenge():
     rows = tuple(
-        Experience(f"transfer-row-{i}", "g85-transfer-dataset", "natural_sciences",
+        Experience(f"transfer-row-{i}", "gaifia/g85-transfer-dataset", "natural_sciences",
                    f"transfer-group-{i}", f"transfer unique source statement {i}",
                    fingerprint_text(f"transfer unique source statement {i}"))
         for i in range(40)
     )
     metadata = DatasetMetadata(
-        dataset_id="g85-transfer-dataset", title="Sealed compositional transfer",
-        domain="natural_sciences", source_url="https://example.org/transfer",
+        dataset_id="gaifia/g85-transfer-dataset", title="Sealed compositional transfer",
+        domain="natural_sciences", source_url="https://huggingface.co/datasets/gaifia/g85-transfer-dataset",
         creator="Gaifia test authors", license_id="CC-BY-4.0",
-        license_url="https://example.org/license", version="transfer-release-1",
+        license_url="https://example.org/license", version="3333333333333333333333333333333333333333",
         provenance_note="Independent cross-domain transfer fixture", quality_score=0.95,
         record_count=40, content_fingerprint="c" * 64, safety_reviewed=True,
     )
@@ -396,6 +401,82 @@ class G85FoundationalStageTests(unittest.TestCase):
                 run_d0_foundational_stage(
                     store, split, (task,), {"wrong:procedure": sealed},
                 )
+
+
+    def test_provider_bound_d0_runner_executes_and_recovers_after_restart(self):
+        split, task, sealed = make_fixture()
+        groups = dict(split.experience_groups)
+        calibration = tuple(
+            FoundationalEvidence(
+                experience_id, groups[experience_id],
+                (atom("parent", f"provider-cal{index}a", f"provider-cal{index}b"),
+                 atom("parent", f"provider-cal{index}b", f"provider-cal{index}c")),
+                (atom("grandparent", f"provider-cal{index}a", f"provider-cal{index}c"),),
+                (atom("grandparent", f"provider-cal{index}a", f"provider-cal{index}b"),),
+            )
+            for index, experience_id in enumerate(split.validation_ids[2:4])
+        )
+        held_out = make_held_out_challenge()
+        transfer = make_transfer_challenge()
+
+        def card_and_review(pin, suffix):
+            card = ProviderDatasetCard(pin.dataset_id, pin.version, pin.license_id)
+            review = ProviderReview(
+                pin.dataset_id, pin.version, pin.license_id,
+                "test-owner", "review-" + suffix, True, True, True, True, True,
+            )
+            return card, review
+
+        source_card, source_review = card_and_review(split.dataset_pin, "source")
+        held_card, held_review = card_and_review(held_out.split_manifest.dataset_pin, "held")
+        transfer_card, transfer_review = card_and_review(
+            transfer.split_manifest.dataset_pin, "transfer",
+        )
+        workload = D0FoundationalWorkload(
+            split, (task,), {task.procedure_id: sealed},
+            {task.procedure_id: calibration}, held_out, transfer,
+            source_card, source_review, held_card, held_review,
+            transfer_card, transfer_review,
+        )
+        configuration = d0_workload_manifest_pins(workload)
+
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            parent = stable_digest(live.snapshot())
+            manifest = StagedTrainingManifest(
+                "g85-provider-run", "f" * 64, "learner-v1", "evaluator-v1",
+                split.digest, configuration, 17,
+                {"max_steps": 100000, "max_candidates": 10000,
+                 "max_records": 100000, "max_wall_seconds": 300, "max_depth": 32},
+                parent,
+            )
+            context = StageContext(
+                TrainingStage.FOUNDATIONAL_ACQUISITION,
+                manifest.stage_manifest(TrainingStage.FOUNDATIONAL_ACQUISITION, parent),
+                {}, parent,
+                ResourceBudget(max_steps=100000, max_candidates=10000,
+                               max_records=100000, max_wall_seconds=300, max_depth=32),
+            )
+            root = Path(directory) / "candidate-vault"
+            binding = build_d0_foundational_stage_binding(
+                live_store=live, candidate_root=root, run_id=manifest.run_id,
+                workload_provider=lambda _context: workload,
+            )
+            result = binding.runner(context)
+            self.assertTrue(result.gate_evidence.hard_constraints_passed)
+            self.assertEqual(result.gate_evidence.status, GateStatus.PASSED)
+            self.assertEqual(binding.commit(result.candidate_state_digest, parent),
+                             result.candidate_state_digest)
+            self.assertIsNotNone(live.get(task.procedure_id))
+
+            restarted = build_d0_foundational_stage_binding(
+                live_store=live, candidate_root=root, run_id=manifest.run_id,
+                workload_provider=lambda _context: (_ for _ in ()).throw(
+                    AssertionError("D0 workload must not rerun after restart")
+                ),
+            )
+            self.assertEqual(restarted.commit(result.candidate_state_digest, parent),
+                             result.candidate_state_digest)
 
 
 if __name__ == "__main__":
