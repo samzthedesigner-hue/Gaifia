@@ -58,6 +58,37 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
         reopened = PersistentCognitiveStore(self.path)
         self.assertEqual(reopened.get("procedure").status, RecordStatus.DISPUTED)
 
+    def test_retraction_rejects_a_concurrent_new_dependent(self):
+        self.store.add(rec("source", "semantic_fact"))
+        original = self.store.replace_status_many
+
+        def concurrent_add(changes, **kwargs):
+            self.store.add(rec("late-dependent", "semantic_fact",
+                               dependencies=("source",)))
+            return original(changes, **kwargs)
+
+        self.store.replace_status_many = concurrent_add
+        with self.assertRaisesRegex(GaifiaError, "stale cognitive-memory snapshot"):
+            self.memory.retract("source")
+        self.assertEqual(self.store.get("source").status, RecordStatus.ACTIVE)
+        self.assertEqual(self.store.get("late-dependent").status, RecordStatus.ACTIVE)
+
+    def test_revision_rejects_a_concurrent_new_dependent(self):
+        self.store.add(rec("source-v1", "semantic_fact"))
+        original = self.store.add_and_replace_status
+
+        def concurrent_add(record, changes, **kwargs):
+            self.store.add(rec("late-dependent", "semantic_fact",
+                               dependencies=("source-v1",)))
+            return original(record, changes, **kwargs)
+
+        self.store.add_and_replace_status = concurrent_add
+        with self.assertRaisesRegex(GaifiaError, "stale cognitive-memory snapshot"):
+            self.memory.revise("source-v1", rec("source-v2", "semantic_fact"))
+        self.assertEqual(self.store.get("source-v1").status, RecordStatus.ACTIVE)
+        self.assertIsNone(self.store.get("source-v2"))
+        self.assertEqual(self.store.get("late-dependent").status, RecordStatus.ACTIVE)
+
     def test_retraction_does_not_mutate_when_record_is_unknown(self):
         before = self.store.snapshot()
         with self.assertRaisesRegex(GaifiaError, "unknown"):
