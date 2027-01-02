@@ -115,17 +115,17 @@ def _transfer_fixture(source_parts):
     rule = {
         "rule_id": "ecology:upstream",
         "head": {"predicate": "upstream", "arguments": [
-            {"name": "X", "type_name": "person"},
-            {"name": "Z", "type_name": "person"},
+            {"name": "X", "type_name": "entity"},
+            {"name": "Z", "type_name": "entity"},
         ]},
         "body": [
             {"predicate": "flows_to", "arguments": [
-                {"name": "X", "type_name": "person"},
-                {"name": "Y", "type_name": "person"},
+                {"name": "X", "type_name": "entity"},
+                {"name": "Y", "type_name": "entity"},
             ]},
             {"predicate": "flows_to", "arguments": [
-                {"name": "Y", "type_name": "person"},
-                {"name": "Z", "type_name": "person"},
+                {"name": "Y", "type_name": "entity"},
+                {"name": "Z", "type_name": "entity"},
             ]},
         ],
     }
@@ -135,16 +135,16 @@ def _transfer_fixture(source_parts):
         prefix = f"target{index}"
         facts = [{
             "predicate": "flows_to", "arguments": [
-                {"name": prefix + "a", "type_name": "person"},
-                {"name": prefix + "b", "type_name": "person"},
+                {"name": prefix + "a", "type_name": "entity"},
+                {"name": prefix + "b", "type_name": "entity"},
             ],
         }]
         expected = False
         if index % 2 == 0:
             facts.append({
                 "predicate": "flows_to", "arguments": [
-                    {"name": prefix + "b", "type_name": "person"},
-                    {"name": prefix + "c", "type_name": "person"},
+                    {"name": prefix + "b", "type_name": "entity"},
+                    {"name": prefix + "c", "type_name": "entity"},
                 ],
             })
             expected = True
