@@ -151,6 +151,16 @@ class UnifiedCognitiveRuntime:
         """
         from .language_frontend import parse_controlled_utterance
         parsed = parse_controlled_utterance(utterance)
+        if resource_requirements is None and parsed.meaning is not None:
+            # Synchronize only structured, provenance-bound cognitive resources.
+            # Raw memory text remains in the native memory path and is not copied
+            # into DACS. Metadata lookup is performed before any payload activation.
+            self.dacs.sync_cognitive_store(self.store)
+            inferred_requirements = ActivationRequirements(
+                task_families=(parsed.meaning.task_family.value,),
+            )
+            if self.dacs.find(inferred_requirements):
+                resource_requirements = inferred_requirements
         native_bindings = dict(bindings or {})
         # Recall relevant knowledge directly from Gaifia's own persistent memory.
         # This local path does not call an external database, vector store or RAG service.
@@ -273,7 +283,14 @@ class UnifiedCognitiveRuntime:
             task_family = None
             if resolution.frame is not None:
                 task_family = resolution.frame.selected.task_family.value
-            native_bindings = derive_typed_bindings(self.store, active_resources)
+            dacs_record_ids = {
+                payload.get("record_id") for payload in active_resources.values()
+                if isinstance(payload, Mapping)
+                and isinstance(payload.get("record_id"), str)
+            }
+            native_bindings = derive_typed_bindings(
+                self.store, active_resources, exclude_record_ids=dacs_record_ids,
+            )
             if bindings is not None:
                 if not isinstance(bindings, Mapping):
                     raise GaifiaError("typed task bindings must be a mapping")
