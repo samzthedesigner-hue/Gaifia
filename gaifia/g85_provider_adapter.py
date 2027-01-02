@@ -283,7 +283,7 @@ def build_compositional_transfer_challenge(
     parsed = []
     for line in normalized_rows:
         outer, payload = _decode_normalized_row(line)
-        if payload.get("task_type") != "compositional_transfer_example":
+        if payload.get("task_type") != "compositional_transfer_case":
             raise GaifiaError("provider row is not a compositional transfer case")
         for key in ("experience_id", "group_id", "source_locator"):
             if not isinstance(outer.get(key), str) or not outer[key].strip():
