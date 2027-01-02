@@ -95,7 +95,7 @@ class G67StageAdapterTests(unittest.TestCase):
         calls = []
         runner = build_d2_preference_runner(
             preference_workload=lambda ctx: calls.append("workload"),
-            candidate_snapshot=lambda ctx, ranker: "b" * 64,
+            candidate_snapshot=lambda ctx, ranker, dataset: "b" * 64,
         )
         context = SimpleNamespace(
             stage=TrainingStage.PREFERENCE_JUDGEMENT,
