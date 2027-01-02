@@ -124,3 +124,11 @@ class CodeVaultReadAPITests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_codevault_candidate_passes_g77_typed_candidate_contract():
+    from gaifia.provider_curriculum import _validate_task
+    metadata = CodeVaultSourceMetadata.from_api(metadata_row())
+    content = CodeVaultSourceContent.from_api(content_row())
+    candidate = to_codevault_candidate(metadata, content)
+    assert _validate_task(candidate["content"]) is None
