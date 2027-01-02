@@ -143,7 +143,6 @@ class UnifiedCognitiveRuntime:
         max_active_resources: int = 4,
         max_resource_bytes: int = 8 * 1024 * 1024,
         inquiry_answer_provider: Callable[[InquiryQuestion], CognitiveValue | None] | None = None,
-        resource_activation_optional: bool = False,
     ) -> RuntimeResult:
         """Interpret a supported controlled-language utterance and run the unified path.
 
@@ -246,6 +245,7 @@ class UnifiedCognitiveRuntime:
         max_active_resources: int = 4,
         max_resource_bytes: int = 8 * 1024 * 1024,
         inquiry_answer_provider: Callable[[InquiryQuestion], CognitiveValue | None] | None = None,
+        resource_activation_optional: bool = False,
     ) -> RuntimeResult:
         if inquiry_answer_provider is not None and not callable(inquiry_answer_provider):
             raise GaifiaError("inquiry answer provider must be callable")
