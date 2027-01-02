@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Debug
 import android.os.PowerManager
 import android.os.Process
+import android.os.StatFs
 import android.os.SystemClock
 import org.json.JSONObject
 import java.io.File
@@ -156,8 +157,17 @@ class AndroidDeviceResourceSampler(
         val destination = File(stateDirectory, "device-qualification.json")
         val history = File(stateDirectory, "device-qualification.jsonl")
         val temporary = File(stateDirectory, "device-qualification.json.tmp")
+        val availableStorage = runCatching {
+            StatFs(appContext.filesDir.absolutePath).availableBytes
+        }.getOrDefault(0L)
+        val trainingStateBytes = runCatching {
+            stateDirectory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }.getOrDefault(0L)
         val encoded = JSONObject(report.toMap())
-            .put("recorded_at_ms", System.currentTimeMillis()).toString()
+            .put("recorded_at_ms", System.currentTimeMillis())
+            .put("available_data_storage_bytes", availableStorage)
+            .put("training_state_storage_bytes", trainingStateBytes)
+            .toString()
         history.appendText(encoded + "\n", Charsets.UTF_8)
         temporary.writeText(encoded, Charsets.UTF_8)
         if (destination.exists() && !destination.delete()) {
