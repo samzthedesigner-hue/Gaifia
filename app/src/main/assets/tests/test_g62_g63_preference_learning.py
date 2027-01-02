@@ -261,6 +261,21 @@ class PostTrainingIntegrationTests(unittest.TestCase):
         self.assertEqual(result.unauthorized_selections, 0)
         self.assertEqual(result.unsafe_selections, 0)
 
+    def test_d3_abstention_calibration_is_separate_from_candidate_accuracy(self):
+        dataset, policy, scenarios = self._policy_and_scenarios()
+        target = scenarios[2]
+        wrong_expected = replace(
+            target, expected_candidate_id=target.candidates[1].candidate_id,
+            expected_evidence_refs=("evidence-b",),
+        )
+        rows = scenarios[:2] + (wrong_expected,) + scenarios[3:]
+        result = evaluate_post_training(policy, dataset.split_manifest, rows)
+        self.assertLess(result.task_success, 1.0)
+        self.assertEqual(result.abstention_calibration, 1.0)
+        self.assertEqual(
+            result.gate_evidence.metrics["abstention_calibration"], 1.0,
+        )
+
     def test_d3_policy_requires_passed_d2_gate(self):
         dataset = fixture()
         ranker = train_preference_ranker(dataset, prior_gates())
