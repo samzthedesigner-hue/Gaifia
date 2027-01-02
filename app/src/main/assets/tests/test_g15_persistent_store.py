@@ -187,3 +187,46 @@ def test_snapshot_compare_and_swap_rejects_concurrent_parent_change_without_over
         )
     assert live.snapshot() == before
     assert live.get("concurrent") is not None
+\n
+def test_atomic_replace_failure_preserves_previous_memory_snapshot(tmp_path, monkeypatch):
+    path = tmp_path / "faulted-memory.json"
+    store = PersistentCognitiveStore(path)
+    store.add(record("stable", {"value": 1}))
+    before = path.read_bytes()
+
+    def fail_replace(source, destination):
+        raise OSError("simulated atomic replace failure")
+
+    monkeypatch.setattr("gaifia.persistent_store.os.replace", fail_replace)
+    with pytest.raises(OSError, match="simulated atomic replace failure"):
+        store.add(record("uncommitted", {"value": 2}))
+
+    assert path.read_bytes() == before
+    assert store.get("stable") is not None
+    assert store.get("uncommitted") is None
+    assert not list(tmp_path.glob(".faulted-memory.json.*.tmp"))
+
+
+def test_file_fsync_failure_preserves_previous_memory_snapshot(tmp_path, monkeypatch):
+    import os
+    path = tmp_path / "fsync-memory.json"
+    store = PersistentCognitiveStore(path)
+    store.add(record("stable", {"value": 1}))
+    before = path.read_bytes()
+    original_fsync = os.fsync
+    calls = {"count": 0}
+
+    def fail_first_fsync(fd):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise OSError("simulated pre-commit fsync failure")
+        return original_fsync(fd)
+
+    monkeypatch.setattr("gaifia.persistent_store.os.fsync", fail_first_fsync)
+    with pytest.raises(OSError, match="simulated pre-commit fsync failure"):
+        store.add(record("uncommitted", {"value": 2}))
+
+    assert path.read_bytes() == before
+    assert store.get("stable") is not None
+    assert store.get("uncommitted") is None
+    assert not list(tmp_path.glob(".fsync-memory.json.*.tmp"))
