@@ -9,6 +9,7 @@ from gaifia.general_domain_adapters import (
     adapt_hf_narrative_text, adapt_hf_poetry_text, adapt_hf_conversation_text,
     adapt_hf_text_comprehension, adapt_hf_fact_assertion, adapt_hf_scientific_claim,
     adapt_hf_temporal_event, adapt_hf_mathematical_proof, adapt_hf_algorithmic_task,
+    adapt_hf_chromium_workflow,
 )
 from gaifia.media_dataset_adapters import HFMediaDatasetPin
 from gaifia.provider_curriculum import _validate_task
@@ -138,4 +139,21 @@ if __name__ == "__main__":
         )
         for row in rows:
             self.check_valid(row)
+
+    def test_chromium_workflow_adapter_requires_tool_outputs_and_error_handling(self):
+        row = adapt_hf_chromium_workflow({
+            "workflow_id": "video-workflow-1", "modality": "video",
+            "requested_outputs": ["transcript_segments", "visible_text_segments"],
+            "steps": [{
+                "step_id": "extract", "tool": "extract_video_audio",
+                "parameters": {"video_asset": "source://video-1"},
+                "expected_output": {"audio_asset": "audio://track-1"},
+                "depends_on": [],
+            }],
+            "constraints": ["user_consent_required"],
+            "error_cases": [{"error": "missing_audio", "handling": "abstain"}],
+            "result_handling": {"preserve_timestamps": True},
+        }, pin=self.pin)
+        self.check_valid(row)
+        self.assertEqual(row["content"]["task_type"], "chromium_extraction_workflow")
 
