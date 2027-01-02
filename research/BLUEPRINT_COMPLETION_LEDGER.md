@@ -619,3 +619,11 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Added regressions for corrupt outer checkpoint preflight, a checkpoint ahead of the session journal, valid-digest but impossible journal cursors, inconsistent outcome categories, and actual process termination releasing the OS lock.
 - Root Python and both Android runtime mirrors, plus Android test assets, have been synchronized byte-for-byte.
 - Full CI requalification is required before declaring Batch 2A complete. This entry records implementation progress, not a verified pass or a full training launch.
+
+
+### Batch 2A recovery hardening CI evidence (2027-01-02)
+- Workflow `53282339579` completed successfully on commit `de73fafc8646e195a04f9cc120d8ddb2e989b20d`.
+- Full Python regression: **817 passed**.
+- Root/Android Python and test parity: **352 files matched byte-for-byte**.
+- Android lifecycle JVM tests passed; arm64 APK build and package/ABI/checksum verification passed.
+- This qualifies the Batch 2A recovery changes on that exact commit. It does not verify a physical phone, launch the full D0-D5 campaign, or qualify later commits made after this run.
