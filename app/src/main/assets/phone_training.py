@@ -970,13 +970,16 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         "dataset_corpora_included":False},sort_keys=True)
 
 def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
-                            max_uncompressed_bytes=268435456,max_entries=5000):
+                            max_uncompressed_bytes=268435456,max_entries=5000,
+                            require_runtime_match=False):
     """Validate a portable checkpoint and atomically restore its cognitive snapshot.
 
     Runtime source is hash-verified but never executed or installed. Only the
     canonical cognitive state and bounded JSON status reports are restored;
     dataset corpora and arbitrary archive paths are never extracted.
     """
+    if type(require_runtime_match) is not bool:
+        raise ValueError("require_runtime_match must be boolean")
     archive_path=Path(package_path)
     if not archive_path.is_file():
         raise ValueError("portable checkpoint file does not exist")
@@ -1064,6 +1067,17 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                 raise ValueError("GAF architecture descriptor is incompatible")
         else:
             raise ValueError("unsupported Gaifia model artifact schema")
+        if require_runtime_match and manifest.get("schema")==4:
+            runtime_root = Path(__file__).resolve().parent
+            for relative in descriptor["runtime_modules"]:
+                current_file = runtime_root / relative
+                expected_digest = hashes.get(relative)
+                if (not current_file.is_file() or not isinstance(expected_digest, str)
+                        or hashlib.sha256(current_file.read_bytes()).hexdigest() != expected_digest):
+                    raise ValueError(
+                        "GAF cognitive architecture does not match this installed app runtime; "
+                        "update Gaifia or export a model with the installed version"
+                    )
         for relative,digest in hashes.items():
             if (not isinstance(relative,str) or Path(relative).suffix not in {".py", ".json"}
                     or (Path(relative).suffix == ".json"
