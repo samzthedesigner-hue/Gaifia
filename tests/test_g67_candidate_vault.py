@@ -88,15 +88,21 @@ class StagedCandidateVaultTests(unittest.TestCase):
                 expected_parent_digest=self.parent,
             )
 
-    def test_rejects_duplicate_stage_candidate_without_overwrite(self):
+    def test_rejects_different_candidate_state_without_overwrite(self):
         snapshot = self.candidate_snapshot()
         self.vault.persist(
             TrainingStage.FOUNDATIONAL_ACQUISITION, snapshot,
             expected_parent_digest=self.parent,
         )
-        with self.assertRaisesRegex(GaifiaError, "already exists"):
+        changed = PersistentCognitiveStore(self.root / "changed-stage.json")
+        changed.restore_snapshot(snapshot, allow_replace=True)
+        changed.add(CognitiveRecord(
+            "different", "semantic_fact", {"value": 9},
+            Provenance("dataset", "reviewed", revision="r2"),
+        ))
+        with self.assertRaisesRegex(GaifiaError, "different state"):
             self.vault.persist(
-                TrainingStage.FOUNDATIONAL_ACQUISITION, snapshot,
+                TrainingStage.FOUNDATIONAL_ACQUISITION, changed.snapshot(),
                 expected_parent_digest=self.parent,
             )
 
