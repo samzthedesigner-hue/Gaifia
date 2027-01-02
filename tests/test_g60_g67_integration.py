@@ -9,7 +9,7 @@ from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage
 from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
 from gaifia.g60_guided_competence import GuidedDemonstration, GuidedCompetenceTask
-from gaifia.g67_candidate_vault import StagedCandidateVault, candidate_snapshot_callback
+from gaifia.g67_candidate_vault import StagedCandidateVault
 from gaifia.g67_d1_d2_adapters import build_g60_guided_training_callback
 from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -106,10 +106,10 @@ class G60ToG67IntegrationTests(unittest.TestCase):
             callback = build_g60_guided_training_callback(
                 live_store=live,
                 guided_workload=lambda _: (split, (guided_task,)),
-                candidate_snapshot=candidate_snapshot_callback(vault),
+                candidate_vault=vault,
             )
             digest = callback(context)
-            snapshot_path = root / "vault" / "D1.snapshot.json"
+            snapshot_path = root / "vault" / manifest.run_id / "D1.snapshot.json"
             self.assertTrue(snapshot_path.is_file())
             self.assertEqual(digest, stable_digest(snapshot_path.read_text(encoding="utf-8")))
             candidate = PersistentCognitiveStore(snapshot_path)
@@ -154,7 +154,7 @@ class G60ToG67IntegrationTests(unittest.TestCase):
             callback = build_g60_guided_training_callback(
                 live_store=live,
                 guided_workload=lambda _: calls.append("load") or (split, (guided_task,)),
-                candidate_snapshot=lambda *_: "d" * 64,
+                candidate_vault=StagedCandidateVault(root / "vault", manifest.run_id, live),
             )
             with self.assertRaisesRegex(GaifiaError, "stale parent memory"):
                 callback(context)
