@@ -233,3 +233,70 @@ def test_dacs_does_not_copy_unstructured_user_memory_into_resource_cache(tmp_pat
     dacs = DemandActivatedSubsystems(tmp_path / "dacs")
     assert dacs.sync_cognitive_store(store) == ()
     assert dacs.stats()["catalogue_entries"] == 0
+
+
+
+def test_dacs_registers_bounded_stream_as_content_addressed_resource(tmp_path):
+    raw = b'{"knowledge":"bounded provider page"}'
+    dacs = DemandActivatedSubsystems(tmp_path)
+    descriptor = dacs.register_streamed_resource(
+        resource_id="hf:dataset@revision:page-0",
+        version="revision-40",
+        resource_type="application/json",
+        chunks=(raw[:8], raw[8:19], raw[19:]),
+        max_bytes=128,
+        expected_sha256=hashlib.sha256(raw).hexdigest(),
+        domain_tags=("science",),
+        task_families=("explain",),
+    )
+    assert descriptor.byte_size == len(raw)
+    assert descriptor.sha256 == hashlib.sha256(raw).hexdigest()
+    assert descriptor.relative_path == f"resources/{descriptor.sha256}.blob"
+    assert dacs.load(descriptor.resource_id) == {"knowledge": "bounded provider page"}
+    reopened = DemandActivatedSubsystems(tmp_path)
+    assert reopened.load(descriptor.resource_id) == {"knowledge": "bounded provider page"}
+
+
+def test_dacs_stream_registration_rejects_byte_and_chunk_budget_overruns(tmp_path):
+    dacs = DemandActivatedSubsystems(tmp_path)
+    with pytest.raises(GaifiaError, match="byte budget"):
+        dacs.register_streamed_resource(
+            resource_id="too-large", version="r1", resource_type="application/octet-stream",
+            chunks=(b"1234", b"5678"), max_bytes=7,
+        )
+    with pytest.raises(GaifiaError, match="chunk budget"):
+        dacs.register_streamed_resource(
+            resource_id="too-many", version="r1", resource_type="application/octet-stream",
+            chunks=(b"", b"", b"x"), max_bytes=4, max_chunks=2,
+        )
+    assert "too-large" not in dacs.catalogue
+    assert "too-many" not in dacs.catalogue
+    assert not list((tmp_path / "resources").glob("*.blob"))
+    assert not list((tmp_path / "resources").glob("*.tmp"))
+
+
+def test_dacs_stream_registration_rejects_digest_mismatch_without_installing_payload(tmp_path):
+    dacs = DemandActivatedSubsystems(tmp_path)
+    with pytest.raises(GaifiaError, match="digest differs"):
+        dacs.register_streamed_resource(
+            resource_id="tampered", version="r1", resource_type="application/octet-stream",
+            chunks=(b"actual bytes",), max_bytes=64, expected_sha256="0" * 64,
+        )
+    assert "tampered" not in dacs.catalogue
+    assert not list((tmp_path / "resources").glob("*.blob"))
+    assert not list((tmp_path / "resources").glob("*.tmp"))
+
+
+def test_dacs_stream_registration_rejects_non_byte_chunks_and_cleans_partial_write(tmp_path):
+    dacs = DemandActivatedSubsystems(tmp_path)
+    def invalid_stream():
+        yield b"first"
+        yield "not bytes"
+    with pytest.raises(GaifiaError, match="byte sequences"):
+        dacs.register_streamed_resource(
+            resource_id="invalid", version="r1", resource_type="application/octet-stream",
+            chunks=invalid_stream(), max_bytes=64,
+        )
+    assert "invalid" not in dacs.catalogue
+    assert not list((tmp_path / "resources").glob("*.blob"))
+    assert not list((tmp_path / "resources").glob("*.tmp"))
