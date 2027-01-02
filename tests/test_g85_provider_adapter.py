@@ -25,7 +25,7 @@ def _dataset_fixture(
     dataset_id="fixture/kinship",
     domain="social_sciences",
     seed=17,
-    prefix="family",
+    prefix="kinship",
     version="1" * 40,
     procedure_id="kinship:grandparent",
 ):
