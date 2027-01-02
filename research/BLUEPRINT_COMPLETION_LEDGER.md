@@ -577,3 +577,8 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Added `commit_d0_candidate_snapshot` as the G67 D0 commit callback primitive. It requires a typed promotion-ready report, a passed D0 gate, no blockers, a durable candidate file, matching content digest and a valid persistent-store snapshot envelope; then it performs the parent-digest compare-and-swap and verifies the promoted digest.
 - Added tests for successful candidate promotion and rejection after a concurrent parent-state change, plus store-level CAS tests. Android runtime/assets and test assets are mirrored.
 - This supplies the atomic D0 candidate handoff primitive. It does not yet create a complete Android D0-D5 workload registry or solve G85's independent calibration, compositional-transfer and held-out-acquisition evidence blockers.
+
+
+### Qualification feedback for stage-boundary hardening (2027-01-02)
+- The first CI run after D0-D5 prerequisite enforcement verified all 343 root/Android source and test files were byte-identical, then reported **782 passed, 2 failed**. Both failures were legacy D5 adapter tests that constructed a stage context without the now-required prior D4 evidence; the adapter correctly rejected that incomplete context before invoking its evaluator.
+- Updated those test fixtures to supply a passed D4 gate, preserving the new fail-closed runtime behavior. A fresh qualification run is pending; no pass is claimed yet.
