@@ -43,7 +43,7 @@ _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
-    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "translation_pair", "lexical_entry", "knowledge_relation", "research_abstract", "tabular_observation", "instruction_example", "code_review_task", "software_debug_task", "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",
+    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "translation_pair", "lexical_entry", "knowledge_relation", "research_abstract", "tabular_observation", "instruction_example", "code_review_task", "software_debug_task", "code_artifact", "code_artifact_candidate", "fact_assertion", "scientific_claim", "temporal_event",
     "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
     "document_text", "narrative_text", "poetry_text", "conversation_text",
 })
@@ -250,6 +250,17 @@ def _validate_task(payload: Any) -> str | None:
             return "code_artifact_requires_pinned_provenance_license_path_language_source_and_sha256"
         if len(payload["source"].encode("utf-8")) > 250_000:
             return "code_artifact_exceeds_source_byte_limit"
+    elif task_type == "code_artifact_candidate":
+        required = ("provider", "repository", "path", "language", "source",
+                    "sha256", "source_reference", "review_status")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in required)
+                or not re.fullmatch(r"[0-9a-f]{64}", payload["sha256"])
+                or payload["provider"] not in ("github", "gitlab", "codeberg", "software_heritage", "sourceforge")
+                or payload["review_status"] != "pending"):
+            return "code_artifact_candidate_requires_content_provenance_and_pending_review"
+        if len(payload["source"].encode("utf-8")) > 250_000:
+            return "code_artifact_candidate_exceeds_source_byte_limit"
     elif task_type == "document_text":
         if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
                 for k in ("text", "language", "source_reference"))):
