@@ -18,7 +18,7 @@ _VIEW_KINDS = {
     "episodic": frozenset({"cognitive_episode"}),
     "semantic": frozenset({
         "semantic_fact", "semantic_concept", "knowledge_fact",
-        "relational_fact", "fact", "native_memory",
+        "relational_fact", "fact", "native_memory", "identity_self_model",
     }),
     "procedural": frozenset({
         "procedure", "procedure_proposal", "consolidation_candidate",
