@@ -209,6 +209,82 @@ def tokenize(text: str) -> tuple[Token, ...]:
                  for m in _TOKEN.finditer(text))
 
 
+@dataclass(frozen=True, slots=True)
+class EnglishConstructionFeatures:
+    """Evidence-only surface features; these are not a complete parse or truth claims."""
+    determiners: tuple[str, ...] = ()
+    pronouns: tuple[str, ...] = ()
+    quantifiers: tuple[str, ...] = ()
+    modal_auxiliaries: tuple[str, ...] = ()
+    tense_markers: tuple[str, ...] = ()
+    aspect_markers: tuple[str, ...] = ()
+    voice_markers: tuple[str, ...] = ()
+    coordination_markers: tuple[str, ...] = ()
+    subordination_markers: tuple[str, ...] = ()
+    prepositions: tuple[str, ...] = ()
+    negation_markers: tuple[str, ...] = ()
+    number_markers: tuple[str, ...] = ()
+    contractions: tuple[str, ...] = ()
+
+
+_DETERMINERS = frozenset({"a", "an", "the", "this", "that", "these", "those", "each", "every", "either", "neither"})
+_PRONOUNS = frozenset({"i", "me", "my", "mine", "we", "us", "our", "ours", "you", "your", "yours", "he", "him", "his", "she", "her", "hers", "it", "its", "they", "them", "their", "theirs", "who", "whom", "whose", "which", "what", "someone", "anyone", "everyone", "nobody"})
+_QUANTIFIERS = frozenset({"all", "both", "few", "fewer", "many", "much", "most", "more", "some", "several", "enough", "less", "least", "each", "every", "any", "no", "none"})
+_MODALS = frozenset({"can", "could", "may", "might", "must", "shall", "should", "will", "would", "ought", "need"})
+_PREPOSITIONS = frozenset({"aboard", "about", "above", "across", "after", "against", "along", "among", "around", "at", "before", "behind", "below", "beneath", "beside", "between", "beyond", "by", "despite", "down", "during", "for", "from", "in", "inside", "into", "near", "of", "off", "on", "onto", "out", "outside", "over", "past", "through", "throughout", "to", "toward", "under", "underneath", "until", "up", "upon", "with", "within", "without"})
+_SUBORDINATORS = frozenset({"although", "because", "before", "if", "once", "since", "though", "unless", "until", "when", "whenever", "whereas", "wherever", "while", "after", "that", "which", "who", "whom", "whose"})
+_NEGATORS = frozenset({"not", "no", "never", "neither", "nor", "nothing", "nobody", "nowhere", "hardly", "scarcely"})
+_BE_FORMS = frozenset({"am", "is", "are", "was", "were", "be", "been", "being"})
+_HAVE_FORMS = frozenset({"have", "has", "had", "having"})
+_PAST_MARKERS = frozenset({"was", "were", "had", "did", "could", "would", "might"})
+_PRESENT_MARKERS = frozenset({"am", "is", "are", "do", "does", "has", "have"})
+_CONTRACTIONS = re.compile(r"(?i)\\b(?:can't|cannot|couldn't|didn't|doesn't|don't|hadn't|hasn't|haven't|isn't|mustn't|needn't|shan't|shouldn't|wasn't|weren't|won't|wouldn't|i'm|you're|we're|they're|he's|she's|it's|that's|there's|here's|i've|we've|they've|you've|i'll|we'll|they'll|you'll)\\b")
+
+
+def analyse_english_constructions(text: str) -> EnglishConstructionFeatures:
+    """Extract bounded English surface-construction evidence without guessing syntax.
+
+    This complements the conservative intent parser: a detected marker is only
+    evidence that a form occurs in the input, not proof of its grammatical role.
+    """
+    if not isinstance(text, str):
+        raise GaifiaError("English construction input must be text")
+    tokens = tuple(t.normalized for t in tokenize(text))
+    words = tuple(t for t in tokens if t not in {".", "?", "!", ",", ";", ":"})
+    unique = lambda values: tuple(dict.fromkeys(t for t in words if t in values))
+    modals = unique(_MODALS)
+    tense = []
+    if any(t in _PAST_MARKERS for t in words):
+        tense.append("past_or_past_modal")
+    if any(t in _PRESENT_MARKERS for t in words):
+        tense.append("present_or_present_auxiliary")
+    if any(t in {"will", "shall"} for t in words):
+        tense.append("future_marked")
+    aspects = []
+    for index, word in enumerate(words[:-1]):
+        following = words[index + 1]
+        if word in _BE_FORMS and following.endswith("ing"):
+            aspects.append("progressive_candidate")
+        if word in _HAVE_FORMS and (following.endswith("ed") or following.endswith("en")):
+            aspects.append("perfect_candidate")
+    voice = []
+    for index, word in enumerate(words[:-1]):
+        if word in _BE_FORMS and (words[index + 1].endswith("ed") or words[index + 1].endswith("en")):
+            voice.append("passive_candidate")
+    numbers = tuple(t for t in words if t.isdigit())
+    contractions = tuple(match.group(0).casefold() for match in _CONTRACTIONS.finditer(text))
+    return EnglishConstructionFeatures(
+        determiners=unique(_DETERMINERS), pronouns=unique(_PRONOUNS),
+        quantifiers=unique(_QUANTIFIERS), modal_auxiliaries=modals,
+        tense_markers=tuple(tense), aspect_markers=tuple(dict.fromkeys(aspects)),
+        voice_markers=tuple(dict.fromkeys(voice)),
+        coordination_markers=unique(frozenset({"and", "or", "but", "nor", "yet"})),
+        subordination_markers=unique(_SUBORDINATORS),
+        prepositions=unique(_PREPOSITIONS), negation_markers=unique(_NEGATORS),
+        number_markers=numbers, contractions=contractions,
+    )
+
+
 def _content(tokens: tuple[Token, ...]) -> tuple[Token, ...]:
     return tuple(t for t in tokens if t.normalized not in {".", "?", "!", ",", ";", ":"})
 
@@ -444,5 +520,5 @@ def _abstain(text: str, tokens: tuple[Token, ...], reason: str) -> LanguageParse
     return LanguageParse(ParseStatus.ABSTAINED, text, tokens, None, intent, reason)
 
 
-__all__ = ["DEFAULT_LEXICON", "LanguageLexicon", "LanguageParse", "load_language_lexicon", "Meaning", "ParseStatus", "Token",
+__all__ = ["DEFAULT_LEXICON", "EnglishConstructionFeatures", "LanguageLexicon", "LanguageParse", "analyse_english_constructions", "load_language_lexicon", "Meaning", "ParseStatus", "Token",
            "parse_controlled_utterance", "tokenize"]
