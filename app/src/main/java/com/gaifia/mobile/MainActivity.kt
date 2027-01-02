@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var datasetConfigInput: EditText
     private lateinit var datasetSplitInput: EditText
     private lateinit var datasetDomainInput: EditText
+    private lateinit var datasetSourceFormatInput: Spinner
     private lateinit var datasetCreatorInput: EditText
     private lateinit var datasetLicenseIdInput: EditText
     private lateinit var datasetLicenseUrlInput: EditText
@@ -785,6 +786,23 @@ class MainActivity : Activity() {
         content.addView(datasetFileInput, matchWrap())
         datasetDomainInput = metadataField("Domain (e.g. mathematics, programming, natural_sciences)")
         content.addView(datasetDomainInput, matchWrap())
+        content.addView(TextView(this).apply {
+            text = "Source row adapter (must match the provider's actual row schema)"
+            setTextColor(Color.LTGRAY); textSize = 12f
+        })
+        datasetSourceFormatInput = Spinner(this).apply {
+            val formats = listOf(
+                "gaifia_typed_v1", "gsm8k", "mbpp_programming_task",
+                "human_eval_programming_task", "programming_task_v1",
+                "algorithmic_task_v1", "hf_document_text", "hf_narrative_text",
+                "hf_poetry_text", "hf_conversation_text", "hf_audio_aligned",
+                "hf_video_aligned",
+            )
+            adapter = ArrayAdapter(this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item, formats)
+            setSelection(0)
+        }
+        content.addView(datasetSourceFormatInput, matchWrap())
         datasetCreatorInput = metadataField("Dataset creator / rights holder")
         content.addView(datasetCreatorInput, matchWrap())
         datasetLicenseIdInput = metadataField("Exact licence ID (e.g. CC0-1.0, CC-BY-4.0, MIT)")
@@ -806,7 +824,7 @@ class MainActivity : Activity() {
         content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
         content.addView(button("START / RESUME TRAINING FROM STAGED DATASET") { startExternalTraining() })
         content.addView(TextView(this).apply {
-            text = "Registered dataset training schemas (JSONL row fields): arithmetic = task_type, task_id, x, y, output; nary_integer_expression = task_type, task_id, inputs[], output; relational_chain / relational_branching = task_type, task_id, target_predicate, training_facts, training_positive, training_negative, validation_facts, validation_positive, validation_negative. Keep group_id meaningful to prevent train/validation leakage. Unsupported rows are rejected or retained as observations; they are never silently counted as learning."
+            text = "Choose the adapter matching the pinned dataset schema. MBPP-style Python tasks use mbpp_programming_task; already typed Gaifia records use gaifia_typed_v1. The selected adapter runs before G77 validation. Keep source-family group IDs meaningful to prevent train/validation leakage. Unsupported rows are rejected or retained as observations; they are never silently counted as learning."
             textSize = 11f; setTextColor(Color.LTGRAY); setPadding(0,8,0,16)
         })
         content.addView(section("TRAINING RULES"))
@@ -840,6 +858,7 @@ class MainActivity : Activity() {
         if (::datasetConfigInput.isInitialized) edit.putString("dataset_config", datasetConfigInput.text.toString())
         if (::datasetSplitInput.isInitialized) edit.putString("dataset_split", datasetSplitInput.text.toString())
         if (::datasetDomainInput.isInitialized) edit.putString("dataset_domain", datasetDomainInput.text.toString())
+        if (::datasetSourceFormatInput.isInitialized) edit.putInt("dataset_source_format", datasetSourceFormatInput.selectedItemPosition)
         if (::datasetCreatorInput.isInitialized) edit.putString("dataset_creator", datasetCreatorInput.text.toString())
         if (::datasetLicenseIdInput.isInitialized) edit.putString("dataset_license_id", datasetLicenseIdInput.text.toString())
         if (::datasetLicenseUrlInput.isInitialized) edit.putString("dataset_license_url", datasetLicenseUrlInput.text.toString())
@@ -886,6 +905,10 @@ class MainActivity : Activity() {
         if (::datasetConfigInput.isInitialized) restoreText("dataset_config", datasetConfigInput)
         if (::datasetSplitInput.isInitialized) restoreText("dataset_split", datasetSplitInput)
         if (::datasetDomainInput.isInitialized) restoreText("dataset_domain", datasetDomainInput)
+        if (::datasetSourceFormatInput.isInitialized) {
+            val selected = prefs.getInt("dataset_source_format", 0)
+            if (selected in 0 until datasetSourceFormatInput.count) datasetSourceFormatInput.setSelection(selected)
+        }
         if (::datasetCreatorInput.isInitialized) restoreText("dataset_creator", datasetCreatorInput)
         if (::datasetLicenseIdInput.isInitialized) restoreText("dataset_license_id", datasetLicenseIdInput)
         if (::datasetLicenseUrlInput.isInitialized) restoreText("dataset_license_url", datasetLicenseUrlInput)
@@ -1183,7 +1206,8 @@ class MainActivity : Activity() {
                 PythonBridge.trainRemoteDataset(this,
                     java.io.File(filesDir,"gaifia-state").absolutePath,
                     id,revision,config,split,domain,creator,licenseId,licenseUrl,
-                    quality,provenance,reviewed,tokenStore.read())
+                    quality,provenance,reviewed,tokenStore.read(),
+                    datasetSourceFormatInput.selectedItem.toString())
             }.getOrElse { "Remote stream/training rejected: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
