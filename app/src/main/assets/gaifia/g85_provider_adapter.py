@@ -76,7 +76,7 @@ def _decode_normalized_row(normalized_line: bytes) -> tuple[dict, dict]:
     return outer, payload
 
 
-def _atom(value: object) -> Atom:
+def _atom(value: object, *, default_type: str = "entity") -> Atom:
     if not isinstance(value, dict):
         raise GaifiaError("provider atom must be an object")
     predicate = value.get("predicate")
@@ -88,9 +88,16 @@ def _atom(value: object) -> Atom:
         raise GaifiaError("provider atom has invalid predicate, arguments or context")
     terms = []
     for item in arguments:
-        if not isinstance(item, str) or not item.strip():
-            raise GaifiaError("provider evidence arguments must be non-empty ground constants")
-        terms.append(Term(item.strip(), TermKind.CONSTANT))
+        if isinstance(item, str) and item.strip():
+            terms.append(Term(item.strip(), TermKind.CONSTANT, default_type))
+        elif (isinstance(item, Mapping)
+              and isinstance(item.get("name"), str) and item["name"].strip()
+              and isinstance(item.get("type_name", default_type), str)
+              and item.get("type_name", default_type).strip()):
+            terms.append(Term(item["name"].strip(), TermKind.CONSTANT,
+                              item.get("type_name", default_type).strip()))
+        else:
+            raise GaifiaError("provider evidence arguments must be typed ground constants")
     return Atom(predicate.strip(), tuple(terms), context)
 
 
@@ -276,7 +283,7 @@ def build_compositional_transfer_challenge(
     parsed = []
     for line in normalized_rows:
         outer, payload = _decode_normalized_row(line)
-        if payload.get("task_type") != "compositional_transfer_example":
+        if payload.get("task_type") != "compositional_transfer_case":
             raise GaifiaError("provider row is not a compositional transfer case")
         for key in ("experience_id", "group_id", "source_locator"):
             if not isinstance(outer.get(key), str) or not outer[key].strip():
