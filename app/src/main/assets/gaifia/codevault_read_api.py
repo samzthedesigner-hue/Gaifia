@@ -265,8 +265,8 @@ def to_codevault_candidate(
         content.platform, content.repository_name, content.path, content.language
     ):
         raise GaifiaError("CodeVault metadata/content provenance mismatch")
-    if content.database != "neon_postgresql" or content.content_truncated:
-        raise GaifiaError("only complete primary Neon content can enter candidate intake")
+    if content.database not in ("neon_postgresql", "cloudflare_d1") or content.content_truncated:
+        raise GaifiaError("only complete, non-truncated Neon or D1 source content can enter candidate intake")
     digest = hashlib.sha256(content.content.encode("utf-8")).hexdigest()
     if _SHA256.fullmatch(content.sha) and digest != content.sha:
         raise GaifiaError("CodeVault source SHA-256 does not match returned content")
