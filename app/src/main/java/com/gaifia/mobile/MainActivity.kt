@@ -619,13 +619,18 @@ class MainActivity : Activity() {
         customDatasetProvenanceInput = metadataField("Provenance, rights and safety review notes")
         content.addView(customDatasetProvenanceInput,matchWrap())
         customDatasetFormatGroup = RadioGroup(this).apply { orientation=RadioGroup.HORIZONTAL }
-        val textChoice=RadioButton(this).apply { id=7401;text="Paste text";setTextColor(Color.WHITE);isChecked=true }
-        val jsonChoice=RadioButton(this).apply { id=7402;text="Paste JSONL";setTextColor(Color.WHITE) }
-        val fileChoice=RadioButton(this).apply { id=7403;text="Import file";setTextColor(Color.WHITE) }
-        customDatasetFormatGroup.addView(textChoice);customDatasetFormatGroup.addView(jsonChoice);customDatasetFormatGroup.addView(fileChoice)
+        val textChoice=RadioButton(this).apply { id=7401;text="Text";setTextColor(Color.WHITE);isChecked=true }
+        val jsonlChoice=RadioButton(this).apply { id=7402;text="JSONL";setTextColor(Color.WHITE) }
+        val fileChoice=RadioButton(this).apply { id=7403;text="File";setTextColor(Color.WHITE) }
+        val jsonChoice=RadioButton(this).apply { id=7404;text="JSON";setTextColor(Color.WHITE) }
+        val csvChoice=RadioButton(this).apply { id=7405;text="CSV";setTextColor(Color.WHITE) }
+        val tsvChoice=RadioButton(this).apply { id=7406;text="TSV";setTextColor(Color.WHITE) }
+        val markdownChoice=RadioButton(this).apply { id=7407;text="Markdown";setTextColor(Color.WHITE) }
+        listOf(textChoice,jsonlChoice,fileChoice,jsonChoice,csvChoice,tsvChoice,markdownChoice)
+            .forEach { customDatasetFormatGroup.addView(it) }
         content.addView(customDatasetFormatGroup,matchWrap())
         customDatasetTextInput=EditText(this).apply {
-            hint="Paste your dataset here. One example per line; choose Paste JSONL for structured records."
+            hint="Paste any dataset: text, Markdown, JSON, JSONL, CSV or TSV. Structured and multimodal records retain fields and asset references."
             minLines=5;gravity=android.view.Gravity.TOP
             setTextColor(Color.WHITE);setHintTextColor(Color.GRAY)
             setBackgroundColor(Color.rgb(17,38,65))
@@ -915,7 +920,12 @@ class MainActivity : Activity() {
     }
 
     private fun addCustomDataset() {
-        val source = selectedCustomDatasetFile
+        val pasted = customDatasetTextInput.text.toString()
+        val source = selectedCustomDatasetFile ?: if (pasted.isNotBlank()) {
+            java.io.File(cacheDir, "gaifia-paste-" + System.currentTimeMillis() + ".txt").apply {
+                writeText(pasted, Charsets.UTF_8)
+            }
+        } else null
         val name = customDatasetNameInput.text.toString().trim()
         val domain = customDatasetDomainInput.text.toString().trim()
         val creator = customDatasetCreatorInput.text.toString().trim()
@@ -924,8 +934,15 @@ class MainActivity : Activity() {
         val quality = customDatasetQualityInput.text.toString().toDoubleOrNull() ?: 0.0
         val provenance = customDatasetProvenanceInput.text.toString().trim()
         val reviewed = customDatasetReviewCheck.isChecked
-        val format = if (customDatasetFormatGroup.checkedRadioButtonId == 7402) "jsonl" else "text"
-        if (source == null || !source.isFile) { status.text = "Choose a dataset file first."; return }
+        val format = when (customDatasetFormatGroup.checkedRadioButtonId) {
+            7402 -> "jsonl"
+            7404 -> "json"
+            7405 -> "csv"
+            7406 -> "tsv"
+            7407 -> "markdown"
+            else -> "text"
+        }
+        if (source == null || !source.isFile) { status.text = "Paste dataset content or choose a file first."; return }
         if (name.isBlank() || domain.isBlank() || creator.isBlank() || licenseId.isBlank() ||
             licenseUrl.isBlank() || provenance.isBlank() || !reviewed || quality !in 0.70..1.0) {
             status.text = "Complete dataset provenance/licence fields, set quality to 0.70–1.00, and confirm your safety/rights review."
