@@ -1189,7 +1189,7 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
         except (OSError,ValueError,TypeError):
             raise ValueError("CodeVault import cursor is invalid; refusing to skip source records")
     query_digest=hashlib.sha256(query.encode("utf-8")).hexdigest()
-    if cursor_data.get("query_digest") not in (None,query_digest):
+    if cursor_data and cursor_data.get("query_digest") != query_digest:
         cursor_data={}
     if cursor_data.get("completed") is True:
         return json.dumps({"status":"complete","database":database,
@@ -1214,8 +1214,9 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
             rejected.append({"source_file_id":metadata.source_file_id,"reason":str(exc)[:200]})
     next_offset=page.next_offset
     _write_json(cursor_path,{"schema":1,"database":database,
+        "query_digest":query_digest,
         "next_offset":next_offset if next_offset is not None else offset,
-        "last_imported_offset":offset})
+        "last_imported_offset":offset,"completed":next_offset is None})
     if not candidates:
         return json.dumps({"status":"no_complete_source_files" if page.records else "empty",
             "database":database,"offset":offset,"next_offset":next_offset,
