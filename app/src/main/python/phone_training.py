@@ -1188,6 +1188,12 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
             cursor_data=json.loads(cursor_path.read_text(encoding="utf-8"))
         except (OSError,ValueError,TypeError):
             raise ValueError("CodeVault import cursor is invalid; refusing to skip source records")
+    query_digest=hashlib.sha256(query.encode("utf-8")).hexdigest()
+    if cursor_data.get("query_digest") not in (None,query_digest):
+        cursor_data={}
+    if cursor_data.get("completed") is True:
+        return json.dumps({"status":"complete","database":database,
+                           "training_eligible":False,"message":"All CodeVault pages for this filter were imported."})
     offset=cursor_data.get("next_offset",0)
     if isinstance(offset,bool) or not isinstance(offset,int) or offset<0:
         raise ValueError("CodeVault import cursor must be a non-negative integer")
