@@ -238,6 +238,7 @@ _BE_FORMS = frozenset({"am", "is", "are", "was", "were", "be", "been", "being"})
 _HAVE_FORMS = frozenset({"have", "has", "had", "having"})
 _PAST_MARKERS = frozenset({"was", "were", "had", "did", "could", "would", "might"})
 _PRESENT_MARKERS = frozenset({"am", "is", "are", "do", "does", "has", "have"})
+_NUMBER_WORDS = frozenset({"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "hundred", "thousand", "million", "billion"})
 _CONTRACTIONS = re.compile(r"(?i)\\b(?:can't|cannot|couldn't|didn't|doesn't|don't|hadn't|hasn't|haven't|isn't|mustn't|needn't|shan't|shouldn't|wasn't|weren't|won't|wouldn't|i'm|you're|we're|they're|he's|she's|it's|that's|there's|here's|i've|we've|they've|you've|i'll|we'll|they'll|you'll)\\b")
 
 
@@ -271,7 +272,7 @@ def analyse_english_constructions(text: str) -> EnglishConstructionFeatures:
     for index, word in enumerate(words[:-1]):
         if word in _BE_FORMS and (words[index + 1].endswith("ed") or words[index + 1].endswith("en")):
             voice.append("passive_candidate")
-    numbers = tuple(t for t in words if t.isdigit())
+    numbers = tuple(t for t in words if t.isdigit() or t in _NUMBER_WORDS)
     contractions = tuple(match.group(0).casefold() for match in _CONTRACTIONS.finditer(text))
     return EnglishConstructionFeatures(
         determiners=unique(_DETERMINERS), pronouns=unique(_PRONOUNS),
