@@ -676,3 +676,14 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Added regressions simulating interruption after candidate promotion but before journal commit; the resumed campaign commits the pending candidate without repeating the learner. Added idempotent retry tests for the candidate vault and D0 promotion.
 - Workflow `53288225148` passed: **831 Python tests**, **353 root/Android mirror matches**, Android lifecycle JVM tests passed, and arm64 APK build plus package/ABI/checksum verification passed. APK SHA-256: `e6e0a33776e659995a4096587043099b44163ccc280b138506b69a5a0168e1ee`.
 - Remaining recovery gap: the G85 typed D0 report is still held in the D0 campaign binding's process memory; a process restart between D0 execution and journal completion still needs durable report serialization/reload. No full D0-D5 launch is claimed.
+
+
+### Blueprint closeout qualification — DACS, memory durability and device telemetry (2027-01-02)
+
+- Added a DACS eviction/cold-reload regression proving that learned native memory remains durable and recallable after the task-scoped resident resource is released and reloaded.
+- Added persistent-store fault-injection tests for pre-commit file-fsync failure and atomic-replace failure; both must preserve the previous valid snapshot and clean up temporary files.
+- G67 now records a write-ahead pending-commit intent before candidate promotion and recovers that intent without repeating the learner stage. D0 candidate promotion is idempotent when the already-promoted candidate is encountered during recovery.
+- Android training now samples process PSS/private-dirty memory, CPU time, available system memory, battery and thermal status; verifies bound memory/session checkpoint digests against the durable files; records thermal recovery/rest durations; and persists resource samples plus per-run qualification history. The report also records available device storage and the training-state footprint.
+- Device qualification is deliberately fail-closed: a short CI/test run cannot pass the physical endurance gate. Default qualification requires at least six hours, 100 samples, memory limits, verified checkpoints, completed training and a safe thermal envelope.
+- CI run `53288225148` passed on commit `8515d96f414be06d58c5e7305473abf0066dd143`: **831 Python tests passed**, **353 source/test files matched byte-for-byte** across Android mirrors, Android lifecycle tests passed, and the arm64 APK built with package/ABI/checksum verification.
+- This is implementation and CI evidence only. No representative-phone endurance run, D0-D5 campaign, external evaluator attestation or production-signed release is claimed. The blueprint remains open.
