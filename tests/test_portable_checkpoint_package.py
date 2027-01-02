@@ -65,8 +65,8 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
         assert "architecture/gaifia-architecture.json" in names
         assert "runtime/identity_bootstrap.json" in names
         assert "runtime/identity_bootstrap.tokens.json" in names
-        assert "identity_bootstrap.json" in architecture["runtime_assets"]
         architecture = json.loads(archive.read("architecture/gaifia-architecture.json"))
+        assert "identity_bootstrap.json" in architecture["runtime_assets"]
         assert architecture["neural_core"] is False
         assert architecture["authoritative_learned_state"] == "cognitive-state/cognitive-state.json"
         assert manifest["portable_state_included"] is True
