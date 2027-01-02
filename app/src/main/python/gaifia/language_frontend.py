@@ -239,7 +239,7 @@ _HAVE_FORMS = frozenset({"have", "has", "had", "having"})
 _PAST_MARKERS = frozenset({"was", "were", "had", "did", "could", "would", "might"})
 _PRESENT_MARKERS = frozenset({"am", "is", "are", "do", "does", "has", "have"})
 _NUMBER_WORDS = frozenset({"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "hundred", "thousand", "million", "billion"})
-_CONTRACTIONS = re.compile(r"(?i)\\b(?:can't|cannot|couldn't|didn't|doesn't|don't|hadn't|hasn't|haven't|isn't|mustn't|needn't|shan't|shouldn't|wasn't|weren't|won't|wouldn't|i'm|you're|we're|they're|he's|she's|it's|that's|there's|here's|i've|we've|they've|you've|i'll|we'll|they'll|you'll)\\b")
+_CONTRACTIONS = re.compile(r"(?i)\b(?:can't|cannot|couldn't|didn't|doesn't|don't|hadn't|hasn't|haven't|isn't|mustn't|needn't|shan't|shouldn't|wasn't|weren't|won't|wouldn't|i'm|you're|we're|they're|he's|she's|it's|that's|there's|here's|i've|we've|they've|you've|i'll|we'll|they'll|you'll)\\b")
 
 
 def analyse_english_constructions(text: str) -> EnglishConstructionFeatures:
