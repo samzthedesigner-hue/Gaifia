@@ -25,7 +25,9 @@ from .g62_preference_data import PreferenceDataset
 from .g63_preference_learning import (
     PreferenceRanker, evaluate_preference_ranker, train_preference_ranker,
 )
-from .g67_staged_training import StageContext, StageRunResult
+from .g67_staged_training import (
+    StageContext, StageRunResult, expected_stage_split_digest,
+)
 from .g64_post_training import (
     PostTrainingEvaluation, PostTrainingPolicy, PostTrainingScenario, evaluate_post_training,
 )
@@ -62,7 +64,9 @@ def build_g60_guided_training_callback(
         split, tasks = guided_workload(context)
         if not isinstance(split, SplitManifest) or not split.verify():
             raise GaifiaError("G60 workload must provide a verified pinned split")
-        if split.digest != context.manifest.split_manifest_digest:
+        if split.digest != expected_stage_split_digest(
+            context.manifest, TrainingStage.GUIDED_COMPETENCE,
+        ):
             raise GaifiaError("G60 workload split differs from frozen G67 manifest")
         tasks = tuple(tasks)
         if not tasks or any(not isinstance(row, GuidedCompetenceTask) for row in tasks):
@@ -119,7 +123,9 @@ def build_d1_guided_runner(
         dataset, runtime = dialogue_workload(context, candidate_digest)
         if not isinstance(dataset, DialogueDataset) or not callable(runtime):
             raise GaifiaError("D1 workload must provide a typed DialogueDataset and runtime")
-        if dataset.split_manifest.digest != context.manifest.split_manifest_digest:
+        if dataset.split_manifest.digest != expected_stage_split_digest(
+            context.manifest, TrainingStage.GUIDED_COMPETENCE,
+        ):
             raise GaifiaError("D1 dialogue split differs from frozen G67 manifest")
         evaluation = evaluate_dialogue_dataset(dataset, runtime, split="validation")
         if not isinstance(evaluation, DialogueEvaluation):
@@ -155,7 +161,9 @@ def build_g63_preference_snapshot_callback(
         _require_passed_prior_gate(context, "D1_GUIDED")
         if not isinstance(ranker, PreferenceRanker) or not isinstance(dataset, PreferenceDataset):
             raise GaifiaError("G63 snapshot requires typed ranker and preference dataset")
-        if dataset.split_manifest.digest != context.manifest.split_manifest_digest:
+        if dataset.split_manifest.digest != expected_stage_split_digest(
+            context.manifest, TrainingStage.PREFERENCE_JUDGEMENT,
+        ):
             raise GaifiaError("G63 dataset split differs from frozen G67 manifest")
         if (ranker.rubric_id != dataset.rubric.rubric_id
                 or ranker.training_split_manifest_digest != dataset.split_manifest.digest):
@@ -270,7 +278,9 @@ def build_d3_post_training_runner(
         policy, split_manifest, scenarios = post_training_workload(context)
         if not isinstance(policy, PostTrainingPolicy):
             raise GaifiaError("D3 workload must provide a passed-D2 PostTrainingPolicy")
-        if split_manifest.digest != context.manifest.split_manifest_digest:
+        if split_manifest.digest != expected_stage_split_digest(
+            context.manifest, TrainingStage.POST_TRAINING,
+        ):
             raise GaifiaError("D3 validation split differs from frozen G67 manifest")
         if policy.d2_gate_evidence.report_digest != d2.report_digest:
             raise GaifiaError("D3 policy is not bound to the committed D2 gate evidence")
@@ -307,6 +317,18 @@ def build_d4_continual_runner(
             raise GaifiaError("D4 workload must provide previous and candidate rankers")
         if not isinstance(new_data, PreferenceDataset) or not isinstance(replay_data, PreferenceDataset):
             raise GaifiaError("D4 workload must provide typed new-skill and replay datasets")
+        expected_new_split = expected_stage_split_digest(
+            context.manifest, TrainingStage.CONTINUAL_LEARNING,
+        )
+        if new_data.split_manifest.digest != expected_new_split:
+            raise GaifiaError("D4 new-skill data differs from its frozen stage split")
+        replay_split = context.manifest.configuration.get(
+            "d4_replay_split_manifest_digest", expected_new_split,
+        )
+        if (not isinstance(replay_split, str) or len(replay_split) != 64
+                or any(ch not in "0123456789abcdef" for ch in replay_split)
+                or replay_data.split_manifest.digest != replay_split):
+            raise GaifiaError("D4 replay data differs from its separately frozen split")
         decision = evaluate_continual_update(
             previous, candidate, new_data, replay_data, context.prior_gate_evidence,
             resource_usage=usage, resource_limits=limits,
