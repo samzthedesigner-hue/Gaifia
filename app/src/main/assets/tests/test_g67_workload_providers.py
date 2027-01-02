@@ -11,7 +11,8 @@ from gaifia.g67_staged_training import StageContext, StagedTrainingManifest, STA
 from gaifia.g63_preference_learning import DEFAULT_FEATURES, PreferenceRanker
 from gaifia.g67_workload_providers import (
     CandidateSnapshotWriter, assemble_provider_stage_registry,
-    build_d0_foundational_stage_binding, D0FoundationalWorkload,
+    build_d0_foundational_stage_binding, build_d4_continual_workload_provider,
+    D0FoundationalWorkload,
     validate_provider_review_pin,
 )
 from gaifia.g56_data_governance import DatasetSourcePin
@@ -116,6 +117,17 @@ class CandidateSnapshotWriterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class D4ContinualProviderTests(unittest.TestCase):
+    def test_d4_provider_requires_a_real_previous_ranker_before_workload_creation(self):
+        with self.assertRaisesRegex(GaifiaError, "previous ranker"):
+            build_d4_continual_workload_provider(
+                previous_ranker=None, new_skill_dataset=None, replay_dataset=None,
+                resource_profile=lambda _context: ({}, {}),
+                rollback_verifier=lambda _context: True,
+                provenance_verifier=lambda _context: True,
+            )
 
 
 class D0ProviderBindingTests(unittest.TestCase):
