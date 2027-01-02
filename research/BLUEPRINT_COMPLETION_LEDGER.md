@@ -103,8 +103,8 @@ Run 1 is limited to the first implementation wave. The remaining blueprint work 
 - Removed the Android full-file Hugging Face JSONL download path and replaced it with a direct provider-stream-and-train action. Local user-selected dataset imports remain separately supported.
 
 ### Shared memory and native planning
-- Added six logical memory views—working, episodic, semantic, procedural, meta-procedural and lexical—over the same authoritative PersistentCognitiveStore; these are indexes, not six duplicated stores.
-- Added atomic multi-record status transitions, transitive dependency invalidation on retraction, explicit claim-key/polarity contradiction detection, dependency-repair mapping and a recomputation queue that only releases derived records after prerequisites are repaired. The Android memory page exposes all six views.
+- Added seven logical memory views—working, episodic, semantic, procedural, meta-procedural, lexical and inquiry/evidence history—over the same authoritative PersistentCognitiveStore; these are indexes, not duplicated stores.
+- Added atomic multi-record status transitions, transitive dependency invalidation on retraction, explicit claim-key/polarity contradiction detection, dependency-repair mapping and a recomputation queue that only releases derived records after prerequisites are repaired. The Android memory page exposes all seven views.
 - Integrated the shared memory facade into the unified runtime.
 - Added bounded native plan synthesis from registered pure operation contracts. Typed bindings can be derived from active shared-memory records and activated DACS resources with provenance attached; explicit typed bindings remain supported. Host-supplied plan candidates are no longer required for supported task families.
 - Added native inquiry when a safe operation exists but typed evidence is missing. It asks for the minimum missing typed inputs and persists clarification questions in the task workspace; it does not invent values or infer typed bindings from unrestricted raw language.
@@ -636,3 +636,11 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Android credential storage now has separate AES-256-GCM Android Keystore keys and ciphertext slots for Hugging Face and GitHub tokens. The dataset UI supports saving and clearing each credential independently; existing Hugging Face storage remains backward-compatible. App backup is disabled, and tokens are not placed in cognitive checkpoints.
 - Qualification run 53282761771 passed on commit c299bde423f9e77b12e494846da700c90d44741f: 820 Python tests passed, root/Android mirror-integrity check passed, Android lifecycle tests passed, and the arm64 APK build plus package/ABI/checksum verification passed. APK SHA-256: c7b8ee0f0b3a272b427a98739aca9a0e00ecd6fd8b900270a53a03de2240443c.
 - These are verified implementation increments, not completion of the first-phase blueprint. Remaining first-phase work still includes real reviewed D0-D5 workload provisioning and full Android campaign wiring, G85 qualification on non-fixture data, physical-device performance/endurance, broader autonomy/language/learning coverage, remaining governance/security acceptance, and final release qualification. No full developmental training launch is claimed.
+
+
+### Inquiry and evidence-history memory view (2027-01-02)
+- Added the missing `evidence_history` logical view required by the original integrated cognitive architecture. It indexes explicit source manifests, learning experiences and typed evidence/evaluation records over the same authoritative store; it does not create a separate database or duplicate state.
+- The Android memory inspection API and Memory page now expose seven views, including inquiry/evidence history.
+- Added bounded record-scan checks to individual memory-view inspection and the full consistency report, preventing those diagnostic paths from bypassing the configured scan budget.
+- Added tests for seven-view membership, shared-store identity and scan-budget rejection. Root Python, Android Python/assets, phone inspection and Android UI have been synchronized.
+- CI qualification is pending. This closes the missing view surface at code level only; the wider inquiry/evidence lifecycle and cross-view target-device qualification remain open.
