@@ -198,6 +198,7 @@ class DemandActivatedSubsystems:
         resource_type: str,
         chunks,
         max_bytes: int,
+        max_chunks: int = 4096,
         expected_sha256: str | None = None,
         scope: str = "global",
         dependencies: tuple[str, ...] = (),
@@ -218,6 +219,8 @@ class DemandActivatedSubsystems:
             raise GaifiaError("streamed DACS resource requires a pinned version")
         if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
             raise GaifiaError("streamed DACS resource requires a positive byte limit")
+        if isinstance(max_chunks, bool) or not isinstance(max_chunks, int) or max_chunks < 1:
+            raise GaifiaError("streamed DACS resource requires a positive chunk limit")
         if expected_sha256 is not None and (
             not isinstance(expected_sha256, str) or len(expected_sha256) != 64
             or any(char not in "0123456789abcdef" for char in expected_sha256)
@@ -235,12 +238,16 @@ class DemandActivatedSubsystems:
             prefix=".dacs-resource-", suffix=".tmp", dir=str(resource_dir),
         )
         total = 0
+        chunk_count = 0
         digest = hashlib.sha256()
         final_path: Path | None = None
         created_payload = False
         try:
             with os.fdopen(fd, "wb") as stream:
                 for chunk in chunks:
+                    chunk_count += 1
+                    if chunk_count > max_chunks:
+                        raise GaifiaError("streamed DACS resource exceeded its chunk budget")
                     if not isinstance(chunk, (bytes, bytearray, memoryview)):
                         raise GaifiaError("streamed resource chunks must be byte sequences")
                     data = bytes(chunk)
