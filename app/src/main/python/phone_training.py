@@ -1554,9 +1554,10 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
             _append_jsonl(state/"training-metrics.jsonl",result)
             return json.dumps(result,sort_keys=True)
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
-            "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
+            "rejected":rejected,"programming":programming_report,
+            "supported_task_types":["arithmetic","nary_integer_expression",
             "relational_chain","relational_branching","language_construction",
-            "python_structure"],
+            "python_structure","programming_task"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+session_scope+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
