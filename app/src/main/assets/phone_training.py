@@ -1751,16 +1751,34 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         benchmark_approved=True, quality_approved=True,
     )
     from gaifia.source_dataset_adapters import adapt_source_rows
-    streamed = list(stream_huggingface_rows(
+    raw_rows = []
+    raw_bytes_received = 0
+    last_report = None
+    for row, report in stream_huggingface_rows(
         pin,max_records=max_records,page_size=page_size,
         max_page_bytes=1_000_000,start_offset=checkpoint.next_offset,token=token,
-    ))
-    raw_rows = [row for row, _report in streamed]
-    provider_offset = streamed[-1][1].next_offset if streamed else checkpoint.next_offset
+    ):
+        try:
+            encoded_row = json.dumps(
+                row,sort_keys=True,ensure_ascii=False,allow_nan=False,
+            ).encode("utf-8")
+        except (TypeError,ValueError) as exc:
+            raise ValueError("remote provider row is not bounded JSON data") from exc
+        if len(encoded_row) > 1_000_000:
+            raise ValueError("remote provider row exceeds the 1 MiB source-row budget")
+        raw_bytes_received += len(encoded_row)
+        if raw_bytes_received > 16*1024*1024:
+            raise ValueError("remote provider raw stream exceeds the 16 MiB intake budget")
+        raw_rows.append(row)
+        last_report = report
+    provider_offset = last_report.next_offset if last_report is not None else checkpoint.next_offset
+    raw_rows_seen = len(raw_rows)
     converted, adapter_rejected = adapt_source_rows(
         dataset_id, source_format, raw_rows, revision=revision,
         config=config, split=split, max_records=max_records,
     )
+    source_adapter_accepted = len(converted)
+    del raw_rows
     class _ProviderOffset:
         def __init__(self, next_offset):
             self.next_offset = next_offset
@@ -1773,16 +1791,16 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         provider_intake = replace(provider_intake, next_offset=provider_offset)
     normalized_lines=list(provider_intake.jsonl_lines)
     if not normalized_lines:
-        advanced = bool(raw_rows) and provider_offset > checkpoint.next_offset
+        advanced = raw_rows_seen > 0 and provider_offset > checkpoint.next_offset
         if advanced:
             RemoteStreamCheckpoint(pin,provider_offset,
-                checkpoint.rows_acknowledged+len(raw_rows)).save(checkpoint_path)
+                checkpoint.rows_acknowledged+raw_rows_seen).save(checkpoint_path)
         return json.dumps({
             "status":"no_eligible_remote_rows","dataset_id":dataset_id,
             "source_format":source_format,
             "checkpoint_offset":provider_offset if advanced else checkpoint.next_offset,
             "checkpoint_advanced":advanced,
-            "rows_seen":len(raw_rows),
+            "rows_seen":raw_rows_seen,
             "source_adapter_rejected":list(adapter_rejected[:500]),
             "rows_rejected":provider_intake.rows_rejected,
             "rejected":list(provider_intake.rejected),
@@ -1821,14 +1839,15 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     if result.get("status") in ("complete","auxiliary_adapters_complete",
                                 "programming_reference_procedures_acquired"):
         RemoteStreamCheckpoint(pin,provider_intake.next_offset,
-            checkpoint.rows_acknowledged+len(raw_rows)).save(checkpoint_path)
+            checkpoint.rows_acknowledged+raw_rows_seen).save(checkpoint_path)
         advanced=True
     result["remote_stream"]={
         "provider":"huggingface_dataset_server","dataset_id":dataset_id,
         "revision":revision,"config":config,"split":split,
         "source_format":source_format,
-        "rows_received":len(raw_rows),
-        "source_adapter_accepted":len(converted),
+        "rows_received":raw_rows_seen,
+        "raw_bytes_received":raw_bytes_received,
+        "source_adapter_accepted":source_adapter_accepted,
         "source_adapter_rejected":list(adapter_rejected[:500]),
         "rows_normalized":provider_intake.rows_accepted,
         "provider_intake_rejected":list(provider_intake.rejected),
