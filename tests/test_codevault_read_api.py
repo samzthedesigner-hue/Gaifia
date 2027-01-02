@@ -114,7 +114,7 @@ class CodeVaultReadAPITests(unittest.TestCase):
         api = CodeVaultAPI()
         preview = content_row(database="cloudflare_d1", content_truncated=True,
                               content_bytes=100, returned_bytes=len("print('hello')"))
-        with patch.object(api, "_get_json", return_value={"data": preview}):
+        with patch.object(api, "_get_json", return_value={"data": preview, "meta": {"read_only": True, "database": "cloudflare_d1"}}):
             mirror = api.fetch_mirror_content("cv-file-1")
         self.assertTrue(mirror.content_truncated)
         metadata = CodeVaultSourceMetadata.from_api(metadata_row())
