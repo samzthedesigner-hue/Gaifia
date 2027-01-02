@@ -190,6 +190,106 @@ class DemandActivatedSubsystems:
             raise
 
     @_synchronized
+    def register_streamed_resource(
+        self,
+        *,
+        resource_id: str,
+        version: str,
+        resource_type: str,
+        chunks,
+        max_bytes: int,
+        expected_sha256: str | None = None,
+        scope: str = "global",
+        dependencies: tuple[str, ...] = (),
+        domain_tags: tuple[str, ...] = (),
+        task_families: tuple[str, ...] = (),
+        priority: int = 0,
+    ) -> ResourceDescriptor:
+        """Persist one bounded provider/resource stream as a content-addressed DACS item.
+
+        The caller owns provider authentication, revision and rights review.
+        This method accepts only an already-approved byte stream, enforces a
+        hard page/resource byte budget, hashes while writing, and atomically
+        installs the payload. It never fetches a full dataset or follows URLs.
+        """
+        if not isinstance(resource_id, str) or not resource_id.strip():
+            raise GaifiaError("streamed DACS resource requires an identity")
+        if not isinstance(version, str) or not version.strip():
+            raise GaifiaError("streamed DACS resource requires a pinned version")
+        if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+            raise GaifiaError("streamed DACS resource requires a positive byte limit")
+        if expected_sha256 is not None and (
+            not isinstance(expected_sha256, str) or len(expected_sha256) != 64
+            or any(char not in "0123456789abcdef" for char in expected_sha256)
+        ):
+            raise GaifiaError("expected streamed resource digest must be lowercase SHA-256")
+        if resource_id in self.catalogue:
+            existing = self.catalogue[resource_id]
+            raise GaifiaError("streamed resource ID is already registered: " + existing.resource_id)
+        if not hasattr(chunks, "__iter__"):
+            raise GaifiaError("streamed resource chunks must be iterable")
+
+        resource_dir = self.root / "resources"
+        resource_dir.mkdir(parents=True, exist_ok=True)
+        fd, temporary = tempfile.mkstemp(
+            prefix=".dacs-resource-", suffix=".tmp", dir=str(resource_dir),
+        )
+        total = 0
+        digest = hashlib.sha256()
+        final_path: Path | None = None
+        created_payload = False
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                for chunk in chunks:
+                    if not isinstance(chunk, (bytes, bytearray, memoryview)):
+                        raise GaifiaError("streamed resource chunks must be byte sequences")
+                    data = bytes(chunk)
+                    if not data:
+                        continue
+                    total += len(data)
+                    if total > max_bytes:
+                        raise GaifiaError("streamed DACS resource exceeded its byte budget")
+                    digest.update(data)
+                    stream.write(data)
+                if total < 1:
+                    raise GaifiaError("streamed DACS resource is empty")
+                stream.flush()
+                os.fsync(stream.fileno())
+            actual_digest = digest.hexdigest()
+            if expected_sha256 is not None and actual_digest != expected_sha256:
+                raise GaifiaError("streamed DACS resource digest differs from its pinned digest")
+            relative_path = f"resources/{actual_digest}.blob"
+            final_path = self.root / relative_path
+            if final_path.exists():
+                if (not final_path.is_file() or final_path.stat().st_size != total
+                        or hashlib.sha256(final_path.read_bytes()).hexdigest() != actual_digest):
+                    raise GaifiaError("existing content-addressed DACS payload failed integrity check")
+                os.unlink(temporary)
+            else:
+                os.replace(temporary, final_path)
+                created_payload = True
+            descriptor = ResourceDescriptor(
+                resource_id, relative_path, version, actual_digest, total,
+                resource_type, scope, tuple(dependencies), "active",
+                tuple(domain_tags), tuple(task_families), priority,
+            )
+            self.register(descriptor)
+            return descriptor
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+            if created_payload and final_path is not None:
+                if not any(item.relative_path == str(final_path.relative_to(self.root))
+                           for item in self.catalogue.values()):
+                    try:
+                        final_path.unlink()
+                    except FileNotFoundError:
+                        pass
+            raise
+
+    @_synchronized
     def sync_cognitive_store(self, store, *, max_records: int = 5_000) -> tuple[str, ...]:
         """Index active structured cognitive resources as regenerable DACS payloads.
 
