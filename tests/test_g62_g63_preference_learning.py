@@ -1,5 +1,6 @@
 """G62/G63 tests: provenance, blinded preferences, leakage, ranking and safety."""
 from dataclasses import replace
+from types import SimpleNamespace
 import json
 from pathlib import Path
 import tempfile
@@ -8,7 +9,7 @@ import unittest
 from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
-from gaifia.g55_training_contract import GateEvidence, GateStatus, gate_by_id
+from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
 from gaifia.g62_preference_data import (
     DEFAULT_FEATURES, PairwisePreference, PreferenceCandidate, PreferenceDataset, PreferenceRubric,
 )
@@ -25,6 +26,7 @@ from gaifia.g65_continual_learning import (
 from gaifia.g63_preference_learning import PreferenceRanker
 from gaifia.g67_preference_provider_adapter import build_preference_dataset
 from gaifia.g67_post_training_provider_adapter import build_post_training_scenarios
+from gaifia.g67_workload_providers import build_d4_continual_workload_provider
 from gaifia.provider_curriculum import (
     ProviderDatasetCard, ProviderReview, normalize_provider_rows,
 )
@@ -488,6 +490,37 @@ def continual_fixture():
 
 
 class ContinualLearningTests(unittest.TestCase):
+    def test_d4_provider_trains_candidate_and_executes_rollback_provenance_checks(self):
+        previous, _, new, replay, _, usage, limits = continual_fixture()
+        checks = {"rollback": 0, "provenance": 0}
+        def rollback(context, old_ranker, candidate_ranker):
+            checks["rollback"] += 1
+            return old_ranker is previous and candidate_ranker.model_id != old_ranker.model_id
+        def provenance(context, new_dataset, replay_dataset):
+            checks["provenance"] += 1
+            return new_dataset.digest != replay_dataset.digest
+        provider = build_d4_continual_workload_provider(
+            previous_ranker=previous, new_data=new, replay_data=replay,
+            resource_usage=usage, resource_limits=limits,
+            rollback_verifier=rollback, provenance_verifier=provenance,
+            epochs=300,
+        )
+        context = SimpleNamespace(
+            stage=TrainingStage.CONTINUAL_LEARNING,
+            prior_gate_evidence={**prior_gates(), "D3_POST": d3_gate()},
+        )
+        (old_ranker, candidate_ranker, new_data, replay_data, used, caps,
+         rollback_ok, provenance_ok) = provider(context)
+        self.assertIs(old_ranker, previous)
+        self.assertIs(new_data, new)
+        self.assertIs(replay_data, replay)
+        self.assertNotEqual(candidate_ranker.model_id, previous.model_id)
+        self.assertEqual(used, usage)
+        self.assertEqual(caps, limits)
+        self.assertTrue(rollback_ok)
+        self.assertTrue(provenance_ok)
+        self.assertEqual(checks, {"rollback": 1, "provenance": 1})
+
     def test_d4_requires_new_skill_gain_and_preserves_replay(self):
         previous, candidate, new, replay, decision, _, _ = continual_fixture()
         self.assertTrue(decision.promote)
