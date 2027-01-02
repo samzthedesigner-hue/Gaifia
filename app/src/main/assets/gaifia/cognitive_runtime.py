@@ -143,6 +143,7 @@ class UnifiedCognitiveRuntime:
         max_active_resources: int = 4,
         max_resource_bytes: int = 8 * 1024 * 1024,
         inquiry_answer_provider: Callable[[InquiryQuestion], CognitiveValue | None] | None = None,
+        resource_activation_optional: bool = False,
     ) -> RuntimeResult:
         """Interpret a supported controlled-language utterance and run the unified path.
 
@@ -151,6 +152,7 @@ class UnifiedCognitiveRuntime:
         """
         from .language_frontend import parse_controlled_utterance
         parsed = parse_controlled_utterance(utterance)
+        inferred_resource_requirements = False
         if resource_requirements is None and parsed.meaning is not None:
             # Synchronize only structured, provenance-bound cognitive resources.
             # Raw memory text remains in the native memory path and is not copied
@@ -161,6 +163,7 @@ class UnifiedCognitiveRuntime:
             )
             if self.dacs.find(inferred_requirements):
                 resource_requirements = inferred_requirements
+                inferred_resource_requirements = True
         native_bindings = dict(bindings or {})
         # Recall relevant knowledge directly from Gaifia's own persistent memory.
         # This local path does not call an external database, vector store or RAG service.
@@ -196,6 +199,7 @@ class UnifiedCognitiveRuntime:
             max_active_resources=max_active_resources,
             max_resource_bytes=max_resource_bytes,
             inquiry_answer_provider=inquiry_answer_provider,
+            resource_activation_optional=inferred_resource_requirements,
         )
 
     def _persist_inquiry_history(
@@ -245,6 +249,8 @@ class UnifiedCognitiveRuntime:
     ) -> RuntimeResult:
         if inquiry_answer_provider is not None and not callable(inquiry_answer_provider):
             raise GaifiaError("inquiry answer provider must be callable")
+        if not isinstance(resource_activation_optional, bool):
+            raise GaifiaError("resource_activation_optional must be boolean")
         if not isinstance(task_id, str) or not task_id.strip():
             raise GaifiaError("runtime task ID is required")
         active_budget = budget or ResourceBudget()
@@ -272,13 +278,17 @@ class UnifiedCognitiveRuntime:
                     max_bytes=max_resource_bytes,
                 )
                 if activation.status != "complete":
-                    residency = self.dacs.stats()
-                    return RuntimeResult(
-                        task_id, "deferred_resources", activation.reason, activation,
-                        None, None, None, (), activation.loaded_ids, residency,
-                    )
-                for resource_id in activation.loaded_ids:
-                    active_resources[resource_id] = self.dacs.load(resource_id)
+                    if not resource_activation_optional:
+                        residency = self.dacs.stats()
+                        return RuntimeResult(
+                            task_id, "deferred_resources", activation.reason, activation,
+                            None, None, None, (), activation.loaded_ids, residency,
+                        )
+                    # Automatically indexed records remain available from the
+                    # authoritative store; a cache-budget miss must not hide them.
+                else:
+                    for resource_id in activation.loaded_ids:
+                        active_resources[resource_id] = self.dacs.load(resource_id)
 
             task_family = None
             if resolution.frame is not None:
