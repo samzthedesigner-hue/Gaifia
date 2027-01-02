@@ -9,7 +9,8 @@ from gaifia.g55_training_contract import (
 )
 from gaifia.g67_staged_training import (
     STAGE_ORDER, StageRunResult, StagedTrainingManifest,
-    StagedTrainingOrchestrator,
+    StagedTrainingOrchestrator, expected_stage_split_digest,
+    combined_stage_split_digest,
 )
 
 
@@ -59,6 +60,42 @@ class G67StagedTrainingTests(unittest.TestCase):
                 return run
             result[stage] = make(stage)
         return result
+
+    def test_manifest_binds_six_independent_immutable_stage_splits(self):
+        supplied = {stage.value: stable_digest({"split": stage.value}) for stage in STAGE_ORDER}
+        root_digest = combined_stage_split_digest(supplied)
+        config = {"stage_split_manifest_digests": supplied, "mode": "multi-source"}
+        multi = StagedTrainingManifest(
+            "multi-source-run", "a" * 64, "learner-v1", "evaluator-v1",
+            root_digest, config, 11,
+            {"max_steps": 1000, "max_candidates": 100, "max_records": 1000,
+             "max_wall_seconds": 30, "max_depth": 32},
+            "c" * 64,
+        )
+        supplied[TrainingStage.GUIDED_COMPETENCE.value] = "f" * 64
+        for stage in STAGE_ORDER:
+            stage_manifest = multi.stage_manifest(stage, "c" * 64)
+            self.assertEqual(
+                expected_stage_split_digest(stage_manifest, stage),
+                stable_digest({"split": stage.value}),
+            )
+        with self.assertRaises(TypeError):
+            multi.configuration["stage_split_manifest_digests"][
+                TrainingStage.GUIDED_COMPETENCE.value
+            ] = "f" * 64
+
+    def test_manifest_rejects_incomplete_or_mismatched_stage_split_map(self):
+        incomplete = {stage.value: "d" * 64 for stage in STAGE_ORDER[:-1]}
+        with self.assertRaisesRegex(GaifiaError, "complete split map"):
+            combined_stage_split_digest(incomplete)
+        complete = {stage.value: "d" * 64 for stage in STAGE_ORDER}
+        with self.assertRaisesRegex(GaifiaError, "run split digest"):
+            StagedTrainingManifest(
+                "bad-multi-source-run", "a" * 64, "learner-v1", "evaluator-v1",
+                "b" * 64, {"stage_split_manifest_digests": complete}, 11,
+                {"max_steps": 100, "max_candidates": 10, "max_records": 100,
+                 "max_wall_seconds": 5, "max_depth": 16}, "c" * 64,
+            )
 
     def test_all_six_stages_run_sequentially_and_commit_only_after_gate(self):
         with tempfile.TemporaryDirectory() as directory:
