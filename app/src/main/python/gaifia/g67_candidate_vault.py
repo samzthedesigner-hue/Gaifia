@@ -68,7 +68,9 @@ class StagedCandidateVault:
                     and existing_metadata.get("parent_digest") == expected_parent_digest
                     and existing_metadata.get("candidate_digest") == candidate_digest
                     and stable_digest(existing_snapshot) == candidate_digest):
-                PersistentCognitiveStore(candidate_path)
+                validated = PersistentCognitiveStore(candidate_path)
+                if stable_digest(validated.snapshot()) != candidate_digest:
+                    raise GaifiaError("existing candidate is not a canonical cognitive-store snapshot")
                 return candidate_digest
             raise GaifiaError("candidate already exists with different state; use a new run ID")
         with tempfile.NamedTemporaryFile(
