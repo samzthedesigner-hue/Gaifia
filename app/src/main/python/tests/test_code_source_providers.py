@@ -113,3 +113,43 @@ def test_software_heritage_origin_resolution_follows_snapshot_to_directory():
     assert result["snapshot"] == "swh:1:snp:" + "a" * 40
     assert result["revision"] == "swh:1:rev:" + "b" * 40
     assert result["directory"] == "swh:1:dir:" + "c" * 40
+
+
+def test_sourceforge_project_metadata_discovery_and_git_mounts():
+    from unittest.mock import patch
+    from gaifia.code_source_providers import discover_sourceforge_project
+    with patch("gaifia.code_source_providers._json", side_effect=[
+        {"private": False, "trove_licenses": ["MIT"]},
+        {"clone_url_https_anon": "https://sourceforge.net/git/p/demo/code",
+         "api_url": "https://sourceforge.net/rest/p/demo/code",
+         "name": "git", "mount_point": "code", "commit_count": 3},
+    ]):
+        result = discover_sourceforge_project("demo")
+    assert result["provider"] == "sourceforge"
+    assert result["license_labels"] == ["MIT"]
+    assert result["code_mounts"][0]["clone_url"].startswith("https://")
+    assert result["source_files_supported"] is False
+
+
+def test_fdroid_index_extracts_source_metadata_not_apks():
+    from gaifia.code_source_providers import parse_fdroid_index_packages
+    rows = parse_fdroid_index_packages({"packages": {
+        "org.example.app": [{
+            "source": "https://github.com/example/app",
+            "license": "GPL-3.0-only", "versionCode": 12,
+            "versionName": "1.2", "commit": "a" * 40,
+        }],
+        "invalid package": [{"source": "https://example.org/source"}],
+        "org.example.nosource": [{"versionCode": 1}],
+    }})
+    assert len(rows) == 1
+    assert rows[0]["provider"] == "fdroid"
+    assert rows[0]["source_revision"] == "a" * 40
+    assert rows[0]["review_required"] is True
+
+
+def test_fdroid_index_rejects_unbounded_package_limit():
+    from gaifia.core import GaifiaError
+    from gaifia.code_source_providers import parse_fdroid_index_packages
+    with __import__("pytest").raises(GaifiaError):
+        parse_fdroid_index_packages({"packages": {}}, max_packages=0)
