@@ -94,6 +94,27 @@ def _atom(value: object) -> Atom:
     return Atom(predicate.strip(), tuple(terms), context)
 
 
+def _transfer_ground_atom(value: object) -> Atom:
+    if not isinstance(value, Mapping):
+        raise GaifiaError("transfer fact must be an object")
+    predicate = value.get("predicate")
+    arguments = value.get("arguments")
+    context = value.get("context", "default")
+    if (not isinstance(predicate, str) or not predicate.strip()
+            or not isinstance(arguments, list) or not arguments
+            or not isinstance(context, str) or not context.strip()):
+        raise GaifiaError("transfer fact has invalid predicate, arguments or context")
+    terms = []
+    for argument in arguments:
+        if (not isinstance(argument, Mapping)
+                or not isinstance(argument.get("name"), str) or not argument["name"].strip()
+                or not isinstance(argument.get("type_name"), str) or not argument["type_name"].strip()):
+            raise GaifiaError("transfer fact terms require names and types")
+        terms.append(Term(argument["name"].strip(), TermKind.CONSTANT,
+                          argument["type_name"].strip()))
+    return Atom(predicate.strip(), tuple(terms), context)
+
+
 def parse_foundational_provider_row(normalized_line: bytes) -> FoundationalProviderExample:
     """Parse one G77-G80 normalized JSONL row without inventing annotations."""
     outer, payload = _decode_normalized_row(normalized_line)
@@ -285,7 +306,7 @@ def build_compositional_transfer_challenge(
         if any(not _valid_variable_atom(atom) for atom in body):
             raise GaifiaError("transfer target rule body contains invalid variables")
         target_predicate = head["predicate"]
-        fact_atoms = tuple(_atom(row) for row in facts)
+        fact_atoms = tuple(_transfer_ground_atom(row) for row in facts)
         if any(atom.predicate == target_predicate for atom in fact_atoms):
             raise GaifiaError("transfer facts leak the target predicate")
         parsed.append((
@@ -336,7 +357,10 @@ def build_compositional_transfer_challenge(
                     "facts": [
                         {
                             "predicate": atom.predicate,
-                            "arguments": [term.name for term in atom.arguments],
+                            "arguments": [
+                                {"name": term.name, "type_name": term.type_name}
+                                for term in atom.arguments
+                            ],
                             "context": atom.context,
                         }
                         for atom in row[9]
