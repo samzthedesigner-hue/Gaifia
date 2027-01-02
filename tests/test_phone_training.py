@@ -55,6 +55,9 @@ def test_phone_local_training_reports_a_bound_durable_checkpoint_digest(tmp_path
     assert hashlib.sha256(
         (state / "cognitive-state.json").read_text(encoding="utf-8").encode()
     ).hexdigest() == result["memory_sha256"]
+    assert hashlib.sha256(
+        (state / "training-session.json").read_bytes()
+    ).hexdigest() == result["session_sha256"]
 
 
 def test_unregistered_dataset_rows_are_not_claimed_as_training(tmp_path):
