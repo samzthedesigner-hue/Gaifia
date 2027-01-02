@@ -91,3 +91,12 @@ def test_gaf_rejects_tampered_architecture_and_learned_state_before_restore(tmp_
             import_cognitive_package(str(tampered), str(destination))
         assert not (destination / "cognitive-state.json").exists()
 
+def test_gaf_rejects_runtime_mismatch_when_device_requires_exact_compatibility(tmp_path):
+    package = _package(tmp_path)
+    destination = tmp_path / "runtime-mismatch"
+    with pytest.raises(ValueError, match="does not match this installed app runtime"):
+        import_cognitive_package(
+            str(package), str(destination), require_runtime_match=True,
+        )
+    assert not (destination / "cognitive-state.json").exists()
+
