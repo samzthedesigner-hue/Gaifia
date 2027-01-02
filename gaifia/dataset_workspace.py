@@ -154,78 +154,144 @@ class CodeVaultImportPage:
 
 
 class CodeVaultReadOnlyClient:
-    """Read-only bridge to a CodeVault server endpoint backed by Neon/D1.
+    """Client for CodeVault's deployed public, read-only source-file API.
 
-    The server owns DB credentials and performs allowlisted SQL/API reads.
-    Gaifia never receives DATABASE_URL, SYNC_SECRET or raw database access.
-    Endpoint contract: GET ?cursor=...&limit=... -> {records, next_cursor, revision}.
+    Reads only indexed public source files from GitHub, GitLab, Codeberg and
+    Software Heritage. It cannot read snippets, private/user records, write
+    data, or issue SQL. Neon credentials remain inside CodeVault.
     """
-    def __init__(self, endpoint: str, *, bearer_token: str | None = None,
+    DEFAULT_ENDPOINT = "https://codevault-edge.samzthedesigner.workers.dev/api/public/v1"
+
+    def __init__(self, endpoint: str = DEFAULT_ENDPOINT, *,
+                 bearer_token: str | None = None,
                  timeout_seconds: float = 15.0) -> None:
         parsed = urllib.parse.urlsplit(endpoint)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-            raise GaifiaError("CodeVault bridge requires a credential-free HTTPS endpoint")
-        if parsed.port not in (None, 443):
-            raise GaifiaError("CodeVault bridge only accepts standard HTTPS")
+        if (parsed.scheme != "https" or parsed.hostname != "codevault-edge.samzthedesigner.workers.dev"
+                or parsed.username or parsed.password or parsed.port not in (None, 443)
+                or parsed.query or parsed.fragment):
+            raise GaifiaError("CodeVault bridge must use the verified HTTPS public API host")
+        if not parsed.path.rstrip("/").endswith("/api/public/v1"):
+            raise GaifiaError("CodeVault bridge requires the /api/public/v1 base path")
         if timeout_seconds <= 0 or timeout_seconds > 30:
             raise GaifiaError("CodeVault request timeout must be in 0..30 seconds")
-        self.endpoint = endpoint
-        self.bearer_token = bearer_token
+        self.endpoint = endpoint.rstrip("/")
         self.timeout_seconds = timeout_seconds
+        # The documented public API is unauthenticated and read-only. Never
+        # forward device, database, or app credentials to it.
+        self.bearer_token = None
 
-    def fetch_page(self, *, cursor: str | None = None, limit: int = 200) -> CodeVaultImportPage:
-        if isinstance(limit, bool) or not 1 <= limit <= 500:
-            raise GaifiaError("CodeVault page limit must be in 1..500")
-        query = urllib.parse.urlencode({"limit": limit, **({"cursor": cursor} if cursor else {})})
-        url = self.endpoint + ("&" if "?" in self.endpoint else "?") + query
-        headers = {"Accept": "application/json"}
-        if self.bearer_token:
-            headers["Authorization"] = "Bearer " + self.bearer_token
-        request = urllib.request.Request(url, headers=headers, method="GET")
+    def _get_json(self, url: str, max_bytes: int) -> dict[str, Any]:
+        request = urllib.request.Request(url, headers={
+            "Accept": "application/json", "User-Agent": "Gaifia-CodeVault-ReadOnly/1.0",
+        }, method="GET")
         try:
             with urllib.request.urlopen(request, timeout=self.timeout_seconds) as response:
                 if response.status != 200:
-                    raise GaifiaError("CodeVault bridge returned a non-success status")
-                payload = json.loads(response.read(4 * 1024 * 1024 + 1))
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            raise GaifiaError("CodeVault dataset import request failed") from exc
-        if not isinstance(payload, Mapping) or not isinstance(payload.get("records"), list):
-            raise GaifiaError("CodeVault bridge response must contain records[]")
-        if len(payload["records"]) > limit or any(not isinstance(row, dict) for row in payload["records"]):
-            raise GaifiaError("CodeVault bridge returned an invalid or oversized page")
-        revision = _safe_text(payload.get("revision"), "CodeVault source revision", 200)
-        next_cursor = payload.get("next_cursor")
-        if next_cursor is not None and (not isinstance(next_cursor, str) or len(next_cursor) > 2048):
-            raise GaifiaError("CodeVault next_cursor is invalid")
-        return CodeVaultImportPage(tuple(payload["records"]), next_cursor, revision)
+                    raise GaifiaError("CodeVault public API returned a non-success status")
+                raw = response.read(max_bytes + 1)
+            if len(raw) > max_bytes:
+                raise GaifiaError("CodeVault public API response exceeded its byte budget")
+            payload = json.loads(raw.decode("utf-8"))
+        except GaifiaError:
+            raise
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError,
+                UnicodeDecodeError, OSError) as exc:
+            raise GaifiaError("CodeVault public source import request failed") from exc
+        if not isinstance(payload, dict):
+            raise GaifiaError("CodeVault public API returned a non-object response")
+        return payload
+
+    def fetch_page(self, *, cursor: str | None = None, limit: int = 10,
+                   query: str = "", platform: str = "", language: str = "") -> CodeVaultImportPage:
+        if isinstance(limit, bool) or not 1 <= limit <= 10:
+            raise GaifiaError("CodeVault page limit must be in 1..10 to bound full-content reads")
+        if cursor is None or cursor == "":
+            offset = 0
+        elif isinstance(cursor, str) and cursor.isdigit() and len(cursor) <= 10:
+            offset = int(cursor)
+        else:
+            raise GaifiaError("CodeVault cursor must be a numeric offset from its public API")
+        params = urllib.parse.urlencode({
+            "limit": limit, "offset": offset, "q": query[:120],
+            "platform": platform, "language": language[:40],
+        })
+        listing = self._get_json(self.endpoint + "/source-files?" + params, 2_000_000)
+        items = listing.get("data")
+        pagination = listing.get("pagination")
+        if not isinstance(items, list) or not isinstance(pagination, dict):
+            raise GaifiaError("CodeVault source-file list lacks data[] or pagination")
+        if len(items) > limit:
+            raise GaifiaError("CodeVault public API exceeded the requested page limit")
+        records: list[dict[str, Any]] = []
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            file_id = item.get("id")
+            provider = item.get("platform")
+            repository = item.get("repository_name")
+            path = item.get("path")
+            language_name = item.get("language")
+            if (not isinstance(file_id, str) or not re.fullmatch(r"[a-f0-9-]{8,64}", file_id, re.I)
+                    or provider not in {"github", "gitlab", "codeberg", "software_heritage"}
+                    or not all(isinstance(v, str) and v.strip()
+                               for v in (repository, path, language_name))):
+                continue
+            content_url = self.endpoint + "/source-files/" + urllib.parse.quote(file_id, safe="") + "/content"
+            payload = self._get_json(content_url, 400_000)
+            data = payload.get("data")
+            meta = payload.get("meta")
+            if not isinstance(data, dict) or not isinstance(meta, dict) or meta.get("read_only") is not True:
+                continue
+            source = data.get("content")
+            if (not isinstance(source, str) or data.get("content_truncated") is True
+                    or len(source.encode("utf-8")) > 250_000 or "\x00" in source):
+                continue
+            records.append({
+                "provider": provider, "repository": repository, "path": path,
+                "language": language_name, "source": source,
+                "source_blob_sha": item.get("sha"),
+                "source_file_id": file_id,
+                "source_reference": content_url,
+            })
+        next_offset = pagination.get("next_offset")
+        if next_offset is not None and (isinstance(next_offset, bool)
+                or not isinstance(next_offset, int) or next_offset < offset):
+            raise GaifiaError("CodeVault pagination returned an invalid next offset")
+        next_cursor = str(next_offset) if next_offset is not None else None
+        api_version = str(meta.get("api_version", "1.1.0")) if items else "1.1.0"
+        return CodeVaultImportPage(tuple(records), next_cursor,
+                                   "codevault-public-api:" + api_version)
 
 
 def prepare_codevault_page(
     page: CodeVaultImportPage, *, dataset_name: str, domain: str,
-    source_family_id: str = "codevault:source-code",
+    source_family_id: str = "codevault:public-source-files",
 ) -> DatasetPasteBatch:
     if not isinstance(page, CodeVaultImportPage):
         raise GaifiaError("validated CodeVault page is required")
     rows = []
     for index, record in enumerate(page.records, 1):
-        # CodeVault source files are imported as inert code artifacts. They are
-        # not executed and require the normal rights/review gates downstream.
         source = record.get("source")
         path = record.get("path")
         repository = record.get("repository")
-        if not all(isinstance(v, str) and v.strip() for v in (source, path, repository)):
+        provider = record.get("provider")
+        language = record.get("language")
+        source_reference = record.get("source_reference")
+        if not all(isinstance(v, str) and v.strip()
+                   for v in (source, path, repository, provider, language, source_reference)):
             continue
         rows.append({
-            "task_type": "code_artifact", "task_id": f"codevault:{page.source_revision}:{index}",
-            "provider": record.get("provider", "codevault"), "repository": repository,
-            "revision": record.get("revision", page.source_revision), "license_id": record.get("license_id", ""),
-            "path": path, "language": record.get("language", "unknown"),
-            "source": source, "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
-            "source_reference": record.get("source_reference", f"codevault:{repository}/{path}"),
-            "source_family_id": source_family_id,
+            "task_type": "code_artifact_candidate",
+            "task_id": f"codevault-candidate:{record.get('source_file_id', index)}",
+            "provider": provider, "repository": repository, "path": path,
+            "language": language, "source": source,
+            "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+            "source_blob_sha": record.get("source_blob_sha"),
+            "source_reference": source_reference,
+            "review_status": "pending",
         })
     if not rows:
-        raise GaifiaError("CodeVault page contains no importable source-code records")
+        raise GaifiaError("CodeVault page contains no importable public source files")
     payload = json.dumps(rows, ensure_ascii=False)
     return prepare_pasted_dataset(payload, dataset_name=dataset_name, domain=domain,
                                   source_family_id=source_family_id, format="json")
