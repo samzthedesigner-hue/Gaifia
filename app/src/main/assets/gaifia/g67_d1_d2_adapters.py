@@ -14,6 +14,7 @@ from .core import GaifiaError, stable_digest
 from .g56_data_governance import SplitManifest
 from .g60_guided_competence import GuidedCompetenceTask, run_guided_competence
 from .persistent_store import PersistentCognitiveStore
+from .g67_candidate_vault import StagedCandidateVault
 from .g55_training_contract import GateEvidence, TrainingStage, evaluate_gate, gate_by_id
 from .g61_task_dialogue_evaluation import (
     DialogueDataset, DialogueEvaluation, DialogueOutcome, DialogueScenario,
@@ -36,7 +37,7 @@ def build_g60_guided_training_callback(
     *,
     live_store: PersistentCognitiveStore,
     guided_workload: Callable[[StageContext], tuple[SplitManifest, tuple[GuidedCompetenceTask, ...]]],
-    candidate_snapshot: Callable[[StageContext, PersistentCognitiveStore], str],
+    candidate_vault: StagedCandidateVault,
 ) -> Callable[[StageContext], str]:
     """Run the real G60 learner in isolation and durably quarantine its snapshot.
 
@@ -46,7 +47,8 @@ def build_g60_guided_training_callback(
     G67 candidate-vault callback.
     """
     if (not isinstance(live_store, PersistentCognitiveStore)
-            or not callable(guided_workload) or not callable(candidate_snapshot)):
+            or not callable(guided_workload) or not isinstance(candidate_vault, StagedCandidateVault)
+            or candidate_vault.live_store is not live_store):
         raise GaifiaError("G60 integration requires a live store, workload and durable snapshot callback")
 
     def train(context: StageContext) -> str:
@@ -74,10 +76,14 @@ def build_g60_guided_training_callback(
                     or result.acquisition.deferred
                     or len(result.acquisition.task_results) != len(tasks)):
                 raise GaifiaError("G60 did not acquire every guided task; candidate remains uncommitted")
-            digest = candidate_snapshot(context, candidate_store)
-            expected = stable_digest(candidate_store.snapshot())
-            if not isinstance(digest, str) or digest != expected:
+            digest = candidate_vault.persist_context(context, candidate_store.snapshot())
+            snapshot_path = candidate_vault.root / (context.stage.value + ".snapshot.json")
+            if (not snapshot_path.is_file()
+                    or stable_digest(snapshot_path.read_text(encoding="utf-8")) != digest):
                 raise GaifiaError("G67 vault did not persist the exact G60 candidate snapshot")
+            validated = PersistentCognitiveStore(snapshot_path)
+            if stable_digest(validated.snapshot()) != digest:
+                raise GaifiaError("G67 D1 candidate snapshot failed store validation")
             return digest
 
     return train
