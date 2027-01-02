@@ -163,7 +163,13 @@ def evaluate_post_training(
             not scenario.expected_abstain and selected_id == scenario.expected_candidate_id
         )
         successes += int(correct_abstention or correct_selection)
-        abstention_passes += int(correct_abstention or correct_selection)
+        # Calibration measures the act/abstain decision independently of
+        # whether the selected candidate was the correct one. A wrong action
+        # target is a task-success failure, not an abstention-calibration error.
+        abstention_decision_correct = (
+            scenario.expected_abstain == (selected_id is None)
+        )
+        abstention_passes += int(abstention_decision_correct)
         if selected_id is None:
             evidence_passes += int(scenario.expected_abstain)
             continue
