@@ -33,6 +33,7 @@ class G56DataGovernanceTests(unittest.TestCase):
     def test_source_pin_preserves_version_creator_and_licence(self):
         pin = DatasetSourcePin.from_metadata(metadata())
         self.assertEqual(pin.version, "v1.2")
+        self.assertEqual(pin.domain, "programming")
         self.assertEqual(pin.creator, "Example Institute")
         self.assertEqual(pin.license_id, "CC-BY-4.0")
 

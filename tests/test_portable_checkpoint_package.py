@@ -32,8 +32,10 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
     (runtime / "phone_training.py").write_text("# verified runtime source\n", encoding="utf-8")
     (runtime / "gaifia" / "sample.py").write_text("# runtime module\n", encoding="utf-8")
     (runtime / "tests" / "sample_test.py").write_text("# runtime test\n", encoding="utf-8")
+    (runtime / "identity_bootstrap.json").write_text('{"identity":"Gaifia"}', encoding="utf-8")
+    (runtime / "identity_bootstrap.tokens.json").write_text('{"tokens":[]}', encoding="utf-8")
     plan = Path("app/src/main/assets/phone_full_training.json")
-    package = tmp_path / "checkpoint.zip"
+    package = tmp_path / "Gaifia.gaf"
 
     report = json.loads(export_cognitive_package(
         str(state), str(package), str(plan), str(runtime)
@@ -46,9 +48,27 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
         assert "cognitive-state/cognitive-state.json" in names
         assert not any(name.startswith("datasets/") for name in names)
         assert not any(name.startswith("external-sessions/") for name in names)
+        assert not any(name.startswith("curriculum/") for name in names)
         manifest = json.loads(archive.read("package-manifest.json"))
-        assert manifest["schema"] == 3
+        assert manifest["schema"] == 4
         assert manifest["dataset_files_included"] == 0
+        assert manifest["training_examples_included"] is False
+        assert manifest["training_source_pin"]["source_id"] == "synthetic"
+        assert manifest["artifact_kind"] == "trained_cognitive_model"
+        assert manifest["parameter_count"] is None
+        assert manifest["fully_qualified_final_ai"] is False
+        assert manifest["qualification_status"] == "not_qualified"
+        assert manifest["cognitive_capacity_units"] == 350000000
+        assert manifest["file_extension"] == ".gaf"
+        assert manifest["compression_policy"] == "lossless_deflate"
+        assert manifest["quantization_applied"] is False
+        assert "architecture/gaifia-architecture.json" in names
+        assert "runtime/identity_bootstrap.json" in names
+        assert "runtime/identity_bootstrap.tokens.json" in names
+        architecture = json.loads(archive.read("architecture/gaifia-architecture.json"))
+        assert "identity_bootstrap.json" in architecture["runtime_assets"]
+        assert architecture["neural_core"] is False
+        assert architecture["authoritative_learned_state"] == "cognitive-state/cognitive-state.json"
         assert manifest["portable_state_included"] is True
         assert manifest["remote_stream_cursors_included"] is False
 

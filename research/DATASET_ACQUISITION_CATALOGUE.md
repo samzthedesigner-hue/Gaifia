@@ -33,7 +33,10 @@ The existing G25/G33 path requires metadata eligibility, a fingerprinted JSONL s
 
 ## Other source adapters
 
-- **GitHub:** discover repositories by topic/language and declared licence; inspect the actual licence file and file-level provenance. Exclude secrets, credentials, personal data, malware, generated/vendor blobs, and files with unclear rights. GitHub public visibility is not permission to ignore the repository licence.
+- **GitHub:** discover repositories by topic/language, pin immutable commits, enumerate source paths, and retrieve selected files. A truncated recursive tree triggers a bounded directory traversal fallback. Inspect the actual licence file and file-level provenance. Exclude secrets, credentials, personal data, malware, generated/vendor blobs, and files with unclear rights. GitHub public visibility is not permission to ignore the repository licence.
+- **GitLab:** public project discovery, immutable commit pinning, paginated repository-tree listing and selected-file fetch; no access token is required for public repositories.
+- **Codeberg:** public Forgejo-compatible repository discovery, explicitly reviewed licence pinning, immutable commit pinning, tree listing and selected-file fetch.
+- **Software Heritage:** search archived origins, resolve completed visits through snapshots/revisions/directories, list directory entries and retrieve content by SWHID. Original source licences still require separate review.
 - **CodeVault:** connect only through an explicitly authorised, read-only export/API. Preserve database/table/record identifiers and original licences. Do not infer that all records are redistributable or training-eligible.
 - **Hugging Face:** use Hub search and dataset cards for discovery; use Dataset Viewer/Parquet metadata and streaming/range access for bounded sampling. A Hub listing is not a quality, safety or licence guarantee.
 - **Other public data portals:** add providers through adapters that return the same provenance envelope; never bake provider-specific assumptions into the cognitive learner.
@@ -76,3 +79,31 @@ For every selected dataset revision and every imported record retain:
 - [Hugging Face Datasets library](https://huggingface.co/docs/datasets/index)
 
 Streaming avoids downloading an entire dataset in advance, but bytes actually read still consume bandwidth and storage/cache. Keep explicit per-provider and per-run budgets.
+
+
+## Expanded provider implementation — 2027-01-01
+
+The executable provider registry and current adapter boundaries are documented in
+`research/PROVIDER_EXPANSION_IMPLEMENTATION.md`.
+
+- Hugging Face now has bounded cross-domain dataset metadata search in addition to immutable-revision inspection and resumable row streaming. Dataset discovery seeds are recorded in `curriculum/dataset_catalogue.json` for language, facts, conversations, stories, poetry, programming, mathematics, logic, science, audio/speech, video, vision/OCR, geography/history and scientific data. Every candidate still requires a fresh metadata, licence, schema and sample review.
+- GitHub and GitLab now have bounded repository/project search, immutable commit pinning, and selected source-file retrieval. Software Heritage has origin discovery and content-SWHID retrieval. Pinned code records pass through G77's common review, licence, provenance, privacy, duplicate and byte-budget gates.
+- Bitbucket, Codeberg and SourceHut are represented in the provider registry as future code-source adapters, not falsely marked as implemented.
+- Wikidata, WordNet, Wikipedia, OpenStax, PMC, arXiv, OpenAlex, Project Gutenberg, World Bank, NASA and NOAA are catalogued for knowledge, language, literature, science and structured facts. Their provider-specific acquisition adapters remain outstanding.
+- Common Voice, LibriSpeech, VoxPopuli, Clotho, AudioSet, VATEX and WebVid are catalogued for modality-aligned audio/video learning. Release-specific asset retrieval, rights/consent checks, speaker/video-family splits and real audio/video learners remain outstanding.
+
+**Important:** provider breadth, dataset rows, transcripts and source files are not proof of mastery. Code artifacts are preserved but never executed by the importer. The existing MBPP adapter remains static Python AST analysis only; exceptional coding ability requires real multi-language learners, algorithmic and software-engineering curriculum, sandboxed execution tests, debugging/repair loops and held-out transfer evaluation. The language front end has a larger extensible lexical/construction inventory but is still not a general-English parser.
+
+
+### Additional non-HF knowledge and text providers
+
+- **Wikidata:** bounded entity search and revision-hashed entity fetch. Only referenced statements become fact-assertion rows; statement IDs, qualifiers and source-reference metadata are preserved. CC0 licence review is still required.
+- **Wikipedia:** bounded article search and revision-pinned plaintext extraction. The original page revision ID is retained and CC-BY-SA attribution/share-alike review is required.
+- Both can be passed through `prepare_external_typed_batch`, which binds the exact snapshot revision and licence review before G77 intake. The same provider-neutral D0-D5 entry point is available; it still requires actual domain learners and stage runners.
+
+### HF text and modality-specific row adapters
+
+- `hf_document_text`, `hf_narrative_text`, `hf_poetry_text`, and `hf_conversation_text` adapt source rows into typed G77 records. Conversations require explicit speaker labels; stories and poems retain source text without fabricated literary annotations.
+- `hf_audio_aligned` requires an immutable audio asset reference, language, transcript and source-provided timestamped segments.
+- `hf_video_aligned` requires an immutable video asset reference and timestamped frame assets; optional speech segments retain their original timestamps.
+- These adapters preserve HF dataset revision/config/split references. They do not yet download/stream the referenced media bytes into an audio/video learner. Actual modality fetchers, perception learners and held-out evaluation remain open.

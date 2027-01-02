@@ -1,9 +1,10 @@
 import json
 import pytest
 
-from phone_training import run_cognitive_text
+from phone_training import run_cognitive_text, teach_language_construction
 from gaifia.core import CognitiveRecord, Provenance
 from gaifia.persistent_store import PersistentCognitiveStore
+from gaifia.programming_learner import ProgrammingTask, ProgrammingTestCase, learn_programming_task
 from gaifia.g70_user_correction_learning import UserCorrectionMemory
 
 
@@ -50,6 +51,27 @@ def test_phone_runtime_uses_persisted_typed_memory_without_reasking(tmp_path):
     assert result["answer"]["evidence_provenance"] == [
         "knowledge:photosynthesis", "verified-lesson"
     ]
+
+
+def test_phone_runtime_executes_learned_programming_procedure_safely(tmp_path):
+    state = tmp_path / "state"
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    task = ProgrammingTask(
+        "add-two", "Add two integers.", "python",
+        "def add(a, b):\n    return a + b\n",
+        (ProgrammingTestCase((2, 3), 5),),
+        "fixture/mbpp", "1" * 40, "mbpp:add-two",
+    )
+    learned = learn_programming_task(store, task)
+    assert learned.status == "learned"
+    result = json.loads(run_cognitive_text(
+        state, "Compute the answer",
+        json.dumps({"programming_arguments": {"args": [7, 8], "kwargs": {}}}),
+    ))
+    assert result["status"] == "executed"
+    assert result["answer"]["result"] == 15
+    assert learned.record_id in result["answer"]["evidence_provenance"]
+    assert result["resource_ids"] and result["resource_ids"][0].startswith("cognitive:")
 
 
 def test_phone_runtime_preserves_abstention_for_unsupported_language(tmp_path):
@@ -361,3 +383,32 @@ def test_phone_repeated_corrections_from_one_user_are_not_independent_sources(tm
     assert {row.provenance.source_id for row in corrections} == {"phone-user"}
     learner = UserCorrectionMemory(store)
     assert learner.suggest("Water is cold.", "controlled-language-dialogue") is None
+
+def test_phone_runtime_learns_and_persists_human_labelled_multilingual_constructions(tmp_path):
+    from gaifia.language_frontend import load_language_lexicon, parse_controlled_utterance, ParseStatus
+    state = tmp_path / "state"
+    relation = json.loads(teach_language_construction(
+        state, "ig", "human-reviewer",
+        utterance="Ụlọ nwere ụzọ", subject="Ụlọ",
+        canonical_relation="has", object_phrase="ụzọ",
+    ))
+    action = json.loads(teach_language_construction(
+        state, "ig", "human-reviewer", action_form="kọwaa",
+        action_family="explain",
+    ))
+    assert relation["status"] == "learned"
+    assert action["status"] == "learned"
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    lexicon = load_language_lexicon(store.records())
+    parsed_relation = parse_controlled_utterance("Ụlọ nwere ụzọ", lexicon=lexicon)
+    parsed_action = parse_controlled_utterance("kọwaa ụda", lexicon=lexicon)
+    assert parsed_relation.status is ParseStatus.PARSED
+    assert parsed_relation.meaning.relation == "has"
+    assert parsed_action.status is ParseStatus.PARSED
+    assert parsed_action.meaning.task_family.value == "explain"
+    repeated = json.loads(teach_language_construction(
+        state, "ig", "human-reviewer", action_form="kọwaa",
+        action_family="explain",
+    ))
+    assert repeated["status"] == "already_learned"
+

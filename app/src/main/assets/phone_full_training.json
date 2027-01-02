@@ -2,7 +2,7 @@
   "schema": 1,
   "session_id": "gaifia-phone-full-training-v1",
   "status": "approved",
-  "title": "Gaifia on-device developmental training curriculum",
+  "title": "Gaifia bounded synthetic smoke-test curriculum",
   "source": {
     "source_id": "gaifia-authored-phone-curriculum",
     "source_kind": "synthetic_generated",

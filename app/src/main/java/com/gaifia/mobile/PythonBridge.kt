@@ -13,6 +13,12 @@ object PythonBridge {
     @Synchronized fun start(context: Context) {
         if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
     }
+    fun initializeIdentity(context: Context, statePath: String, seedPath: String): String {
+        start(context)
+        return module("phone_training").callAttr(
+            "initialize_identity_self_model", statePath, seedPath,
+        ).toString()
+    }
     fun inspect(context: Context): String {
         start(context)
         return module("phone_training").callAttr("inspect_runtime").toString()
@@ -24,6 +30,14 @@ object PythonBridge {
     fun advance(context: Context, planPath: String, statePath: String): String {
         start(context)
         return module("phone_training").callAttr("advance_training", planPath, statePath, 1).toString()
+    }
+    fun acquireTrainingLock(context: Context, statePath: String): String {
+        start(context)
+        return module("phone_training").callAttr("acquire_training_process_lock", statePath).toString()
+    }
+    fun releaseTrainingLock(context: Context, statePath: String): String {
+        start(context)
+        return module("phone_training").callAttr("release_training_process_lock", statePath).toString()
     }
     fun teach(context: Context, text: String, statePath: String): String {
         start(context)
@@ -52,6 +66,16 @@ object PythonBridge {
     fun memoryInventory(context: Context, statePath: String): String {
         start(context)
         return module("phone_training").callAttr("inspect_memory_inventory", statePath).toString()
+    }
+    fun teachLanguageConstruction(context: Context, statePath: String, languageCode: String,
+                                   reviewerId: String, utterance: String, subject: String,
+                                   relation: String, objectPhrase: String, actionForm: String,
+                                   actionFamily: String): String {
+        start(context)
+        return module("phone_training").callAttr(
+            "teach_language_construction", statePath, languageCode, reviewerId,
+            utterance, subject, relation, objectPhrase, actionForm, actionFamily,
+        ).toString()
     }
     fun runCognitiveText(context: Context, statePath: String, utterance: String, bindingsJson: String, taskId: String?, persistBindings: Boolean): String {
         start(context)
@@ -92,14 +116,20 @@ object PythonBridge {
             filePath,statePath,datasetName,domain,creator,licenseId,licenseUrl,quality,
             provenance,reviewed,format).toString()
     }
+    fun importCodeVaultSourcePage(context: Context, statePath: String, database: String, query: String): String {
+        start(context)
+        return module("phone_training").callAttr("import_codevault_source_page",
+            statePath,database,query,10).toString()
+    }
     fun trainRemoteDataset(context: Context, statePath: String, datasetId: String,
                            revision: String, config: String, split: String, domain: String,
                            creator: String, licenseId: String, licenseUrl: String,
-                           quality: Double, provenance: String, reviewed: Boolean, token: String?): String {
+                           quality: Double, provenance: String, reviewed: Boolean,
+                           token: String?, sourceFormat: String): String {
         start(context)
         return module("phone_training").callAttr("train_remote_dataset",
             statePath,datasetId,revision,config,split,domain,creator,licenseId,licenseUrl,
-            quality,provenance,reviewed,200,25,1,token).toString()
+            quality,provenance,reviewed,200,25,1,token,sourceFormat).toString()
     }
     fun trainStaged(context: Context, statePath: String, datasetId: String, localFilename: String): String {
         start(context)
@@ -122,7 +152,9 @@ object PythonBridge {
     }
     fun importPackage(context: Context, packagePath: String, statePath: String): String {
         start(context)
-        return module("phone_training").callAttr("import_cognitive_package", packagePath, statePath).toString()
+        return module("phone_training").callAttr(
+            "import_cognitive_package", packagePath, statePath, 268435456, 268435456, 5000, true,
+        ).toString()
     }
     fun export(context: Context, statePath: String, planPath: String, outputPath: String, runtimeSourcePath: String): String {
         start(context)

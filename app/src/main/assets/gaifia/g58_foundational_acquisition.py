@@ -116,6 +116,8 @@ class FoundationalAcquisitionResult:
 
 
 def _validate_task_against_split(task: FoundationalTask, split: SplitManifest) -> None:
+    if task.domain != split.dataset_pin.domain:
+        raise GaifiaError("foundational task domain differs from its pinned dataset domain")
     if not split.verify():
         raise GaifiaError("foundational acquisition requires a verified split manifest")
     if any(not isinstance(row, FoundationalEvidence) for row in task.training + task.validation):

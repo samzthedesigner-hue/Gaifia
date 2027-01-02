@@ -131,7 +131,9 @@ def _trace_digest(trace: tuple[OperationTrace, ...]) -> str:
 
 def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
                   budget: ResourceBudget | None = None,
-                  policy: ExecutionPolicy | None = None) -> ExecutionResult:
+                  policy: ExecutionPolicy | None = None,
+                  execution_guard: Callable[[str, OperationSpec, Mapping[str, CognitiveValue]], None] | None = None,
+                  execution_observer: Callable[[str, OperationSpec, Mapping[str, CognitiveValue], ExecutionStatus], None] | None = None) -> ExecutionResult:
     """Execute an ordered DAG; references may point only to earlier nodes."""
     budget = budget or ResourceBudget()
     policy = policy or ExecutionPolicy()
@@ -209,6 +211,19 @@ def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
             rows = tuple(trace)
             return ExecutionResult(ExecutionStatus.DEFERRED, dict(outputs), rows,
                                    _trace_digest(rows), str(exc))
+        if execution_guard is not None:
+            try:
+                execution_guard(node.node_id, spec, resolved)
+            except Exception as exc:
+                detail = str(exc) or type(exc).__name__
+                trace.append(OperationTrace(
+                    ordinal, node.node_id, spec.operation_id, spec.version,
+                    ExecutionStatus.BLOCKED, spec.estimated_steps,
+                    spec.estimated_candidates, spec.estimated_records,
+                    input_digest, None, detail))
+                rows = tuple(trace)
+                return ExecutionResult(ExecutionStatus.BLOCKED, dict(outputs), rows,
+                                       _trace_digest(rows), detail)
         try:
             value = handler(resolved, budget)
             if not isinstance(value, CognitiveValue):
@@ -222,6 +237,8 @@ def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
                                   tuple(dict.fromkeys((*lineage, *value.provenance))))
         except BudgetExceeded as exc:
             detail = str(exc)
+            if execution_observer is not None:
+                execution_observer(node.node_id, spec, resolved, ExecutionStatus.DEFERRED)
             trace.append(OperationTrace(
                 ordinal, node.node_id, spec.operation_id, spec.version,
                 ExecutionStatus.DEFERRED, spec.estimated_steps,
@@ -232,6 +249,8 @@ def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
                                    _trace_digest(rows), detail)
         except Exception as exc:
             detail = str(exc) or type(exc).__name__
+            if execution_observer is not None:
+                execution_observer(node.node_id, spec, resolved, ExecutionStatus.FAILED)
             trace.append(OperationTrace(
                 ordinal, node.node_id, spec.operation_id, spec.version,
                 ExecutionStatus.FAILED, spec.estimated_steps,
@@ -240,6 +259,8 @@ def execute_graph(graph: OperationGraph, registry: OperationRegistry, *,
             rows = tuple(trace)
             return ExecutionResult(ExecutionStatus.FAILED, dict(outputs), rows,
                                    _trace_digest(rows), detail)
+        if execution_observer is not None:
+            execution_observer(node.node_id, spec, resolved, ExecutionStatus.COMPLETE)
         outputs[node.node_id] = value
         trace.append(OperationTrace(
             ordinal, node.node_id, spec.operation_id, spec.version,

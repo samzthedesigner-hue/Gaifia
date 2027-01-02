@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
+from uuid import uuid4
 
 from .adaptive_planning import AdaptivePlanner, PlanCandidate, PlanDecision
 from .cognitive_controller import CognitiveController, CognitiveControlResult, ControlStatus
 from .cognitive_workspace import CognitiveWorkspace
-from .core import GaifiaError, ResourceBudget
+from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
 from .dacs import (
     ActivationReport,
     ActivationRequirements,
@@ -26,7 +27,8 @@ from .g35_operation_runtime import CognitiveValue, OperationGraph, OperationRegi
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
 from .native_planning import derive_typed_bindings, synthesize_plan_candidates
-from .native_inquiry import InquiryResult, generate_native_inquiry
+from .native_inquiry import InquiryQuestion, InquiryResult, generate_native_inquiry
+from .g72_autonomous_inquiry import AutonomousInquiryReport, run_typed_inquiry_loop
 
 
 def _meaning_payload(meaning):
@@ -64,7 +66,7 @@ class RuntimeResult:
     consolidations: tuple[ConsolidationResult, ...]
     resource_ids: tuple[str, ...]
     residency_before_release: Mapping[str, Any]
-    inquiry: InquiryResult | None = None
+    inquiry: InquiryResult | AutonomousInquiryReport | None = None
 
 
 PlanFactory = Callable[[Mapping[str, Any]], Iterable[PlanCandidate]]
@@ -140,6 +142,7 @@ class UnifiedCognitiveRuntime:
         target_output_kind: str | None = None,
         max_active_resources: int = 4,
         max_resource_bytes: int = 8 * 1024 * 1024,
+        inquiry_answer_provider: Callable[[InquiryQuestion], CognitiveValue | None] | None = None,
     ) -> RuntimeResult:
         """Interpret a supported controlled-language utterance and run the unified path.
 
@@ -148,6 +151,19 @@ class UnifiedCognitiveRuntime:
         """
         from .language_frontend import parse_controlled_utterance
         parsed = parse_controlled_utterance(utterance)
+        inferred_resource_requirements = False
+        if parsed.meaning is not None:
+            # Synchronize only structured, provenance-bound cognitive resources.
+            # Raw memory text remains in the native memory path and is not copied
+            # into DACS. Metadata lookup is performed before any payload activation.
+            self.dacs.sync_cognitive_store(self.store)
+            if resource_requirements is None:
+                inferred_requirements = ActivationRequirements(
+                    task_families=(parsed.meaning.task_family.value,),
+                )
+                if self.dacs.find(inferred_requirements):
+                    resource_requirements = inferred_requirements
+                    inferred_resource_requirements = True
         native_bindings = dict(bindings or {})
         # Recall relevant knowledge directly from Gaifia's own persistent memory.
         # This local path does not call an external database, vector store or RAG service.
@@ -182,7 +198,38 @@ class UnifiedCognitiveRuntime:
             target_output_kind=target_output_kind,
             max_active_resources=max_active_resources,
             max_resource_bytes=max_resource_bytes,
+            inquiry_answer_provider=inquiry_answer_provider,
+            resource_activation_optional=inferred_resource_requirements,
         )
+
+    def _persist_inquiry_history(
+        self, task_id: str, task_family: str,
+        questions: Iterable[InquiryQuestion],
+        accepted_answers: Iterable[Any], status: str,
+    ) -> None:
+        """Append provenance-bound inquiry outcomes without storing raw answer content."""
+        answer_by_id = {answer.question_id: answer.value for answer in accepted_answers}
+        workspace = self.workspace.current(task_id)
+        dependencies = (() if workspace is None else
+                        (f"workspace:{task_id}:{workspace.revision:08d}",))
+        for question in tuple(questions):
+            value = answer_by_id.get(question.question_id)
+            answer_status = "accepted" if value is not None else status
+            payload = {
+                "task_id": task_id, "task_family": task_family,
+                "question_id": question.question_id,
+                "question_text": question.text,
+                "input_name": question.input_name,
+                "expected_kind": question.expected_kind,
+                "answer_status": answer_status,
+                "accepted_value_digest": stable_digest(value.data) if value is not None else None,
+                "answer_provenance": list(value.provenance) if value is not None else [],
+            }
+            self.store.add(CognitiveRecord(
+                "inquiry:" + uuid4().hex, "inquiry_evidence", payload,
+                Provenance(task_id, "native_autonomous_inquiry", revision="1"),
+                dependencies=dependencies,
+            ))
 
     def run(
         self,
@@ -198,7 +245,13 @@ class UnifiedCognitiveRuntime:
         target_output_kind: str | None = None,
         max_active_resources: int = 4,
         max_resource_bytes: int = 8 * 1024 * 1024,
+        inquiry_answer_provider: Callable[[InquiryQuestion], CognitiveValue | None] | None = None,
+        resource_activation_optional: bool = False,
     ) -> RuntimeResult:
+        if inquiry_answer_provider is not None and not callable(inquiry_answer_provider):
+            raise GaifiaError("inquiry answer provider must be callable")
+        if not isinstance(resource_activation_optional, bool):
+            raise GaifiaError("resource_activation_optional must be boolean")
         if not isinstance(task_id, str) or not task_id.strip():
             raise GaifiaError("runtime task ID is required")
         active_budget = budget or ResourceBudget()
@@ -226,18 +279,29 @@ class UnifiedCognitiveRuntime:
                     max_bytes=max_resource_bytes,
                 )
                 if activation.status != "complete":
-                    residency = self.dacs.stats()
-                    return RuntimeResult(
-                        task_id, "deferred_resources", activation.reason, activation,
-                        None, None, None, (), activation.loaded_ids, residency,
-                    )
-                for resource_id in activation.loaded_ids:
-                    active_resources[resource_id] = self.dacs.load(resource_id)
+                    if not resource_activation_optional:
+                        residency = self.dacs.stats()
+                        return RuntimeResult(
+                            task_id, "deferred_resources", activation.reason, activation,
+                            None, None, None, (), activation.loaded_ids, residency,
+                        )
+                    # Automatically indexed records remain available from the
+                    # authoritative store; a cache-budget miss must not hide them.
+                else:
+                    for resource_id in activation.loaded_ids:
+                        active_resources[resource_id] = self.dacs.load(resource_id)
 
             task_family = None
             if resolution.frame is not None:
                 task_family = resolution.frame.selected.task_family.value
-            native_bindings = derive_typed_bindings(self.store, active_resources)
+            dacs_record_ids = {
+                payload.get("record_id") for payload in active_resources.values()
+                if isinstance(payload, Mapping)
+                and isinstance(payload.get("record_id"), str)
+            }
+            native_bindings = derive_typed_bindings(
+                self.store, active_resources, exclude_record_ids=dacs_record_ids,
+            )
             if bindings is not None:
                 if not isinstance(bindings, Mapping):
                     raise GaifiaError("typed task bindings must be a mapping")
@@ -272,19 +336,67 @@ class UnifiedCognitiveRuntime:
                 decision.selected.graph if decision.selected is not None else None
             )
             if graph is None and task_family:
-                inquiry = generate_native_inquiry(self.registry, task_family, native_bindings)
-                workspace = self.workspace.current(task_id)
-                if workspace is not None and inquiry.status == "needs_information":
-                    questions = tuple(question.text for question in inquiry.questions)
-                    if workspace.open_questions != questions:
+                if inquiry_answer_provider is not None:
+                    inquiry = run_typed_inquiry_loop(
+                        self.registry, task_family, native_bindings,
+                        inquiry_answer_provider, max_questions=8,
+                    )
+                    questions = (() if inquiry.status == "ready" else
+                                 tuple(question.text for question in inquiry.questions_asked))
+                    workspace = self.workspace.current(task_id)
+                    if workspace is not None and workspace.open_questions != questions:
                         self.workspace.update(task_id, expected_revision=workspace.revision,
                                               open_questions=questions)
-                residency = self.dacs.stats()
-                status = "needs_information" if inquiry.status == "needs_information" else "abstained"
-                return RuntimeResult(
-                    task_id, status, inquiry.reason, activation, decision, None,
-                    worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
-                )
+                    self._persist_inquiry_history(
+                        task_id, task_family, inquiry.questions_asked,
+                        inquiry.answers_accepted, inquiry.status,
+                    )
+                    if inquiry.status == "ready":
+                        native_bindings = dict(inquiry.bindings)
+                        candidates = synthesize_plan_candidates(
+                            self.registry, task_family, native_bindings,
+                            max_nodes=min(self.controller.max_graph_nodes, 16),
+                        )
+                        decision = self.planner.select(
+                            candidates, budget=active_budget,
+                            target_output_kind=target_output_kind,
+                        )
+                        graph = (decision.selected.graph
+                                 if decision.selected is not None else None)
+                        if graph is None:
+                            residency = self.dacs.stats()
+                            return RuntimeResult(
+                                task_id, "abstained",
+                                "typed inquiry completed but no safe native plan could be synthesized",
+                                activation, decision, None, worker_result, (),
+                                tuple(sorted(active_resources)), residency, inquiry,
+                            )
+                    else:
+                        residency = self.dacs.stats()
+                        status = ("abstained" if inquiry.status == "unsupported"
+                                  else "needs_information")
+                        return RuntimeResult(
+                            task_id, status, inquiry.stop_reason, activation, decision, None,
+                            worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
+                        )
+                else:
+                    inquiry = generate_native_inquiry(self.registry, task_family, native_bindings)
+                    workspace = self.workspace.current(task_id)
+                    if workspace is not None and inquiry.status == "needs_information":
+                        questions = tuple(question.text for question in inquiry.questions)
+                        if workspace.open_questions != questions:
+                            self.workspace.update(task_id, expected_revision=workspace.revision,
+                                                  open_questions=questions)
+                    if inquiry.status == "needs_information":
+                        self._persist_inquiry_history(
+                            task_id, task_family, inquiry.questions, (), "awaiting_user",
+                        )
+                    residency = self.dacs.stats()
+                    status = "needs_information" if inquiry.status == "needs_information" else "abstained"
+                    return RuntimeResult(
+                        task_id, status, inquiry.reason, activation, decision, None,
+                        worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
+                    )
             control = self.controller.run(
                 task_id, resolution, graph, budget=active_budget,
             )
@@ -303,10 +415,112 @@ class UnifiedCognitiveRuntime:
             return RuntimeResult(
                 task_id, control.status.value, control.reason, activation, decision,
                 control, worker_result, consolidations,
-                tuple(sorted(active_resources)), residency,
+                tuple(sorted(active_resources)), residency, inquiry,
             )
         finally:
             self.dacs.end_task()
+
+
+    def run_autonomous_work(
+        self, plan, checkpoint_path: str, evaluator: Callable,
+        *, bindings_by_subgoal: Mapping[str, Mapping[str, Any]] | None = None,
+        budget: ResourceBudget | None = None, max_subgoals: int = 1,
+        pause_requested: Callable[[], bool] | None = None,
+        minimum_confidence: float = 0.75,
+    ) -> dict[str, Any]:
+        """Run a durable multi-step task through this same unified cognitive runtime.
+
+        The evaluator is independent of the executor. A subgoal enters shared
+        memory only after its evidence, confidence and uncertainty checks pass.
+        """
+        from .autonomous_work_controller import (
+            AutonomousWorkController, AutonomousWorkPlan, WorkAssessment,
+        )
+        if not isinstance(plan, AutonomousWorkPlan) or not callable(evaluator):
+            raise GaifiaError("long-horizon execution requires a typed plan and independent evaluator")
+        if bindings_by_subgoal is not None and not isinstance(bindings_by_subgoal, Mapping):
+            raise GaifiaError("subgoal bindings must be a mapping")
+        binding_map = dict(bindings_by_subgoal or {})
+        if any(not isinstance(key, str) or not isinstance(value, Mapping)
+               for key, value in binding_map.items()):
+            raise GaifiaError("each subgoal binding set must be a named mapping")
+        active_budget = budget or ResourceBudget()
+        controller = AutonomousWorkController(
+            plan, checkpoint_path, minimum_confidence=minimum_confidence,
+        )
+
+        def execute_subgoal(subgoal, context, attempt):
+            task_id = f"{plan.plan_id}:{subgoal.subgoal_id}:{attempt}"
+            evidence_refs = []
+            for result in context.get("prior_results", {}).values():
+                if isinstance(result, Mapping):
+                    evidence_refs.extend(result.get("evidence_refs", ()))
+            envelope = TaskEnvelope(
+                task_id=task_id, goal=subgoal.description, domain=plan.domain,
+                context_refs=tuple(dict.fromkeys(evidence_refs)),
+                allowed_operations=subgoal.allowed_operations,
+                success_conditions=subgoal.success_conditions,
+                worker_budget={
+                    "steps": max(0, active_budget.max_steps - active_budget.steps_used),
+                    "candidates": max(0, active_budget.max_candidates - active_budget.candidates_used),
+                    "records": max(0, active_budget.max_records - active_budget.records_used),
+                },
+            )
+            runtime_result = self.run_text(
+                task_id, subgoal.description,
+                bindings=binding_map.get(subgoal.subgoal_id, {}),
+                goal=subgoal.description, worker_envelope=envelope,
+                budget=active_budget,
+            )
+            plan_status = getattr(getattr(runtime_result.plan, "status", None), "value", None)
+            control_status = getattr(getattr(runtime_result.control, "status", None), "value", None)
+            inquiry_status = getattr(getattr(runtime_result.inquiry, "status", None), "value", None)
+            return {
+                "task_id": runtime_result.task_id,
+                "runtime_status": runtime_result.status,
+                "reason": runtime_result.reason,
+                "plan_status": plan_status,
+                "control_status": control_status,
+                "inquiry_status": inquiry_status,
+                "resource_ids": list(runtime_result.resource_ids),
+                "worker_proposals": sorted((runtime_result.worker_proposals or {}).keys()),
+                "subgoal_id": subgoal.subgoal_id,
+                "attempt": attempt,
+            }
+
+        def commit_learning(subgoal, execution, assessment: WorkAssessment):
+            payload = {
+                "plan_id": plan.plan_id, "plan_digest": plan.digest,
+                "source_revision": plan.source_revision,
+                "subgoal_id": subgoal.subgoal_id,
+                "task_family": subgoal.task_family,
+                "description": subgoal.description,
+                "success_conditions": list(subgoal.success_conditions),
+                "evidence_refs": list(assessment.evidence_refs),
+                "confidence": float(assessment.confidence),
+                "output_digest": assessment.output_digest,
+                "execution_digest": stable_digest(execution),
+                "validated": True,
+            }
+            record_id = "autonomous-work-outcome:" + stable_digest(payload)
+            record = CognitiveRecord(
+                record_id, "validated_autonomous_work_outcome", payload,
+                Provenance(
+                    plan.plan_id, "validated_autonomous_work",
+                    revision=plan.source_revision,
+                    locator=plan.plan_id + "/" + subgoal.subgoal_id,
+                ),
+            )
+            existing = self.store.get(record_id)
+            if existing is None:
+                self.store.add(record)
+            elif existing != record:
+                raise GaifiaError("autonomous work outcome conflicts with existing shared memory")
+
+        return controller.advance(
+            execute_subgoal, evaluator, max_subgoals=max_subgoals,
+            pause_requested=pause_requested, commit_learning=commit_learning,
+        )
 
 
 __all__ = ["RuntimeResult", "UnifiedCognitiveRuntime"]

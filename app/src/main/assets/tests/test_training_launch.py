@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+import platform
 import tempfile
 import unittest
 from pathlib import Path
@@ -65,6 +66,12 @@ class TrainingLaunchTests(unittest.TestCase):
             self.assertTrue(first["paused"])
             self.assertEqual(first["next_episode"], 1)
             self.assertEqual(len(first["memory_sha256"]), 64)
+            run_checkpoint = json.loads((state / "run-checkpoint.json").read_text())
+            self.assertEqual(run_checkpoint["cursor"], 1)
+            self.assertEqual(run_checkpoint["status"], "paused")
+            self.assertTrue((state / "training-process.lock").is_file())
+            # The stable lock inode remains after release so future processes
+            # always coordinate on the same filesystem object.
             self.assertIn("process_cpu_seconds", first["resource_metrics"])
             self.assertIn("peak_rss_bytes", first["resource_metrics"])
             second = run_launch(manifest, state, max_episodes=2, code_revision="test-sha")
@@ -91,13 +98,50 @@ class TrainingLaunchTests(unittest.TestCase):
             self.assertEqual(report["next_episode"], 0)
             self.assertEqual(report["resource_metrics"]["memory_limit_mb"], 2048)
 
+    def test_corrupt_checkpoint_is_rejected_before_any_resume_mutation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = self.manifest(root)
+            state = root / "state"
+            run_launch(manifest, state, max_episodes=1, code_revision="test-sha")
+            journal_path = state / "session-journal.json"
+            before = json.loads(journal_path.read_text())
+            before_cursor = before["payload"]["next_episode"]
+            checkpoint_path = state / "run-checkpoint.json"
+            checkpoint = json.loads(checkpoint_path.read_text())
+            checkpoint["cursor"] = 99
+            checkpoint_path.write_text(json.dumps(checkpoint))
+            with self.assertRaisesRegex(GaifiaError, "checkpoint digest mismatch"):
+                run_launch(manifest, state, max_episodes=1, code_revision="test-sha")
+            after = json.loads(journal_path.read_text())
+            self.assertEqual(after["payload"]["next_episode"], before_cursor)
+
+    def test_checkpoint_cannot_claim_progress_beyond_committed_journal(self):
+        from gaifia.training_run_control import RunCheckpoint
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            manifest = self.manifest(root)
+            state = root / "state"
+            run_launch(manifest, state, max_episodes=1, code_revision="test-sha")
+            frozen = {
+                "manifest_sha256": __import__("gaifia.training_launch", fromlist=["load_manifest"]).load_manifest(manifest)[2],
+                "launch_profile_sha256": None,
+                "code_revision": "test-sha",
+                "python_version": ".".join(platform.python_version_tuple()[:2]),
+                "session_id": "gaifia-first-training-pilot-v1",
+            }
+            checkpoint = RunCheckpoint(state / "run-checkpoint.json", frozen)
+            checkpoint.save(cursor=3, phase="acquisition", status="paused")
+            with self.assertRaisesRegex(GaifiaError, "ahead of the committed session journal"):
+                run_launch(manifest, state, max_episodes=1, code_revision="test-sha")
+
     def test_checkpoint_refuses_changed_source_revision(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             manifest = self.manifest(root)
             state = root / "state"
             run_launch(manifest, state, max_episodes=1, code_revision="revision-A")
-            with self.assertRaisesRegex(GaifiaError, "lock mismatch"):
+            with self.assertRaisesRegex(GaifiaError, "checkpoint belongs to a different run manifest"):
                 run_launch(manifest, state, max_episodes=1, code_revision="revision-B")
 
 

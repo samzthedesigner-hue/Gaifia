@@ -120,10 +120,31 @@ class PersistentCognitiveStore:
         self._lock = RLock()
         self.path = Path(path)
         with self._file_lock():
+            self._cleanup_orphaned_temporary_files()
             if self.path.exists():
                 self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
             else:
                 self._store = CognitiveStore()
+
+    def _cleanup_orphaned_temporary_files(self) -> None:
+        """Remove only this store's abandoned atomic-write files after a crash.
+
+        The OS-backed store lock is held by the caller, so no live writer for
+        this store can own one of these temporary files while cleanup runs.
+        The canonical snapshot is never touched by this recovery path.
+        """
+        prefix = f".{self.path.name}."
+        try:
+            candidates = tuple(self.path.parent.iterdir())
+        except OSError:
+            return
+        for candidate in candidates:
+            if (candidate.name.startswith(prefix) and candidate.name.endswith(".tmp")
+                    and candidate.is_file()):
+                try:
+                    candidate.unlink()
+                except FileNotFoundError:
+                    pass
 
     @contextmanager
     def _file_lock(self):
@@ -259,6 +280,30 @@ class PersistentCognitiveStore:
         self._store = staged
 
     @_synchronized
+    def compare_and_swap_snapshot(
+        self, snapshot: str, *, expected_current_digest: str,
+    ) -> int:
+        """Atomically replace the store only if its current snapshot is unchanged.
+
+        This is the promotion boundary for isolated training candidates: the
+        caller pins the parent-state digest, and a concurrent memory update
+        makes the promotion fail without overwriting the newer state.
+        """
+        if not isinstance(snapshot, str) or not snapshot:
+            raise GaifiaError("candidate snapshot must be non-empty JSON text")
+        if (not isinstance(expected_current_digest, str)
+                or len(expected_current_digest) != 64
+                or any(ch not in "0123456789abcdef" for ch in expected_current_digest)):
+            raise GaifiaError("expected current snapshot digest must be lowercase SHA-256")
+        current_snapshot = _snapshot_for_store(self._store)
+        if stable_digest(current_snapshot) != expected_current_digest:
+            raise GaifiaError("stale cognitive-memory revision; candidate parent state changed")
+        staged = _decode_snapshot(snapshot)
+        count = len(staged.records())
+        self._commit(staged)
+        return count
+
+    @_synchronized
     def add(self, record: CognitiveRecord) -> None:
         staged = self._clone(self._store)
         staged.add(record)
@@ -271,8 +316,15 @@ class PersistentCognitiveStore:
     def replace_status_many(
         self, changes: dict[str, RecordStatus], *,
         expected_versions: dict[str, int] | None = None,
+        expected_store_digest: str | None = None,
     ) -> dict[str, CognitiveRecord]:
         """Atomically apply a set of status transitions to the shared store."""
+        if expected_store_digest is not None:
+            if (not isinstance(expected_store_digest, str) or len(expected_store_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in expected_store_digest)):
+                raise GaifiaError("expected store digest must be lowercase SHA-256")
+            if stable_digest(_snapshot_for_store(self._store)) != expected_store_digest:
+                raise GaifiaError("stale cognitive-memory snapshot; dependency graph changed")
         if not isinstance(changes, dict) or not changes:
             raise GaifiaError("status changes must be a non-empty mapping")
         if any(not isinstance(key, str) or not key for key in changes):
@@ -302,8 +354,15 @@ class PersistentCognitiveStore:
     def add_and_replace_status(
         self, record: CognitiveRecord, changes: dict[str, RecordStatus], *,
         expected_versions: dict[str, int] | None = None,
+        expected_store_digest: str | None = None,
     ) -> dict[str, CognitiveRecord]:
         """Atomically add a revision and transition prior records in one snapshot."""
+        if expected_store_digest is not None:
+            if (not isinstance(expected_store_digest, str) or len(expected_store_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in expected_store_digest)):
+                raise GaifiaError("expected store digest must be lowercase SHA-256")
+            if stable_digest(_snapshot_for_store(self._store)) != expected_store_digest:
+                raise GaifiaError("stale cognitive-memory snapshot; dependency graph changed")
         if not isinstance(record, CognitiveRecord):
             raise GaifiaError("revision must be a CognitiveRecord")
         if self._store.get(record.record_id) is not None:

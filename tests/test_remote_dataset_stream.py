@@ -169,3 +169,66 @@ class RemoteDatasetStreamTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_huggingface_search_discovers_metadata_without_fetching_dataset_files(self):
+        from gaifia.remote_dataset_stream import search_huggingface_datasets
+        def fake_open(request, timeout):
+            self.assertIn("/api/datasets?", request.full_url)
+            self.assertIn("search=audio", request.full_url)
+            return FakeResponse([
+                {"id": "owner/audio-corpus", "sha": "b" * 40,
+                 "cardData": {"license": "CC-BY-4.0"},
+                 "tags": ["task_categories:automatic-speech-recognition"],
+                 "gated": False, "private": False},
+                {"id": "owner/private-corpus", "sha": "c" * 40,
+                 "cardData": {}, "gated": True, "private": False},
+            ])
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            rows = search_huggingface_datasets("audio", limit=10)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["license_id"], "CC-BY-4.0")
+        self.assertEqual(rows[1]["gated"], True)
+        self.assertEqual(rows[0]["revision"], "b" * 40)
+
+
+    def test_huggingface_domain_discovery_uses_domain_terms_and_deduplicates(self):
+        from gaifia.remote_dataset_stream import search_huggingface_domain
+        calls = []
+        def fake_open(request, timeout):
+            calls.append(request.full_url)
+            return FakeResponse([
+                {"id": "owner/poetry-a", "sha": "a" * 40,
+                 "cardData": {"license": "CC0-1.0"}, "tags": []},
+                {"id": "owner/poetry-b", "sha": "b" * 40,
+                 "cardData": {"license": "MIT"}, "tags": []},
+            ])
+        with patch("gaifia.remote_dataset_stream.urlopen", side_effect=fake_open):
+            rows = search_huggingface_domain("poetry", limit=3)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all("search=" in url for url in calls))
+        with self.assertRaises(GaifiaError):
+            search_huggingface_domain("unsupported-domain")
+
+
+    def test_expanded_domain_search_reaches_nontraditional_domains(self):
+        from gaifia.remote_dataset_stream import _HF_DOMAIN_TERMS
+        for domain in ("law", "finance", "agriculture", "cybersecurity",
+                       "multilingual", "philosophy", "robotics"):
+            self.assertIn(domain, _HF_DOMAIN_TERMS)
+
+
+    def test_all_hf_domain_terms_are_nonempty_tuples_not_character_iterables(self):
+        from gaifia.remote_dataset_stream import _HF_DOMAIN_TERMS
+        self.assertGreaterEqual(len(_HF_DOMAIN_TERMS), 65)
+        for domain, terms in _HF_DOMAIN_TERMS.items():
+            with self.subTest(domain=domain):
+                self.assertIsInstance(terms, tuple)
+                self.assertTrue(terms)
+                self.assertTrue(all(isinstance(term, str) and term.strip() for term in terms))
+
+    def test_registry_domain_names_have_huggingface_discovery_routes(self):
+        from gaifia.dataset_provider_registry import provider_domains
+        from gaifia.remote_dataset_stream import _HF_DOMAIN_TERMS
+        self.assertTrue(set(provider_domains()).issubset(set(_HF_DOMAIN_TERMS)))

@@ -399,6 +399,267 @@
       "priority": 2,
       "status": "requires_explicit_connection_and_scope",
       "notes": "No direct database access assumed. Preserve original record IDs and never export private data without explicit authorisation."
+    },
+    {
+      "id": "mozilla-foundation/common-voice",
+      "provider": "common_voice",
+      "domain": [
+        "audio",
+        "speech",
+        "language"
+      ],
+      "targets": [
+        "speech_recognition",
+        "accent_and_language_variation",
+        "timestamped_transcription"
+      ],
+      "declared_license": "release_specific_CC0_or_other_terms_verify",
+      "license_evidence": "https://commonvoice.mozilla.org",
+      "access": "release_metadata_then_bounded_audio_sample",
+      "priority": 3,
+      "status": "manual_review",
+      "split_policy": "speaker-disjoint; retain recording-level groups",
+      "notes": "Audio and transcript must remain aligned. Apply consent/privacy review and never collapse audio into transcript-only training."
+    },
+    {
+      "id": "openslr/librispeech",
+      "provider": "librispeech",
+      "domain": [
+        "audio",
+        "speech",
+        "language"
+      ],
+      "targets": [
+        "speech_recognition",
+        "segmentation",
+        "transcription"
+      ],
+      "declared_license": "verify_exact_release_terms",
+      "license_evidence": "https://www.openslr.org/12",
+      "access": "bounded_audio_shards",
+      "priority": 3,
+      "status": "manual_review",
+      "split_policy": "speaker-disjoint; official evaluation sealed",
+      "notes": "Require real audio asset plus exact transcript/segment alignment and speaker-family grouping."
+    },
+    {
+      "id": "facebook/voxpopuli",
+      "provider": "voxpopuli",
+      "domain": [
+        "audio",
+        "speech",
+        "conversation",
+        "language"
+      ],
+      "targets": [
+        "multilingual_speech",
+        "speech_alignment",
+        "turn_segmentation"
+      ],
+      "declared_license": "verify_exact_release_terms",
+      "license_evidence": "https://github.com/facebookresearch/voxpopuli",
+      "access": "bounded_audio_shards",
+      "priority": 4,
+      "status": "manual_review",
+      "split_policy": "speaker-and-source-event-disjoint",
+      "notes": "Verify rights and preserve original speech, transcript, language and timing annotations."
+    },
+    {
+      "id": "clotho-audio-caption",
+      "provider": "clotho",
+      "domain": [
+        "audio",
+        "sound_understanding",
+        "language"
+      ],
+      "targets": [
+        "sound_event_grounding",
+        "audio_caption_alignment"
+      ],
+      "declared_license": "verify_exact_release_terms",
+      "license_evidence": "https://zenodo.org",
+      "access": "bounded_audio_asset_sample",
+      "priority": 4,
+      "status": "manual_review",
+      "split_policy": "recording-disjoint",
+      "notes": "Actual audio plus captions; captions are fallible annotations, not substitutes for the audio."
+    },
+    {
+      "id": "vatex-video-caption",
+      "provider": "vatex",
+      "domain": [
+        "video",
+        "vision",
+        "language"
+      ],
+      "targets": [
+        "video_event_grounding",
+        "temporal_caption_alignment",
+        "multilingual_video_description"
+      ],
+      "declared_license": "verify_exact_release_terms_and_video_asset_rights",
+      "license_evidence": "https://vatex.org",
+      "access": "metadata_then_rights_cleared_video_assets",
+      "priority": 4,
+      "status": "manual_review",
+      "split_policy": "video-and-source-disjoint",
+      "notes": "Do not ingest captions without their corresponding licensed video assets and temporal alignment."
+    },
+    {
+      "id": "webvid",
+      "provider": "webvid",
+      "domain": [
+        "video",
+        "vision",
+        "language"
+      ],
+      "targets": [
+        "video_caption_grounding",
+        "temporal_event_understanding"
+      ],
+      "declared_license": "per_video_source_rights_unverified",
+      "license_evidence": "https://github.com/m-bain/webvid",
+      "access": "metadata_only_until_asset_rights_cleared",
+      "priority": 5,
+      "status": "hold",
+      "split_policy": "video-and-source-disjoint",
+      "notes": "Public metadata is not permission to retrieve or train on source videos."
+    },
+    {
+      "id": "wikidata",
+      "provider": "wikidata",
+      "domain": [
+        "facts",
+        "knowledge_graph",
+        "history",
+        "geography",
+        "science"
+      ],
+      "targets": [
+        "referenced_fact_assertions",
+        "entity_relations",
+        "qualifiers"
+      ],
+      "declared_license": "CC0-1.0",
+      "license_evidence": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+      "access": "bounded_entity_search_and_revision_hashed_entity_fetch",
+      "priority": 3,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "entity-and-statement-family disjoint",
+      "notes": "Only statements with references are normalized; qualifiers and reference metadata are retained."
+    },
+    {
+      "id": "wikipedia",
+      "provider": "wikipedia",
+      "domain": [
+        "language",
+        "facts",
+        "history",
+        "geography",
+        "science",
+        "literature"
+      ],
+      "targets": [
+        "revision_pinned_documents",
+        "encyclopedic_text"
+      ],
+      "declared_license": "CC-BY-SA-4.0",
+      "license_evidence": "https://en.wikipedia.org/wiki/Wikipedia:Copyrights",
+      "access": "bounded_article_search_and_revision_pinned_text_fetch",
+      "priority": 3,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "article-and-page-family disjoint",
+      "notes": "Text is fetched with a revision ID; preserve attribution and share-alike obligations."
+    },
+    {
+      "id": "codeberg-public-repositories",
+      "provider": "codeberg",
+      "domain": [
+        "programming",
+        "software_engineering",
+        "documentation",
+        "tests",
+        "algorithms"
+      ],
+      "targets": [
+        "pinned_source_files",
+        "repository_structure"
+      ],
+      "declared_license": "repository_specific_review",
+      "license_evidence": "https://codeberg.org",
+      "access": "bounded_repo_search_commit_pin_tree_listing_and_selected_file_fetch",
+      "priority": 4,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "repository-family disjoint",
+      "notes": "Licence must be explicitly reviewed; no code is executed by the importer."
+    },
+    {
+      "id": "mbpp",
+      "provider": "huggingface",
+      "domain": [
+        "programming",
+        "software_engineering",
+        "algorithms"
+      ],
+      "targets": [
+        "programming_tasks",
+        "reference_solutions",
+        "source_test_cases"
+      ],
+      "declared_license": "verify_exact_hub_revision",
+      "license_evidence": "https://huggingface.co/datasets/Muennighoff/mbpp",
+      "access": "hf_revision_pinned_programming_task_adapter",
+      "priority": 2,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "problem-family disjoint; test cases retained",
+      "notes": "Prompt, solution and tests are preserved. No source code is executed by the importer."
+    },
+    {
+      "id": "human-eval",
+      "provider": "huggingface",
+      "domain": [
+        "programming",
+        "software_engineering",
+        "algorithms"
+      ],
+      "targets": [
+        "sealed_programming_evaluation",
+        "reference_solutions",
+        "unit_tests"
+      ],
+      "declared_license": "verify_exact_hub_revision",
+      "license_evidence": "https://huggingface.co/datasets/openai/openai_humaneval",
+      "access": "hf_revision_pinned_programming_task_adapter",
+      "priority": 5,
+      "status": "evaluation_only_sealed",
+      "split_policy": "sealed benchmark; never mix into training",
+      "notes": "Adapter can represent benchmark records, but they must remain held-out evaluation only to avoid contamination."
+    },
+    {
+      "id": "world-bank-indicators",
+      "provider": "world_bank",
+      "domain": [
+        "facts",
+        "economics",
+        "geography",
+        "history",
+        "science",
+        "health",
+        "education",
+        "climate"
+      ],
+      "targets": [
+        "country_indicator_observations",
+        "time_series",
+        "structured_facts"
+      ],
+      "declared_license": "CC-BY-4.0",
+      "license_evidence": "https://data.worldbank.org/summary-terms-of-use",
+      "access": "bounded_paginated_indicator_api",
+      "priority": 3,
+      "status": "adapter_implemented_review_required",
+      "split_policy": "country-indicator family disjoint across years",
+      "notes": "Preserves observation year, indicator, country and source unit. No missing value or unit is fabricated."
     }
   ],
   "future_provider_contract": {
@@ -436,5 +697,201 @@
       "unknown_provenance"
     ],
     "output_contract": "versioned JSONL compatible with the G33 bounded stream intake only after a domain adapter and schema validator exist"
+  },
+  "provider_registry": {
+    "schema": 1,
+    "module": "gaifia.dataset_provider_registry",
+    "rule": "Discovery coverage only. Dataset/repository/file eligibility is separately reviewed and revision-pinned. Registry entries do not imply permission or learner mastery.",
+    "code_sources": [
+      "github",
+      "gitlab",
+      "software_heritage",
+      "bitbucket",
+      "codeberg",
+      "sourcehut"
+    ],
+    "cross_domain_dataset_sources": [
+      "huggingface",
+      "wikidata",
+      "wordnet",
+      "wikipedia",
+      "openstax",
+      "ncbi_pmc",
+      "arxiv",
+      "openalex",
+      "project_gutenberg",
+      "world_bank",
+      "nasa",
+      "noaa"
+    ],
+    "audio_sources": [
+      "huggingface",
+      "common_voice",
+      "librispeech",
+      "voxpopuli",
+      "clotho",
+      "audioset"
+    ],
+    "video_sources": [
+      "huggingface",
+      "vatex",
+      "webvid"
+    ],
+    "conversation_sources": [
+      "huggingface",
+      "daily_dialog",
+      "openassistant",
+      "voxpopuli"
+    ],
+    "coverage_domains": [
+      "language",
+      "lexical_semantics",
+      "facts",
+      "knowledge_graph",
+      "conversation",
+      "stories",
+      "literature",
+      "poetry",
+      "programming",
+      "software_engineering",
+      "mathematics",
+      "logic",
+      "science",
+      "biology",
+      "chemistry",
+      "physics",
+      "history",
+      "geography",
+      "economics",
+      "audio",
+      "speech",
+      "music",
+      "video",
+      "vision",
+      "documents",
+      "weather",
+      "climate",
+      "earth_science",
+      "space",
+      "social_reasoning"
+    ],
+    "implemented_code_sources": [
+      "github",
+      "gitlab",
+      "codeberg",
+      "software_heritage"
+    ],
+    "implemented_knowledge_sources": [
+      "wikidata",
+      "wikipedia",
+      "world_bank"
+    ],
+    "hf_source_formats": [
+      "hf_document_text",
+      "hf_narrative_text",
+      "hf_poetry_text",
+      "hf_conversation_text",
+      "hf_audio_aligned",
+      "hf_video_aligned",
+      "gaifia_typed_v1"
+    ],
+    "programming_task_formats": [
+      "mbpp_programming_task",
+      "human_eval_programming_task",
+      "programming_task_v1",
+      "algorithmic_task_v1"
+    ]
+  },
+  "discovery_candidates": {
+    "provider": "huggingface",
+    "status": "metadata_discovery_only_not_approval",
+    "rule": "Each candidate must be found on the Hub, pinned to a commit, and individually reviewed for exact licence, source lineage, schema, privacy, safety, group split and task suitability. Candidate names are search seeds, not assertions that the current revision exists or is usable.",
+    "domains": {
+      "language": [
+        "Salesforce/wikitext",
+        "HuggingFaceFW/fineweb-edu",
+        "wikimedia/wikipedia"
+      ],
+      "facts": [
+        "natural_questions",
+        "trivia_qa",
+        "fever",
+        "wiki_qa",
+        "hotpot_qa"
+      ],
+      "conversations": [
+        "daily_dialog",
+        "OpenAssistant/oasst1",
+        "empathetic_dialogues",
+        "blended_skill_talk",
+        "multi_woz_v22"
+      ],
+      "stories": [
+        "allenai/cosmos_qa",
+        "roc_stories",
+        "tiny_stories",
+        "WritingPrompts"
+      ],
+      "poetry": [
+        "merve/poetry",
+        "poem_sentiment"
+      ],
+      "programming": [
+        "Muennighoff/mbpp",
+        "bigcode/the-stack-v2",
+        "codeparrot/github-code",
+        "code_search_net",
+        "google/code_x_glue_cc_code_to_text",
+        "openai/openai_humaneval"
+      ],
+      "mathematics": [
+        "openai/gsm8k",
+        "hendrycks/competition_math",
+        "nvidia/OpenMathInstruct-1",
+        "AI-MO/NuminaMath-CoT"
+      ],
+      "logic": [
+        "allenai/logiqa",
+        "reclor",
+        "allenai/abduction_and_commonsense"
+      ],
+      "science": [
+        "allenai/sciq",
+        "allenai/openbookqa",
+        "ai2_arc",
+        "pubmed_qa",
+        "allenai/qasc"
+      ],
+      "audio_speech": [
+        "mozilla-foundation/common_voice_17_0",
+        "openslr/librispeech_asr",
+        "facebook/voxpopuli",
+        "clotho",
+        "speech_commands"
+      ],
+      "video": [
+        "HuggingFaceM4/WebVid",
+        "HuggingFaceM4/Video-MME",
+        "VATEX",
+        "ActivityNet_Captions",
+        "youcook2"
+      ],
+      "image_vision_ocr": [
+        "HuggingFaceM4/COCO",
+        "lmms-lab/DocVQA",
+        "HuggingFaceM4/ChartQA",
+        "visual_genome"
+      ],
+      "geography_history": [
+        "wikidata",
+        "natural_earth",
+        "world_bank"
+      ],
+      "science_data": [
+        "nasa",
+        "noaa",
+        "pubmed_central_oa"
+      ]
+    }
   }
 }

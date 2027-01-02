@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
-from .core import CognitiveRecord, GaifiaError, RecordStatus
+from .core import CognitiveRecord, GaifiaError, RecordStatus, stable_digest
 from .persistent_store import PersistentCognitiveStore
 
 
@@ -18,18 +18,24 @@ _VIEW_KINDS = {
     "episodic": frozenset({"cognitive_episode"}),
     "semantic": frozenset({
         "semantic_fact", "semantic_concept", "knowledge_fact",
-        "relational_fact", "fact", "native_memory",
+        "relational_fact", "fact", "native_memory", "identity_self_model",
     }),
     "procedural": frozenset({
         "procedure", "procedure_proposal", "consolidation_candidate",
     }),
     "meta_procedural": frozenset({
         "meta_procedure", "meta_policy", "meta_rule",
-        "learning_preference", "meta_judgement",
+        "learning_preference", "meta_judgement", "preference_ranker",
     }),
     "lexical": frozenset({
         "lexical_entry", "language_construction", "lexical_construction",
         "language_observation",
+    }),
+    "evidence_history": frozenset({
+        "foundation_source_manifest", "learning_experience", "evidence_record",
+        "evaluation_report", "transfer_evidence", "inquiry_evidence",
+        "hypothesis_evidence", "validation_evidence", "experiment_evidence",
+        "qualification_evidence",
     }),
 }
 
@@ -65,7 +71,7 @@ class InvalidationResult:
 
 
 class SharedCognitiveMemory:
-    """Six logical views backed by exactly one PersistentCognitiveStore."""
+    """Seven logical views backed by exactly one PersistentCognitiveStore."""
 
     VERSION = "1"
 
@@ -83,6 +89,8 @@ class SharedCognitiveMemory:
         if name not in _VIEW_KINDS:
             raise GaifiaError("unknown logical memory view")
         rows = self.store.records(status=status)
+        if len(rows) > self.max_scan:
+            raise GaifiaError("memory view scan exceeds configured record budget")
         return tuple(row for row in rows if row.kind in _VIEW_KINDS[name])
 
     def memberships(self, record_id: str) -> tuple[str, ...]:
@@ -93,9 +101,9 @@ class SharedCognitiveMemory:
                      if record.kind in kinds)
 
     def dependent_records(self, record_id: str, *, recursive: bool = True) -> tuple[str, ...]:
-        if self.store.get(record_id) is None:
-            raise GaifiaError("unknown cognitive record")
         rows = self.store.records()
+        if not any(row.record_id == record_id for row in rows):
+            raise GaifiaError("unknown cognitive record")
         if len(rows) > self.max_scan:
             raise GaifiaError("dependency scan exceeds configured record budget")
         found: set[str] = set()
@@ -116,9 +124,12 @@ class SharedCognitiveMemory:
 
     def retract(self, record_id: str) -> InvalidationResult:
         """Retract one source and dispute all active transitive dependents atomically."""
+        expected_store_digest = stable_digest(self.store.snapshot())
         source = self.store.get(record_id)
         if source is None:
             raise GaifiaError("unknown cognitive record")
+        if source.kind == "identity_self_model":
+            raise GaifiaError("founder-authored identity seed is protected from ordinary forgetting")
         dependents = self.dependent_records(record_id, recursive=True)
         changes = {record_id: RecordStatus.RETRACTED}
         for dependent_id in dependents:
@@ -132,6 +143,7 @@ class SharedCognitiveMemory:
                 expected_versions[dependent_id] = dependent.version
         updated = self.store.replace_status_many(
             changes, expected_versions=expected_versions,
+            expected_store_digest=expected_store_digest,
         )
         return InvalidationResult(
             record_id, tuple(sorted(key for key in changes if key != record_id)),
@@ -145,9 +157,12 @@ class SharedCognitiveMemory:
         depend on the retracted record; the supersedes link is audit metadata,
         not a logical dependency.
         """
+        expected_store_digest = stable_digest(self.store.snapshot())
         prior = self.store.get(record_id)
         if prior is None:
             raise GaifiaError("unknown cognitive record")
+        if prior.kind == "identity_self_model":
+            raise GaifiaError("founder-authored identity seed requires an explicit approved seed migration")
         if not isinstance(replacement, CognitiveRecord):
             raise GaifiaError("replacement must be a CognitiveRecord")
         if replacement.record_id == record_id or self.store.get(replacement.record_id) is not None:
@@ -192,6 +207,7 @@ class SharedCognitiveMemory:
                 expected_versions[dependent_id] = dependent.version
         self.store.add_and_replace_status(
             revised, changes, expected_versions=expected_versions,
+            expected_store_digest=expected_store_digest,
         )
         return RevisionResult(record_id, revised.record_id,
                               tuple(sorted(key for key in changes if key != record_id)),
@@ -256,9 +272,10 @@ class SharedCognitiveMemory:
 
     def contradictions(self, *, record_id: str | None = None) -> tuple[Contradiction, ...]:
         """Find explicit opposite-polarity claims sharing a caller-defined key."""
-        if record_id is not None and self.store.get(record_id) is None:
+        all_rows = self.store.records()
+        if record_id is not None and not any(row.record_id == record_id for row in all_rows):
             raise GaifiaError("unknown cognitive record")
-        rows = self.store.records(status=RecordStatus.ACTIVE)
+        rows = tuple(row for row in all_rows if row.status is RecordStatus.ACTIVE)
         if len(rows) > self.max_scan:
             raise GaifiaError("contradiction scan exceeds configured record budget")
         grouped: dict[str, list[tuple[str, bool]]] = {}
@@ -280,6 +297,7 @@ class SharedCognitiveMemory:
         return tuple(found)
 
     def mark_contradictions_disputed(self, *, record_id: str | None = None) -> tuple[str, ...]:
+        expected_store_digest = stable_digest(self.store.snapshot())
         conflicts = self.contradictions(record_id=record_id)
         ids = sorted({rid for conflict in conflicts for rid in conflict.record_ids})
         if not ids:
@@ -290,23 +308,58 @@ class SharedCognitiveMemory:
         self.store.replace_status_many(
             {rid: RecordStatus.DISPUTED for rid in ids},
             expected_versions=expected_versions,
+            expected_store_digest=expected_store_digest,
         )
         return tuple(ids)
 
     def consistency_report(self) -> dict:
+        """Audit view membership and dependency status over one store snapshot."""
         rows = self.store.records()
-        ids = {row.record_id for row in rows}
+        if len(rows) > self.max_scan:
+            raise GaifiaError("memory consistency scan exceeds configured record budget")
+        by_id = {row.record_id: row for row in rows}
+        memberships: dict[str, list[str]] = {}
+        for row in rows:
+            memberships[row.record_id] = [
+                name for name, kinds in _VIEW_KINDS.items() if row.kind in kinds
+            ]
         dangling = sorted(
             f"{row.record_id}->{dependency}"
-            for row in rows for dependency in row.dependencies if dependency not in ids
+            for row in rows for dependency in row.dependencies if dependency not in by_id
         )
+        inactive_dependencies = sorted(
+            f"{row.record_id}->{dependency}:{by_id[dependency].status.value}"
+            for row in rows if row.status is RecordStatus.ACTIVE
+            for dependency in row.dependencies
+            if dependency in by_id and by_id[dependency].status is not RecordStatus.ACTIVE
+        )
+        multiply_indexed = sorted(
+            record_id for record_id, names in memberships.items() if len(names) > 1
+        )
+        unclassified = sorted(
+            record_id for record_id, names in memberships.items() if not names
+        )
+        grouped: dict[str, set[bool]] = {}
+        for row in rows:
+            key, polarity = row.payload.get("claim_key"), row.payload.get("polarity")
+            if (row.status is RecordStatus.ACTIVE and isinstance(key, str)
+                    and key.strip() and isinstance(polarity, bool)):
+                grouped.setdefault(key, set()).add(polarity)
+        conflict_count = sum(polarities == {False, True} for polarities in grouped.values())
+        valid = not dangling and not inactive_dependencies and not multiply_indexed
         return {
-            "schema": 1,
+            "schema": 2,
             "single_authoritative_store": True,
             "record_count": len(rows),
-            "view_counts": {name: len(self.view(name)) for name in self.view_names},
+            "dependency_edge_count": sum(len(row.dependencies) for row in rows),
+            "view_counts": {name: sum(name in memberships[row.record_id] for row in rows)
+                            for name in self.view_names},
+            "unclassified_record_ids": unclassified,
+            "multiply_indexed_record_ids": multiply_indexed,
             "dangling_dependencies": dangling,
-            "integrity": "valid" if not dangling else "invalid",
+            "active_records_with_inactive_dependencies": inactive_dependencies,
+            "unresolved_active_contradictions": conflict_count,
+            "integrity": "valid" if valid else "invalid",
         }
 
 

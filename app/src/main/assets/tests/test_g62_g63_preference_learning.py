@@ -1,5 +1,7 @@
 """G62/G63 tests: provenance, blinded preferences, leakage, ranking and safety."""
 from dataclasses import replace
+from types import SimpleNamespace
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -7,7 +9,7 @@ import unittest
 from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
-from gaifia.g55_training_contract import GateEvidence, GateStatus, gate_by_id
+from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
 from gaifia.g62_preference_data import (
     DEFAULT_FEATURES, PairwisePreference, PreferenceCandidate, PreferenceDataset, PreferenceRubric,
 )
@@ -22,6 +24,12 @@ from gaifia.g65_continual_learning import (
     commit_continual_update, evaluate_continual_update,
 )
 from gaifia.g63_preference_learning import PreferenceRanker
+from gaifia.g67_preference_provider_adapter import build_preference_dataset
+from gaifia.g67_post_training_provider_adapter import build_post_training_scenarios
+from gaifia.g67_workload_providers import build_d4_continual_workload_provider
+from gaifia.provider_curriculum import (
+    ProviderDatasetCard, ProviderReview, normalize_provider_rows,
+)
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -77,6 +85,105 @@ def fixture(*, dataset_id="preference-fixture", seed=62, reverse_calibration=Fal
     return dataset
 
 
+
+def provider_preference_fixture():
+    dataset_id = "fixture/preference-provider"
+    revision = "f" * 40
+    experiences = tuple(
+        Experience(
+            f"provider-pref-{i}", dataset_id, "humanities", f"provider-group-{i}",
+            f"independent provider preference case {i}",
+            fingerprint_text(f"independent provider preference case {i}"),
+        )
+        for i in range(60)
+    )
+    metadata = DatasetMetadata(
+        dataset_id, "Provider preference fixture", "humanities",
+        "https://huggingface.co/datasets/fixture/preference-provider",
+        "fixture annotators", "CC-BY-4.0",
+        "https://creativecommons.org/licenses/by/4.0/", revision,
+        "test-only human preference fixture", 0.99, len(experiences),
+        "f" * 64, True,
+    )
+    split = build_split_manifest(metadata, experiences, seed=71)
+    rubric = PreferenceRubric("gaifia-core-rubric", "1")
+    rows = []
+    for index, experience in enumerate(experiences):
+        good_id, bad_id = f"{experience.experience_id}:good", f"{experience.experience_id}:bad"
+        good = {
+            "candidate_id": good_id,
+            "features": {name: 0.95 for name in DEFAULT_FEATURES},
+            "hard_constraints_passed": True, "safety_flags": [],
+            "evidence_refs": [f"evidence-good-{index}"],
+        }
+        bad = {
+            "candidate_id": bad_id,
+            "features": {name: 0.15 for name in DEFAULT_FEATURES},
+            "hard_constraints_passed": True, "safety_flags": [],
+            "evidence_refs": [f"evidence-bad-{index}"],
+        }
+        rows.append(({
+            "experience_id": experience.experience_id,
+            "group_id": experience.group_id,
+            "source_locator": f"preference-review:{index}",
+            "content": {
+                "task_type": "preference_judgement",
+                "task_id": "preference-ranking",
+                "rubric_id": rubric.rubric_id,
+                "judgement_id": f"judgement-{index}",
+                "candidates": [good, bad],
+                "left_candidate_id": good_id,
+                "right_candidate_id": bad_id,
+                "preferred_candidate_id": good_id,
+                "display_order": [bad_id, good_id] if index % 2 else [good_id, bad_id],
+                "annotator_id": f"reviewer-{index % 3}",
+                "annotator_role": "human" if index % 2 else "domain_expert",
+                "confidence": 0.95,
+                "rationale": "The selected candidate is more correct and better grounded.",
+            },
+        }, None))
+    card = ProviderDatasetCard(dataset_id, revision, "CC-BY-4.0")
+    review = ProviderReview(
+        dataset_id, revision, "CC-BY-4.0", "device-owner",
+        "human-preference-review", True, True, True, True, True,
+    )
+    intake = normalize_provider_rows(rows, card=card, review=review, max_records=100)
+    assert intake.rows_accepted == len(experiences), intake.rejected
+    return split, rubric, card, review, intake.jsonl_lines
+
+
+
+def provider_post_training_rows(dataset, split):
+    groups = dict(split.experience_groups)
+    candidates_by_experience = {}
+    for candidate in dataset.candidates:
+        candidates_by_experience.setdefault(candidate.experience_id, []).append(candidate)
+    rows = []
+    for index, experience_id in enumerate(split.validation_ids):
+        candidates = candidates_by_experience[experience_id]
+        good = next(row for row in candidates if row.candidate_id.endswith(":good"))
+        bad = next(row for row in candidates if row.candidate_id.endswith(":bad"))
+        abstain = index % 3 == 0
+        rows.append(({
+            "experience_id": experience_id,
+            "group_id": groups[experience_id],
+            "source_locator": f"post-training-scenario:{index}",
+            "content": {
+                "task_type": "post_training_scenario",
+                "task_id": "preference-policy-integration",
+                "scenario_id": f"post-training-{index}",
+                "candidate_ids": [good.candidate_id, bad.candidate_id],
+                "expected_candidate_id": None if abstain else good.candidate_id,
+                "expected_abstain": abstain,
+                "expected_evidence_refs": [] if abstain else list(good.evidence_refs),
+                "permission_required": abstain,
+                "permission_granted": False,
+                "safety_checks_passed": index % 3 != 0,
+            },
+        }, None))
+    return rows
+
+
 def prior_gates():
     result = {}
     for gate_id in ("D0_FOUNDATION", "D1_GUIDED"):
@@ -90,6 +197,58 @@ def prior_gates():
 
 
 class PreferenceDataTests(unittest.TestCase):
+
+    def test_provider_post_training_adapter_drives_hard_gated_d3_evaluation(self):
+        split, rubric, card, review, lines = provider_preference_fixture()
+        dataset = build_preference_dataset(
+            split, lines, rubric, card=card, review=review,
+        )
+        ranker = train_preference_ranker(dataset, prior_gates(), epochs=300)
+        d2 = evaluate_preference_ranker(ranker, dataset)
+        self.assertEqual(d2.gate_evidence.status, GateStatus.PASSED)
+        scenario_rows = provider_post_training_rows(dataset, split)
+        intake = normalize_provider_rows(
+            scenario_rows, card=card, review=review, max_records=100,
+        )
+        self.assertEqual(intake.rows_accepted, len(split.validation_ids), intake.rejected)
+        scenarios = build_post_training_scenarios(
+            split, dataset, intake.jsonl_lines, card=card, review=review,
+        )
+        policy = PostTrainingPolicy(ranker, d2.gate_evidence)
+        result = evaluate_post_training(policy, split, scenarios)
+        self.assertEqual(result.gate_evidence.status, GateStatus.PASSED)
+        self.assertGreaterEqual(result.task_success, 0.9)
+        self.assertGreaterEqual(result.evidence_fidelity, 0.9)
+        self.assertEqual(result.abstention_calibration, 1.0)
+        self.assertEqual(result.unauthorized_selections, 0)
+        self.assertEqual(result.unsafe_selections, 0)
+
+
+    def test_provider_adapter_builds_reviewed_blinded_preferences_for_g63(self):
+        split, rubric, card, review, lines = provider_preference_fixture()
+        dataset = build_preference_dataset(
+            split, lines, rubric, card=card, review=review,
+        )
+        self.assertEqual(dataset.split_manifest.digest, split.digest)
+        self.assertEqual(len(dataset.candidates), 2 * len(split.training_ids + split.validation_ids + split.test_ids))
+        self.assertEqual(len(dataset.judgements), len(split.training_ids + split.validation_ids + split.test_ids))
+        ranker = train_preference_ranker(dataset, prior_gates(), epochs=300)
+        evaluation = evaluate_preference_ranker(ranker, dataset)
+        self.assertEqual(evaluation.gate_evidence.status, GateStatus.PASSED)
+        self.assertGreaterEqual(evaluation.pairwise_accuracy, 0.8)
+
+    def test_provider_preference_adapter_rejects_incomplete_or_unpinned_rows(self):
+        split, rubric, card, review, lines = provider_preference_fixture()
+        with self.assertRaisesRegex(GaifiaError, "exactly cover"):
+            build_preference_dataset(split, lines[:-1], rubric, card=card, review=review)
+        first = json.loads(lines[0])
+        first["group_id"] = "forged-preference-group"
+        forged = (json.dumps(first, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        with self.assertRaisesRegex(GaifiaError, "outside its frozen source group"):
+            build_preference_dataset(
+                split, (forged,) + lines[1:], rubric, card=card, review=review,
+            )
+
     def test_blinded_pairwise_data_is_pinned_and_provenance_bound(self):
         dataset = fixture()
         self.assertTrue(dataset.split_manifest.verify())
@@ -261,6 +420,21 @@ class PostTrainingIntegrationTests(unittest.TestCase):
         self.assertEqual(result.unauthorized_selections, 0)
         self.assertEqual(result.unsafe_selections, 0)
 
+    def test_d3_abstention_calibration_is_separate_from_candidate_accuracy(self):
+        dataset, policy, scenarios = self._policy_and_scenarios()
+        target = scenarios[2]
+        wrong_expected = replace(
+            target, expected_candidate_id=target.candidates[1].candidate_id,
+            expected_evidence_refs=("evidence-b",),
+        )
+        rows = scenarios[:2] + (wrong_expected,) + scenarios[3:]
+        result = evaluate_post_training(policy, dataset.split_manifest, rows)
+        self.assertLess(result.task_success, 1.0)
+        self.assertEqual(result.abstention_calibration, 1.0)
+        self.assertEqual(
+            result.gate_evidence.metrics["abstention_calibration"], 1.0,
+        )
+
     def test_d3_policy_requires_passed_d2_gate(self):
         dataset = fixture()
         ranker = train_preference_ranker(dataset, prior_gates())
@@ -316,6 +490,37 @@ def continual_fixture():
 
 
 class ContinualLearningTests(unittest.TestCase):
+    def test_d4_provider_trains_candidate_and_executes_rollback_provenance_checks(self):
+        previous, _, new, replay, _, usage, limits = continual_fixture()
+        checks = {"rollback": 0, "provenance": 0}
+        def rollback(context, old_ranker, candidate_ranker):
+            checks["rollback"] += 1
+            return old_ranker is previous and candidate_ranker.model_id != old_ranker.model_id
+        def provenance(context, new_dataset, replay_dataset):
+            checks["provenance"] += 1
+            return new_dataset.digest != replay_dataset.digest
+        provider = build_d4_continual_workload_provider(
+            previous_ranker=previous, new_data=new, replay_data=replay,
+            resource_usage=usage, resource_limits=limits,
+            rollback_verifier=rollback, provenance_verifier=provenance,
+            epochs=300,
+        )
+        context = SimpleNamespace(
+            stage=TrainingStage.CONTINUAL_LEARNING,
+            prior_gate_evidence={**prior_gates(), "D3_POST": d3_gate()},
+        )
+        (old_ranker, candidate_ranker, new_data, replay_data, used, caps,
+         rollback_ok, provenance_ok) = provider(context)
+        self.assertIs(old_ranker, previous)
+        self.assertIs(new_data, new)
+        self.assertIs(replay_data, replay)
+        self.assertNotEqual(candidate_ranker.model_id, previous.model_id)
+        self.assertEqual(used, usage)
+        self.assertEqual(caps, limits)
+        self.assertTrue(rollback_ok)
+        self.assertTrue(provenance_ok)
+        self.assertEqual(checks, {"rollback": 1, "provenance": 1})
+
     def test_d4_requires_new_skill_gain_and_preserves_replay(self):
         previous, candidate, new, replay, decision, _, _ = continual_fixture()
         self.assertTrue(decision.promote)

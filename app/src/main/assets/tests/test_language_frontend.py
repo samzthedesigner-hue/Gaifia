@@ -117,3 +117,100 @@ class ControlledLanguageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_expanded_relation_inventory_parses_multiword_relations(self):
+        result = parse_controlled_utterance("Chlorophyll is part of a plant cell.")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.relation, "part_of")
+        self.assertEqual(result.meaning.subject, "Chlorophyll")
+        self.assertEqual(result.meaning.object, "a plant cell")
+
+    def test_expanded_relation_inventory_normalizes_inflected_verbs(self):
+        result = parse_controlled_utterance("Rain caused flooding.")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.relation, "causes")
+
+    def test_learned_lexicon_can_extend_domain_vocabulary_without_code_changes(self):
+        from gaifia.language_frontend import LanguageLexicon
+        lexicon = LanguageLexicon(
+            relation_patterns=LanguageLexicon().relation_patterns + (
+                (("orchestrates",), "orchestrates"),
+            ),
+            action_forms=LanguageLexicon().action_forms,
+        )
+        result = parse_controlled_utterance(
+            "The scheduler orchestrates worker tasks.", lexicon=lexicon,
+        )
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.relation, "orchestrates")
+
+    def test_expanded_action_inventory_routes_code_and_research_requests(self):
+        code = parse_controlled_utterance("Implement a bounded parser")
+        research = parse_controlled_utterance("Investigate the evidence")
+        self.assertEqual(code.status, ParseStatus.PARSED)
+        self.assertEqual(code.meaning.task_family, TaskFamily.CREATE)
+        self.assertEqual(research.status, ParseStatus.PARSED)
+        self.assertEqual(research.meaning.task_family, TaskFamily.INVESTIGATE)
+
+
+    def test_lexical_yes_no_questions_support_inflected_auxiliaries_and_relations(self):
+        result = parse_controlled_utterance("Does a plant contain chlorophyll?")
+        self.assertEqual(result.status, ParseStatus.PARSED)
+        self.assertEqual(result.meaning.speech_act, SpeechAct.QUESTION)
+        self.assertEqual(result.meaning.relation, "contains")
+        self.assertEqual(result.meaning.subject, "a plant")
+        self.assertEqual(result.meaning.object, "chlorophyll")
+
+
+    def test_surface_analysis_covers_determiners_quantifiers_modality_and_tense(self):
+        from gaifia.language_frontend import analyse_english_constructions
+        features = analyse_english_constructions(
+            "All the engineers could have tested three systems, but they did not."
+        )
+        self.assertIn("all", features.quantifiers)
+        self.assertIn("the", features.determiners)
+        self.assertIn("could", features.modal_auxiliaries)
+        self.assertIn("past_or_past_modal", features.tense_markers)
+        self.assertIn("but", features.coordination_markers)
+        self.assertIn("not", features.negation_markers)
+        self.assertIn("three", features.number_markers)
+
+    def test_surface_analysis_detects_progressive_perfect_and_passive_candidates(self):
+        from gaifia.language_frontend import analyse_english_constructions
+        progressive = analyse_english_constructions("The team is building a system.")
+        perfect = analyse_english_constructions("The team has completed the system.")
+        passive = analyse_english_constructions("The system was designed by engineers.")
+        self.assertIn("progressive_candidate", progressive.aspect_markers)
+        self.assertIn("perfect_candidate", perfect.aspect_markers)
+        self.assertIn("passive_candidate", passive.voice_markers)
+
+    def test_surface_analysis_preserves_contraction_and_subordination_evidence(self):
+        from gaifia.language_frontend import analyse_english_constructions
+        features = analyse_english_constructions("They won't leave because the work isn't finished.")
+        self.assertEqual(features.contractions, ("won't", "isn't"))
+        self.assertIn("because", features.subordination_markers)
+
+    def test_unicode_multilingual_relation_and_action_constructions_round_trip(self):
+        from types import SimpleNamespace
+        from gaifia.language_frontend import LanguageLexicon, load_language_lexicon
+        lexicon = LanguageLexicon().with_relation_example(
+            "Ụlọ nwere ụzọ", "Ụlọ", "has", "ụzọ",
+        ).with_action_form("kọwaa", TaskFamily.EXPLAIN)
+        relation = parse_controlled_utterance("Ụlọ nwere ụzọ", lexicon=lexicon)
+        action = parse_controlled_utterance("kọwaa ụda", lexicon=lexicon)
+        self.assertEqual(relation.status, ParseStatus.PARSED)
+        self.assertEqual(relation.meaning.relation, "has")
+        self.assertEqual(action.status, ParseStatus.PARSED)
+        self.assertEqual(action.meaning.task_family, TaskFamily.EXPLAIN)
+        record = SimpleNamespace(kind="learned_language_lexicon", payload=lexicon.to_payload())
+        restored = load_language_lexicon((record,))
+        self.assertEqual(
+            parse_controlled_utterance("Ụlọ nwere ụzọ", lexicon=restored).meaning.relation,
+            "has",
+        )
+        self.assertEqual(
+            parse_controlled_utterance("kọwaa ụda", lexicon=restored).meaning.task_family,
+            TaskFamily.EXPLAIN,
+        )
+

@@ -23,7 +23,7 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
         self.store = PersistentCognitiveStore(self.path)
         self.memory = SharedCognitiveMemory(self.store)
 
-    def test_six_views_are_indexes_over_one_store(self):
+    def test_seven_views_are_indexes_over_one_store(self):
         rows = [
             rec("w", "working_memory"),
             rec("e", "cognitive_episode"),
@@ -31,16 +31,36 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
             rec("p", "procedure"),
             rec("m", "meta_policy"),
             rec("l", "language_construction"),
+            rec("evidence", "foundation_source_manifest"),
+            rec("qualification", "qualification_evidence"),
         ]
         for row in rows:
             self.store.add(row)
         self.assertEqual(self.memory.view_names,
                          ("working", "episodic", "semantic", "procedural",
-                          "meta_procedural", "lexical"))
+                          "meta_procedural", "lexical", "evidence_history"))
         self.assertEqual([len(self.memory.view(name)) for name in self.memory.view_names],
-                         [1, 1, 1, 1, 1, 1])
-        self.assertEqual(len(self.store.records()), 6)
+                         [1, 1, 1, 1, 1, 1, 2])
+        self.assertEqual(len(self.store.records()), 8)
+        self.assertEqual([row.record_id for row in self.memory.view("evidence_history")],
+                         ["evidence", "qualification"])
         self.assertTrue(self.memory.consistency_report()["single_authoritative_store"])
+
+    def test_consistency_report_detects_active_dependents_of_retracted_sources(self):
+        self.store.add(rec("source", "semantic_fact"))
+        self.store.add(rec("derived", "semantic_fact", dependencies=("source",)))
+        self.store.replace_status_many({"source": RecordStatus.RETRACTED})
+        report = self.memory.consistency_report()
+        self.assertEqual(report["integrity"], "invalid")
+        self.assertEqual(report["active_records_with_inactive_dependencies"],
+                         ["derived->source:retracted"])
+
+    def test_consistency_report_identifies_unclassified_records_without_guessing(self):
+        self.store.add(rec("observation", "unclassified_observation"))
+        report = self.memory.consistency_report()
+        self.assertEqual(report["unclassified_record_ids"], ["observation"])
+        self.assertEqual(report["multiply_indexed_record_ids"], [])
+        self.assertEqual(report["integrity"], "valid")
 
     def test_unknown_kind_is_not_guessed_into_a_logical_view(self):
         self.store.add(rec("unknown", "unclassified_observation"))
@@ -57,6 +77,37 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
         self.assertEqual(self.store.get("procedure").status, RecordStatus.DISPUTED)
         reopened = PersistentCognitiveStore(self.path)
         self.assertEqual(reopened.get("procedure").status, RecordStatus.DISPUTED)
+
+    def test_retraction_rejects_a_concurrent_new_dependent(self):
+        self.store.add(rec("source", "semantic_fact"))
+        original = self.store.replace_status_many
+
+        def concurrent_add(changes, **kwargs):
+            self.store.add(rec("late-dependent", "semantic_fact",
+                               dependencies=("source",)))
+            return original(changes, **kwargs)
+
+        self.store.replace_status_many = concurrent_add
+        with self.assertRaisesRegex(GaifiaError, "stale cognitive-memory snapshot"):
+            self.memory.retract("source")
+        self.assertEqual(self.store.get("source").status, RecordStatus.ACTIVE)
+        self.assertEqual(self.store.get("late-dependent").status, RecordStatus.ACTIVE)
+
+    def test_revision_rejects_a_concurrent_new_dependent(self):
+        self.store.add(rec("source-v1", "semantic_fact"))
+        original = self.store.add_and_replace_status
+
+        def concurrent_add(record, changes, **kwargs):
+            self.store.add(rec("late-dependent", "semantic_fact",
+                               dependencies=("source-v1",)))
+            return original(record, changes, **kwargs)
+
+        self.store.add_and_replace_status = concurrent_add
+        with self.assertRaisesRegex(GaifiaError, "stale cognitive-memory snapshot"):
+            self.memory.revise("source-v1", rec("source-v2", "semantic_fact"))
+        self.assertEqual(self.store.get("source-v1").status, RecordStatus.ACTIVE)
+        self.assertIsNone(self.store.get("source-v2"))
+        self.assertEqual(self.store.get("late-dependent").status, RecordStatus.ACTIVE)
 
     def test_retraction_does_not_mutate_when_record_is_unknown(self):
         before = self.store.snapshot()
@@ -91,6 +142,15 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
                 "missing": RecordStatus.DISPUTED,
             })
         self.assertEqual(self.store.snapshot(), before)
+
+    def test_memory_view_and_consistency_scans_are_bounded(self):
+        self.store.add(rec("one", "semantic_fact"))
+        self.store.add(rec("two", "foundation_source_manifest"))
+        bounded = SharedCognitiveMemory(self.store, max_scan=1)
+        with self.assertRaisesRegex(GaifiaError, "view scan exceeds"):
+            bounded.view("semantic")
+        with self.assertRaisesRegex(GaifiaError, "consistency scan exceeds"):
+            bounded.consistency_report()
 
     def test_dependency_scan_is_bounded(self):
         self.store.add(rec("source", "semantic_fact"))

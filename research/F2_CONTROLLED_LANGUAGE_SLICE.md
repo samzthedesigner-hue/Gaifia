@@ -1,15 +1,22 @@
 # F2 controlled compositional language slice
 
-**Status:** Implemented as a bounded first slice; CI verification pending.
+**Status:** Expanded bounded lexical/construction slice; not general-English understanding; CI verification pending.
 **Module:** `gaifia/language_frontend.py`
 **Tests:** `tests/test_language_frontend.py`
 
 ## What is implemented
 
 The front end tokenizes text while preserving exact character offsets, then
-parses a small explicit construction grammar into typed meaning records:
+parses explicit construction patterns into typed meaning records. The current
+inventory is now supplied through an extensible, bounded `LanguageLexicon`
+rather than a single fixed relation/action set:
 
-- relational propositions with open-class argument phrases;
+- relational propositions with open-class argument phrases and multiword relation patterns;
+- common inflected relation forms normalized to canonical relation labels;
+- lexical-verb yes/no questions using do/does/did auxiliaries;
+- an expanded task-action inventory for investigation, computation, creation, transformation and retrieval;
+- caller-supplied domain vocabulary additions without editing parser code;
+- training-only induction of relation patterns from explicitly annotated subject/relation/object examples, held-out validation, durable lexicon records and runtime reload through the shared cognitive store;
 - scoped positive/negative propositions;
 - wh-questions and yes/no questions;
 - explicit request constructions (explain, describe, define, why, compare,
@@ -22,12 +29,14 @@ underspecified constructions abstain instead of being forced into a meaning.
 
 ## What this does not establish
 
-This is not general-English understanding, a learned tokenizer, a broad
-lexicon, a full grammar, dialogue-state tracking, reference resolution,
-semantic-role induction, or calibrated confidence. Open-class phrases are
-preserved as strings; their real-world meanings are not inferred. The action
-lexicon and construction inventory are hand-authored scaffolding. It does not
-execute tools or authorize actions.
+This is still not general-English understanding, a learned tokenizer, a full
+grammar, semantic-role induction, or calibrated confidence. The default
+lexicon is hand-authored scaffolding; only the bounded relation-pattern learner is now trained from reviewed language-construction records and held-out validated; the broader lexicon is not yet learned or consolidated from all provider data. Open-class phrases are preserved
+as strings and their real-world meanings are not inferred. Determiners,
+number agreement, tense/aspect interpretation, modality, quantification,
+passives, coordination, subordination, pragmatics, broad discourse and
+paraphrase resolution remain incomplete. The parser does not execute tools or
+authorize actions.
 
 ## Acceptance tests
 
@@ -39,13 +48,11 @@ that interpretation never grants permission.
 ## Next required work
 
 1. Replace phrase-string placeholders with typed lexical/constructional
-   records and a versioned lexicon that can be learned from contrastive
-   teaching episodes.
-2. Add determiner, number, tense/aspect, quantifier, argument-role and
-   anaphora constructions without weakening abstention.
-3. Add multi-turn discourse context with explicit reference candidates.
+   records and a versioned lexicon learned from reviewed contrastive episodes.
+2. Add determiner, number, tense/aspect, modality, quantifier, argument-role,
+   passive, coordination and subordination constructions without weakening abstention.
+3. Expand dialogue context, reference resolution, discourse relations and pragmatic interpretation.
 4. Evaluate minimal pairs, paraphrases, distractors, ambiguity and held-out
-   lexical substitutions across independent task families.
-5. Connect validated meaning records to the shared memory/consolidation
-   lifecycle only after provenance, revision and dependency semantics are
-   enforced.
+   lexical substitutions across independent task families and domains.
+5. Connect validated meaning records to shared memory/consolidation only after
+   provenance, revision and dependency semantics are enforced.

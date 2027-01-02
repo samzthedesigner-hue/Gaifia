@@ -14,7 +14,8 @@ import re
 import tempfile
 from typing import Any
 
-from .core import GaifiaError
+from .core import CognitiveRecord, GaifiaError, Provenance, stable_digest
+from .persistent_store import PersistentCognitiveStore
 
 _TOKEN = re.compile(r"\w+|[^\w\s]", re.UNICODE)
 
@@ -75,6 +76,63 @@ def tokenize_identity_seed(seed_path: str | Path) -> dict[str, Any]:
     }
 
 
+def install_identity_self_model(
+    store: PersistentCognitiveStore,
+    seed_path: str | Path,
+) -> dict[str, Any]:
+    """Persist the founder-authored identity seed in shared memory, without training it."""
+    if not isinstance(store, PersistentCognitiveStore):
+        raise GaifiaError("identity installation requires the authoritative cognitive store")
+    path = Path(seed_path)
+    try:
+        seed = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise GaifiaError(f"cannot read identity seed: {exc}") from exc
+    tokenized = tokenize_identity_seed(path)
+    identity = seed["identity"]
+    training = seed.get("training")
+    if (tokenized["token_count"] != 271
+            or not isinstance(training, dict) or training.get("started") is not False):
+        raise GaifiaError("ADUSC v1 seed must remain the 271-token, not-trained bootstrap")
+    payload = {
+        "schema": 1,
+        "identity": identity,
+        "source_id": tokenized["source_id"],
+        "source_sha256": tokenized["source_sha256"],
+        "tokenizer": tokenized["tokenizer"],
+        "token_count": tokenized["token_count"],
+        "tokens": tokenized["tokens"],
+        "source_text": tokenized["source_text"],
+        "status": "persistent_seed_not_trained",
+        "training_started": False,
+    }
+    record_id = "identity-self-model:ADUSC:v1"
+    provenance = Provenance(
+        tokenized["source_id"], "founder_identity_seed", revision="1",
+        locator=tokenized["source_sha256"],
+    )
+    existing = store.get(record_id)
+    if existing is not None:
+        if (existing.kind != "identity_self_model"
+                or existing.payload != payload or existing.provenance != provenance):
+            raise GaifiaError("existing ADUSC self-model differs from the approved identity seed")
+        return {
+            "status": "already_installed", "record_id": record_id,
+            "token_count": tokenized["token_count"],
+            "source_sha256": tokenized["source_sha256"],
+            "training_started": False,
+            "record_digest": stable_digest(payload),
+        }
+    store.add(CognitiveRecord(record_id, "identity_self_model", payload, provenance))
+    return {
+        "status": "installed", "record_id": record_id,
+        "token_count": tokenized["token_count"],
+        "source_sha256": tokenized["source_sha256"],
+        "training_started": False,
+        "record_digest": stable_digest(payload),
+    }
+
+
 def write_tokenized_seed(seed_path: str | Path, output_path: str | Path) -> dict[str, Any]:
     result = tokenize_identity_seed(seed_path)
     destination = Path(output_path)
@@ -115,4 +173,4 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["tokenize_identity_seed", "tokenize_text", "write_tokenized_seed"]
+__all__ = ["install_identity_self_model", "tokenize_identity_seed", "tokenize_text", "write_tokenized_seed"]

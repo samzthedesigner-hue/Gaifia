@@ -23,6 +23,7 @@ def derive_typed_bindings(
     *,
     max_records: int = 5_000,
     max_values: int = 1_024,
+    exclude_record_ids: Iterable[str] = (),
 ) -> dict[str, tuple[CognitiveValue, ...]]:
     """Derive typed planner inputs from active shared memory and DACS resources.
 
@@ -34,6 +35,9 @@ def derive_typed_bindings(
         raise GaifiaError("max_records must be positive")
     if isinstance(max_values, bool) or not isinstance(max_values, int) or max_values < 1:
         raise GaifiaError("max_values must be positive")
+    excluded = set(exclude_record_ids)
+    if any(not isinstance(record_id, str) or not record_id for record_id in excluded):
+        raise GaifiaError("excluded native record IDs must be non-empty strings")
     rows = store.records(status=RecordStatus.ACTIVE)
     if len(rows) > max_records:
         raise GaifiaError("native binding scan exceeds its record budget")
@@ -52,6 +56,8 @@ def derive_typed_bindings(
         available.setdefault(kind, []).append(value)
 
     for record in rows:
+        if record.record_id in excluded:
+            continue
         add(record.payload.get("cognitive_value"),
             (record.record_id, record.provenance.source_id))
     if resources is not None:
@@ -59,7 +65,15 @@ def derive_typed_bindings(
             raise GaifiaError("activated resources must be a mapping")
         for resource_id, payload in sorted(resources.items()):
             if isinstance(payload, Mapping):
-                add(payload.get("cognitive_value"), ("dacs:" + str(resource_id),))
+                provenance = ("dacs:" + str(resource_id),)
+                record_id = payload.get("record_id")
+                source = payload.get("provenance")
+                if isinstance(record_id, str) and isinstance(source, Mapping):
+                    source_id = source.get("source_id")
+                    if isinstance(source_id, str) and source_id:
+                        # DACS is a residency mechanism, not the epistemic source.
+                        provenance = (record_id, source_id)
+                add(payload.get("cognitive_value"), provenance)
     return {kind: tuple(values) for kind, values in sorted(available.items())}
 
 

@@ -3,7 +3,7 @@ import json, tempfile, unittest, fcntl, os
 from unittest.mock import patch
 from pathlib import Path
 from gaifia.arithmetic_induction import ArithmeticExample
-from gaifia.core import GaifiaError, Provenance
+from gaifia.core import GaifiaError, Provenance, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.g26_learning_cohort import LearningEpisode
 from gaifia.g27_training_session import run_training_session
@@ -57,6 +57,35 @@ class G27TrainingSessionTests(unittest.TestCase):
             jp.write_text(json.dumps(envelope))
             with self.assertRaisesRegex(GaifiaError, "integrity"):
                 run_training_session(PersistentCognitiveStore(sp), jp, "fixed", curriculum())
+
+    def test_recovery_rejects_out_of_range_cursor_even_with_valid_digest(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sp, jp = Path(folder)/"memory.json", Path(folder)/"session.json"
+            run_training_session(PersistentCognitiveStore(sp), jp, "fixed",
+                                 curriculum(), max_episodes=1)
+            envelope = json.loads(jp.read_text())
+            envelope["payload"]["next_episode"] = 99
+            envelope["digest"] = stable_digest(envelope["payload"])
+            jp.write_text(json.dumps(envelope))
+            with self.assertRaisesRegex(GaifiaError, "cursor is outside"):
+                run_training_session(PersistentCognitiveStore(sp), jp, "fixed",
+                                     curriculum(), max_episodes=1)
+            self.assertIsNotNone(PersistentCognitiveStore(sp).get("procedure:addition"))
+            self.assertIsNone(PersistentCognitiveStore(sp).get("procedure:subtraction"))
+
+    def test_recovery_rejects_inconsistent_committed_outcome_categories(self):
+        with tempfile.TemporaryDirectory() as folder:
+            sp, jp = Path(folder)/"memory.json", Path(folder)/"session.json"
+            run_training_session(PersistentCognitiveStore(sp), jp, "fixed",
+                                 curriculum(), max_episodes=1)
+            envelope = json.loads(jp.read_text())
+            envelope["payload"]["learned"] = []
+            envelope["digest"] = stable_digest(envelope["payload"])
+            jp.write_text(json.dumps(envelope))
+            with self.assertRaisesRegex(GaifiaError, "outcome categories"):
+                run_training_session(PersistentCognitiveStore(sp), jp, "fixed",
+                                     curriculum(), max_episodes=1)
+            self.assertIsNone(PersistentCognitiveStore(sp).get("procedure:subtraction"))
 
     def test_zero_episode_budget_does_not_advance(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     @Volatile private var pendingCognitiveUtterance: String? = null
     private lateinit var tokenStore: SecureTokenStore
     private lateinit var tokenInput: EditText
+    private lateinit var githubTokenInput: EditText
     private lateinit var searchInput: EditText
     private lateinit var datasetIdInput: EditText
     private lateinit var datasetFileInput: EditText
@@ -34,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var datasetConfigInput: EditText
     private lateinit var datasetSplitInput: EditText
     private lateinit var datasetDomainInput: EditText
+    private lateinit var datasetSourceFormatInput: Spinner
     private lateinit var datasetCreatorInput: EditText
     private lateinit var datasetLicenseIdInput: EditText
     private lateinit var datasetLicenseUrlInput: EditText
@@ -44,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var resourceTitleInput: EditText
     private lateinit var resourceNotesInput: EditText
     private lateinit var resourceKindInput: Spinner
+    private lateinit var codeVaultQueryInput: EditText
     private lateinit var customDatasetNameInput: EditText
     private lateinit var customDatasetTextInput: EditText
     private lateinit var customDatasetDomainInput: EditText
@@ -73,6 +76,20 @@ class MainActivity : Activity() {
         restoredPage = savedInstanceState?.getInt("gaifia_current_page", 0)?.coerceIn(0, pageNames.lastIndex) ?: 0
         buildUi()
         PythonBridge.start(this)
+        val identitySeed = java.io.File(filesDir, "identity_bootstrap.json")
+        if (!identitySeed.isFile) {
+            assets.open("identity_bootstrap.json").use { input ->
+                identitySeed.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        val identityStatus = runCatching {
+            PythonBridge.initializeIdentity(
+                this,
+                java.io.File(filesDir, "gaifia-state").absolutePath,
+                identitySeed.absolutePath,
+            )
+        }.getOrElse { "Identity self-model initialization failed: ${it.message}" }
+        status.text = identityStatus
         Thread {
             val result = runCatching { PythonBridge.inspect(this) }
                 .getOrElse { "Runtime inspection failed: ${it.message}" }
@@ -184,7 +201,7 @@ class MainActivity : Activity() {
             0 -> overviewPage()
             1 -> cognitivePage()
             2 -> trainingPage()
-            3 -> buildLegacyTrainingPage()
+            3 -> datasetAcquisitionPage()
             4 -> memoryPage()
             5 -> resourcePage()
             6 -> evaluationPage()
@@ -268,6 +285,62 @@ class MainActivity : Activity() {
                 }
             }
         })
+        addView(section("TEACH A LANGUAGE CONSTRUCTION"))
+        addView(TextView(this@MainActivity).apply {
+            text = "Teach a source-language relation or action using your own labelled example. Gaifia tests the construction before storing it in shared memory; it does not translate or invent labels."
+            setTextColor(Color.LTGRAY); textSize = 12f; setPadding(0, 6, 0, 10)
+        })
+        val languageCode = EditText(this@MainActivity).apply {
+            hint = "Language code (e.g. ig, es, zh)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageReviewer = EditText(this@MainActivity).apply {
+            hint = "Human reviewer / teacher ID"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageSentence = EditText(this@MainActivity).apply {
+            hint = "Example sentence (e.g. Ụlọ nwere ụzọ)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageSubject = EditText(this@MainActivity).apply {
+            hint = "Subject phrase (e.g. Ụlọ)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageRelation = EditText(this@MainActivity).apply {
+            hint = "Canonical relation (e.g. has)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageObject = EditText(this@MainActivity).apply {
+            hint = "Object phrase (e.g. ụzọ)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageAction = EditText(this@MainActivity).apply {
+            hint = "Optional action word (e.g. kọwaa)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageActionFamily = EditText(this@MainActivity).apply {
+            hint = "Action family: explain / compute / investigate / create / transform / retrieve / learn / act"
+            setText("explain")
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        listOf(languageCode, languageReviewer, languageSentence, languageSubject,
+            languageRelation, languageObject, languageAction, languageActionFamily).forEach { addView(it) }
+        addView(button("TEACH LABELLED LANGUAGE CONSTRUCTION") {
+            runStatus("Validating and learning the human-labelled construction…") {
+                PythonBridge.teachLanguageConstruction(
+                    this@MainActivity,
+                    java.io.File(filesDir, "gaifia-state").absolutePath,
+                    languageCode.text.toString().trim(),
+                    languageReviewer.text.toString().trim(),
+                    languageSentence.text.toString().trim(),
+                    languageSubject.text.toString().trim(),
+                    languageRelation.text.toString().trim(),
+                    languageObject.text.toString().trim(),
+                    languageAction.text.toString().trim(),
+                    languageActionFamily.text.toString().trim(),
+                )
+            }
+        })
         addView(button("INSPECT COGNITIVE RUNTIME") {
             runStatus("Inspecting runtime…") { PythonBridge.inspect(this@MainActivity) }
         })
@@ -280,6 +353,10 @@ class MainActivity : Activity() {
         addView(TextView(this@MainActivity).apply {
             text = "Training executes on this phone. Runs advance only at durable episode boundaries; Android may defer work under battery, memory and thermal safeguards. Resume reopens the same checkpointed session."
             setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
+        })
+        addView(TextView(this@MainActivity).apply {
+            text = "Important: the built-in local curriculum is a bounded synthetic smoke-test pilot. It verifies the on-device learning/session machinery; it is not the full provider-backed D0-D5 developmental training campaign."
+            setTextColor(Color.rgb(255, 205, 120)); textSize = 12f; setPadding(0, 4, 0, 14)
         })
         addView(section("PERSISTED RUN STATUS"))
         trainingRunStatus = TextView(this@MainActivity).apply {
@@ -294,7 +371,7 @@ class MainActivity : Activity() {
             status.text = "Requesting persisted training status…"
         })
         addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
-        addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
+        addView(button("START / RESUME BOUNDED SYNTHETIC PILOT") { startTraining() })
         addView(button("PAUSE AFTER CURRENT CHECKPOINT") { requestTrainingBoundaryStop(false) })
         addView(button("STOP AFTER CURRENT CHECKPOINT") { requestTrainingBoundaryStop(true) })
         addView(button("OPEN TRAINING SETTINGS") { showPage(7) })
@@ -312,8 +389,8 @@ class MainActivity : Activity() {
                 PythonBridge.memoryInventory(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
-        addView(button("INSPECT SIX LOGICAL MEMORY VIEWS") {
-            runStatus("Inspecting working, episodic, semantic, procedural, meta-procedural and lexical views…") {
+        addView(button("INSPECT SEVEN LOGICAL MEMORY VIEWS") {
+            runStatus("Inspecting working, episodic, semantic, procedural, meta-procedural, lexical and evidence-history views…") {
                 PythonBridge.memoryViews(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
@@ -326,7 +403,7 @@ class MainActivity : Activity() {
                 PythonBridge.consolidate(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
-        addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+        addView(button("EXPORT TRAINED GAIFIA MODEL (.GAF)") { exportPackage() })
     }
 
 
@@ -460,14 +537,14 @@ class MainActivity : Activity() {
         addView(trainingScheduleEnabled, matchWrap())
         addView(TextView(this@MainActivity).apply { text="Start time";setTextColor(Color.LTGRAY) })
         trainingStartPicker = TimePicker(this@MainActivity).apply {
-            setIs24HourView(false)
+            setIs24HourView(true)
             val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
             hour=prefs.getInt("start_hour",8); minute=prefs.getInt("start_minute",0)
         }
         addView(trainingStartPicker, matchWrap())
         addView(TextView(this@MainActivity).apply { text="Stop time";setTextColor(Color.LTGRAY) })
         trainingStopPicker = TimePicker(this@MainActivity).apply {
-            setIs24HourView(false)
+            setIs24HourView(true)
             val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
             hour=prefs.getInt("stop_hour",20); minute=prefs.getInt("stop_minute",0)
         }
@@ -475,7 +552,7 @@ class MainActivity : Activity() {
         addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
         addView(button("START SCHEDULED TRAINING NOW") { startScheduledTrainingNow() })
         addView(button("STOP ALL TRAINING AND SCHEDULING") { stopAllTraining() })
-        addView(button("IMPORT PORTABLE COGNITIVE CHECKPOINT") { chooseCognitivePackage() })
+        addView(button("LOAD TRAINED GAIFIA MODEL (.GAF)") { chooseCognitivePackage() })
         addView(button("OPEN TRAINING") { showPage(2) })
     }
 
@@ -538,7 +615,7 @@ class MainActivity : Activity() {
         if (currentPage != 0) showPage(0) else super.onBackPressed()
     }
 
-    private fun buildLegacyTrainingPage(): View {
+    private fun datasetAcquisitionPage(): View {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(TextView(this).apply {
@@ -554,7 +631,7 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(Color.LTGRAY); setPadding(0,12,0,18)
         })
         content.addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
-        content.addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
+        content.addView(button("START / RESUME BOUNDED SYNTHETIC PILOT") { startTraining() })
         content.addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
             startService(Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE))
         })
@@ -597,7 +674,7 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = result }
             }.start()
         })
-        content.addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+        content.addView(button("EXPORT TRAINED GAIFIA MODEL (.GAF)") { exportPackage() })
         content.addView(section("SETTINGS — ADD YOUR OWN DATASETS"))
         customDatasetNameInput = metadataField("Dataset name")
         content.addView(customDatasetNameInput,matchWrap())
@@ -619,13 +696,18 @@ class MainActivity : Activity() {
         customDatasetProvenanceInput = metadataField("Provenance, rights and safety review notes")
         content.addView(customDatasetProvenanceInput,matchWrap())
         customDatasetFormatGroup = RadioGroup(this).apply { orientation=RadioGroup.HORIZONTAL }
-        val textChoice=RadioButton(this).apply { id=7401;text="Paste text";setTextColor(Color.WHITE);isChecked=true }
-        val jsonChoice=RadioButton(this).apply { id=7402;text="Paste JSONL";setTextColor(Color.WHITE) }
-        val fileChoice=RadioButton(this).apply { id=7403;text="Import file";setTextColor(Color.WHITE) }
-        customDatasetFormatGroup.addView(textChoice);customDatasetFormatGroup.addView(jsonChoice);customDatasetFormatGroup.addView(fileChoice)
+        val textChoice=RadioButton(this).apply { id=7401;text="Text";setTextColor(Color.WHITE);isChecked=true }
+        val jsonlChoice=RadioButton(this).apply { id=7402;text="JSONL";setTextColor(Color.WHITE) }
+        val fileChoice=RadioButton(this).apply { id=7403;text="File";setTextColor(Color.WHITE) }
+        val jsonChoice=RadioButton(this).apply { id=7404;text="JSON";setTextColor(Color.WHITE) }
+        val csvChoice=RadioButton(this).apply { id=7405;text="CSV";setTextColor(Color.WHITE) }
+        val tsvChoice=RadioButton(this).apply { id=7406;text="TSV";setTextColor(Color.WHITE) }
+        val markdownChoice=RadioButton(this).apply { id=7407;text="Markdown";setTextColor(Color.WHITE) }
+        listOf(textChoice,jsonlChoice,fileChoice,jsonChoice,csvChoice,tsvChoice,markdownChoice)
+            .forEach { customDatasetFormatGroup.addView(it) }
         content.addView(customDatasetFormatGroup,matchWrap())
         customDatasetTextInput=EditText(this).apply {
-            hint="Paste your dataset here. One example per line; choose Paste JSONL for structured records."
+            hint="Paste any dataset: text, Markdown, JSON, JSONL, CSV or TSV. Structured and multimodal records retain fields and asset references."
             minLines=5;gravity=android.view.Gravity.TOP
             setTextColor(Color.WHITE);setHintTextColor(Color.GRAY)
             setBackgroundColor(Color.rgb(17,38,65))
@@ -640,6 +722,16 @@ class MainActivity : Activity() {
         }
         content.addView(customDatasetReviewCheck,matchWrap())
         content.addView(button("ADD DATASET TO GAIFIA TRAINING LIBRARY") { addCustomDataset() })
+
+        content.addView(section("CODEVAULT — PUBLIC SOURCE DATA IMPORT"))
+        content.addView(TextView(this).apply {
+            text = "Read indexed public source files from CodeVault's Neon database or Cloudflare D1 mirror. Imported files enter a review-only inbox because the public API does not supply verified upstream licences and commit revisions."
+            textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,4,0,8)
+        })
+        codeVaultQueryInput = metadataField("Optional CodeVault filter: repository, path or filename")
+        content.addView(codeVaultQueryInput,matchWrap())
+        content.addView(button("IMPORT NEXT 10 FILES FROM CODEVAULT NEON") { importCodeVaultPage("neon") })
+        content.addView(button("IMPORT NEXT 10 FILES FROM CODEVAULT D1 MIRROR") { importCodeVaultPage("d1") })
 
         content.addView(section("EXTERNAL KNOWLEDGE & DATASET LINK INBOX"))
         content.addView(TextView(this).apply {
@@ -693,8 +785,41 @@ class MainActivity : Activity() {
         }
         content.addView(tokenInput, matchWrap())
         content.addView(button("SAVE TOKEN SECURELY") {
-            tokenStore.save(tokenInput.text.toString()); tokenInput.text.clear()
-            status.text = "Token encrypted with Android Keystore. It is not logged or committed."
+            runCatching { tokenStore.save(tokenInput.text.toString()) }
+                .onSuccess {
+                    tokenInput.text.clear()
+                    status.text = "Hugging Face token encrypted with its dedicated Android Keystore key."
+                }
+                .onFailure { status.text = "Hugging Face token save failed: ${it.message}" }
+        })
+        githubTokenInput = EditText(this).apply {
+            hint = "Optional GitHub token (encrypted separately on device)"
+            inputType = 129
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            setBackgroundColor(Color.rgb(17,38,65))
+        }
+        content.addView(githubTokenInput, matchWrap())
+        content.addView(button("SAVE GITHUB TOKEN SECURELY") {
+            runCatching { tokenStore.saveGitHub(githubTokenInput.text.toString()) }
+                .onSuccess {
+                    githubTokenInput.text.clear()
+                    status.text = "GitHub token encrypted with a separate Android Keystore key."
+                }
+                .onFailure { status.text = "GitHub token save failed: ${it.message}" }
+        })
+        content.addView(button("CLEAR HUGGING FACE TOKEN") {
+            runCatching { tokenStore.clear() }
+                .onSuccess { status.text = "Hugging Face token cleared from the device vault." }
+                .onFailure { status.text = "Hugging Face token clear failed: ${it.message}" }
+        })
+        content.addView(button("CLEAR GITHUB TOKEN") {
+            runCatching { tokenStore.clearGitHub() }
+                .onSuccess { status.text = "GitHub token cleared from the device vault." }
+                .onFailure { status.text = "GitHub token clear failed: ${it.message}" }
+        })
+        content.addView(TextView(this).apply {
+            text = "Vault status — Hugging Face: ${if (tokenStore.hasHuggingFaceToken()) "stored" else "not stored"} • GitHub: ${if (tokenStore.hasGitHubToken()) "stored" else "not stored"}"
+            setTextColor(Color.LTGRAY); textSize = 11f; setPadding(0, 6, 0, 8)
         })
         content.addView(button("DISCOVER DATASETS") { searchDatasets() })
         content.addView(button("DISCOVER ALL DOMAINS & CACHE METADATA — NO DOWNLOADS") { discoverAllDatasets() })
@@ -717,6 +842,27 @@ class MainActivity : Activity() {
         content.addView(datasetFileInput, matchWrap())
         datasetDomainInput = metadataField("Domain (e.g. mathematics, programming, natural_sciences)")
         content.addView(datasetDomainInput, matchWrap())
+        content.addView(TextView(this).apply {
+            text = "Source row adapter (must match the provider's actual row schema)"
+            setTextColor(Color.LTGRAY); textSize = 12f
+        })
+        datasetSourceFormatInput = Spinner(this).apply {
+            val formats = listOf(
+                "gaifia_typed_v1", "gsm8k", "mbpp_programming_task",
+                "human_eval_programming_task", "programming_task_v1",
+                "hf_document_text", "hf_narrative_text", "hf_poetry_text",
+                "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",
+                "hf_translation_pair", "hf_lexical_entry", "hf_knowledge_relation",
+                "hf_research_abstract", "hf_tabular_observation", "hf_instruction_example",
+                "hf_code_review_task", "hf_software_debug_task", "hf_text_comprehension",
+                "hf_fact_assertion", "hf_scientific_claim", "hf_temporal_event",
+                "hf_mathematical_proof", "hf_algorithmic_task", "hf_chromium_workflow",
+            )
+            adapter = ArrayAdapter(this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item, formats)
+            setSelection(0)
+        }
+        content.addView(datasetSourceFormatInput, matchWrap())
         datasetCreatorInput = metadataField("Dataset creator / rights holder")
         content.addView(datasetCreatorInput, matchWrap())
         datasetLicenseIdInput = metadataField("Exact licence ID (e.g. CC0-1.0, CC-BY-4.0, MIT)")
@@ -738,7 +884,7 @@ class MainActivity : Activity() {
         content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
         content.addView(button("START / RESUME TRAINING FROM STAGED DATASET") { startExternalTraining() })
         content.addView(TextView(this).apply {
-            text = "Registered dataset training schemas (JSONL row fields): arithmetic = task_type, task_id, x, y, output; nary_integer_expression = task_type, task_id, inputs[], output; relational_chain / relational_branching = task_type, task_id, target_predicate, training_facts, training_positive, training_negative, validation_facts, validation_positive, validation_negative. Keep group_id meaningful to prevent train/validation leakage. Unsupported rows are rejected or retained as observations; they are never silently counted as learning."
+            text = "Choose the adapter matching the pinned dataset schema. MBPP-style Python tasks use mbpp_programming_task; already typed Gaifia records use gaifia_typed_v1. HumanEval-style check(candidate) scripts are not executed and may be rejected unless they use supported direct assertions. The selected adapter runs before G77 validation. Keep source-family group IDs meaningful to prevent train/validation leakage. Only registered learner types train; unsupported modalities remain observations."
             textSize = 11f; setTextColor(Color.LTGRAY); setPadding(0,8,0,16)
         })
         content.addView(section("TRAINING RULES"))
@@ -772,6 +918,7 @@ class MainActivity : Activity() {
         if (::datasetConfigInput.isInitialized) edit.putString("dataset_config", datasetConfigInput.text.toString())
         if (::datasetSplitInput.isInitialized) edit.putString("dataset_split", datasetSplitInput.text.toString())
         if (::datasetDomainInput.isInitialized) edit.putString("dataset_domain", datasetDomainInput.text.toString())
+        if (::datasetSourceFormatInput.isInitialized) edit.putInt("dataset_source_format", datasetSourceFormatInput.selectedItemPosition)
         if (::datasetCreatorInput.isInitialized) edit.putString("dataset_creator", datasetCreatorInput.text.toString())
         if (::datasetLicenseIdInput.isInitialized) edit.putString("dataset_license_id", datasetLicenseIdInput.text.toString())
         if (::datasetLicenseUrlInput.isInitialized) edit.putString("dataset_license_url", datasetLicenseUrlInput.text.toString())
@@ -818,6 +965,10 @@ class MainActivity : Activity() {
         if (::datasetConfigInput.isInitialized) restoreText("dataset_config", datasetConfigInput)
         if (::datasetSplitInput.isInitialized) restoreText("dataset_split", datasetSplitInput)
         if (::datasetDomainInput.isInitialized) restoreText("dataset_domain", datasetDomainInput)
+        if (::datasetSourceFormatInput.isInitialized) {
+            val selected = prefs.getInt("dataset_source_format", 0)
+            if (selected in 0 until datasetSourceFormatInput.count) datasetSourceFormatInput.setSelection(selected)
+        }
         if (::datasetCreatorInput.isInitialized) restoreText("dataset_creator", datasetCreatorInput)
         if (::datasetLicenseIdInput.isInitialized) restoreText("dataset_license_id", datasetLicenseIdInput)
         if (::datasetLicenseUrlInput.isInitialized) restoreText("dataset_license_url", datasetLicenseUrlInput)
@@ -914,8 +1065,22 @@ class MainActivity : Activity() {
         startActivityForResult(picker, 7304)
     }
 
+    private fun importCodeVaultPage(database: String) {
+        val query = codeVaultQueryInput.text.toString().trim()
+        runStatus("Importing the next CodeVault public source page from " + database.uppercase() + " into the review inbox…") {
+            PythonBridge.importCodeVaultSourcePage(
+                this, java.io.File(filesDir,"gaifia-state").absolutePath, database, query
+            )
+        }
+    }
+
     private fun addCustomDataset() {
-        val source = selectedCustomDatasetFile
+        val pasted = customDatasetTextInput.text.toString()
+        val source = if (pasted.isNotBlank() && customDatasetFormatGroup.checkedRadioButtonId != 7403) {
+            java.io.File(cacheDir, "gaifia-paste-" + System.currentTimeMillis() + ".txt").apply {
+                writeText(pasted, Charsets.UTF_8)
+            }
+        } else selectedCustomDatasetFile
         val name = customDatasetNameInput.text.toString().trim()
         val domain = customDatasetDomainInput.text.toString().trim()
         val creator = customDatasetCreatorInput.text.toString().trim()
@@ -924,8 +1089,15 @@ class MainActivity : Activity() {
         val quality = customDatasetQualityInput.text.toString().toDoubleOrNull() ?: 0.0
         val provenance = customDatasetProvenanceInput.text.toString().trim()
         val reviewed = customDatasetReviewCheck.isChecked
-        val format = if (customDatasetFormatGroup.checkedRadioButtonId == 7402) "jsonl" else "text"
-        if (source == null || !source.isFile) { status.text = "Choose a dataset file first."; return }
+        val format = when (customDatasetFormatGroup.checkedRadioButtonId) {
+            7402 -> "jsonl"
+            7404 -> "json"
+            7405 -> "csv"
+            7406 -> "tsv"
+            7407 -> "markdown"
+            else -> "text"
+        }
+        if (source == null || !source.isFile) { status.text = "Paste dataset content or choose a file first."; return }
         if (name.isBlank() || domain.isBlank() || creator.isBlank() || licenseId.isBlank() ||
             licenseUrl.isBlank() || provenance.isBlank() || !reviewed || quality !in 0.70..1.0) {
             status.text = "Complete dataset provenance/licence fields, set quality to 0.70–1.00, and confirm your safety/rights review."
@@ -1094,7 +1266,8 @@ class MainActivity : Activity() {
                 PythonBridge.trainRemoteDataset(this,
                     java.io.File(filesDir,"gaifia-state").absolutePath,
                     id,revision,config,split,domain,creator,licenseId,licenseUrl,
-                    quality,provenance,reviewed,tokenStore.read())
+                    quality,provenance,reviewed,tokenStore.read(),
+                    datasetSourceFormatInput.selectedItem.toString())
             }.getOrElse { "Remote stream/training rejected: ${it.message}" }
             runOnUiThread { status.text = result }
         }.start()
@@ -1123,7 +1296,8 @@ class MainActivity : Activity() {
     private fun chooseCognitivePackage() {
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/vnd.gaifia.model", "application/octet-stream", "application/zip"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivityForResult(picker,7305)
@@ -1136,7 +1310,7 @@ class MainActivity : Activity() {
                 outputStream().use { output -> input.copyTo(output) }
             }
         }.absolutePath
-        val out = java.io.File(cacheDir,"gaifia-cognitive-package.zip").absolutePath
+        val out = java.io.File(cacheDir,"Gaifia.gaf").absolutePath
         Thread {
             val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
             val result = runCatching {
@@ -1147,8 +1321,8 @@ class MainActivity : Activity() {
                 if (result.isFailure) { status.text = "Export failed: ${result.exceptionOrNull()?.message}"; return@runOnUiThread }
                 pendingExport = out
                 val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"
-                    putExtra(Intent.EXTRA_TITLE,"Gaifia-Cognitive-State.zip")
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/vnd.gaifia.model"
+                    putExtra(Intent.EXTRA_TITLE,"Gaifia.gaf")
                 }
                 startActivityForResult(picker,7303)
             }
@@ -1196,12 +1370,12 @@ class MainActivity : Activity() {
             contentResolver.openOutputStream(data.data!!)?.use { output ->
                 java.io.FileInputStream(source).use { input -> input.copyTo(output) }
             }
-            status.text = "Portable cognitive-state package exported. Runtime source remains in the APK."
+            status.text = "Gaifia .gaf model artifact exported: trained cognitive state plus its verified executable architecture."
         } else if (requestCode==7305 && resultCode==RESULT_OK && data?.data!=null) {
             val uri=data.data!!
             android.app.AlertDialog.Builder(this)
-                .setTitle("Restore cognitive checkpoint?")
-                .setMessage("This replaces the current durable cognitive state. The package is integrity-checked first. Continue?")
+                .setTitle("Load Gaifia model (.gaf)?")
+                .setMessage("This loads the trained cognitive state from a .gaf artifact after verifying its architecture, runtime and integrity. The current durable state will be replaced. Continue?")
                 .setNegativeButton("Cancel",null)
                 .setPositiveButton("Replace and restore") { _, _ ->
                     Thread {

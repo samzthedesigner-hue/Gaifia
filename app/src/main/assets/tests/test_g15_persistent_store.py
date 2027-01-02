@@ -5,7 +5,7 @@ import unittest
 import pytest
 from pathlib import Path
 
-from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus
+from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -148,3 +148,130 @@ def test_compare_and_swap_rejects_stale_memory_revision(tmp_path):
             expected_versions={"claim": 1},
         )
     assert {row.record_id for row in PersistentCognitiveStore(path).records()} == {"claim"}
+
+
+
+def test_snapshot_compare_and_swap_promotes_candidate_only_from_expected_parent(tmp_path):
+    live_path = tmp_path / "live.json"
+    candidate_path = tmp_path / "candidate.json"
+    live = PersistentCognitiveStore(live_path)
+    live.add(record("parent", {"value": "original"}))
+    expected_parent = stable_digest(live.snapshot())
+
+    candidate = PersistentCognitiveStore(candidate_path)
+    candidate.restore_snapshot(live.snapshot(), allow_replace=True)
+    candidate.add(record("learned", {"value": "candidate"}, ("parent",)))
+    candidate_snapshot = candidate.snapshot()
+    candidate_digest = stable_digest(candidate_snapshot)
+
+    promoted_count = live.compare_and_swap_snapshot(
+        candidate_snapshot, expected_current_digest=expected_parent,
+    )
+    assert promoted_count == 2
+    assert stable_digest(live.snapshot()) == candidate_digest
+    assert live.get("learned") is not None
+
+
+def test_snapshot_compare_and_swap_rejects_concurrent_parent_change_without_overwrite(tmp_path):
+    path = tmp_path / "live.json"
+    live = PersistentCognitiveStore(path)
+    live.add(record("parent", {"value": "original"}))
+    stale_parent = stable_digest(live.snapshot())
+    candidate_snapshot = live.snapshot()
+
+    live.add(record("concurrent", {"value": "newer"}))
+    before = live.snapshot()
+    with pytest.raises(GaifiaError, match="parent state changed"):
+        live.compare_and_swap_snapshot(
+            candidate_snapshot, expected_current_digest=stale_parent,
+        )
+    assert live.snapshot() == before
+    assert live.get("concurrent") is not None
+
+
+def test_atomic_replace_failure_preserves_previous_memory_snapshot(tmp_path, monkeypatch):
+    path = tmp_path / "faulted-memory.json"
+    store = PersistentCognitiveStore(path)
+    store.add(record("stable", {"value": 1}))
+    before = path.read_bytes()
+
+    def fail_replace(source, destination):
+        raise OSError("simulated atomic replace failure")
+
+    monkeypatch.setattr("gaifia.persistent_store.os.replace", fail_replace)
+    with pytest.raises(OSError, match="simulated atomic replace failure"):
+        store.add(record("uncommitted", {"value": 2}))
+
+    assert path.read_bytes() == before
+    assert store.get("stable") is not None
+    assert store.get("uncommitted") is None
+    assert not list(tmp_path.glob(".faulted-memory.json.*.tmp"))
+
+
+def test_file_fsync_failure_preserves_previous_memory_snapshot(tmp_path, monkeypatch):
+    import os
+    path = tmp_path / "fsync-memory.json"
+    store = PersistentCognitiveStore(path)
+    store.add(record("stable", {"value": 1}))
+    before = path.read_bytes()
+    original_fsync = os.fsync
+    calls = {"count": 0}
+
+    def fail_first_fsync(fd):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise OSError("simulated pre-commit fsync failure")
+        return original_fsync(fd)
+
+    monkeypatch.setattr("gaifia.persistent_store.os.fsync", fail_first_fsync)
+    with pytest.raises(OSError, match="simulated pre-commit fsync failure"):
+        store.add(record("uncommitted", {"value": 2}))
+
+    assert path.read_bytes() == before
+    assert store.get("stable") is not None
+    assert store.get("uncommitted") is None
+    assert not list(tmp_path.glob(".fsync-memory.json.*.tmp"))
+
+
+
+def _crash_before_cognitive_store_replace(path):
+    import os
+    import gaifia.persistent_store as persistent_store_module
+
+    store = PersistentCognitiveStore(path)
+
+    def terminate_before_replace(_source, _destination):
+        # The temporary snapshot has already been flushed and fsynced.
+        os._exit(73)
+
+    persistent_store_module.os.replace = terminate_before_replace
+    store.add(record("interrupted", {"value": "must-not-commit"}))
+
+
+def test_process_death_before_atomic_replace_keeps_old_snapshot_and_cleans_orphan(tmp_path):
+    import multiprocessing
+
+    path = tmp_path / "crash-safe-memory.json"
+    store = PersistentCognitiveStore(path)
+    store.add(record("durable", {"value": "committed"}))
+    previous_bytes = path.read_bytes()
+
+    process = multiprocessing.Process(
+        target=_crash_before_cognitive_store_replace, args=(str(path),),
+    )
+    process.start()
+    process.join(20)
+    assert process.exitcode == 73
+    assert path.read_bytes() == previous_bytes
+    assert list(tmp_path.glob(".crash-safe-memory.json.*.tmp"))
+
+    recovered = PersistentCognitiveStore(path)
+    assert recovered.get("durable") is not None
+    assert recovered.get("interrupted") is None
+    assert not list(tmp_path.glob(".crash-safe-memory.json.*.tmp"))
+
+    recovered.add(record("after-recovery", {"value": "new-commit"}))
+    reopened = PersistentCognitiveStore(path)
+    assert reopened.get("durable") is not None
+    assert reopened.get("after-recovery") is not None
+    assert reopened.get("interrupted") is None

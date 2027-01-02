@@ -10,7 +10,7 @@ Gaifia remains a native, non-Transformer cognitive system. This document studies
 
 The training controller must be autonomous after the owner explicitly starts a validated training campaign. It must not require routine manual parameter adjustment, stage advancement, checkpoint handling, or restart intervention. It must not silently bypass failed gates, change the approved dataset scope, or promote an unqualified candidate.
 
-The previously specified **40 minutes active training / 20 minutes rest** cycle is the default mandatory cadence. It is a wall-clock work/rest policy, not a claim that 40 minutes is universally optimal for every device. Thermal, battery, memory, storage, and stability safeguards may extend rest or pause training; they may never shorten the mandatory rest.
+The mandatory normal cadence is **40 minutes active training / 20 minutes rest**. When Android reports thermal throttling, the service must checkpoint at the current bounded-episode boundary, suspend for **25 minutes**, then resume the same stage and saved cursor in thermal-recovery mode. Thermal-recovery mode repeats **45 minutes active training / 20 minutes rest** until another thermal event triggers a fresh 25-minute recovery. The thermal mode remains active after the first recovery event; it does not silently revert to 40/20. These are wall-clock work/rest policies, not claims that the intervals are universally optimal for every device. Battery, memory, storage, and stability safeguards may extend rest or pause training; they may never shorten mandatory rest.
 
 The training pipeline is not a single loss-minimization loop. Gaifia's native cognitive learners may not have differentiable scalar losses. Record objective-specific losses only where the actual learner defines them; otherwise report meaningful acquisition, validation, transfer, retention, calibration, correction, stability and resource metrics. Never invent a loss curve for a non-gradient learner.
 
@@ -196,7 +196,7 @@ Persist append-only machine-readable events and periodic human-readable summarie
 ## 12. Automation acceptance tests
 
 Before unattended full training is enabled, demonstrate:
-- 40/20 timing across multiple learners and process restarts;
+- 40/20 timing across multiple learners and process restarts; 25-minute thermal recovery and repeated 45/20 cycles across process restarts;
 - all supported daily-window shapes, overnight windows, timezone and daylight-saving boundaries;
 - no training outside allowed windows or during rest;
 - safe boundary checkpoint at window closure;
@@ -209,4 +209,6 @@ Before unattended full training is enabled, demonstrate:
 - fail-safe pause and notification on unrecoverable integrity, safety or resource failures;
 - final production candidate cannot bypass any required gate.
 
-**Disposition:** This is a design specification. It does not claim the complete automated pipeline is implemented. Implementation and evidence must be tracked separately from this document.
+**Implementation update (2027-01-01):** The G86 controller now persists thermal mode, thermal-event count, 25-minute recovery deadline, 45/20 cadence selection, and an in-progress stage-progress payload across campaign checkpoints. The Android foreground service now detects Android thermal status at MODERATE or above, persists the 25-minute recovery deadline and cadence counters, releases its partial wake lock during mandatory rest, and resumes after the deadline. The controller passes its saved stage-progress payload back to the next bounded runner quantum. These changes are committed on `autonomous-training-lifecycle`; CI and representative-device timing/thermal behaviour are not yet verified. This does not establish that the complete autonomous campaign is wired into the Android service or that all learner stages are fully integrated.
+
+**Disposition:** The rest of this document remains a design specification until each implementation item is integrated and qualified. Implementation and evidence must be tracked separately from this document.

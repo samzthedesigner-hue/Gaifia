@@ -1,8 +1,9 @@
 """On-device Gaifia training bridge. All cognition executes inside Android."""
 from __future__ import annotations
 import json, os, time, hashlib, zipfile, platform, tracemalloc, tempfile, re, uuid
+from dataclasses import replace
 from pathlib import Path
-from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord
+from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.g26_learning_cohort import LearningEpisode
 from gaifia.arithmetic_induction import ArithmeticExample
@@ -12,8 +13,9 @@ from gaifia.g31_relational_learning_cycle import RelationalLearningEpisode
 from gaifia.g32_branching_learning_cycle import BranchingRelationalLearningEpisode
 from gaifia.g27_training_session import run_training_session
 from gaifia.memory_consolidation import MemoryConsolidator
-from gaifia.language_frontend import parse_controlled_utterance, ParseStatus
+from gaifia.language_frontend import parse_controlled_utterance, ParseStatus, load_language_lexicon
 from gaifia.g25_curriculum import DatasetMetadata, Experience, assess_dataset, IntakeStatus, split_experiences, fingerprint_text
+from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.programming_analysis import analyze_python_source
@@ -99,7 +101,7 @@ def inspect_memory_inventory(state_dir):
 
 
 def inspect_memory_views(state_dir):
-    """Inspect six logical views without creating separate memory stores."""
+    """Inspect seven logical views without creating separate memory stores."""
     from gaifia.memory_views import SharedCognitiveMemory
     store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
     memory=SharedCognitiveMemory(store)
@@ -111,8 +113,84 @@ def inspect_memory_views(state_dir):
               for row in memory.view(name)]
         for name in memory.view_names
     }
-    report["architecture"]="six logical views over one authoritative store"
+    report["architecture"]="seven logical views over one authoritative store"
     return json.dumps(report,sort_keys=True)
+
+def teach_language_construction(
+    state_dir, language_code, reviewer_id, *,
+    utterance="", subject="", canonical_relation="", object_phrase="",
+    action_form="", action_family="explain",
+):
+    """Acquire explicitly human-labelled multilingual constructions into shared memory.
+
+    A proposed construction must parse successfully before one provenance-bound
+    lexicon record is committed. This extends the native interface without an
+    external translator, language model, or inferred labels.
+    """
+    from gaifia.language_frontend import LanguageLexicon
+    from gaifia.g34_intent_frame import TaskFamily
+    from gaifia.core import RecordStatus
+    if (not isinstance(language_code, str)
+            or not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", language_code)):
+        raise ValueError("language_code must be a BCP-47-style language tag")
+    if not isinstance(reviewer_id, str) or not reviewer_id.strip() or len(reviewer_id) > 128:
+        raise ValueError("human reviewer identity is required")
+    store = PersistentCognitiveStore(Path(state_dir) / "cognitive-state.json")
+    lexicon = load_language_lexicon(store.records(status=RecordStatus.ACTIVE))
+    learned = False
+    if any((utterance, subject, canonical_relation, object_phrase)):
+        if not all(isinstance(value, str) and value.strip()
+                   for value in (utterance, subject, canonical_relation, object_phrase)):
+            raise ValueError("relation teaching requires utterance, subject, relation and object")
+        lexicon = lexicon.with_relation_example(
+            utterance, subject, canonical_relation, object_phrase,
+        )
+        parsed = parse_controlled_utterance(utterance, lexicon=lexicon)
+        if (parsed.status is not ParseStatus.PARSED or parsed.meaning is None
+                or parsed.meaning.relation != canonical_relation):
+            raise ValueError("labelled relation example did not pass the native parser check")
+        learned = True
+    if action_form:
+        if not isinstance(action_form, str) or not action_form.strip():
+            raise ValueError("action form must be non-empty text")
+        family = TaskFamily(action_family)
+        lexicon = lexicon.with_action_form(action_form, family)
+        action_probe = action_form.strip() + " Gaifia"
+        parsed = parse_controlled_utterance(action_probe, lexicon=lexicon)
+        if (parsed.status is not ParseStatus.PARSED or parsed.meaning is None
+                or parsed.meaning.task_family is not family):
+            raise ValueError("labelled action form did not pass the native parser check")
+        learned = True
+    if not learned:
+        raise ValueError("provide at least one labelled relation or action construction")
+    payload = lexicon.to_payload()
+    payload["language_codes"] = [language_code.casefold()]
+    record_digest = stable_digest(payload)
+    record_id = "language-lexicon:" + record_digest
+    record = CognitiveRecord(
+        record_id, "learned_language_lexicon", payload,
+        Provenance(
+            source_id="human-teaching:" + reviewer_id.strip(),
+            source_kind="human_teaching", revision="1",
+            locator="language-construction:" + language_code.casefold() + ":" + record_digest,
+        ),
+    )
+    existing = store.get(record_id)
+    if existing is None:
+        store.add(record)
+    elif existing != record:
+        raise ValueError("language lexicon record ID conflicts with existing memory")
+    return json.dumps({
+        "status": "learned" if existing is None else "already_learned",
+        "language_code": language_code.casefold(),
+        "record_id": record_id,
+        "relation_patterns": len(payload["learned_patterns"]),
+        "action_forms": len(payload["learned_actions"]),
+        "reviewer": reviewer_id.strip(),
+        "shared_memory": True,
+        "external_llm_used": False,
+    }, sort_keys=True)
+
 
 def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persist_bindings=False):
     """Run one phone text task through the unified cognitive controller.
@@ -124,7 +202,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     from gaifia.cognitive_runtime import UnifiedCognitiveRuntime
     from gaifia.operation_catalog import build_core_operation_registry
     from gaifia.g35_operation_runtime import CognitiveValue, OperationSpec
-    from gaifia.dacs import DemandActivatedSubsystems
+    from gaifia.dacs import ActivationRequirements, DemandActivatedSubsystems
     from gaifia.core import ResourceBudget
     from gaifia.language_realizer import realize_runtime_result
     from gaifia.language_frontend import parse_controlled_utterance
@@ -146,7 +224,8 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     from gaifia.g70_user_correction_learning import UserCorrectionMemory
     from gaifia.core import RecordStatus
     store=PersistentCognitiveStore(state/"cognitive-state.json")
-    discourse=BoundedDiscourseContext()
+    language_lexicon=load_language_lexicon(store.records(status=RecordStatus.ACTIVE))
+    discourse=BoundedDiscourseContext(lexicon=language_lexicon)
     prior_turns=sorted(
         (row for row in store.records(status=RecordStatus.ACTIVE)
          if row.kind=="discourse_turn" and isinstance(row.payload.get("text"),str)),
@@ -182,7 +261,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
             {"text":utterance,"resolved_text":runtime_utterance,"turn_index":next_index},
             Provenance("phone-user","user_input",revision="1"),
         ))
-    parsed_utterance=parse_controlled_utterance(runtime_utterance)
+    parsed_utterance=parse_controlled_utterance(runtime_utterance, lexicon=language_lexicon)
     is_why=(parsed_utterance.meaning is not None
             and parsed_utterance.meaning.question_kind=="why")
     is_counterfactual=(parsed_utterance.meaning is not None
@@ -285,6 +364,19 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                                         ("explicit_phone_input",)),)
         elif kind=="transfer_request" and isinstance(value,dict) and is_transfer:
             typed[kind]=(CognitiveValue(kind,value,("explicit_phone_input",)),)
+        elif (kind=="programming_arguments" and isinstance(value,dict)
+              and parsed_utterance.meaning is not None
+              and parsed_utterance.meaning.task_family.value=="compute"):
+            args=value.get("args")
+            kwargs=value.get("kwargs",{})
+            if (not isinstance(args,list) or len(args)>128
+                    or not isinstance(kwargs,dict) or len(kwargs)>128
+                    or any(not isinstance(key,str) or not key.strip() for key in kwargs)):
+                raise ValueError("programming_arguments requires <=128 positional and keyword values")
+            typed[kind]=(CognitiveValue(
+                "programming_arguments",{"args":args,"kwargs":kwargs},
+                ("explicit_phone_input",),
+            ),)
         else:
             raise ValueError("typed evidence does not match the supported utterance construction")
     registry=build_core_operation_registry()
@@ -510,9 +602,17 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     # A caller-supplied task_id is the opaque continuation ID returned by a
     # previous needs_information response, not the public utterance ID.
     stable_task_id=task_id or (external_task_id+":ctx:"+context_digest)
+    programming_requirements = None
+    if "programming_arguments" in typed:
+        programming_requirements = ActivationRequirements(
+            task_families=("compute",),
+            resource_types=("programming_procedure_json",),
+        )
     result=runtime.run_text(
-        stable_task_id,runtime_utterance,bindings=typed,goal=runtime_utterance,
-        target_output_kind="answer",
+        stable_task_id,runtime_utterance,bindings=typed,
+        resource_requirements=programming_requirements,
+        goal=runtime_utterance,
+        target_output_kind=("programming_result" if programming_requirements is not None else "answer"),
         budget=ResourceBudget(max_steps=10000,max_depth=64,max_candidates=256,
                               max_records=10000,max_wall_seconds=5.0),
     )
@@ -521,6 +621,13 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
         for value in result.control.execution.outputs.values():
             if isinstance(value,CognitiveValue) and value.kind=="answer":
                 answer=value.data
+            elif isinstance(value,CognitiveValue) and value.kind=="programming_result":
+                answer={
+                    "topic":"verified programming procedure",
+                    "text":str(value.data.get("result")),
+                    "result":value.data.get("result"),
+                    "evidence_provenance":list(value.provenance),
+                }
     elif result.control is not None and result.control.replay_payload is not None:
         for value in result.control.replay_payload.get("replay_outputs",{}).values():
             if isinstance(value,dict) and value.get("kind")=="answer":
@@ -636,6 +743,17 @@ def inspect_dacs_catalogue(state_dir):
         "qualification":"Metadata only; payload availability and competence require separate activation and evaluation."},sort_keys=True)
 
 
+def initialize_identity_self_model(state_dir, seed_path):
+    """Install the immutable founder identity seed into shared local cognitive memory."""
+    from gaifia.identity_seed import install_identity_self_model
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    return json.dumps(
+        install_identity_self_model(store,seed_path),
+        sort_keys=True,
+    )
+
+
 def inspect_runtime():
     from gaifia import core, reasoning, incremental, induction, arithmetic_induction
     from gaifia import cognitive_controller, language_frontend, memory_consolidation
@@ -655,9 +773,13 @@ def advance_training(plan_path,state_dir,max_episodes=1):
                           max_records=100000,max_wall_seconds=120.0)
     cpu=time.process_time()
     if not tracemalloc.is_tracing(): tracemalloc.start()
-    progress=run_training_session(store,state/"training-session.json",plan["session_id"],episodes,
+    session_path=state/"training-session.json"
+    progress=run_training_session(store,session_path,plan["session_id"],episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
     current,peak=tracemalloc.get_traced_memory()
+    memory_digest=hashlib.sha256((state/"cognitive-state.json").read_bytes()).hexdigest()
+    session_digest=hashlib.sha256(session_path.read_bytes()).hexdigest()
+    checkpoint_digest=hashlib.sha256((memory_digest+"|"+session_digest).encode("utf-8")).hexdigest()
     report={"session_id":progress.session_id,"total_episodes":progress.total_episodes,
         "next_episode":progress.next_episode,"completed":list(progress.completed),
         "learned":list(progress.learned),"not_learned":list(progress.not_learned),
@@ -666,7 +788,9 @@ def advance_training(plan_path,state_dir,max_episodes=1):
         "cpu_seconds":round(time.process_time()-cpu,4),"python_heap_current_bytes":current,
         "python_heap_peak_bytes":peak,"budget":{"steps":budget.steps_used,
         "candidates":budget.candidates_used,"records":budget.records_used,
-        "wall_seconds":budget.max_wall_seconds},"execution":"on_device_only"}
+        "wall_seconds":budget.max_wall_seconds},"execution":"on_device_only",
+        "memory_sha256":memory_digest,"session_sha256":session_digest,
+        "checkpoint_sha256":checkpoint_digest}
     _append_jsonl(state/"training-metrics.jsonl",report)
     _write_json(state/"latest-training-report.json",report)
     return json.dumps(report,sort_keys=True)
@@ -724,13 +848,50 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     regression=json.loads(regression_path.read_text(encoding="utf-8")) if regression_path.exists() else {}
     gate_path=state/"gate-qualification.json"
     gates=json.loads(gate_path.read_text(encoding="utf-8")) if gate_path.exists() else {}
+    # The synthetic pilot and local regression are not the independent D0-D5
+    # release qualification. GAF remains loadable, but is not labelled qualified
+    # until a trusted G68 Ed25519 release-verification flow exists.
     runtime_root=Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent
     source_files=[runtime_root/"phone_training.py"]
     source_files.extend(sorted((runtime_root/"gaifia").glob("*.py")))
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
+    source_files.extend(
+        runtime_root/name for name in ("identity_bootstrap.json", "identity_bootstrap.tokens.json")
+        if (runtime_root/name).is_file()
+    )
     hashes={}
+    architecture_descriptor={
+        "schema":1,
+        "project":"Gaifia",
+        "artifact_kind":"trained_cognitive_model",
+        "architecture":"one autonomous controller; one shared provenance-aware cognitive state; one native learning, unlearning, relearning and consolidation lifecycle; demand-activated specialist workers; bounded protected operation runtime",
+        "core_mechanism":"developmental acquisition, structured representation construction, evidence-tested procedure induction, planning, execution, evaluation and transactional memory revision",
+        "inference_objective":"interpret a task; select relevant learned concepts and procedures; construct and test a bounded plan; execute permitted operations; verify evidence and outcomes; update shared memory only with validated learning; communicate or abstain",
+        "training_objective":"acquire reusable concepts, relations, procedures and language constructions that improve held-out task success, compositional transfer, calibration, retention and safe execution",
+        "neural_core":False,
+        "external_llm_required":False,
+        "pretrained_weights_required":False,
+        "parameter_count_is_intelligence_metric":False,
+        "cognitive_capacity_units":350000000,
+        "runtime_modules":[source.relative_to(runtime_root).as_posix()
+                           for source in source_files if source.is_file()
+                           and (source == runtime_root/"phone_training.py"
+                                or source.parent == runtime_root/"gaifia")],
+        "qualification_tests":[source.relative_to(runtime_root).as_posix()
+                               for source in source_files if source.is_file()
+                               and source.parent == runtime_root/"tests"],
+        "runtime_assets":[source.relative_to(runtime_root).as_posix()
+                          for source in source_files if source.is_file()
+                          and source.suffix == ".json"],
+        "authoritative_learned_state":"cognitive-state/cognitive-state.json",
+        "resident_resource_cache":"optional_regenerable_dacs_cache",
+    }
+    architecture_bytes=(json.dumps(architecture_descriptor,sort_keys=True,
+                                   separators=(",",":"))+"\n").encode("utf-8")
+    architecture_digest=hashlib.sha256(architecture_bytes).hexdigest()
     try:
       with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+        z.writestr("architecture/gaifia-architecture.json",architecture_bytes)
         z.writestr("cognitive-state/cognitive-state.json",cognitive_store.snapshot())
         z.write(portable_path,"cognitive-state/portable-state.json")
         for name in ("training-session.json","training-metrics.jsonl",
@@ -740,7 +901,6 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             if p.exists(): z.write(p,"cognitive-state/"+name)
         external_session_count=0
         dataset_file_count=0
-        z.write(plan_path,"curriculum/phone_full_training.json")
         for source in source_files:
             if source.is_file():
                 rel=source.relative_to(runtime_root).as_posix()
@@ -748,11 +908,27 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 hashes[rel]=hashlib.sha256(raw).hexdigest()
                 z.writestr("runtime/"+rel,raw)
         manifest={
-            "schema":3,"project":"Gaifia","format":"portable-cognitive-checkpoint",
-            "nominal_parameter_target":350000000,
+            "schema":4,"project":"Gaifia","format":"gaifia-model-artifact",
+            "artifact_kind":"trained_cognitive_model",
+            "model_version":"gaf-1",
+            "file_extension":".gaf",
+            "container":"ZIP-compatible lossless archive",
+            "compression_policy":"lossless_deflate",
+            "quantization_applied":False,
+            "auxiliary_weight_tensors_included":False,
+            "cognitive_capacity_units":350000000,
+            "parameter_count":None,
             "parameter_count_is_intelligence_metric":False,
             "neural_parameter_tensor_allocated":False,
-            "architecture":"resource-bounded developmental symbolic cognitive system",
+            "neural_core":False,
+            "external_llm_required":False,
+            "pretrained_weights_required":False,
+            "architecture":"resource-bounded developmental cognitive system",
+            "architecture_descriptor":"architecture/gaifia-architecture.json",
+            "architecture_descriptor_sha256":architecture_digest,
+            "trained_state":"cognitive-state/cognitive-state.json",
+            "trained_state_digest":hashlib.sha256(cognitive_store.snapshot().encode("utf-8")).hexdigest(),
+            "runtime_role":"executable cognitive architecture required to operate the trained state",
             "training_location":"android_local_device_only",
             "session_complete":session_complete,
             "external_session_files_included":external_session_count,
@@ -765,12 +941,20 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
             "blueprint_gate_status":gates.get("gates",{}),
-            "fully_qualified_final_ai":bool(session_complete and regression.get("status")=="passed"
-                and gates.get("all_gates_passed") is True),
+            "fully_qualified_final_ai":False,
+            "qualification_status":"not_qualified",
+            "qualification_reason":"No trusted G68 independent-human Ed25519 release verification has been performed for this exact artifact.",
             "runtime_source_included":True,
             "runtime_source_sha256":hashes,
             "curriculum_session_id":plan["session_id"],
+            "training_source_pin":{
+                "source_id":plan["source"]["source_id"],
+                "source_kind":plan["source"]["source_kind"],
+                "revision":plan["source"]["revision"],
+                "license":plan["source"]["license"],
+            },
             "episodes_in_manifest":len(plan.get("episodes",[])),
+            "training_examples_included":False,
             "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 acceptance gate and held-out evaluations to pass."
         }
         z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
@@ -779,17 +963,23 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         except FileNotFoundError: pass
     return json.dumps({"path":str(out),"session_complete":session_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
-        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint",
-        "portable_state_included":True,"dataset_corpora_included":False},sort_keys=True)
+        "package_type":"gaf_model_artifact",
+        "artifact_format":"gaf",
+        "fully_qualified":manifest["fully_qualified_final_ai"],
+        "portable_state_included":True,"architecture_included":True,
+        "dataset_corpora_included":False},sort_keys=True)
 
 def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
-                            max_uncompressed_bytes=268435456,max_entries=5000):
+                            max_uncompressed_bytes=268435456,max_entries=5000,
+                            require_runtime_match=False):
     """Validate a portable checkpoint and atomically restore its cognitive snapshot.
 
     Runtime source is hash-verified but never executed or installed. Only the
     canonical cognitive state and bounded JSON status reports are restored;
     dataset corpora and arbitrary archive paths are never extracted.
     """
+    if type(require_runtime_match) is not bool:
+        raise ValueError("require_runtime_match must be boolean")
     archive_path=Path(package_path)
     if not archive_path.is_file():
         raise ValueError("portable checkpoint file does not exist")
@@ -823,15 +1013,75 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
             manifest=json.loads(archive.read("package-manifest.json").decode("utf-8"))
         except (KeyError,UnicodeDecodeError,json.JSONDecodeError) as exc:
             raise ValueError("portable checkpoint manifest is missing or invalid") from exc
-        if (not isinstance(manifest,dict) or manifest.get("schema") not in (2,3)
-                or manifest.get("project")!="Gaifia"
-                or manifest.get("format")!="portable-cognitive-checkpoint"):
-            raise ValueError("unsupported portable checkpoint manifest")
+        if not isinstance(manifest,dict) or manifest.get("project")!="Gaifia":
+            raise ValueError("unsupported Gaifia model manifest")
         hashes=manifest.get("runtime_source_sha256")
         if not manifest.get("runtime_source_included") or not isinstance(hashes,dict) or not hashes:
             raise ValueError("portable checkpoint is missing runtime integrity metadata")
+        if manifest.get("schema") in (2,3):
+            if manifest.get("format")!="portable-cognitive-checkpoint":
+                raise ValueError("unsupported legacy portable checkpoint")
+        elif manifest.get("schema")==4:
+            if (manifest.get("format")!="gaifia-model-artifact"
+                    or manifest.get("artifact_kind")!="trained_cognitive_model"
+                    or manifest.get("model_version")!="gaf-1"
+                    or manifest.get("neural_core") is not False
+                    or manifest.get("external_llm_required") is not False
+                    or manifest.get("pretrained_weights_required") is not False
+                    or manifest.get("file_extension")!=".gaf"
+                    or manifest.get("compression_policy")!="lossless_deflate"
+                    or manifest.get("quantization_applied") is not False
+                    or manifest.get("auxiliary_weight_tensors_included") is not False):
+                raise ValueError("unsupported or incompatible GAF model artifact")
+            descriptor_name=manifest.get("architecture_descriptor")
+            descriptor_digest=manifest.get("architecture_descriptor_sha256")
+            if (descriptor_name!="architecture/gaifia-architecture.json"
+                    or not isinstance(descriptor_digest,str)
+                    or not re.fullmatch(r"[0-9a-f]{64}",descriptor_digest)
+                    or descriptor_name not in names):
+                raise ValueError("GAF architecture descriptor is missing or malformed")
+            descriptor_raw=archive.read(descriptor_name)
+            if hashlib.sha256(descriptor_raw).hexdigest()!=descriptor_digest:
+                raise ValueError("GAF architecture descriptor integrity check failed")
+            try:
+                descriptor=json.loads(descriptor_raw.decode("utf-8"))
+            except (UnicodeDecodeError,json.JSONDecodeError) as exc:
+                raise ValueError("GAF architecture descriptor is invalid") from exc
+            runtime_modules=descriptor.get("runtime_modules") if isinstance(descriptor,dict) else None
+            qualification_tests=descriptor.get("qualification_tests") if isinstance(descriptor,dict) else None
+            if (not isinstance(descriptor,dict) or descriptor.get("schema")!=1
+                    or descriptor.get("project")!="Gaifia"
+                    or descriptor.get("artifact_kind")!="trained_cognitive_model"
+                    or descriptor.get("neural_core") is not False
+                    or not isinstance(runtime_modules,list) or not runtime_modules
+                    or any(not isinstance(name,str) or name not in hashes for name in runtime_modules)
+                    or not isinstance(qualification_tests,list)
+                    or any(not isinstance(name,str) or name not in hashes for name in qualification_tests)
+                    or not isinstance(descriptor.get("runtime_assets"),list)
+                    or any(name not in {"identity_bootstrap.json", "identity_bootstrap.tokens.json"}
+                           or name not in hashes for name in descriptor.get("runtime_assets", []))
+                    or manifest.get("parameter_count") is not None
+                    or isinstance(manifest.get("cognitive_capacity_units"),bool)
+                    or not isinstance(manifest.get("cognitive_capacity_units"),int)
+                    or manifest.get("cognitive_capacity_units")<1):
+                raise ValueError("GAF architecture descriptor is incompatible")
+        else:
+            raise ValueError("unsupported Gaifia model artifact schema")
+        if require_runtime_match and manifest.get("schema")==4:
+            runtime_root = Path(__file__).resolve().parent
+            for relative in descriptor["runtime_modules"]:
+                current_file = runtime_root / relative
+                expected_digest = hashes.get(relative)
+                if (not current_file.is_file() or not isinstance(expected_digest, str)
+                        or hashlib.sha256(current_file.read_bytes()).hexdigest() != expected_digest):
+                    raise ValueError(
+                        "GAF cognitive architecture does not match this installed app runtime; "
+                        "update Gaifia or export a model with the installed version"
+                    )
         for relative,digest in hashes.items():
-            if (not isinstance(relative,str) or not relative.endswith(".py")
+            if (not isinstance(relative,str) or Path(relative).suffix not in {".py", ".json"}
+                    or (Path(relative).suffix == ".json"
+                        and relative not in {"identity_bootstrap.json", "identity_bootstrap.tokens.json"})
                     or relative.startswith("/") or ".." in Path(relative).parts
                     or not isinstance(digest,str) or not re.fullmatch(r"[0-9a-f]{64}",digest)):
                 raise ValueError("portable checkpoint runtime hash manifest is invalid")
@@ -850,8 +1100,10 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
         snapshot=state_entries.get("cognitive-state.json")
         if snapshot is None:
             raise ValueError("portable checkpoint has no cognitive state snapshot")
+        if manifest.get("schema")==4 and hashlib.sha256(snapshot).hexdigest()!=manifest.get("trained_state_digest"):
+            raise ValueError("GAF trained cognitive state digest mismatch")
         portable_snapshot=state_entries.get("portable-state.json")
-        if manifest.get("schema")==3 and portable_snapshot is None:
+        if manifest.get("schema") in (3,4) and portable_snapshot is None:
             raise ValueError("portable checkpoint is missing the versioned cognitive-state envelope")
         with tempfile.TemporaryDirectory() as temporary:
             validation_path=Path(temporary)/"cognitive-state.json"
@@ -866,7 +1118,7 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                 if validated_store.snapshot().encode("utf-8") != snapshot:
                     raise ValueError("portable state envelope disagrees with cognitive snapshot")
                 portable_digest=json.loads(portable_snapshot.decode("utf-8")).get("package_digest")
-                if manifest.get("schema")==3 and (
+                if manifest.get("schema") in (3,4) and (
                         manifest.get("portable_state_included") is not True
                         or manifest.get("portable_state_digest") != portable_digest
                         or manifest.get("dataset_corpora_included") is not False
@@ -897,6 +1149,8 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
         "runtime_files_verified":len(hashes),"runtime_code_installed":False,
         "dataset_corpora_restored":False,
         "checkpoint_type":"portable_cognitive_state",
+        "model_artifact_type":"gaf" if manifest.get("schema")==4 else "legacy_checkpoint",
+        "architecture_restored_with_state":manifest.get("schema")==4,
     },sort_keys=True)
 
 
@@ -1119,16 +1373,25 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
             stream_out.write(json.dumps({"experience_id":item.experience_id,"dataset_id":item.dataset_id,
                 "domain":item.domain,"group_id":item.group_id,"content":item.content,
                 "content_fingerprint":item.content_fingerprint,"source_locator":item.source_locator},
-                sort_keys=True,ensure_ascii=False)+"\\n")
+                sort_keys=True,ensure_ascii=False)+"\n")
     with target.open("rb") as staged_stream:
         staged_hash=hashlib.file_digest(staged_stream,"sha256").hexdigest()
     staged_id="staged:"+dataset_id+":"+source_file.name
     dacs.register(ResourceDescriptor(staged_id,str(target.resolve().relative_to(state.resolve())),
         metadata.version,staged_hash,target.stat().st_size,"application/jsonl",domain))
     _write_json(target.with_suffix(".metadata.json"),{
-        "dataset_id":dataset_id,"revision":metadata.version,"license":metadata.license_id,
-        "source_url":metadata.source_url,"source_sha256":fingerprint,
-        "normalized_sha256":normalized_fingerprint,"accepted_records":len(intake.experiences),
+        "dataset_id":dataset_id,"title":metadata.title,"domain":metadata.domain,
+        "revision":metadata.version,"license":metadata.license_id,
+        "license_id":metadata.license_id,"license_url":metadata.license_url,
+        "creator":metadata.creator,"provenance_note":metadata.provenance_note,
+        "quality_score":metadata.quality_score,"source_url":metadata.source_url,
+        "source_sha256":fingerprint,"normalized_sha256":normalized_fingerprint,
+        "content_fingerprint":normalized_fingerprint,
+        "record_count":len(intake.experiences),"accepted_records":len(intake.experiences),
+        "safety_reviewed":metadata.safety_reviewed,
+        "contains_personal_data":metadata.contains_personal_data,
+        "known_benchmark_contamination":metadata.known_benchmark_contamination,
+        "executable_payloads":metadata.executable_payloads,
         "normalization_rejected":normalization_rejected,"g33_rejected":len(intake.rejected),
         "status":"eligible_staged_not_learned"})
     return json.dumps({"status":"eligible_staged_not_learned",
@@ -1140,7 +1403,8 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
 
 def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,license_url,
                      quality_score,provenance_note,human_review_confirmed,source_format='text'):
-    """Admit a user-selected local text/JSONL file without network access."""
+    """Normalize pasted/imported JSON, JSONL, CSV, TSV, Markdown or text into the governed staging library."""
+    from gaifia.dataset_workspace import prepare_pasted_dataset
     source=Path(file_path)
     if not source.is_file(): raise ValueError('selected dataset file does not exist')
     if source.stat().st_size>50*1024*1024: raise ValueError('user dataset exceeds 50 MiB limit')
@@ -1148,36 +1412,208 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
     if not raw.strip(): raise ValueError('dataset is empty')
     safe=''.join(c.lower() if c.isalnum() else '-' for c in dataset_name.strip())[:48].strip('-')
     if not safe: raise ValueError('dataset name must contain letters or numbers')
-    dataset_id='user/'+safe
+    family='user:'+safe
+    batch=prepare_pasted_dataset(raw,dataset_name=dataset_name,domain=domain,
+        source_family_id=family,format=source_format,language='en')
     target_dir=Path(state_dir)/'datasets'/'downloaded'
     target_dir.mkdir(parents=True,exist_ok=True)
     target=target_dir/(safe+'.jsonl')
-    rows=[]
-    for index,line in enumerate(raw.splitlines(),1):
-        if not line.strip(): continue
-        if source_format=='jsonl':
-            try:
-                json.loads(line)
-                rows.append(line)
-                continue
-            except json.JSONDecodeError:
-                raise ValueError('selected JSONL contains an invalid JSON line '+str(index))
-        rows.append(json.dumps({'text':line},ensure_ascii=False,sort_keys=True))
-    if not rows: raise ValueError('dataset has no non-empty records')
-    encoded='\n'.join(rows)+'\n'
+    encoded=''.join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\\n'
+                    for row in batch.rows)
     if len(encoded.encode('utf-8'))>50*1024*1024: raise ValueError('normalized user dataset exceeds 50 MiB')
     target.write_text(encoded,encoding='utf-8')
     _write_json(target.with_name(target.name+'.metadata.json'),{
-        'revision':'user-import-1','license':license_id.strip(),
-        'filename':source.name,'origin':'user_supplied_local','source_format':source_format})
+        'revision':'user-import-'+batch.digest[:16],'license':license_id.strip(),
+        'filename':source.name,'origin':'user_paste_or_local_import','source_format':batch.format,
+        'source_family_id':family,'intake_digest':batch.digest,
+        'rejected_rows':list(batch.rejected)})
     source_url='https://local.invalid/user-provided/'+safe
-    return review_and_stage_dataset(str(target),state_dir,dataset_id,domain,creator,license_url,
+    return review_and_stage_dataset(str(target),state_dir,'user/'+safe,domain,creator,license_url,
         quality_score,provenance_note,human_review_confirmed,source_url=source_url)
+
+
+
+def import_codevault_source_page(state_dir, database="neon", query="", limit=10):
+    """Import one CodeVault Neon/D1 page as canonical, pending-review G77 rows."""
+    from gaifia.codevault_read_api import CodeVaultAPI, to_codevault_candidate
+    from gaifia.provider_curriculum import _validate_task
+    if database not in ("neon", "d1"):
+        raise ValueError("database must be neon or d1")
+    if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=10:
+        raise ValueError("CodeVault phone import limit must be in 1..10")
+    inbox=Path(state_dir)/"datasets"/"codevault_candidates"
+    inbox.mkdir(parents=True,exist_ok=True)
+    cursor_path=inbox/(database+".cursor.json")
+    cursor_data={}
+    if cursor_path.is_file():
+        try:
+            cursor_data=json.loads(cursor_path.read_text(encoding="utf-8"))
+        except (OSError,ValueError,TypeError):
+            raise ValueError("CodeVault import cursor is invalid; refusing to skip source records")
+    query_digest=hashlib.sha256(query.encode("utf-8")).hexdigest()
+    if cursor_data and cursor_data.get("query_digest") != query_digest:
+        cursor_data={}
+    if cursor_data.get("completed") is True:
+        return json.dumps({"status":"complete","database":database,
+                           "training_eligible":False,"message":"All CodeVault pages for this filter were imported."})
+    offset=cursor_data.get("next_offset",0)
+    if isinstance(offset,bool) or not isinstance(offset,int) or offset<0:
+        raise ValueError("CodeVault import cursor must be a non-negative integer")
+    api=CodeVaultAPI()
+    page=api.list_source_files(query=query,limit=limit,offset=offset)
+    candidates=[]
+    rejected=[]
+    for metadata in page.records:
+        try:
+            content=(api.fetch_source_file(metadata.source_file_id) if database=="neon"
+                     else api.fetch_mirror_content(metadata.source_file_id))
+            candidate=to_codevault_candidate(metadata,content,allow_d1_preview=(database=="d1"))
+            validation_error=_validate_task(candidate["content"])
+            if validation_error:
+                raise ValueError("G77 candidate validation failed: "+validation_error)
+            candidates.append(candidate)
+        except Exception as exc:
+            rejected.append({"source_file_id":metadata.source_file_id,"reason":str(exc)[:200]})
+    next_offset=page.next_offset
+    cursor_payload={"schema":1,"database":database,"query_digest":query_digest,
+        "next_offset":next_offset if next_offset is not None else offset,
+        "last_imported_offset":offset,"completed":next_offset is None,
+        "last_rejected":rejected}
+    if not candidates:
+        _write_json(cursor_path,cursor_payload)
+        return json.dumps({"status":"no_complete_source_files" if page.records else "empty",
+            "database":database,"offset":offset,"next_offset":next_offset,
+            "rejected":rejected,"training_eligible":False},ensure_ascii=False)
+    encoded="".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n"
+                    for row in candidates)
+    digest=hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    filename=f"codevault-{database}-{offset}-{digest[:16]}.jsonl"
+    target=inbox/filename
+    target.write_text(encoded,encoding="utf-8")
+    metadata={
+        "origin":"codevault_public_read_api","database":database,
+        "offset":offset,"next_offset":next_offset,
+        "dataset_name":"CodeVault public source files","domain":"programming",
+        "records":len(candidates),"intake_digest":digest,
+        "review_status":"pending","training_eligible":False,
+        "reason":"Source records remain pending upstream licence and immutable revision verification.",
+        "rejected_rows":rejected,
+    }
+    _write_json(target.with_name(target.name+".metadata.json"),metadata)
+    _write_json(cursor_path,cursor_payload)
+    return json.dumps({"status":"imported_to_review_inbox","database":database,
+        "records":len(candidates),"file":str(target),"metadata":metadata,
+        "training_eligible":False},ensure_ascii=False)
+
+
+def _train_programming_rows(state_dir, dataset_id, revision, rows, metadata):
+    """Acquire only source-verified Python procedures under a group-disjoint G56 split.
+
+    This verifies and stores provider-supplied reference procedures. It does
+    not generate code or claim that Gaifia can solve arbitrary programming tasks.
+    """
+    from gaifia.programming_learner import (
+        build_programming_task_partitions, evaluate_programming_task,
+        learn_programming_task,
+    )
+    if not isinstance(metadata, DatasetMetadata):
+        raise ValueError("programming acquisition requires complete reviewed dataset metadata")
+    if metadata.dataset_id != dataset_id or metadata.version != revision:
+        raise ValueError("programming metadata does not match the pinned dataset revision")
+    if metadata.domain != "programming":
+        raise ValueError("programming task rows require the explicitly reviewed programming domain")
+    normalized = tuple(rows)
+    experiences = []
+    for line in normalized:
+        try:
+            outer = json.loads(line.decode("utf-8"))
+            content = outer["content"]
+            experience = Experience(
+                outer["experience_id"], dataset_id, metadata.domain,
+                outer["group_id"], content, outer["content_fingerprint"],
+                outer.get("source_locator"),
+            )
+        except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+            raise ValueError("programming row is missing normalized G33 provenance") from exc
+        experiences.append(experience)
+    seed = int(hashlib.sha256(
+        (dataset_id + "|" + revision + "|programming").encode("utf-8")
+    ).hexdigest()[:8], 16)
+    split = build_split_manifest(metadata, experiences, seed=seed, max_records=5000)
+    partitions = build_programming_task_partitions(split, normalized)
+    partition_rows = (
+        ("training", partitions.training),
+        ("validation", partitions.validation),
+        ("sealed_test", partitions.sealed_test),
+    )
+    evaluations = {}
+    failures = []
+    for label, tasks in partition_rows:
+        evaluations[label] = []
+        for task in tasks:
+            result = evaluate_programming_task(task)
+            evaluations[label].append(result)
+            if not result.passed:
+                failures.append({
+                    "partition": label, "task_id": task.task_id,
+                    "tests_run": result.tests_run, "tests_passed": result.tests_passed,
+                    "report_digest": result.report_digest,
+                })
+    if failures:
+        return {
+            "status": "rejected_invalid_reference_solutions",
+            "split_digest": partitions.split_digest,
+            "training_tasks": len(partitions.training),
+            "validation_tasks": len(partitions.validation),
+            "sealed_test_tasks": len(partitions.sealed_test),
+            "failures": failures,
+            "promoted_procedures": 0,
+            "scope_note": "Provider reference programs failed their own declared tests; no programming procedures were promoted.",
+        }
+
+    live = PersistentCognitiveStore(Path(state_dir) / "cognitive-state.json")
+    parent_snapshot = live.snapshot()
+    parent_digest = stable_digest(parent_snapshot)
+    with tempfile.TemporaryDirectory(prefix="gaifia-programming-candidate-") as folder:
+        candidate = PersistentCognitiveStore(Path(folder) / "candidate-state.json")
+        candidate.restore_snapshot(parent_snapshot, allow_replace=True)
+        learned = [
+            learn_programming_task(candidate, task)
+            for task in partitions.training
+        ]
+        candidate_snapshot = candidate.snapshot()
+        if candidate_snapshot != parent_snapshot:
+            live.compare_and_swap_snapshot(
+                candidate_snapshot, expected_current_digest=parent_digest,
+            )
+        promoted = [
+            {
+                "task_id": result.task_id, "status": result.status,
+                "record_id": result.record_id, "record_version": result.record_version,
+                "tests_run": result.evaluation.tests_run,
+                "tests_passed": result.evaluation.tests_passed,
+                "report_digest": result.evaluation.report_digest,
+            }
+            for result in learned
+        ]
+    return {
+        "status": "acquired",
+        "split_digest": partitions.split_digest,
+        "training_tasks": len(partitions.training),
+        "validation_tasks": len(partitions.validation),
+        "sealed_test_tasks": len(partitions.sealed_test),
+        "training_reference_solutions_verified": len(evaluations["training"]),
+        "validation_reference_solutions_verified": len(evaluations["validation"]),
+        "sealed_reference_solutions_verified": len(evaluations["sealed_test"]),
+        "promoted_procedures": sum(row["status"] == "learned" for row in promoted),
+        "procedures": promoted,
+        "scope_note": "Only provider reference procedures that pass their own tests were acquired. Validation/test results evaluate source solutions, not Gaifia-generated code.",
+    }
 
 
 def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
                         session_scope="default",local_filename=None,
-                        auxiliary_rows=None,auxiliary_revision=None):
+                        auxiliary_rows=None,auxiliary_revision=None,dataset_metadata=None):
     """Train only through registered, typed adapters over bounded verified rows.
 
     Arithmetic/n-ary and relational episodes use their disjoint evidence
@@ -1190,6 +1626,7 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
     nary_groups={}
     relational_episodes=[]
     relational_task_ids=set()
+    programming_rows=[]
     rejected=[]
     for line_no,raw in enumerate(rows,1):
         try:
@@ -1211,6 +1648,8 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
                 if not isinstance(obj.get("inputs"),list) or "output" not in obj:
                     raise ValueError("n-ary row needs inputs[] and output")
                 nary_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="programming_task":
+                programming_rows.append(raw)
             elif task_type in ("relational_chain","relational_branching"):
                 if task_id in relational_task_ids:
                     raise ValueError("relational task_id must identify exactly one complete episode")
@@ -1280,6 +1719,21 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
             Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
             max_operators=2))
 
+    programming_report = {"status":"not_present","promoted_procedures":0}
+    if programming_rows:
+        try:
+            programming_report = _train_programming_rows(
+                state_dir, dataset_id, revision, programming_rows, dataset_metadata,
+            )
+            if programming_report.get("status") != "acquired":
+                rejected.append("programming:" + str(programming_report.get("status")))
+        except Exception as exc:
+            programming_report = {
+                "status":"blocked", "promoted_procedures":0,
+                "reason":f"{type(exc).__name__}:{exc}",
+            }
+            rejected.append("programming:" + programming_report["reason"])
+
     from phone_training_adapters import train_auxiliary_dataset_adapters
     auxiliary = (train_auxiliary_dataset_adapters(
         state, dataset_id, local_filename, rows=auxiliary_rows,
@@ -1289,16 +1743,28 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
         "scope_warning":"No auxiliary adapter rows were supplied."
     })
     if not episodes:
+        if programming_report.get("status") == "acquired":
+            result = {
+                "status":"programming_reference_procedures_acquired",
+                "dataset_id":dataset_id,"execution":"on_device_only",
+                "programming":programming_report,"rejected":rejected,
+                "auxiliary_adapters":auxiliary,
+            }
+            _write_json(state/"latest-external-training-report.json",result)
+            _append_jsonl(state/"training-metrics.jsonl",result)
+            return json.dumps(result,sort_keys=True)
         if auxiliary["validated_tasks"]:
             result = {"status":"auxiliary_adapters_complete","dataset_id":dataset_id,
-                "execution":"on_device_only","auxiliary_adapters":auxiliary, **auxiliary}
+                "execution":"on_device_only","auxiliary_adapters":auxiliary,
+                "programming":programming_report, **auxiliary}
             _write_json(state/"latest-external-training-report.json",result)
             _append_jsonl(state/"training-metrics.jsonl",result)
             return json.dumps(result,sort_keys=True)
         return json.dumps({"status":"no_trainable_records","dataset_id":dataset_id,
-            "rejected":rejected,"supported_task_types":["arithmetic","nary_integer_expression",
+            "rejected":rejected,"programming":programming_report,
+            "supported_task_types":["arithmetic","nary_integer_expression",
             "relational_chain","relational_branching","language_construction",
-            "python_structure"],
+            "python_structure","programming_task"],
             "message":"No registered learner accepted these rows. They remain observations only."},sort_keys=True)
     session_id="dataset-"+hashlib.sha256((dataset_id+"|"+session_scope+"|"+revision).encode()).hexdigest()[:24]
     journal=state/"external-sessions"/(session_id+".json")
@@ -1307,6 +1773,9 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
         max_records=100_000,max_wall_seconds=7200.0)
     progress=run_training_session(store,journal,session_id,episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
+    memory_digest=hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest()
+    session_digest=hashlib.sha256(journal.read_bytes()).hexdigest()
+    checkpoint_digest=hashlib.sha256((memory_digest+"|"+session_digest).encode("utf-8")).hexdigest()
     result={"status":"complete" if progress.complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
         "episodes_total":progress.total_episodes,"next_episode":progress.next_episode,
@@ -1315,6 +1784,9 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
         "invalid":list(progress.invalid),"paused":progress.paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
         "rejected":rejected,"execution":"on_device_only","auxiliary_adapters":auxiliary,
+        "programming":programming_report,
+        "memory_sha256":memory_digest,"session_sha256":session_digest,
+        "checkpoint_sha256":checkpoint_digest,
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
     _append_jsonl(state/"training-metrics.jsonl",result)
@@ -1336,16 +1808,37 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     if source_meta is None:
         raise ValueError("staged dataset provenance metadata is missing")
     revision=str(source_meta.get("revision","unknown"))
+    dataset_metadata = None
+    try:
+        required = ("title","domain","source_url","creator","license_id",
+                    "license_url","provenance_note","quality_score","content_fingerprint")
+        if all(key in source_meta for key in required):
+            dataset_metadata = DatasetMetadata(
+                dataset_id=dataset_id,title=source_meta["title"],domain=source_meta["domain"],
+                source_url=source_meta["source_url"],creator=source_meta["creator"],
+                license_id=source_meta["license_id"],license_url=source_meta["license_url"],
+                version=revision,provenance_note=source_meta["provenance_note"],
+                quality_score=float(source_meta["quality_score"]),
+                record_count=int(source_meta.get("record_count",source_meta.get("accepted_records",0))),
+                content_fingerprint=source_meta["content_fingerprint"],
+                safety_reviewed=bool(source_meta.get("safety_reviewed",False)),
+                contains_personal_data=bool(source_meta.get("contains_personal_data",False)),
+                known_benchmark_contamination=bool(source_meta.get("known_benchmark_contamination",False)),
+                executable_payloads=bool(source_meta.get("executable_payloads",False)),
+            )
+    except (TypeError,ValueError,KeyError):
+        dataset_metadata = None
     rows=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
         max_records=5000,max_line_bytes=1_000_000)
     return _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes,
-        session_scope="local:"+local_filename,local_filename=local_filename)
+        session_scope="local:"+local_filename,local_filename=local_filename,
+        dataset_metadata=dataset_metadata)
 
 
 def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creator,
                          license_id,license_url,quality_score,provenance_note,
                          human_review_confirmed,max_records=200,page_size=25,
-                         max_episodes=1,token=None):
+                         max_episodes=1,token=None,source_format="gaifia_typed_v1"):
     """Stream a bounded pinned provider slice directly into registered learners.
 
     Only a small in-memory slice is held. The corpus is never written to disk.
@@ -1365,7 +1858,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     if not isinstance(page_size,int) or isinstance(page_size,bool) or not 1<=page_size<=100:
         raise ValueError("page_size must be within 1..100")
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
-    pin_key=hashlib.sha256((dataset_id+"|"+revision+"|"+config+"|"+split).encode()).hexdigest()[:24]
+    pin_key=hashlib.sha256((dataset_id+"|"+revision+"|"+config+"|"+split+"|"+source_format).encode()).hexdigest()[:24]
     checkpoint_path=state/"remote-stream-checkpoints"/(pin_key+".json")
     checkpoint=RemoteStreamCheckpoint.load(checkpoint_path,pin)
     start_offset=checkpoint.next_offset
@@ -1388,20 +1881,59 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         rights_approved=True, safety_approved=True, privacy_approved=True,
         benchmark_approved=True, quality_approved=True,
     )
+    from gaifia.source_dataset_adapters import adapt_source_rows
+    raw_rows = []
+    raw_bytes_received = 0
+    last_report = None
+    for row, report in stream_huggingface_rows(
+        pin,max_records=max_records,page_size=page_size,
+        max_page_bytes=1_000_000,start_offset=checkpoint.next_offset,token=token,
+    ):
+        try:
+            encoded_row = json.dumps(
+                row,sort_keys=True,ensure_ascii=False,allow_nan=False,
+            ).encode("utf-8")
+        except (TypeError,ValueError) as exc:
+            raise ValueError("remote provider row is not bounded JSON data") from exc
+        if len(encoded_row) > 1_000_000:
+            raise ValueError("remote provider row exceeds the 1 MiB source-row budget")
+        raw_bytes_received += len(encoded_row)
+        if raw_bytes_received > 16*1024*1024:
+            raise ValueError("remote provider raw stream exceeds the 16 MiB intake budget")
+        raw_rows.append(row)
+        last_report = report
+    provider_offset = last_report.next_offset if last_report is not None else checkpoint.next_offset
+    raw_rows_seen = len(raw_rows)
+    converted, adapter_rejected = adapt_source_rows(
+        dataset_id, source_format, raw_rows, revision=revision,
+        config=config, split=split, max_records=max_records,
+    )
+    source_adapter_accepted = len(converted)
+    del raw_rows
+    class _ProviderOffset:
+        def __init__(self, next_offset):
+            self.next_offset = next_offset
+    adapted_stream = ((row, _ProviderOffset(provider_offset)) for row in converted)
     provider_intake=normalize_provider_rows(
-        stream_huggingface_rows(
-            pin,max_records=max_records,page_size=page_size,
-            max_page_bytes=1_000_000,start_offset=checkpoint.next_offset,token=token,
-        ),
-        card=card,review=review,max_records=max_records,
+        adapted_stream, card=card,review=review,max_records=max_records,
         max_row_bytes=1_000_000,max_total_bytes=16*1024*1024,
     )
-    normalized_lines=list(provider_intake.jsonl_lines)
+    del converted
+    if not converted:
+        provider_intake = replace(provider_intake, next_offset=provider_offset)
+    normalized_lines=provider_intake.jsonl_lines
     if not normalized_lines:
+        advanced = raw_rows_seen > 0 and provider_offset > checkpoint.next_offset
+        if advanced:
+            RemoteStreamCheckpoint(pin,provider_offset,
+                checkpoint.rows_acknowledged+raw_rows_seen).save(checkpoint_path)
         return json.dumps({
             "status":"no_eligible_remote_rows","dataset_id":dataset_id,
-            "checkpoint_offset":checkpoint.next_offset,
-            "rows_seen":provider_intake.rows_seen,
+            "source_format":source_format,
+            "checkpoint_offset":provider_offset if advanced else checkpoint.next_offset,
+            "checkpoint_advanced":advanced,
+            "rows_seen":raw_rows_seen,
+            "source_adapter_rejected":list(adapter_rejected[:500]),
             "rows_rejected":provider_intake.rows_rejected,
             "rejected":list(provider_intake.rejected),
             "persisted_corpus":False,
@@ -1428,22 +1960,27 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
             "content_fingerprint":experience.content_fingerprint,
             "source_locator":experience.source_locator,
         },ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode("utf-8"))
-    session_scope="remote:"+config+":"+split+":"+str(start_offset)
+    session_scope="remote:"+source_format+":"+config+":"+split+":"+str(start_offset)
     raw_result=_train_dataset_rows(
         state_dir,dataset_id,revision,iter(training_rows),max_episodes,
         session_scope=session_scope,auxiliary_rows=training_rows,
-        auxiliary_revision=revision,
+        auxiliary_revision=revision,dataset_metadata=metadata,
     )
     result=json.loads(raw_result)
     advanced=False
-    if result.get("status") in ("complete","auxiliary_adapters_complete"):
+    if result.get("status") in ("complete","auxiliary_adapters_complete",
+                                "programming_reference_procedures_acquired"):
         RemoteStreamCheckpoint(pin,provider_intake.next_offset,
-            checkpoint.rows_acknowledged+len(normalized_lines)).save(checkpoint_path)
+            checkpoint.rows_acknowledged+raw_rows_seen).save(checkpoint_path)
         advanced=True
     result["remote_stream"]={
         "provider":"huggingface_dataset_server","dataset_id":dataset_id,
         "revision":revision,"config":config,"split":split,
-        "rows_received":provider_intake.rows_seen,
+        "source_format":source_format,
+        "rows_received":raw_rows_seen,
+        "raw_bytes_received":raw_bytes_received,
+        "source_adapter_accepted":source_adapter_accepted,
+        "source_adapter_rejected":list(adapter_rejected[:500]),
         "rows_normalized":provider_intake.rows_accepted,
         "provider_intake_rejected":list(provider_intake.rejected),
         "rows_accepted":len(intake.experiences),
@@ -1566,3 +2103,26 @@ def list_external_resource_links(state_dir):
          "title":x.title,"notes":x.notes,"status":x.status}
         for x in rows]},sort_keys=True)
 
+
+
+# One writer per app-private training state directory. The process lock is
+# released by the Android service in finally and recovered if the process dies.
+_TRAINING_PROCESS_LOCKS = {}
+
+def acquire_training_process_lock(state_path):
+    from gaifia.training_run_control import TrainingProcessLock
+    key = str(Path(state_path).resolve())
+    if key in _TRAINING_PROCESS_LOCKS:
+        raise RuntimeError("this process already owns the training state lock")
+    lock = TrainingProcessLock(Path(key) / "training-process.lock")
+    lock.acquire()
+    _TRAINING_PROCESS_LOCKS[key] = lock
+    return json.dumps({"status": "locked", "state_path": key}, sort_keys=True)
+
+def release_training_process_lock(state_path):
+    key = str(Path(state_path).resolve())
+    lock = _TRAINING_PROCESS_LOCKS.pop(key, None)
+    if lock is None:
+        return json.dumps({"status": "not_locked", "state_path": key}, sort_keys=True)
+    lock.release()
+    return json.dumps({"status": "released", "state_path": key}, sort_keys=True)
