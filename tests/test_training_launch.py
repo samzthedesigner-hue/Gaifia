@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+import platform
 import tempfile
 import unittest
 from pathlib import Path
@@ -124,7 +125,7 @@ class TrainingLaunchTests(unittest.TestCase):
                 "manifest_sha256": __import__("gaifia.training_launch", fromlist=["load_manifest"]).load_manifest(manifest)[2],
                 "launch_profile_sha256": None,
                 "code_revision": "test-sha",
-                "python_version": ".".join(sys.version_info[:2].__str__().split(".")[:2]),
+                "python_version": ".".join(platform.python_version_tuple()[:2]),
                 "session_id": "gaifia-first-training-pilot-v1",
             }
             checkpoint = RunCheckpoint(state / "run-checkpoint.json", frozen)
