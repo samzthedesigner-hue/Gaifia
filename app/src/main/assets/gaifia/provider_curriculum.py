@@ -408,7 +408,7 @@ def _validate_task(payload: Any) -> str | None:
             return "guided_demonstration_has_invalid_atoms"
     elif task_type == "guided_correction":
         if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
-                for k in ("correction_id", "demonstration_id", "rationale", "reviewer_id"))
+                for k in ("task_id", "correction_id", "demonstration_id", "rationale", "reviewer_id"))
                 or not isinstance(payload.get("corrected_positive"), list)
                 or not payload["corrected_positive"]
                 or not isinstance(payload.get("corrected_negative"), list)):
