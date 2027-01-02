@@ -27,11 +27,34 @@ class D0FoundationalReport:
     acquisition: FoundationalAcquisitionResult
     evaluations: tuple[FoundationalEvaluationResult, ...]
     calibration_evaluations: tuple[FoundationalCalibrationResult, ...]
+    held_out_acquisition: HeldOutAcquisitionResult | None
     gate_evidence: GateEvidence
     candidate_state_digest: str
     promotion_ready: bool
     blockers: tuple[str, ...]
     candidate_state_path: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class HeldOutAcquisitionChallenge:
+    split_manifest: SplitManifest
+    tasks: tuple[FoundationalTask, ...]
+    test_evidence: Mapping[str, tuple[FoundationalEvidence, ...]]
+
+
+@dataclass(frozen=True, slots=True)
+class HeldOutAcquisitionResult:
+    dataset_id: str
+    dataset_version: str
+    split_manifest_digest: str
+    tasks_attempted: int
+    tasks_learned: int
+    acquisition_rate: float
+    mean_sealed_accuracy: float
+    score: float
+    passed: bool
+    reasons: tuple[str, ...]
+    report_digest: str
 
 
 def _preflight_sealed_inputs(
@@ -159,6 +182,121 @@ def _preflight_calibration_inputs(
             used_entities.update(entities)
 
 
+def _preflight_held_out_dataset_identity(
+    baseline_split: SplitManifest,
+    challenge: HeldOutAcquisitionChallenge,
+) -> None:
+    if not isinstance(challenge, HeldOutAcquisitionChallenge):
+        raise GaifiaError("held-out acquisition requires a typed challenge bundle")
+    if not isinstance(challenge.split_manifest, SplitManifest):
+        raise GaifiaError("held-out acquisition split manifest is invalid")
+    if (challenge.split_manifest.dataset_pin.dataset_id == baseline_split.dataset_pin.dataset_id
+            and challenge.split_manifest.dataset_pin.version == baseline_split.dataset_pin.version):
+        raise GaifiaError("held-out acquisition must use a separately pinned dataset revision")
+
+
+def _evaluate_held_out_acquisition(
+    baseline_store: PersistentCognitiveStore,
+    baseline_split: SplitManifest,
+    baseline_tasks: tuple[FoundationalTask, ...],
+    calibration_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
+    challenge: HeldOutAcquisitionChallenge,
+    *,
+    thresholds: EvaluationThresholds | None,
+    budget: ResourceBudget | None,
+) -> HeldOutAcquisitionResult:
+    if not isinstance(challenge, HeldOutAcquisitionChallenge):
+        raise GaifiaError("held-out acquisition requires a typed challenge bundle")
+    split = challenge.split_manifest
+    if not isinstance(split, SplitManifest) or not split.verify():
+        raise GaifiaError("held-out acquisition requires a verified independent split")
+    if (split.dataset_pin.dataset_id == baseline_split.dataset_pin.dataset_id
+            and split.dataset_pin.version == baseline_split.dataset_pin.version):
+        raise GaifiaError("held-out acquisition must use a separately pinned dataset revision")
+    tasks = tuple(challenge.tasks)
+    test_rows = {key: tuple(value) for key, value in challenge.test_evidence.items()}
+    if not tasks or len({task.procedure_id for task in tasks}) != len(tasks):
+        raise GaifiaError("held-out acquisition requires unique non-empty tasks")
+    if set(test_rows) != {task.procedure_id for task in tasks}:
+        raise GaifiaError("held-out acquisition test evidence must match every challenge task")
+    _preflight_sealed_inputs(split, tasks, test_rows)
+    existing = {row.record_id for row in baseline_store.records()}
+    for task in tasks:
+        if task.procedure_id in existing or ("foundation-source:" + task.procedure_id) in existing:
+            raise GaifiaError("held-out acquisition task collides with existing cognitive memory")
+
+    baseline_entities = {
+        term.name for task in baseline_tasks
+        for row in task.training + task.validation
+        for atom in row.facts + row.positive + row.negative for term in atom.arguments
+    }
+    baseline_entities.update(
+        term.name for rows in calibration_rows.values() for row in rows
+        for atom in row.facts + row.positive + row.negative for term in atom.arguments
+    )
+    baseline_entities.update(
+        term.name for task in baseline_tasks for row in test_rows_for_task
+        for atom in row.facts + row.positive + row.negative for term in atom.arguments
+        for test_rows_for_task in ()
+    )
+    challenge_entities = {
+        term.name for task in tasks for row in task.training + task.validation
+        for atom in row.facts + row.positive + row.negative for term in atom.arguments
+    }
+    challenge_entities.update(
+        term.name for rows in test_rows.values() for row in rows
+        for atom in row.facts + row.positive + row.negative for term in atom.arguments
+    )
+    if baseline_entities & challenge_entities:
+        raise GaifiaError("held-out acquisition entities overlap the original D0 dataset")
+
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory(prefix="gaifia-heldout-acquisition-") as directory:
+        isolated = PersistentCognitiveStore(Path(directory) / "challenge.json")
+        isolated.restore_snapshot(baseline_store.snapshot(), allow_replace=True)
+        acquisition = run_foundational_acquisition(isolated, split, tasks, budget=budget)
+        evaluations: list[FoundationalEvaluationResult] = []
+        reasons: list[str] = []
+        for task in tasks:
+            learned = next(row for row in acquisition.task_results if row.task_id == task.task_id)
+            if learned.status != "learned" or learned.procedure_id != task.procedure_id:
+                reasons.append(task.task_id + ":held-out task was not acquired")
+                continue
+            evaluation = evaluate_foundational_procedure(
+                isolated, split, task.procedure_id, task.target_predicate,
+                test_rows[task.procedure_id], thresholds=thresholds, budget=budget,
+            )
+            evaluations.append(evaluation)
+            if not evaluation.passed:
+                reasons.append(task.task_id + ":held-out sealed evaluation failed")
+        learned_count = len(acquisition.learned)
+        acquisition_rate = learned_count / len(tasks)
+        accuracy = (sum(row.accuracy for row in evaluations) / len(evaluations)
+                    if evaluations else 0.0)
+        if learned_count != len(tasks):
+            reasons.append("held-out acquisition rate below complete task coverage")
+        if len(evaluations) != len(tasks):
+            reasons.append("held-out sealed evaluation coverage is incomplete")
+        if accuracy < 0.95:
+            reasons.append("held-out sealed accuracy below threshold")
+        score = min(acquisition_rate, accuracy)
+        payload = {
+            "dataset_id": split.dataset_pin.dataset_id,
+            "dataset_version": split.dataset_pin.version,
+            "split_manifest_digest": split.digest,
+            "tasks_attempted": len(tasks), "tasks_learned": learned_count,
+            "acquisition_rate": acquisition_rate,
+            "mean_sealed_accuracy": accuracy,
+            "evaluation_digests": [row.report_digest for row in evaluations],
+            "reasons": reasons,
+        }
+        return HeldOutAcquisitionResult(
+            split.dataset_pin.dataset_id, split.dataset_pin.version, split.digest,
+            len(tasks), learned_count, acquisition_rate, accuracy, score,
+            not reasons, tuple(reasons), stable_digest(payload),
+        )
+
+
 def run_d0_foundational_stage(
     store: PersistentCognitiveStore,
     split_manifest: SplitManifest,
@@ -166,6 +304,7 @@ def run_d0_foundational_stage(
     test_evidence: Mapping[str, Iterable[FoundationalEvidence]],
     *,
     calibration_evidence: Mapping[str, Iterable[FoundationalEvidence]] | None = None,
+    held_out_acquisition: HeldOutAcquisitionChallenge | None = None,
     thresholds: EvaluationThresholds | None = None,
     budget: ResourceBudget | None = None,
     candidate_state_path: str | Path | None = None,
@@ -206,6 +345,8 @@ def run_d0_foundational_stage(
     }
     if calibration_entities & test_entities:
         raise GaifiaError("calibration entities overlap the sealed test entities")
+    if held_out_acquisition is not None:
+        _preflight_held_out_dataset_identity(split_manifest, held_out_acquisition)
 
     from tempfile import TemporaryDirectory
 
@@ -215,7 +356,7 @@ def run_d0_foundational_stage(
             candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
             return _run_d0_candidate(
                 candidate_store, split_manifest, task_rows, test_rows, calibration_rows,
-                thresholds=thresholds, budget=budget,
+                held_out_acquisition, thresholds=thresholds, budget=budget,
             )
 
     # Optional durable quarantine for the G67 coordinator. The path must be
@@ -228,7 +369,7 @@ def run_d0_foundational_stage(
     candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
     return _run_d0_candidate(
         candidate_store, split_manifest, task_rows, test_rows, calibration_rows,
-        thresholds=thresholds, budget=budget,
+        held_out_acquisition, thresholds=thresholds, budget=budget,
         candidate_state_path=str(durable_path),
     )
 
@@ -239,6 +380,7 @@ def _run_d0_candidate(
     task_rows: tuple[FoundationalTask, ...],
     test_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
     calibration_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
+    held_out_acquisition: HeldOutAcquisitionChallenge | None,
     *,
     thresholds: EvaluationThresholds | None,
     budget: ResourceBudget | None,
@@ -296,17 +438,34 @@ def _run_d0_candidate(
         sum(row.calibration_score for row in calibration_evaluations) / len(calibration_evaluations)
         if calibration_evaluations else 0.0
     )
+    held_out_result = None
+    if held_out_acquisition is None:
+        blockers.append("D0 held-out acquisition challenge is missing")
+        held_out_score = 0.0
+    else:
+        try:
+            held_out_result = _evaluate_held_out_acquisition(
+                candidate_store, split_manifest, task_rows, calibration_rows,
+                held_out_acquisition, thresholds=thresholds, budget=budget,
+            )
+            held_out_score = held_out_result.score
+            if not held_out_result.passed:
+                blockers.extend("held-out acquisition: " + reason
+                                for reason in held_out_result.reasons)
+        except GaifiaError as exc:
+            held_out_score = 0.0
+            blockers.append("D0 held-out acquisition failed: " + str(exc))
     metrics = {
         "acquisition_task_success": acquisition_rate,
         "sealed_test_accuracy": sealed_accuracy,
         "calibration": calibration_score,
+        "held_out_acquisition": held_out_score,
     }
-    # Keep D0 fail-closed until the two remaining independent capabilities are
-    # measured on dedicated splits; calibration is now measured separately.
-    blockers.extend((
-        "D0 compositional transfer has not been measured on a dedicated transfer split",
-        "D0 held-out acquisition has not been measured independently of training acquisition",
-    ))
+    # Compositional transfer remains independently gated until its dedicated
+    # cross-domain challenge and sealed evidence are supplied.
+    blockers.append(
+        "D0 compositional transfer has not been measured on a dedicated transfer split"
+    )
     report_payload = {
         "dataset_id": split_manifest.dataset_pin.dataset_id,
         "dataset_version": split_manifest.dataset_pin.version,
@@ -318,6 +477,9 @@ def _run_d0_candidate(
         ],
         "evaluations": [row.report_digest for row in evaluations],
         "calibration_evaluations": [row.report_digest for row in calibration_evaluations],
+        "held_out_acquisition": (
+            held_out_result.report_digest if held_out_result is not None else None
+        ),
         "metrics": metrics, "blockers": blockers,
     }
     evidence = GateEvidence(
@@ -335,9 +497,13 @@ def _run_d0_candidate(
         split_manifest.dataset_pin.dataset_id,
         split_manifest.dataset_pin.version,
         split_manifest.digest,
-        acquisition, tuple(evaluations), tuple(calibration_evaluations), evidence,
+        acquisition, tuple(evaluations), tuple(calibration_evaluations),
+        held_out_result, evidence,
         candidate_digest, False, tuple(blockers), candidate_state_path,
     )
 
 
-__all__ = ["D0FoundationalReport", "run_d0_foundational_stage"]
+__all__ = [
+    "D0FoundationalReport", "HeldOutAcquisitionChallenge",
+    "HeldOutAcquisitionResult", "run_d0_foundational_stage",
+]
