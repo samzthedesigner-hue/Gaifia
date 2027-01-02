@@ -794,9 +794,6 @@ class MainActivity : Activity() {
             val formats = listOf(
                 "gaifia_typed_v1", "gsm8k", "mbpp_programming_task",
                 "human_eval_programming_task", "programming_task_v1",
-                "algorithmic_task_v1", "hf_document_text", "hf_narrative_text",
-                "hf_poetry_text", "hf_conversation_text", "hf_audio_aligned",
-                "hf_video_aligned",
             )
             adapter = ArrayAdapter(this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item, formats)
@@ -824,7 +821,7 @@ class MainActivity : Activity() {
         content.addView(button("INTERPRET STAGED DATASET INTO COGNITIVE OBSERVATIONS") { consumeStagedDataset() })
         content.addView(button("START / RESUME TRAINING FROM STAGED DATASET") { startExternalTraining() })
         content.addView(TextView(this).apply {
-            text = "Choose the adapter matching the pinned dataset schema. MBPP-style Python tasks use mbpp_programming_task; already typed Gaifia records use gaifia_typed_v1. The selected adapter runs before G77 validation. Keep source-family group IDs meaningful to prevent train/validation leakage. Unsupported rows are rejected or retained as observations; they are never silently counted as learning."
+            text = "Choose the adapter matching the pinned dataset schema. MBPP-style Python tasks use mbpp_programming_task; already typed Gaifia records use gaifia_typed_v1. HumanEval-style check(candidate) scripts are not executed and may be rejected unless they use supported direct assertions. The selected adapter runs before G77 validation. Keep source-family group IDs meaningful to prevent train/validation leakage. Only registered learner types train; unsupported modalities remain observations."
             textSize = 11f; setTextColor(Color.LTGRAY); setPadding(0,8,0,16)
         })
         content.addView(section("TRAINING RULES"))
