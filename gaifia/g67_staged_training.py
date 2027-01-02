@@ -313,8 +313,10 @@ class StagedTrainingOrchestrator:
                 completed_this_call = 1
             except Exception as exc:
                 journal["status"] = "paused"
+                pending_stage = (pending.get("stage", "unknown")
+                                 if isinstance(pending, dict) else "unknown")
                 journal["failure_reason"] = (
-                    f"pending {pending.get('stage', 'unknown')} commit recovery interrupted: "
+                    f"pending {pending_stage} commit recovery interrupted: "
                     f"{type(exc).__name__}: {exc}"
                 )
                 self._save(journal)
