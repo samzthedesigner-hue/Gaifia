@@ -150,6 +150,33 @@ def _run_training_session_unlocked(store: PersistentCognitiveStore,
             raise GaifiaError("episode manifest changed; refusing unsafe resume")
         if state.get("total_episodes") != len(rows):
             raise GaifiaError("episode count does not match existing journal")
+        cursor = state.get("next_episode")
+        if isinstance(cursor, bool) or not isinstance(cursor, int) or not 0 <= cursor <= len(rows):
+            raise GaifiaError("training-session journal cursor is outside the episode manifest")
+        completed = state.get("completed")
+        if not isinstance(completed, list) or completed != ids[:cursor]:
+            raise GaifiaError("training-session completed episodes do not match its cursor")
+        categories = []
+        for key in ("learned", "not_learned", "deferred", "invalid"):
+            values = state.get(key)
+            if (not isinstance(values, list)
+                    or any(not isinstance(value, str) for value in values)
+                    or len(values) != len(set(values))):
+                raise GaifiaError(f"training-session journal {key} category is malformed")
+            categories.append(values)
+        classified = state["learned"] + state["not_learned"] + state["deferred"]
+        if (len(classified) != len(set(classified))
+                or set(classified) != set(completed)
+                or not set(state["invalid"]).issubset(set(state["not_learned"]))):
+            raise GaifiaError("training-session outcome categories do not match committed episodes")
+        usage_state = state.get("budget_usage")
+        if not isinstance(usage_state, dict):
+            raise GaifiaError("training-session budget usage is malformed")
+        for key in ("steps", "candidates", "records", "wall_seconds"):
+            value = usage_state.get(key)
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not __import__("math").isfinite(value) or value < 0):
+                raise GaifiaError(f"training-session budget usage is invalid: {key}")
     else:
         state = {"session_id": session_id, "manifest_digest": manifest_digest,
                  "total_episodes": len(rows), "next_episode": 0,
