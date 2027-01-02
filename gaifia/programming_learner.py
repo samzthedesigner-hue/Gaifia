@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from .core import CognitiveRecord, GaifiaError, Provenance, RecordStatus, stable_digest
+from .g56_data_governance import SplitManifest
 from .persistent_store import PersistentCognitiveStore
 
 
@@ -67,6 +68,21 @@ class ProgrammingTask:
             raise GaifiaError("programming task tests must be typed ProgrammingTestCase values")
         if len(self.reference_solution.encode("utf-8")) > MAX_SOURCE_BYTES:
             raise GaifiaError("programming reference solution exceeds its source-byte budget")
+
+
+@dataclass(frozen=True, slots=True)
+class ProgrammingTaskPartitions:
+    training: tuple[ProgrammingTask, ...]
+    validation: tuple[ProgrammingTask, ...]
+    sealed_test: tuple[ProgrammingTask, ...]
+    split_digest: str
+
+    def __post_init__(self) -> None:
+        all_tasks = self.training + self.validation + self.sealed_test
+        if len({task.task_id for task in all_tasks}) != len(all_tasks):
+            raise GaifiaError("programming task IDs must be unique across frozen partitions")
+        if not isinstance(self.split_digest, str) or len(self.split_digest) != 64:
+            raise GaifiaError("programming task partitions require a G56 split digest")
 
 
 @dataclass(frozen=True, slots=True)
@@ -462,6 +478,88 @@ class RestrictedPythonEvaluator:
         raise GaifiaError("programming function completed without returning a value")
 
 
+def build_programming_task_partitions(
+    split_manifest: SplitManifest,
+    normalized_rows,
+) -> ProgrammingTaskPartitions:
+    """Convert governed G33 JSONL rows into group-disjoint programming tasks."""
+    if not isinstance(split_manifest, SplitManifest) or not split_manifest.verify():
+        raise GaifiaError("programming curriculum requires a verified G56 split manifest")
+    parsed = []
+    assigned = set(
+        split_manifest.training_ids + split_manifest.validation_ids + split_manifest.test_ids
+    )
+    id_to_group = dict(split_manifest.experience_groups)
+    group_to_split = dict(split_manifest.group_assignments)
+    for line in normalized_rows:
+        try:
+            outer = json.loads(line.decode("utf-8"))
+            payload = json.loads(outer["content"])
+        except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+            raise GaifiaError("programming provider row is not valid normalized JSONL") from exc
+        if not isinstance(outer, dict) or not isinstance(payload, dict):
+            raise GaifiaError("programming provider row must contain JSON objects")
+        if payload.get("task_type") != "programming_task":
+            raise GaifiaError("provider row is not a programming_task example")
+        experience_id = outer.get("experience_id")
+        group_id = outer.get("group_id")
+        source_locator = outer.get("source_locator")
+        if any(not isinstance(value, str) or not value.strip()
+               for value in (experience_id, group_id, source_locator)):
+            raise GaifiaError("programming task provenance identifiers are required")
+        task_id = payload.get("task_id", experience_id)
+        prompt = payload.get("prompt")
+        language = payload.get("language")
+        solution = payload.get("reference_solution")
+        test_rows = payload.get("tests")
+        if (not isinstance(task_id, str) or not task_id.strip()
+                or not isinstance(prompt, str) or not prompt.strip()
+                or not isinstance(language, str) or not language.strip()
+                or not isinstance(solution, str) or not solution.strip()
+                or not isinstance(test_rows, list) or not test_rows):
+            raise GaifiaError("programming task is missing prompt, solution or test cases")
+        tests = []
+        for item in test_rows:
+            if (not isinstance(item, dict) or not isinstance(item.get("args"), list)
+                    or "expected" not in item
+                    or not isinstance(item.get("kwargs", {}), dict)):
+                raise GaifiaError("programming test cases require args, expected and optional kwargs")
+            tests.append(ProgrammingTestCase(
+                tuple(item["args"]), item["expected"], item.get("kwargs", {}),
+            ))
+        task = ProgrammingTask(
+            task_id, prompt, language, solution, tuple(tests),
+            split_manifest.dataset_pin.dataset_id, split_manifest.dataset_pin.version,
+            source_locator,
+        )
+        parsed.append((experience_id, group_id, task))
+    if len({row[0] for row in parsed}) != len(parsed):
+        raise GaifiaError("programming provider stream contains duplicate experience IDs")
+    if {row[0] for row in parsed} != assigned:
+        raise GaifiaError("programming provider rows must exactly cover the frozen G56 split")
+    training_ids = set(split_manifest.training_ids)
+    validation_ids = set(split_manifest.validation_ids)
+    test_ids = set(split_manifest.test_ids)
+    partitions = {"train": [], "validation": [], "test": []}
+    for experience_id, group_id, task in parsed:
+        if id_to_group.get(experience_id) != group_id:
+            raise GaifiaError("programming example group differs from frozen G56 manifest")
+        split = group_to_split.get(group_id)
+        expected_split = (
+            "train" if experience_id in training_ids else
+            "validation" if experience_id in validation_ids else "test"
+        )
+        if split != expected_split:
+            raise GaifiaError("programming example split differs from frozen G56 manifest")
+        partitions[expected_split].append(task)
+    return ProgrammingTaskPartitions(
+        tuple(sorted(partitions["train"], key=lambda item: item.task_id)),
+        tuple(sorted(partitions["validation"], key=lambda item: item.task_id)),
+        tuple(sorted(partitions["test"], key=lambda item: item.task_id)),
+        split_manifest.digest,
+    )
+
+
 def evaluate_programming_task(
     task: ProgrammingTask,
     *,
@@ -566,7 +664,8 @@ def learn_programming_task(
 __all__ = [
     "MAX_AST_DEPTH", "MAX_AST_NODES", "MAX_COLLECTION_ITEMS", "MAX_INTEGER_BITS",
     "MAX_LOOP_ITERATIONS", "MAX_SOURCE_BYTES", "MAX_STEPS", "ProgrammingEvaluation",
-    "ProgrammingLearningResult", "ProgrammingTask", "ProgrammingTestCase",
+    "ProgrammingLearningResult", "ProgrammingTask", "ProgrammingTaskPartitions",
+    "ProgrammingTestCase",
     "ProgrammingTestResult", "RestrictedPythonEvaluator", "evaluate_programming_task",
-    "learn_programming_task",
+    "build_programming_task_partitions", "learn_programming_task",
 ]
