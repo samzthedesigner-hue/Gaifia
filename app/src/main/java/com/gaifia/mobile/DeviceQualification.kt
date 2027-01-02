@@ -41,6 +41,9 @@ data class DeviceQualificationReport(
     val peakMemoryPassed: Boolean,
     val systemMemoryPassed: Boolean,
     val checkpointIntegrityPassed: Boolean,
+    val minimumDurationPassed: Boolean,
+    val samplingCoveragePassed: Boolean,
+    val thermalSafetyPassed: Boolean,
     val trainingCompleted: Boolean,
     val passed: Boolean
 ) {
@@ -66,6 +69,9 @@ data class DeviceQualificationReport(
         "peak_memory_passed" to peakMemoryPassed,
         "system_memory_passed" to systemMemoryPassed,
         "checkpoint_integrity_passed" to checkpointIntegrityPassed,
+        "minimum_duration_passed" to minimumDurationPassed,
+        "sampling_coverage_passed" to samplingCoveragePassed,
+        "thermal_safety_passed" to thermalSafetyPassed,
         "training_completed" to trainingCompleted,
         "passed" to passed
     )
@@ -75,7 +81,10 @@ data class DeviceQualificationReport(
 class DeviceQualificationAccumulator(
     private val ordinaryMemoryLimitBytes: Long = 512L * 1024L * 1024L,
     private val peakMemoryLimitBytes: Long = 1024L * 1024L * 1024L,
-    private val minimumAvailableMemoryBytes: Long = 300L * 1024L * 1024L
+    private val minimumAvailableMemoryBytes: Long = 300L * 1024L * 1024L,
+    private val minimumWallTimeMs: Long = 6L * 60L * 60L * 1000L,
+    private val minimumSampleCount: Int = 100,
+    private val maximumSafeThermalStatus: Int = 2
 ) {
     private val samples = mutableListOf<DeviceResourceSample>()
     private var thermalRecoveryCount = 0
@@ -88,6 +97,9 @@ class DeviceQualificationAccumulator(
         require(ordinaryMemoryLimitBytes > 0L)
         require(peakMemoryLimitBytes >= ordinaryMemoryLimitBytes)
         require(minimumAvailableMemoryBytes > 0L)
+        require(minimumWallTimeMs >= 0L)
+        require(minimumSampleCount >= 1)
+        require(maximumSafeThermalStatus >= 0)
     }
 
     @Synchronized
@@ -144,16 +156,21 @@ class DeviceQualificationAccumulator(
         val peakPassed = count > 0 && peakPss <= peakMemoryLimitBytes
         val systemPassed = count > 0 && minAvailable >= minimumAvailableMemoryBytes
         val checkpointPassed = checkpointCount > 0 && checkpointDigestsValid
+        val durationPassed = count > 0 && wallTime >= minimumWallTimeMs
+        val samplingPassed = count >= minimumSampleCount
+        val thermalPassed = count > 0 && maxThermal <= maximumSafeThermalStatus
         val completed = trainingStatus == "completed"
         val passed = ordinaryPassed && peakPassed && systemPassed &&
-            checkpointPassed && completed
+            checkpointPassed && durationPassed && samplingPassed &&
+            thermalPassed && completed
         return DeviceQualificationReport(
             trainingStatus, count, averagePss, peakPss, peakPrivateDirty,
             minAvailable, wallTime, cpuTime, maxThermal, thermalRecoveryCount,
             totalRestTimeMs, initialBattery, finalBattery, checkpointCount,
             checkpointDigests.toList(), checkpointDigestsValid,
             ordinaryPassed, peakPassed, systemPassed,
-            checkpointPassed, completed, passed
+            checkpointPassed, durationPassed, samplingPassed, thermalPassed,
+            completed, passed
         )
     }
 }
