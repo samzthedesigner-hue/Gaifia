@@ -15,7 +15,8 @@ from .g55_training_contract import (
     GateStatus, TrainingStage, evaluate_gate, gate_by_id,
 )
 from .g67_staged_training import StageContext, StageRunResult
-from .g58_foundational_acquisition import FoundationalAcquisitionResult\nfrom .g85_foundational_stage import D0FoundationalReport
+from .g58_foundational_acquisition import FoundationalAcquisitionResult
+from .g85_foundational_stage import D0FoundationalReport
 from .persistent_store import PersistentCognitiveStore
 
 
