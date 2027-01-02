@@ -286,6 +286,19 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
                                         ("explicit_phone_input",)),)
         elif kind=="transfer_request" and isinstance(value,dict) and is_transfer:
             typed[kind]=(CognitiveValue(kind,value,("explicit_phone_input",)),)
+        elif (kind=="programming_arguments" and isinstance(value,dict)
+              and parsed_utterance.meaning is not None
+              and parsed_utterance.meaning.task_family.value=="compute"):
+            args=value.get("args")
+            kwargs=value.get("kwargs",{})
+            if (not isinstance(args,list) or len(args)>128
+                    or not isinstance(kwargs,dict) or len(kwargs)>128
+                    or any(not isinstance(key,str) or not key.strip() for key in kwargs)):
+                raise ValueError("programming_arguments requires <=128 positional and keyword values")
+            typed[kind]=(CognitiveValue(
+                "programming_arguments",{"args":args,"kwargs":kwargs},
+                ("explicit_phone_input",),
+            ),)
         else:
             raise ValueError("typed evidence does not match the supported utterance construction")
     registry=build_core_operation_registry()
@@ -522,6 +535,13 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
         for value in result.control.execution.outputs.values():
             if isinstance(value,CognitiveValue) and value.kind=="answer":
                 answer=value.data
+            elif isinstance(value,CognitiveValue) and value.kind=="programming_result":
+                answer={
+                    "topic":"verified programming procedure",
+                    "text":str(value.data.get("result")),
+                    "result":value.data.get("result"),
+                    "evidence_provenance":list(value.provenance),
+                }
     elif result.control is not None and result.control.replay_payload is not None:
         for value in result.control.replay_payload.get("replay_outputs",{}).values():
             if isinstance(value,dict) and value.get("kind")=="answer":
