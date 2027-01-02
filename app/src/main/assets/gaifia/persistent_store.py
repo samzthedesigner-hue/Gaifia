@@ -295,8 +295,15 @@ class PersistentCognitiveStore:
     def replace_status_many(
         self, changes: dict[str, RecordStatus], *,
         expected_versions: dict[str, int] | None = None,
+        expected_store_digest: str | None = None,
     ) -> dict[str, CognitiveRecord]:
         """Atomically apply a set of status transitions to the shared store."""
+        if expected_store_digest is not None:
+            if (not isinstance(expected_store_digest, str) or len(expected_store_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in expected_store_digest)):
+                raise GaifiaError("expected store digest must be lowercase SHA-256")
+            if stable_digest(_snapshot_for_store(self._store)) != expected_store_digest:
+                raise GaifiaError("stale cognitive-memory snapshot; dependency graph changed")
         if not isinstance(changes, dict) or not changes:
             raise GaifiaError("status changes must be a non-empty mapping")
         if any(not isinstance(key, str) or not key for key in changes):
@@ -326,8 +333,15 @@ class PersistentCognitiveStore:
     def add_and_replace_status(
         self, record: CognitiveRecord, changes: dict[str, RecordStatus], *,
         expected_versions: dict[str, int] | None = None,
+        expected_store_digest: str | None = None,
     ) -> dict[str, CognitiveRecord]:
         """Atomically add a revision and transition prior records in one snapshot."""
+        if expected_store_digest is not None:
+            if (not isinstance(expected_store_digest, str) or len(expected_store_digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in expected_store_digest)):
+                raise GaifiaError("expected store digest must be lowercase SHA-256")
+            if stable_digest(_snapshot_for_store(self._store)) != expected_store_digest:
+                raise GaifiaError("stale cognitive-memory snapshot; dependency graph changed")
         if not isinstance(record, CognitiveRecord):
             raise GaifiaError("revision must be a CognitiveRecord")
         if self._store.get(record.record_id) is not None:
