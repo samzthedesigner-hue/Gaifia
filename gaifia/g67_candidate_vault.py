@@ -108,8 +108,18 @@ class StagedCandidateVault:
         metadata_path = self.root / (stage_id + ".metadata.json")
         try:
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-            snapshot = candidate_path.read_text(encoding="utf-8")
         except (OSError, ValueError) as exc:
+            for other in self.root.glob("*.metadata.json"):
+                try:
+                    other_metadata = json.loads(other.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if other_metadata.get("candidate_digest") == candidate_digest:
+                    raise GaifiaError("candidate metadata is bound to a different stage")
+            raise GaifiaError("durable stage candidate is missing or corrupt") from exc
+        try:
+            snapshot = candidate_path.read_text(encoding="utf-8")
+        except OSError as exc:
             raise GaifiaError("durable stage candidate is missing or corrupt") from exc
         if (metadata.get("schema") != 1 or metadata.get("run_id") != self.run_id
                 or metadata.get("stage") != stage_id
