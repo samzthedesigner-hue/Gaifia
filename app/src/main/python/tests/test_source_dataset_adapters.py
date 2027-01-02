@@ -226,3 +226,27 @@ def test_sourceforge_codevault_imports_require_immutable_revision_and_valid_dige
     converted, rejected = adapt_source_rows("demo/project", "code_source_v1", [row])
     assert not converted
     assert "immutable full commit SHA" in rejected[0]
+
+
+def test_codevault_adapter_accepts_only_complete_pending_review_candidates():
+    import hashlib
+    source = "print('hello')"
+    row = {
+        "experience_id": "codevault:cv-1",
+        "group_id": "github:owner/repo",
+        "source_locator": "codevault:cv-1",
+        "content": {
+            "task_type": "code_artifact_candidate", "task_id": "codevault:cv-1",
+            "provider": "codevault", "platform": "github", "repository": "owner/repo",
+            "path": "main.py", "language": "Python", "source": source,
+            "sha256": hashlib.sha256(source.encode()).hexdigest(),
+            "source_reference": "codevault:cv-1", "review_status": "pending",
+        },
+    }
+    converted, rejected = adapt_source_rows("codevault/public-source-files", "codevault_v1", [row])
+    assert not rejected
+    assert converted[0]["content"]["review_status"] == "pending"
+    row["content"]["review_status"] = "approved"
+    converted, rejected = adapt_source_rows("codevault/public-source-files", "codevault_v1", [row])
+    assert not converted
+    assert rejected
