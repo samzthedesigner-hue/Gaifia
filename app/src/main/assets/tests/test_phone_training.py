@@ -86,33 +86,45 @@ def test_native_memory_phone_bridge_remembers_recalls_and_relearns(tmp_path):
 
 def test_phone_codevault_import_persists_review_only_candidate_and_cursor(tmp_path):
     from unittest.mock import patch
-    from gaifia.dataset_workspace import CodeVaultImportPage
+    from gaifia.codevault_read_api import (
+        CodeVaultPage, CodeVaultSourceMetadata, CodeVaultSourceContent,
+    )
     from phone_training import import_codevault_source_page
 
     source = "print('candidate')\\n"
-    page = CodeVaultImportPage(({
-        "provider": "github", "repository": "owner/repo", "path": "main.py",
-        "language": "Python", "source": source, "source_file_id": "12345678-1234-1234-1234-123456789abc",
-        "source_reference": "https://codevault-edge.samzthedesigner.workers.dev/api/public/v1/source-files/12345678/content",
-        "source_database": "neon",
-    },), "10", "codevault-public-api:1.1.0")
+    file_id = "12345678-1234-1234-1234-123456789abc"
+    metadata = CodeVaultSourceMetadata(
+        file_id,"github","owner/repo","main.py","main.py","Python",
+        len(source.encode()),hashlib.sha256(source.encode()).hexdigest(),
+        "https://github.com/owner/repo/blob/a/main.py",
+        "https://raw.githubusercontent.com/owner/repo/a/main.py")
+    content = CodeVaultSourceContent(
+        file_id,"github","owner/repo","main.py","main.py","Python",
+        len(source.encode()),hashlib.sha256(source.encode()).hexdigest(),
+        "https://github.com/owner/repo/blob/a/main.py",
+        "https://raw.githubusercontent.com/owner/repo/a/main.py",
+        source,"utf-8",len(source.encode()),len(source.encode()),False,"neon_postgresql")
 
-    class FakeClient:
-        def fetch_page(self, **kwargs):
-            assert kwargs["database"] == "neon"
+    class FakeAPI:
+        def list_source_files(self, **kwargs):
+            assert kwargs["offset"] == 0
             assert kwargs["limit"] == 10
-            return page
+            return CodeVaultPage((metadata,),0,10)
+        def fetch_source_file(self, source_file_id):
+            assert source_file_id == file_id
+            return content
 
     state = tmp_path / "state"
-    with patch("gaifia.dataset_workspace.CodeVaultReadOnlyClient", return_value=FakeClient()):
+    with patch("gaifia.codevault_read_api.CodeVaultAPI", return_value=FakeAPI()):
         result = json.loads(import_codevault_source_page(str(state), "neon", "owner/repo"))
 
     assert result["status"] == "imported_to_review_inbox"
     assert result["training_eligible"] is False
     imported = Path(result["file"])
     row = json.loads(imported.read_text(encoding="utf-8").splitlines()[0])
-    assert row["task_type"] == "code_artifact_candidate"
-    assert row["review_status"] == "pending"
+    assert row["content"]["task_type"] == "code_artifact_candidate"
+    assert row["content"]["provider"] == "codevault"
+    assert row["content"]["review_status"] == "pending"
     assert not (state / "datasets" / "staged").exists()
     cursor = json.loads((state / "datasets" / "codevault_candidates" / "neon.cursor.json").read_text())
     assert cursor["next_offset"] == 10
