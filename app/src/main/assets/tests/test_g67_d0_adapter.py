@@ -5,7 +5,10 @@ from pathlib import Path
 
 from gaifia.core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
 from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
-from gaifia.g67_d0_adapter import bind_d0_foundational_runner, commit_d0_candidate_snapshot
+from gaifia.g67_d0_adapter import (
+    bind_d0_foundational_campaign, bind_d0_foundational_runner,
+    commit_d0_candidate_snapshot,
+)
 from gaifia.g58_foundational_acquisition import FoundationalAcquisitionResult, FoundationalTaskResult
 from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.g59_foundational_evaluation import (
@@ -54,6 +57,18 @@ class G67D0AdapterTests(unittest.TestCase):
         self.assertEqual(result.gate_evidence.status, GateStatus.BLOCKED)
         self.assertTrue(result.complete)
         self.assertEqual(result.candidate_state_digest, report().candidate_state_digest)
+
+    def test_d0_campaign_binding_pairs_runner_with_report_bound_commit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            parent = stable_digest(live.snapshot())
+            binding = bind_d0_foundational_campaign(lambda: report(), live)
+            result = binding.runner(context())
+            self.assertEqual(result.gate_evidence.status, GateStatus.BLOCKED)
+            with self.assertRaisesRegex(GaifiaError, "not qualified"):
+                binding.commit(result.candidate_state_digest, parent)
+            with self.assertRaisesRegex(GaifiaError, "does not match"):
+                binding.commit("f" * 64, parent)
 
     def test_rejects_split_mismatch(self):
         runner = bind_d0_foundational_runner(lambda: report("d" * 64))
