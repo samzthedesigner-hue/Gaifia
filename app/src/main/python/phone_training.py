@@ -679,8 +679,8 @@ def advance_training(plan_path,state_dir,max_episodes=1):
         "python_heap_peak_bytes":peak,"budget":{"steps":budget.steps_used,
         "candidates":budget.candidates_used,"records":budget.records_used,
         "wall_seconds":budget.max_wall_seconds},"execution":"on_device_only",
-        "memory_sha256":hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest(),
-        "session_sha256":hashlib.sha256((state/"training-session.json").read_bytes()).hexdigest()}
+        "memory_sha256":memory_digest,"session_sha256":session_digest,
+        "checkpoint_sha256":checkpoint_digest}
     _append_jsonl(state/"training-metrics.jsonl",report)
     _write_json(state/"latest-training-report.json",report)
     return json.dumps(report,sort_keys=True)
@@ -1389,6 +1389,9 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
         max_records=100_000,max_wall_seconds=7200.0)
     progress=run_training_session(store,journal,session_id,episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
+    memory_digest=hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest()
+    session_digest=hashlib.sha256(journal.read_bytes()).hexdigest()
+    checkpoint_digest=hashlib.sha256((memory_digest+"|"+session_digest).encode("utf-8")).hexdigest()
     result={"status":"complete" if progress.complete else "paused_or_in_progress",
         "session_id":session_id,"dataset_id":dataset_id,
         "episodes_total":progress.total_episodes,"next_episode":progress.next_episode,
@@ -1397,8 +1400,8 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
         "invalid":list(progress.invalid),"paused":progress.paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
         "rejected":rejected,"execution":"on_device_only","auxiliary_adapters":auxiliary,
-        "memory_sha256":hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest(),
-        "session_sha256":hashlib.sha256(journal.read_bytes()).hexdigest(),
+        "memory_sha256":memory_digest,"session_sha256":session_digest,
+        "checkpoint_sha256":checkpoint_digest,
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
     _append_jsonl(state/"training-metrics.jsonl",result)
