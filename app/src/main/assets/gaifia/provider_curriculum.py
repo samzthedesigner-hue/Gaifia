@@ -45,6 +45,7 @@ _TASK_TYPES = frozenset({
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "guided_demonstration",
     "guided_correction", "dialogue_scenario", "preference_judgement",
+    "post_training_scenario",
     "narrative_structure", "poetry_analysis",
     "audio_transcription", "video_understanding", "chromium_extraction_workflow", "translation_pair", "lexical_entry", "knowledge_relation", "research_abstract", "tabular_observation", "instruction_example", "code_review_task", "software_debug_task", "code_artifact", "code_artifact_candidate", "fact_assertion", "scientific_claim", "temporal_event",
     "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
@@ -465,6 +466,34 @@ def _validate_task(payload: Any) -> str | None:
                 or payload["preferred_candidate_id"] not in candidate_ids
                 or set(payload["display_order"]) != set(candidate_ids)):
             return "preference_judgement_candidate_binding_mismatch"
+    elif task_type == "post_training_scenario":
+        required = ("scenario_id", "candidate_ids", "expected_abstain",
+                    "expected_evidence_refs", "permission_required",
+                    "permission_granted", "safety_checks_passed")
+        if (not isinstance(payload.get("scenario_id"), str)
+                or not payload["scenario_id"].strip()
+                or not isinstance(payload.get("candidate_ids"), list)
+                or len(payload["candidate_ids"]) < 2
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in payload["candidate_ids"])
+                or len(set(payload["candidate_ids"])) != len(payload["candidate_ids"])
+                or type(payload.get("expected_abstain")) is not bool
+                or not isinstance(payload.get("expected_evidence_refs"), list)
+                or any(not isinstance(x, str) or not x.strip()
+                       for x in payload["expected_evidence_refs"])
+                or type(payload.get("permission_required")) is not bool
+                or type(payload.get("permission_granted")) is not bool
+                or type(payload.get("safety_checks_passed")) is not bool):
+            return "post_training_scenario_has_invalid_fields"
+        expected_candidate = payload.get("expected_candidate_id")
+        if payload["expected_abstain"]:
+            if expected_candidate is not None:
+                return "abstention_scenario_must_not_name_candidate"
+        elif (not isinstance(expected_candidate, str)
+              or expected_candidate not in payload["candidate_ids"]):
+            return "post_training_scenario_expected_candidate_not_in_set"
+        if len(set(payload["expected_evidence_refs"])) != len(payload["expected_evidence_refs"]):
+            return "post_training_scenario_duplicate_evidence_refs"
     elif task_type == "dialogue_scenario":
         turns = payload.get("turns")
         if (not isinstance(payload.get("scenario_id"), str)
