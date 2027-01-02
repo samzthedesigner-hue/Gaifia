@@ -264,6 +264,62 @@ class StagedTrainingOrchestrator:
             raise GaifiaError("failed stage requires a new reviewed training manifest")
 
         completed_this_call = 0
+        pending = journal.get("pending_commit")
+        if pending is not None:
+            try:
+                if not isinstance(pending, dict):
+                    raise GaifiaError("staged training pending commit is malformed")
+                index = journal.get("next_stage_index")
+                if (isinstance(index, bool) or not isinstance(index, int)
+                        or not 0 <= index < len(STAGE_ORDER)):
+                    raise GaifiaError("pending commit has no valid next-stage cursor")
+                stage = TrainingStage(pending.get("stage"))
+                if stage is not STAGE_ORDER[index]:
+                    raise GaifiaError("pending commit does not match the next staged-training stage")
+                parent_digest = pending.get("parent_state_digest")
+                candidate_digest = pending.get("candidate_state_digest")
+                stage_digest = pending.get("stage_manifest_digest")
+                if (parent_digest != journal["current_state_digest"]
+                        or not _valid_digest(parent_digest)
+                        or not _valid_digest(candidate_digest)
+                        or not _valid_digest(stage_digest)):
+                    raise GaifiaError("pending commit digests do not match the staged journal")
+                stage_manifest = manifest.stage_manifest(stage, parent_digest)
+                if stage_manifest.digest != stage_digest:
+                    raise GaifiaError("pending commit stage manifest changed")
+                evidence = _decode_evidence(pending.get("gate_evidence", {}))
+                stage_gate = _GATE_BY_STAGE[stage]
+                if evidence.gate_id != stage_gate.gate_id or not evaluate_gate(stage_gate, evidence):
+                    raise GaifiaError("pending commit does not contain passing stage-gate evidence")
+                committed_digest = commit_candidate(stage, candidate_digest, parent_digest)
+                if committed_digest != candidate_digest:
+                    raise GaifiaError("pending commit recovery returned a different state digest")
+                journal["completed"].append({
+                    "stage": stage.value,
+                    "candidate_state_digest": candidate_digest,
+                    "parent_state_digest": parent_digest,
+                    "stage_manifest_digest": stage_digest,
+                    "gate_evidence": _encode_evidence(evidence),
+                })
+                journal["current_state_digest"] = candidate_digest
+                journal["stage_progress"] = {}
+                journal["next_stage_index"] = index + 1
+                journal.pop("pending_commit", None)
+                journal["status"] = (
+                    "complete" if journal["next_stage_index"] == len(STAGE_ORDER) else "paused"
+                )
+                journal["failure_reason"] = None
+                self._save(journal)
+                completed_this_call = 1
+            except Exception as exc:
+                journal["status"] = "paused"
+                journal["failure_reason"] = (
+                    f"pending {pending.get('stage', 'unknown')} commit recovery interrupted: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+                self._save(journal)
+                return self._report(journal)
+
         while journal["next_stage_index"] < len(STAGE_ORDER) and completed_this_call < max_stages:
             stage = STAGE_ORDER[journal["next_stage_index"]]
             stage_gate: StageGate = _GATE_BY_STAGE[stage]
@@ -297,6 +353,15 @@ class StagedTrainingOrchestrator:
                     journal["failed_gate_evidence"] = _encode_evidence(result.gate_evidence)
                     self._save(journal)
                     return self._report(journal)
+                pending_commit = {
+                    "stage": stage.value,
+                    "candidate_state_digest": result.candidate_state_digest,
+                    "parent_state_digest": journal["current_state_digest"],
+                    "stage_manifest_digest": stage_manifest.digest,
+                    "gate_evidence": _encode_evidence(result.gate_evidence),
+                }
+                journal["pending_commit"] = pending_commit
+                self._save(journal)
                 committed_digest = commit_candidate(
                     stage, result.candidate_state_digest, journal["current_state_digest"],
                 )
@@ -311,10 +376,12 @@ class StagedTrainingOrchestrator:
             journal["completed"].append({
                 "stage": stage.value,
                 "candidate_state_digest": result.candidate_state_digest,
+                "parent_state_digest": journal["current_state_digest"],
                 "stage_manifest_digest": stage_manifest.digest,
                 "gate_evidence": _encode_evidence(result.gate_evidence),
             })
             journal["current_state_digest"] = result.candidate_state_digest
+            journal.pop("pending_commit", None)
             journal["stage_progress"] = {}
             journal["next_stage_index"] += 1
             journal["status"] = (
