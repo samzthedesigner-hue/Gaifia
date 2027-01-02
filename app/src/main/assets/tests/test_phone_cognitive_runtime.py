@@ -1,7 +1,7 @@
 import json
 import pytest
 
-from phone_training import run_cognitive_text
+from phone_training import run_cognitive_text, teach_language_construction
 from gaifia.core import CognitiveRecord, Provenance
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.programming_learner import ProgrammingTask, ProgrammingTestCase, learn_programming_task
@@ -383,3 +383,32 @@ def test_phone_repeated_corrections_from_one_user_are_not_independent_sources(tm
     assert {row.provenance.source_id for row in corrections} == {"phone-user"}
     learner = UserCorrectionMemory(store)
     assert learner.suggest("Water is cold.", "controlled-language-dialogue") is None
+
+def test_phone_runtime_learns_and_persists_human_labelled_multilingual_constructions(tmp_path):
+    from gaifia.language_frontend import load_language_lexicon, parse_controlled_utterance, ParseStatus
+    state = tmp_path / "state"
+    relation = json.loads(teach_language_construction(
+        state, "ig", "human-reviewer",
+        utterance="Ụlọ nwere ụzọ", subject="Ụlọ",
+        canonical_relation="has", object_phrase="ụzọ",
+    ))
+    action = json.loads(teach_language_construction(
+        state, "ig", "human-reviewer", action_form="kọwaa",
+        action_family="explain",
+    ))
+    assert relation["status"] == "learned"
+    assert action["status"] == "learned"
+    store = PersistentCognitiveStore(state / "cognitive-state.json")
+    lexicon = load_language_lexicon(store.records())
+    parsed_relation = parse_controlled_utterance("Ụlọ nwere ụzọ", lexicon=lexicon)
+    parsed_action = parse_controlled_utterance("kọwaa ụda", lexicon=lexicon)
+    assert parsed_relation.status is ParseStatus.PARSED
+    assert parsed_relation.meaning.relation == "has"
+    assert parsed_action.status is ParseStatus.PARSED
+    assert parsed_action.meaning.task_family.value == "explain"
+    repeated = json.loads(teach_language_construction(
+        state, "ig", "human-reviewer", action_form="kọwaa",
+        action_family="explain",
+    ))
+    assert repeated["status"] == "already_learned"
+
