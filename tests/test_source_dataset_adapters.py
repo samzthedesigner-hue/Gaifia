@@ -262,3 +262,39 @@ def test_codevault_adapter_accepts_only_complete_pending_review_candidates():
     converted, rejected = adapt_source_rows("codevault/public-source-files", "codevault_v1", [row])
     assert not converted
     assert rejected
+
+def test_hf_general_domain_formats_route_through_the_revision_pinned_pipeline():
+    revision = "c" * 40
+    cases = [
+        ("hf_translation_pair", {"id":"t1","pair_id":"pair-family","source_text":"hello",
+          "source_language":"en","target_text":"hola","target_language":"es"}, "translation_pair"),
+        ("hf_lexical_entry", {"id":"l1","entry_id":"lexeme-family","lemma":"house","language":"en",
+          "part_of_speech":"noun","definition":"A building","senses":[{"id":"1","definition":"building"}]}, "lexical_entry"),
+        ("hf_knowledge_relation", {"id":"k1","entity_id":"entity-family","subject":"Earth",
+          "predicate":"orbits","object":"Sun"}, "knowledge_relation"),
+        ("hf_research_abstract", {"id":"r1","paper_id":"paper-family","title":"Study",
+          "abstract":"A source abstract."}, "research_abstract"),
+        ("hf_instruction_example", {"id":"i1","example_id":"instruction-family",
+          "instruction":"Explain gravity","output":"A source-provided explanation."}, "instruction_example"),
+        ("hf_text_comprehension", {"id":"q1","document_id":"document-family","context":"A passage.",
+          "question":"What is described?","answer":"A result."}, "text_comprehension"),
+        ("hf_fact_assertion", {"id":"f1","fact_id":"fact-family","subject":"Earth",
+          "predicate":"orbits","object":"Sun"}, "fact_assertion"),
+        ("hf_scientific_claim", {"id":"s1","study_id":"study-family","claim":"Claim",
+          "evidence":"Measured result","method":"Experiment","uncertainty":"Confidence interval"}, "scientific_claim"),
+        ("hf_temporal_event", {"id":"e1","event_id":"event-family","event":"Treaty signed",
+          "start_time":"1919-06-28","participants":["delegates"]}, "temporal_event"),
+        ("hf_mathematical_proof", {"id":"m1","theorem_id":"theorem-family","problem":"Prove P",
+          "assumptions":["A"],"proof":"By definition","conclusion":"P"}, "mathematical_proof"),
+        ("hf_algorithmic_task", {"id":"a1","problem_id":"algorithm-family","problem":"Find max",
+          "algorithm":"Linear scan","complexity":"O(n)","test_cases":[{"input":[1,2],"expected":2}]},
+          "algorithmic_task"),
+    ]
+    for source_format, row, expected in cases:
+        converted, rejected = adapt_source_rows(
+            "owner/domain-data", source_format, [row], revision=revision,
+            config="default", split="train",
+        )
+        assert not rejected, (source_format, rejected)
+        assert converted[0]["content"]["task_type"] == expected
+
