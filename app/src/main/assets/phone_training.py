@@ -116,6 +116,82 @@ def inspect_memory_views(state_dir):
     report["architecture"]="seven logical views over one authoritative store"
     return json.dumps(report,sort_keys=True)
 
+def teach_language_construction(
+    state_dir, language_code, reviewer_id, *,
+    utterance="", subject="", canonical_relation="", object_phrase="",
+    action_form="", action_family="explain",
+):
+    """Acquire explicitly human-labelled multilingual constructions into shared memory.
+
+    A proposed construction must parse successfully before one provenance-bound
+    lexicon record is committed. This extends the native interface without an
+    external translator, language model, or inferred labels.
+    """
+    from gaifia.language_frontend import LanguageLexicon
+    from gaifia.g34_intent_frame import TaskFamily
+    from gaifia.core import RecordStatus
+    if (not isinstance(language_code, str)
+            or not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", language_code)):
+        raise ValueError("language_code must be a BCP-47-style language tag")
+    if not isinstance(reviewer_id, str) or not reviewer_id.strip() or len(reviewer_id) > 128:
+        raise ValueError("human reviewer identity is required")
+    store = PersistentCognitiveStore(Path(state_dir) / "cognitive-state.json")
+    lexicon = load_language_lexicon(store.records(status=RecordStatus.ACTIVE))
+    learned = False
+    if any((utterance, subject, canonical_relation, object_phrase)):
+        if not all(isinstance(value, str) and value.strip()
+                   for value in (utterance, subject, canonical_relation, object_phrase)):
+            raise ValueError("relation teaching requires utterance, subject, relation and object")
+        lexicon = lexicon.with_relation_example(
+            utterance, subject, canonical_relation, object_phrase,
+        )
+        parsed = parse_controlled_utterance(utterance, lexicon=lexicon)
+        if (parsed.status is not ParseStatus.PARSED or parsed.meaning is None
+                or parsed.meaning.relation != canonical_relation):
+            raise ValueError("labelled relation example did not pass the native parser check")
+        learned = True
+    if action_form:
+        if not isinstance(action_form, str) or not action_form.strip():
+            raise ValueError("action form must be non-empty text")
+        family = TaskFamily(action_family)
+        lexicon = lexicon.with_action_form(action_form, family)
+        action_probe = action_form.strip() + " Gaifia"
+        parsed = parse_controlled_utterance(action_probe, lexicon=lexicon)
+        if (parsed.status is not ParseStatus.PARSED or parsed.meaning is None
+                or parsed.meaning.task_family is not family):
+            raise ValueError("labelled action form did not pass the native parser check")
+        learned = True
+    if not learned:
+        raise ValueError("provide at least one labelled relation or action construction")
+    payload = lexicon.to_payload()
+    payload["language_codes"] = [language_code.casefold()]
+    record_digest = stable_digest(payload)
+    record_id = "language-lexicon:" + record_digest
+    record = CognitiveRecord(
+        record_id, "learned_language_lexicon", payload,
+        Provenance(
+            source_id="human-teaching:" + reviewer_id.strip(),
+            source_kind="human_teaching", revision="1",
+            locator="language-construction:" + language_code.casefold() + ":" + record_digest,
+        ),
+    )
+    existing = store.get(record_id)
+    if existing is None:
+        store.add(record)
+    elif existing != record:
+        raise ValueError("language lexicon record ID conflicts with existing memory")
+    return json.dumps({
+        "status": "learned" if existing is None else "already_learned",
+        "language_code": language_code.casefold(),
+        "record_id": record_id,
+        "relation_patterns": len(payload["learned_patterns"]),
+        "action_forms": len(payload["learned_actions"]),
+        "reviewer": reviewer_id.strip(),
+        "shared_memory": True,
+        "external_llm_used": False,
+    }, sort_keys=True)
+
+
 def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persist_bindings=False):
     """Run one phone text task through the unified cognitive controller.
 
