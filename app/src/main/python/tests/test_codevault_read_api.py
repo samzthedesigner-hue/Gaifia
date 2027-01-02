@@ -120,6 +120,9 @@ class CodeVaultReadAPITests(unittest.TestCase):
         metadata = CodeVaultSourceMetadata.from_api(metadata_row())
         with self.assertRaises(GaifiaError):
             to_codevault_candidate(metadata, mirror)
+        preview_candidate = to_codevault_candidate(metadata, mirror, allow_d1_preview=True)
+        assert preview_candidate["content"]["training_eligible"] is False
+        assert preview_candidate["content"]["content_truncated"] is True
 
 
 if __name__ == "__main__":
