@@ -168,8 +168,22 @@ class CompositionalTransferProviderExample:
             raise GaifiaError("transfer facts must be non-empty typed atoms")
         head = self.target_rule.get("head")
         body = self.target_rule.get("body")
-        if (not isinstance(head, Mapping) or not isinstance(body, list) or len(body) < 2
-                or not isinstance(head.get("predicate"), str)
+        def valid_variable_atom(value):
+            return (isinstance(value, Mapping)
+                    and isinstance(value.get("predicate"), str)
+                    and bool(value["predicate"].strip())
+                    and isinstance(value.get("arguments"), list)
+                    and 1 <= len(value["arguments"]) <= 4
+                    and all(isinstance(argument, Mapping)
+                            and isinstance(argument.get("name"), str)
+                            and argument["name"].strip()
+                            and isinstance(argument.get("type_name"), str)
+                            and argument["type_name"].strip()
+                            for argument in value["arguments"])
+                    and isinstance(value.get("context", "default"), str)
+                    and bool(value.get("context", "default").strip()))
+        if (not valid_variable_atom(head) or not isinstance(body, list) or len(body) < 2
+                or any(not valid_variable_atom(atom) for atom in body)
                 or any(atom.predicate == head.get("predicate") for atom in self.facts)):
             raise GaifiaError("transfer target rule is malformed or leaks into facts")
         object.__setattr__(self, "target_rule", dict(self.target_rule))
@@ -256,7 +270,8 @@ def build_compositional_transfer_challenge(
         if row.target_domain_id != split_manifest.dataset_pin.domain:
             raise GaifiaError("transfer example target domain differs from its pinned dataset")
         rule_digest = stable_digest(row.target_rule)
-        current = (row.task_id, row.source_domain_id, row.target_domain_id, rule_digest)
+        current = (row.task_id, row.source_domain_id, row.target_domain_id,
+                   row.target_context, rule_digest)
         previous = identity.setdefault(row.procedure_id, current)
         if previous != current:
             raise GaifiaError("transfer task contains inconsistent target-rule metadata")
