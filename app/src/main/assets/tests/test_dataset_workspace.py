@@ -114,3 +114,40 @@ class DatasetWorkspaceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_codevault_client_can_read_the_d1_mirror_separately(self):
+        import json
+        from unittest.mock import patch
+
+        file_id = "12345678-1234-1234-1234-123456789abc"
+        responses = [
+            {"data": [{
+                "id": file_id, "platform": "codeberg", "repository_name": "owner/repo",
+                "path": "src/main.py", "filename": "main.py", "language": "Python",
+                "extension": ".py", "size_bytes": 20, "sha": "b" * 40,
+            }], "pagination": {"limit": 1, "offset": 0, "has_more": False, "next_offset": None}},
+            {"data": {"content": "print('d1')", "content_truncated": False},
+             "meta": {"read_only": True, "api_version": "1.1.0", "database": "cloudflare_d1"}},
+        ]
+
+        class Response:
+            status = 200
+            def __init__(self, payload): self.raw = json.dumps(payload).encode()
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, size=-1): return self.raw[:size]
+
+        calls = []
+        def fake_open(request, timeout):
+            calls.append(request.full_url)
+            return Response(responses.pop(0))
+
+        with patch("gaifia.dataset_workspace.urllib.request.urlopen", side_effect=fake_open):
+            page = CodeVaultReadOnlyClient().fetch_page(limit=1, database="d1")
+        self.assertIn("/mirror/source-files/" + file_id + "/content", calls[1])
+        self.assertEqual(page.records[0]["source_database"], "d1")
+
+    def test_codevault_client_rejects_unknown_database(self):
+        with self.assertRaises(GaifiaError):
+            CodeVaultReadOnlyClient().fetch_page(database="other")
