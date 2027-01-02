@@ -42,7 +42,7 @@ _RULES = (
      "A credential-like literal appears in source code.",
      "Move credentials to a protected runtime secret store and rotate exposed values."),
     ("INSECURE_HTTP", "high", "CWE-319",
-     re.compile(r"(?i)https?://(?!localhost|127\.0\.0\.1)[A-Za-z0-9.-]+"),
+     re.compile(r"(?i)http://(?!localhost|127\.0\.0\.1)[A-Za-z0-9.-]+"),
      "A non-local cleartext HTTP endpoint is referenced.",
      "Use HTTPS and validate the remote host and certificate."),
     ("DYNAMIC_EVAL", "high", "CWE-95",
