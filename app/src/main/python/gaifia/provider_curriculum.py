@@ -574,6 +574,21 @@ def _validate_task(payload: Any) -> str | None:
                     or not _is_int(segment.get("end_ms"))
                     or segment["start_ms"] < 0 or segment["end_ms"] <= segment["start_ms"]):
                 return "video_speech_segment_requires_text_and_valid_timestamps"
+        for field in ("subtitle_segments", "caption_segments", "visible_text_segments"):
+            annotations = payload.get(field, [])
+            if not isinstance(annotations, list):
+                return "video_text_annotations_must_be_lists"
+            previous_start = -1
+            for segment in annotations:
+                if (not isinstance(segment, dict)
+                        or not isinstance(segment.get("text"), str) or not segment["text"].strip()
+                        or not _is_int(segment.get("start_ms"))
+                        or not _is_int(segment.get("end_ms"))
+                        or segment["start_ms"] < previous_start
+                        or segment["start_ms"] < 0
+                        or segment["end_ms"] <= segment["start_ms"]):
+                    return "video_text_annotation_requires_ordered_text_and_timestamps"
+                previous_start = segment["start_ms"]
     elif task_type == "chromium_extraction_workflow":
         modality = payload.get("modality")
         steps = payload.get("steps")
