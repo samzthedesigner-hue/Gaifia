@@ -80,7 +80,7 @@ class DeviceQualificationAccumulatorTest {
         assertEquals(1, report.checkpointCount)
         assertFalse(report.checkpointDigestsValid)
         assertFalse(report.checkpointIntegrityPassed)
-        assertEquals(listOf("not-a-sha256"), report.checkpointDigests)
+        assertEquals(listOf(""), report.checkpointDigests)
         assertFalse(report.passed)
     }
 
