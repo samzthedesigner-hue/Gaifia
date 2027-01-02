@@ -625,7 +625,9 @@ def learn_programming_task(
                 latest.record_id, latest.version,
             )
         raise GaifiaError("active programming procedure requires explicit revision before replacement")
-    version = max((row.version for row in prior), default=0) + 1
+    # Store status transitions increment the record's technical version; the
+    # procedure revision count is the number of prior acquired records.
+    version = len(prior) + 1
     record_id = f"programming-procedure:{task.task_id}:v{version}"
     payload = {
         "claim_key": claim_key,
