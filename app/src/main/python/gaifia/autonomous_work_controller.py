@@ -221,6 +221,7 @@ class AutonomousWorkController:
         self, executor: Callable[[WorkSubgoal, Mapping[str, Any], int], Mapping[str, Any]],
         evaluator: Callable[[WorkSubgoal, Mapping[str, Any], Mapping[str, Any]], WorkAssessment],
         *, max_subgoals: int = 1, pause_requested: Callable[[], bool] | None = None,
+        commit_learning: Callable[[WorkSubgoal, Mapping[str, Any], WorkAssessment], Any] | None = None,
     ) -> dict[str, Any]:
         if not callable(executor) or not callable(evaluator):
             raise GaifiaError("autonomous work requires an executor and independent evaluator")
@@ -228,6 +229,8 @@ class AutonomousWorkController:
             raise GaifiaError("advance budget must be in 1..32 subgoals")
         if pause_requested is not None and not callable(pause_requested):
             raise GaifiaError("pause_requested must be callable")
+        if commit_learning is not None and not callable(commit_learning):
+            raise GaifiaError("commit_learning must be callable")
         advanced = 0
         self.state["status"] = "running"
         while advanced < max_subgoals:
@@ -282,6 +285,8 @@ class AutonomousWorkController:
                     raise GaifiaError("subgoal evaluator must return typed WorkAssessment")
                 missing = set(subgoal.evidence_requirements) - set(assessment.evidence_refs)
                 passed = assessment.passed and not missing and assessment.confidence >= self.minimum_confidence and not assessment.uncertainty
+                if passed and commit_learning is not None:
+                    commit_learning(subgoal, safe_execution, assessment)
                 result = {
                     "status": "completed" if passed else ("needs_information" if assessment.uncertainty or missing else "failed"),
                     "reason": assessment.reason or (
