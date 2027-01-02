@@ -78,7 +78,7 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertTrue(any("calibration" in reason for reason in report.blockers))
             self.assertTrue(any("compositional transfer" in reason for reason in report.blockers))
             self.assertTrue(any("held-out acquisition" in reason for reason in report.blockers))
-            self.assertNotIn("calibration", report.gate_evidence.metrics)
+            self.assertEqual(report.gate_evidence.metrics["calibration"], 0.0)
             self.assertNotIn("compositional_transfer", report.gate_evidence.metrics)
             self.assertNotIn("held_out_acquisition", report.gate_evidence.metrics)
             self.assertEqual(report.split_manifest_digest, split.digest)
@@ -86,6 +86,55 @@ class G85FoundationalStageTests(unittest.TestCase):
             # Candidate learning is isolated: blocked D0 cannot mutate live memory.
             self.assertIsNone(store.get("foundation-source:" + task.procedure_id))
             self.assertIsNone(store.get(task.procedure_id))
+
+    def test_measures_calibration_on_a_disjoint_validation_slice(self):
+        split, task, sealed = make_fixture()
+        groups = dict(split.experience_groups)
+        calibration = tuple(
+            FoundationalEvidence(
+                experience_id, groups[experience_id],
+                (atom("parent", f"cal{index}a", f"cal{index}b"),
+                 atom("parent", f"cal{index}b", f"cal{index}c")),
+                (atom("grandparent", f"cal{index}a", f"cal{index}c"),),
+                (atom("grandparent", f"cal{index}a", f"cal{index}b"),),
+            )
+            for index, experience_id in enumerate(split.validation_ids[2:4])
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            report = run_d0_foundational_stage(
+                store, split, (task,), {task.procedure_id: sealed},
+                calibration_evidence={task.procedure_id: calibration},
+            )
+            self.assertEqual(len(report.calibration_evaluations), 1)
+            self.assertTrue(report.calibration_evaluations[0].passed)
+            self.assertEqual(report.gate_evidence.metrics["calibration"], 1.0)
+            self.assertFalse(any("calibration" in reason for reason in report.blockers))
+            self.assertEqual(report.gate_evidence.status, GateStatus.BLOCKED)
+            self.assertTrue(any("compositional transfer" in reason for reason in report.blockers))
+            self.assertTrue(any("held-out acquisition" in reason for reason in report.blockers))
+
+    def test_calibration_and_sealed_test_entities_must_be_disjoint(self):
+        split, task, sealed = make_fixture()
+        groups = dict(split.experience_groups)
+        calibration = (FoundationalEvidence(
+            split.validation_ids[2], groups[split.validation_ids[2]],
+            (atom("parent", "shared-a", "shared-b"),
+             atom("parent", "shared-b", "shared-c")),
+            (atom("grandparent", "shared-a", "shared-c"),),
+            (atom("grandparent", "shared-a", "shared-b"),),
+        ),)
+        contaminated_test = (replace(
+            sealed[0],
+            facts=(atom("parent", "shared-a", "sealed-z"),),
+        ), *sealed[1:])
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            with self.assertRaisesRegex(ValueError, "calibration entities overlap"):
+                run_d0_foundational_stage(
+                    store, split, (task,), {task.procedure_id: contaminated_test},
+                    calibration_evidence={task.procedure_id: calibration},
+                )
 
     def test_candidate_snapshot_can_be_persisted_in_a_quarantine_path(self):
         from gaifia.core import stable_digest
