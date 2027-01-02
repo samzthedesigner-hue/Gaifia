@@ -100,6 +100,11 @@ object PythonBridge {
             filePath,statePath,datasetName,domain,creator,licenseId,licenseUrl,quality,
             provenance,reviewed,format).toString()
     }
+    fun importCodeVaultSourcePage(context: Context, statePath: String, database: String, query: String): String {
+        start(context)
+        return module("phone_training").callAttr("import_codevault_source_page",
+            statePath,database,query,10).toString()
+    }
     fun trainRemoteDataset(context: Context, statePath: String, datasetId: String,
                            revision: String, config: String, split: String, domain: String,
                            creator: String, licenseId: String, licenseUrl: String,
