@@ -276,7 +276,7 @@ def prepare_codevault_page(
             "source_revision": record.get("source_revision"),
             "license_id": record.get("license_id"),
             "source_reference": source_reference,
-            "review_status": "pending",
+            "review_status": "pending", "training_eligible": False,
         })
     if not rows:
         raise GaifiaError("CodeVault page contains no importable public source files")
