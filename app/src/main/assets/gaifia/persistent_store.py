@@ -259,6 +259,30 @@ class PersistentCognitiveStore:
         self._store = staged
 
     @_synchronized
+    def compare_and_swap_snapshot(
+        self, snapshot: str, *, expected_current_digest: str,
+    ) -> int:
+        """Atomically replace the store only if its current snapshot is unchanged.
+
+        This is the promotion boundary for isolated training candidates: the
+        caller pins the parent-state digest, and a concurrent memory update
+        makes the promotion fail without overwriting the newer state.
+        """
+        if not isinstance(snapshot, str) or not snapshot:
+            raise GaifiaError("candidate snapshot must be non-empty JSON text")
+        if (not isinstance(expected_current_digest, str)
+                or len(expected_current_digest) != 64
+                or any(ch not in "0123456789abcdef" for ch in expected_current_digest)):
+            raise GaifiaError("expected current snapshot digest must be lowercase SHA-256")
+        current_snapshot = _snapshot_for_store(self._store)
+        if stable_digest(current_snapshot) != expected_current_digest:
+            raise GaifiaError("stale cognitive-memory revision; candidate parent state changed")
+        staged = _decode_snapshot(snapshot)
+        count = len(staged.records())
+        self._commit(staged)
+        return count
+
+    @_synchronized
     def add(self, record: CognitiveRecord) -> None:
         staged = self._clone(self._store)
         staged.add(record)
