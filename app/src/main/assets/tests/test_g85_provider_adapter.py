@@ -10,7 +10,7 @@ from gaifia.g85_provider_adapter import (
     build_compositional_transfer_challenge,
 )
 from gaifia.g85_foundational_stage import run_d0_foundational_stage
-from gaifia.g67_workload_providers import build_reviewed_d0_workload
+from gaifia.g67_workload_providers import build_reviewed_d0_workload, d0_workload_manifest_pins
 from gaifia.g67_d0_adapter import commit_d0_candidate_snapshot
 from gaifia.core import stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -262,6 +262,13 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(len(workload.tasks), 1)
         self.assertEqual(set(workload.test_evidence), {"kinship:grandparent"})
         self.assertEqual(set(workload.calibration_evidence), {"kinship:grandparent"})
+        pins = d0_workload_manifest_pins(workload)
+        self.assertEqual(pins["d0_source_split_digest"], source_split.digest)
+        self.assertEqual(pins["d0_held_out_split_digest"], held_split.digest)
+        self.assertEqual(pins["d0_transfer_split_digest"], transfer_split.digest)
+        self.assertEqual(pins["d0_source_license_id"], source_card.license_id)
+        self.assertEqual(pins["d0_held_out_license_id"], held_card.license_id)
+        self.assertEqual(pins["d0_transfer_license_id"], transfer_card.license_id)
 
     def test_full_d0_runs_provider_backed_source_heldout_and_transfer_evaluators(self):
         source = _dataset_fixture(
