@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from gaifia.core import GaifiaError
+from gaifia.core import CognitiveRecord, GaifiaError, Provenance
 from gaifia.identity_seed import install_identity_self_model, tokenize_identity_seed, tokenize_text, write_tokenized_seed
 from gaifia.memory_views import SharedCognitiveMemory
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -63,6 +63,22 @@ def test_identity_seed_is_installed_as_persistent_untrained_self_model(tmp_path)
     second = install_identity_self_model(store, _seed_path())
     assert second["status"] == "already_installed"
     assert len([row for row in store.records() if row.kind == "identity_self_model"]) == 1
+
+
+def test_founder_identity_seed_is_protected_from_ordinary_forgetting_and_revision(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "cognitive-state.json")
+    install_identity_self_model(store, _seed_path())
+    memory = SharedCognitiveMemory(store)
+    record_id = "identity-self-model:ADUSC:v1"
+    with pytest.raises(GaifiaError, match="protected from ordinary forgetting"):
+        memory.retract(record_id)
+    replacement = CognitiveRecord(
+        "identity-self-model:ADUSC:v2", "identity_self_model",
+        {"schema": 1, "status": "changed"},
+        Provenance("unapproved", "test"),
+    )
+    with pytest.raises(GaifiaError, match="approved seed migration"):
+        memory.revise(record_id, replacement)
 
 
 def test_identity_self_model_rejects_silent_seed_replacement(tmp_path):
