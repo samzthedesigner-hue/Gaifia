@@ -152,6 +152,7 @@ def _preflight_calibration_inputs(
         task = next((item for item in tasks if item.procedure_id == procedure_id), None)
         if task is None or not rows:
             raise GaifiaError("each calibration set must match a task and be non-empty")
+        procedure_groups: set[str] = set()
         for row in rows:
             if not isinstance(row, FoundationalEvidence):
                 raise GaifiaError("calibration evidence must use FoundationalEvidence records")
@@ -184,8 +185,9 @@ def _preflight_calibration_inputs(
                 raise GaifiaError("calibration entities overlap training or validation evidence")
             seen_ids.add(row.experience_id)
             seen_groups.add(row.group_id)
+            procedure_groups.add(row.group_id)
             used_entities.update(entities)
-        if len(seen_groups) < 2:
+        if len(procedure_groups) < 2:
             raise GaifiaError("calibration evidence requires at least two independent source groups")
 
 
