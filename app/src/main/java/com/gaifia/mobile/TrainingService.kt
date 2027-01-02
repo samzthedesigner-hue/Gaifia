@@ -14,7 +14,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import java.io.File
 import org.json.JSONObject
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -39,6 +38,7 @@ class TrainingService : Service() {
     private val stopAfterCheckpoint = AtomicBoolean(false)
     @Volatile private var workerRunning = false
     private var wakeLock: PowerManager.WakeLock? = null
+    @Volatile private var deviceMonitor: AndroidDeviceResourceSampler? = null
 
     override fun onCreate() { super.onCreate(); createChannel() }
 
@@ -120,6 +120,7 @@ class TrainingService : Service() {
             trainingStatePath = state.absolutePath
             PythonBridge.acquireTrainingLock(this, state.absolutePath)
             trainingLockHeld = true
+            deviceMonitor = AndroidDeviceResourceSampler(this, state).also { it.start() }
             val plan = File(filesDir, "phone_full_training.json")
             if (externalDatasetId == null && !plan.exists()) {
                 assets.open("phone_full_training.json").use { input ->
@@ -141,6 +142,7 @@ class TrainingService : Service() {
                     .putLong("rest_until_ms", restUntilMs).commit()
             }
             fun beginThermalRecovery(reason: String) {
+                deviceMonitor?.recordThermalRecovery()
                 thermalMode = true
                 activeMillis = 0L
                 cadencePhase = "thermal_recovery"
@@ -149,27 +151,34 @@ class TrainingService : Service() {
                 publish("thermal_recovery", "Thermal throttling detected ($reason). Training checkpoint saved; cooling for 25 minutes.")
             }
             fun awaitRest(): Boolean {
-                try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
-                while (System.currentTimeMillis() < restUntilMs &&
-                    !pauseRequested.get() && !stopAfterCheckpoint.get()) {
-                    val remaining = restUntilMs - System.currentTimeMillis()
-                    Thread.sleep(minOf(remaining, 1000L).coerceAtLeast(100L))
+                val restStarted = SystemClock.elapsedRealtime()
+                try {
+                    try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+                    while (System.currentTimeMillis() < restUntilMs &&
+                        !pauseRequested.get() && !stopAfterCheckpoint.get()) {
+                        val remaining = restUntilMs - System.currentTimeMillis()
+                        Thread.sleep(minOf(remaining, 1000L).coerceAtLeast(100L))
+                    }
+                    if (pauseRequested.get() || stopAfterCheckpoint.get()) {
+                        publish(if (stopAfterCheckpoint.get()) "stopped" else "paused",
+                            if (stopAfterCheckpoint.get()) "Training stopped with its last checkpoint preserved."
+                            else "Training paused during its mandatory rest; resume continues from the saved checkpoint.")
+                        return false
+                    }
+                    cadencePhase = "active"
+                    activeMillis = 0L
+                    restUntilMs = 0L
+                    persistCadence()
+                    if (wakeLock?.isHeld != true) wakeLock?.acquire()
+                    publish("running", if (thermalMode)
+                        "Thermal recovery complete. Resuming 45-minute training periods with 20-minute rests."
+                        else "Rest complete. Resuming 40-minute training periods with 20-minute rests.")
+                    return true
+                } finally {
+                    deviceMonitor?.recordRestDuration(
+                        (SystemClock.elapsedRealtime() - restStarted).coerceAtLeast(0L)
+                    )
                 }
-                if (pauseRequested.get() || stopAfterCheckpoint.get()) {
-                    publish(if (stopAfterCheckpoint.get()) "stopped" else "paused",
-                        if (stopAfterCheckpoint.get()) "Training stopped with its last checkpoint preserved."
-                        else "Training paused during its mandatory rest; resume continues from the saved checkpoint.")
-                    return false
-                }
-                cadencePhase = "active"
-                activeMillis = 0L
-                restUntilMs = 0L
-                persistCadence()
-                if (wakeLock?.isHeld != true) wakeLock?.acquire()
-                publish("running", if (thermalMode)
-                    "Thermal recovery complete. Resuming 45-minute training periods with 20-minute rests."
-                    else "Rest complete. Resuming 40-minute training periods with 20-minute rests.")
-                return true
             }
 
             if (cadencePhase == "rest" || cadencePhase == "thermal_recovery") {
@@ -202,6 +211,7 @@ class TrainingService : Service() {
                 activeMillis += (SystemClock.elapsedRealtime() - quantumStart).coerceAtLeast(1L)
                 persistCadence()
                 val report = JSONObject(raw)
+                deviceMonitor?.recordCheckpoint(report)
                 val next = report.optInt("next_episode", 0)
                 val total = report.optInt("total_episodes", 0)
                 val done = if (externalDatasetId != null) report.optString("status") == "complete"
@@ -255,6 +265,23 @@ class TrainingService : Service() {
         } catch (e: Exception) {
             publish("error", "Training stopped safely: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
+            val monitor = deviceMonitor
+            deviceMonitor = null
+            if (monitor != null) {
+                runCatching {
+                    val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    val finalState = prefs.getString("state", "unknown") ?: "unknown"
+                    val previousMessage = prefs.getString("message", "") ?: ""
+                    val report = monitor.finish(finalState)
+                    val summary = "Device qualification: average PSS ${report.averagePssBytes / (1024L * 1024L)} MiB, " +
+                        "peak ${report.peakPssBytes / (1024L * 1024L)} MiB, " +
+                        "checkpoint integrity ${if (report.checkpointIntegrityPassed) "passed" else "failed"}, " +
+                        "overall ${if (report.passed) "passed" else "not qualified"}. " +
+                        "Report: gaifia-state/device-qualification.json"
+                    publish(finalState, listOf(previousMessage, summary)
+                        .filter { it.isNotBlank() }.joinToString(" | "))
+                }
+            }
             if (trainingLockHeld && trainingStatePath != null) {
                 runCatching { PythonBridge.releaseTrainingLock(this, trainingStatePath!!) }
             }
