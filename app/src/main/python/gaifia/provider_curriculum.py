@@ -41,6 +41,7 @@ _LICENSES = {
 }
 _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
+    "foundational_relational_example",
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
     "audio_transcription", "video_understanding", "chromium_extraction_workflow", "translation_pair", "lexical_entry", "knowledge_relation", "research_abstract", "tabular_observation", "instruction_example", "code_review_task", "software_debug_task", "code_artifact", "code_artifact_candidate", "fact_assertion", "scientific_claim", "temporal_event",
@@ -138,6 +139,38 @@ def _validate_task(payload: Any) -> str | None:
         if (not isinstance(values, list) or not 2 <= len(values) <= 16
                 or not all(_is_int(x) for x in values) or not _is_int(payload.get("output"))):
             return "nary_requires_2_to_16_integer_inputs_and_integer_output"
+    elif task_type == "foundational_relational_example":
+        required = ("domain", "procedure_id", "target_predicate", "family",
+                    "facts", "positive", "negative")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in required[:4])
+                or payload.get("family") not in ("chain", "branching")
+                or any(not isinstance(payload.get(k), list) for k in required[4:])):
+            return "foundational_relational_example_has_invalid_fields"
+        if not payload["positive"] or not payload["negative"]:
+            return "foundational_relational_example_requires_positive_and_negative_labels"
+        def valid_ground_atom(atom):
+            return (isinstance(atom, dict)
+                    and isinstance(atom.get("predicate"), str)
+                    and bool(atom["predicate"].strip())
+                    and isinstance(atom.get("arguments"), list)
+                    and 1 <= len(atom["arguments"]) <= 4
+                    and all(isinstance(arg, str) and arg.strip()
+                            for arg in atom["arguments"])
+                    and isinstance(atom.get("context", "default"), str)
+                    and bool(atom.get("context", "default").strip()))
+        if any(not valid_ground_atom(atom)
+               for key in required[4:] for atom in payload[key]):
+            return "foundational_relational_example_has_invalid_atoms"
+        target = payload["target_predicate"]
+        if (any(atom["predicate"] == target for atom in payload["facts"])
+                or any(atom["predicate"] != target
+                       for key in ("positive", "negative") for atom in payload[key])):
+            return "foundational_relational_example_target_predicate_mismatch"
+        positives = {json.dumps(atom, sort_keys=True) for atom in payload["positive"]}
+        negatives = {json.dumps(atom, sort_keys=True) for atom in payload["negative"]}
+        if positives & negatives:
+            return "foundational_relational_example_contradictory_labels"
     elif task_type in ("relational_chain", "relational_branching"):
         required = ("target_predicate", "training_facts", "training_positive",
                     "training_negative", "validation_facts", "validation_positive",
