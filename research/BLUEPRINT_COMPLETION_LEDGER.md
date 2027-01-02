@@ -762,3 +762,11 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - The full D0 regression now executes native G58 acquisition, G59 sealed evaluation, independent calibration, held-out acquisition, cross-domain compositional transfer, durable candidate snapshot verification and atomic compare-and-swap promotion. The complete gate passes on isolated test fixtures.
 - Workflow 53291711463 passed on commit 61b9b32bd17120d208d6a022b9e25c2e2c91ec12: 849 Python tests passed, 356 root/Android source and test files matched byte-for-byte, Android lifecycle JVM tests passed, and arm64 APK build/package/ABI/checksum verification passed.
 - This is full D0 pipeline qualification on controlled fixtures, not a claim that a real provider corpus has been selected, rights-reviewed or run on the phone. Full D1-D5 campaign execution, physical-device endurance, and independent G68 human release attestation remain outstanding.
+
+
+### Three-source G85 provider acquisition and sealed transfer schema qualification (2027-01-02)
+- The G85 provider adapter now builds all three independent D0 evidence sources from governed provider rows: foundational acquisition/calibration/test evidence, separately pinned held-out acquisition, and a cross-domain compositional-transfer challenge.
+- Transfer cases use one canonical `compositional_transfer_case` schema with an explicit source procedure ID, source/target domains, typed target rule, typed ground facts, expected label and provenance locator. The adapter requires exact coverage of the frozen target test split, independent groups, every-and-only D0 source procedure coverage, and no target-predicate leakage.
+- Provider intake now validates typed ground arguments for transfer facts; the fixture's target rule and facts use the same entity type so type checking is meaningful. Duplicate stale adapter implementations were removed and the root/Android mirrors aligned.
+- Workflow `53291711463` passed: **849 Python tests**, **356 source/test mirror matches**, Android lifecycle JVM tests passed, arm64 APK built and package/ABI/checksum verification passed.
+- This establishes the provider-to-D0 evidence adapter and its sealed split checks. It does not mean public datasets have been selected/reviewed for production or that the complete Android D0-D5 campaign has launched.
