@@ -58,7 +58,7 @@ class G36OperationCatalogTests(unittest.TestCase):
         self.assertIn("budget exhausted", result.outputs["infer"].data.stop_reason)
 
     def test_verified_programming_procedure_executes_in_shared_runtime(self):
-        source = "def add(a, b):\\n    return a + b\\n"
+        source = "def add(a, b):\n    return a + b\n"
         procedure = {
             "language": "python", "source": source,
             "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
@@ -85,7 +85,7 @@ class G36OperationCatalogTests(unittest.TestCase):
         graph = OperationGraph("tampered-program", (
             OperationNode("run", "g94.execute_verified_program", {
                 "procedure": CognitiveValue("programming_procedure", {
-                    "language": "python", "source": "def add(a, b):\\n    return a - b\\n",
+                    "language": "python", "source": "def add(a, b):\n    return a - b\n",
                     "source_sha256": "0" * 64, "function_name": "add",
                 }),
                 "arguments": CognitiveValue("programming_arguments", {
@@ -98,7 +98,7 @@ class G36OperationCatalogTests(unittest.TestCase):
         self.assertIn("integrity digest", result.reason)
 
     def test_verified_programming_operation_consumes_shared_step_budget(self):
-        source = "def spin(n):\\n    while True:\\n        n += 1\\n    return n\\n"
+        source = "def spin(n):\n    while True:\n        n += 1\n    return n\n"
         procedure = {
             "language": "python", "source": source,
             "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
