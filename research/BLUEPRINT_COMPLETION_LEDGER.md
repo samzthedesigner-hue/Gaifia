@@ -644,3 +644,10 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Added bounded record-scan checks to individual memory-view inspection and the full consistency report, preventing those diagnostic paths from bypassing the configured scan budget.
 - Added tests for seven-view membership, shared-store identity and scan-budget rejection. Root Python, Android Python/assets, phone inspection and Android UI have been synchronized.
 - CI qualification is pending. This closes the missing view surface at code level only; the wider inquiry/evidence lifecycle and cross-view target-device qualification remain open.
+
+
+### D0 parent-state provenance binding (2027-01-02)
+- G85 reports now carry the exact parent cognitive-state digest through the G67 D0 runner boundary. The report must match the staged context before it can return candidate evidence.
+- The D0 commit helper independently verifies that the report parent digest matches the coordinator's expected parent digest before evaluating or promoting the durable candidate. The existing store compare-and-swap remains the final concurrency guard.
+- Added regression coverage that a candidate built from a different parent is rejected and leaves the live store unchanged. The D0 test fixtures now populate the complete report schema, including the parent digest.
+- The `evidence_history` view now also indexes D5 `qualification_evidence`; a duplicate registry key that masked this membership was found by regression and removed. Qualification remains pending after these latest changes.
