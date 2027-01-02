@@ -258,6 +258,5 @@ def test_staged_programming_tasks_use_group_disjoint_reference_verification_and_
     learned = [row for row in records if row.kind == "programming_procedure"]
     assert len(learned) == report["training_tasks"]
     learned_ids = {row.payload["claim_key"].split(":")[-1] for row in learned}
-    assert not any(f"add-{index}" in learned_ids for index in range(6)
-                   if f"add-{index}" not in learned_ids)
+    assert learned_ids == {row["task_id"] for row in report["procedures"]}
     assert report["scope_note"].startswith("Only provider reference procedures")
