@@ -19,17 +19,17 @@ from gaifia.g85_compositional_transfer import CompositionalTransferResult
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
-def context():
+def context(parent_digest="c" * 64):
     manifest = StagedTrainingManifest(
         "d0-adapter-test", "a" * 64, "learner-v1", "evaluator-v1",
         "b" * 64, {}, 1,
         {"max_steps": 100, "max_candidates": 10, "max_records": 100,
          "max_wall_seconds": 5, "max_depth": 10},
-        "c" * 64,
+        parent_digest,
     )
-    stage_manifest = manifest.stage_manifest(TrainingStage.FOUNDATIONAL_ACQUISITION, "c" * 64)
+    stage_manifest = manifest.stage_manifest(TrainingStage.FOUNDATIONAL_ACQUISITION, parent_digest)
     return StageContext(
-        TrainingStage.FOUNDATIONAL_ACQUISITION, stage_manifest, {}, "c" * 64,
+        TrainingStage.FOUNDATIONAL_ACQUISITION, stage_manifest, {}, parent_digest,
         ResourceBudget(max_steps=100, max_candidates=10, max_records=100,
                        max_wall_seconds=5, max_depth=10),
     )
@@ -63,7 +63,7 @@ class G67D0AdapterTests(unittest.TestCase):
             live = PersistentCognitiveStore(Path(directory) / "live.json")
             parent = stable_digest(live.snapshot())
             binding = bind_d0_foundational_campaign(lambda: report(), live)
-            result = binding.runner(context())
+            result = binding.runner(context(parent))
             self.assertEqual(result.gate_evidence.status, GateStatus.BLOCKED)
             with self.assertRaisesRegex(GaifiaError, "not qualified"):
                 binding.commit(result.candidate_state_digest, parent)
