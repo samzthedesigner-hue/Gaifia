@@ -204,6 +204,8 @@ class CodeVaultReadOnlyClient:
     def fetch_page(self, *, cursor: str | None = None, limit: int = 10,
                    query: str = "", platform: str = "", language: str = "",
                    database: str = "neon") -> CodeVaultImportPage:
+        """Fetch one bounded metadata page and then its matching Neon/D1 content."""
+        from .codevault_read_api import CodeVaultAPI
         if database not in {"neon", "d1"}:
             raise GaifiaError("CodeVault source database must be neon or d1")
         if isinstance(limit, bool) or not 1 <= limit <= 10:
@@ -214,59 +216,34 @@ class CodeVaultReadOnlyClient:
             offset = int(cursor)
         else:
             raise GaifiaError("CodeVault cursor must be a numeric offset from its public API")
-        params = urllib.parse.urlencode({
-            "limit": limit, "offset": offset, "q": query[:120],
-            "platform": platform, "language": language[:40],
-        })
-        listing = self._get_json(self.endpoint + "/source-files?" + params, 2_000_000)
-        items = listing.get("data")
-        pagination = listing.get("pagination")
-        if not isinstance(items, list) or not isinstance(pagination, dict):
-            raise GaifiaError("CodeVault source-file list lacks data[] or pagination")
-        if len(items) > limit:
-            raise GaifiaError("CodeVault public API exceeded the requested page limit")
+        api = CodeVaultAPI(base_url=self.endpoint, timeout=self.timeout_seconds)
+        page = api.list_source_files(
+            query=query, platform=platform or None, language=language or None,
+            limit=limit, offset=offset,
+        )
         records: list[dict[str, Any]] = []
-        api_version = "1.1.0"
-        for item in items:
-            if not isinstance(item, dict):
-                continue
-            file_id = item.get("id")
-            provider = item.get("platform")
-            repository = item.get("repository_name")
-            path = item.get("path")
-            language_name = item.get("language")
-            if (not isinstance(file_id, str) or not re.fullmatch(r"[a-f0-9-]{8,64}", file_id, re.I)
-                    or provider not in {"github", "gitlab", "codeberg", "software_heritage"}
-                    or not all(isinstance(v, str) and v.strip()
-                               for v in (repository, path, language_name))):
-                continue
-            content_path = ("/source-files/" if database == "neon" else "/mirror/source-files/")
-            content_url = self.endpoint + content_path + urllib.parse.quote(file_id, safe="") + "/content"
-            payload = self._get_json(content_url, 400_000)
-            data = payload.get("data")
-            meta = payload.get("meta")
-            if not isinstance(data, dict) or not isinstance(meta, dict) or meta.get("read_only") is not True:
-                continue
-            api_version = str(meta.get("api_version", api_version))
-            source = data.get("content")
-            if (not isinstance(source, str) or data.get("content_truncated") is True
-                    or len(source.encode("utf-8")) > 250_000 or "\x00" in source):
-                continue
+        for metadata in page.records:
+            content = (api.fetch_source_file(metadata.source_file_id) if database == "neon"
+                       else api.fetch_mirror_content(metadata.source_file_id))
+            content_route = (
+                self.endpoint + ("/source-files/" if database == "neon"
+                                 else "/mirror/source-files/")
+                + urllib.parse.quote(metadata.source_file_id, safe="") + "/content"
+            )
             records.append({
-                "provider": provider, "repository": repository, "path": path,
-                "language": language_name, "source": source,
-                "source_blob_sha": item.get("sha"),
-                "source_database": database,
-                "source_file_id": file_id,
-                "source_reference": content_url,
+                "provider": metadata.platform, "repository": metadata.repository_name,
+                "path": metadata.path, "language": metadata.language,
+                "source": content.content, "source_blob_sha": metadata.sha or content.sha,
+                "source_database": database, "source_file_id": metadata.source_file_id,
+                "source_reference": content_route, "source_url": content.source_url,
+                "raw_url": content.raw_url, "source_revision": metadata.revision,
+                "license_id": metadata.license_id,
+                "content_truncated": content.content_truncated,
             })
-        next_offset = pagination.get("next_offset")
-        if next_offset is not None and (isinstance(next_offset, bool)
-                or not isinstance(next_offset, int) or next_offset < offset):
-            raise GaifiaError("CodeVault pagination returned an invalid next offset")
-        next_cursor = str(next_offset) if next_offset is not None else None
-        return CodeVaultImportPage(tuple(records), next_cursor,
-                                   "codevault-public-api:" + api_version)
+        return CodeVaultImportPage(
+            tuple(records), str(page.next_offset) if page.next_offset is not None else None,
+            "codevault-public-api:1.1.0",
+        )
 
 
 def prepare_codevault_page(
@@ -289,11 +266,15 @@ def prepare_codevault_page(
         rows.append({
             "task_type": "code_artifact_candidate",
             "task_id": f"codevault-candidate:{record.get('source_file_id', index)}",
-            "provider": provider, "repository": repository, "path": path,
-            "language": language, "source": source,
+            "provider": "codevault", "platform": provider,
+            "repository": repository, "path": path, "language": language,
+            "source": source,
             "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
             "source_blob_sha": record.get("source_blob_sha"),
             "source_database": record.get("source_database", "neon"),
+            "content_truncated": bool(record.get("content_truncated", False)),
+            "source_revision": record.get("source_revision"),
+            "license_id": record.get("license_id"),
             "source_reference": source_reference,
             "review_status": "pending",
         })
