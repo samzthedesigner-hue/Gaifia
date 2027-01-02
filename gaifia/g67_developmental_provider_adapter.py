@@ -77,47 +77,50 @@ def build_guided_competence_tasks(
     corrections: dict[str, list[GuidedCorrection]] = {key: [] for key in by_task}
     demo_owner: dict[str, tuple[str, str]] = {}
     seen_ids: set[str] = set()
-    for line in normalized_rows:
-        outer, payload = _decode(line)
-        kind = payload.get("task_type")
-        if kind not in {"guided_demonstration", "guided_correction"}:
-            raise GaifiaError("guided provider accepts only demonstrations and corrections")
-        experience_id, group_id = outer["experience_id"], outer["group_id"]
-        if experience_id not in train_ids or groups.get(experience_id) != group_id:
-            raise GaifiaError("guided evidence must belong to a frozen training group")
-        if kind == "guided_demonstration":
-            task_id = payload.get("task_id")
-            demonstration_id = payload.get("demonstration_id")
-            if task_id not in by_task or not isinstance(demonstration_id, str):
-                raise GaifiaError("guided demonstration references an unknown task")
-            if demonstration_id in seen_ids:
-                raise GaifiaError("guided demonstration IDs must be unique")
-            seen_ids.add(demonstration_id)
-            evidence = FoundationalEvidence(
-                experience_id, group_id,
-                tuple(_atom(row) for row in payload["facts"]),
-                tuple(_atom(row) for row in payload["positive"]),
-                tuple(_atom(row) for row in payload["negative"]),
-                outer["source_locator"],
-            )
-            demo = GuidedDemonstration(
-                demonstration_id, task_id, evidence, payload["intent_label"],
-                tuple(payload.get("steps", ())), payload.get("explanation", ""),
-            )
-            demonstrations[task_id].append(demo)
-            demo_owner[demonstration_id] = (task_id, group_id)
-        else:
-            demonstration_id = payload.get("demonstration_id")
-            owner = demo_owner.get(demonstration_id)
-            if owner is None or owner[1] != group_id:
-                raise GaifiaError("guided correction must reference a demonstration in the same source group")
-            task_id = owner[0]
-            corrections[task_id].append(GuidedCorrection(
-                payload["correction_id"], demonstration_id,
-                tuple(_atom(row) for row in payload["corrected_positive"]),
-                tuple(_atom(row) for row in payload["corrected_negative"]),
-                payload["rationale"], payload["reviewer_id"],
-            ))
+    decoded = tuple(_decode(line) for line in normalized_rows)
+    for expected_kind in ("guided_demonstration", "guided_correction"):
+        for outer, payload in decoded:
+            kind = payload.get("task_type")
+            if kind not in {"guided_demonstration", "guided_correction"}:
+                raise GaifiaError("guided provider accepts only demonstrations and corrections")
+            if kind != expected_kind:
+                continue
+            experience_id, group_id = outer["experience_id"], outer["group_id"]
+            if experience_id not in train_ids or groups.get(experience_id) != group_id:
+                raise GaifiaError("guided evidence must belong to a frozen training group")
+            if kind == "guided_demonstration":
+                task_id = payload.get("task_id")
+                demonstration_id = payload.get("demonstration_id")
+                if task_id not in by_task or not isinstance(demonstration_id, str):
+                    raise GaifiaError("guided demonstration references an unknown task")
+                if demonstration_id in seen_ids:
+                    raise GaifiaError("guided demonstration IDs must be unique")
+                seen_ids.add(demonstration_id)
+                evidence = FoundationalEvidence(
+                    experience_id, group_id,
+                    tuple(_atom(row) for row in payload["facts"]),
+                    tuple(_atom(row) for row in payload["positive"]),
+                    tuple(_atom(row) for row in payload["negative"]),
+                    outer["source_locator"],
+                )
+                demo = GuidedDemonstration(
+                    demonstration_id, task_id, evidence, payload["intent_label"],
+                    tuple(payload.get("steps", ())), payload.get("explanation", ""),
+                )
+                demonstrations[task_id].append(demo)
+                demo_owner[demonstration_id] = (task_id, group_id)
+            else:
+                demonstration_id = payload.get("demonstration_id")
+                owner = demo_owner.get(demonstration_id)
+                if owner is None or owner[1] != group_id:
+                    raise GaifiaError("guided correction must reference a demonstration in the same source group")
+                task_id = owner[0]
+                corrections[task_id].append(GuidedCorrection(
+                    payload["correction_id"], demonstration_id,
+                    tuple(_atom(row) for row in payload["corrected_positive"]),
+                    tuple(_atom(row) for row in payload["corrected_negative"]),
+                    payload["rationale"], payload["reviewer_id"],
+                ))
     result = []
     for task in tasks:
         if not demonstrations[task.task_id]:
