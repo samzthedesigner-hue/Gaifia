@@ -5,7 +5,7 @@ bound to an immutable run manifest. This coordinates desktop and Android
 processes that share a state directory; it is not a distributed lock.
 """
 from __future__ import annotations
-import hashlib, json, os, tempfile, time, uuid
+import fcntl, hashlib, json, os, tempfile, time, uuid
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -43,41 +43,39 @@ def _pid_alive(pid: int) -> bool:
     return True
 
 class TrainingProcessLock:
-    """Exclusive lock with dead-owner recovery and owner-token-safe release."""
+    """Crash-released advisory lock for one local training state directory.
+
+    The kernel releases flock ownership when a process exits or crashes. The
+    lock file is intentionally retained: unlinking a locked inode can let two
+    processes lock different inodes at the same path.
+    """
     def __init__(self,path: str|os.PathLike[str]):
-        self.path=Path(path); self.token=uuid.uuid4().hex; self.acquired=False
+        self.path=Path(path); self.token=uuid.uuid4().hex
+        self.acquired=False; self._stream=None
     def acquire(self) -> None:
         self.path.parent.mkdir(parents=True,exist_ok=True)
-        payload={"schema":1,"pid":os.getpid(),"token":self.token,"created_unix":time.time()}
-        encoded=json.dumps(payload,sort_keys=True).encode("utf-8")
-        for attempt in range(2):
-            try:
-                fd=os.open(str(self.path),os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600)
-                with os.fdopen(fd,"wb") as stream:
-                    stream.write(encoded); stream.flush(); os.fsync(stream.fileno())
-                self.acquired=True
-                return
-            except FileExistsError:
-                try:
-                    current=json.loads(self.path.read_text(encoding="utf-8"))
-                    pid=current.get("pid")
-                except (OSError,ValueError,AttributeError):
-                    raise RunControlError("training lock is unreadable; manual inspection required")
-                if isinstance(pid,bool) or not isinstance(pid,int):
-                    raise RunControlError("training lock has no valid owner PID")
-                if _pid_alive(pid):
-                    raise RunControlError("another training process owns this state directory")
-                try: self.path.unlink()
-                except FileNotFoundError: pass
-        raise RunControlError("could not acquire training process lock")
-    def release(self) -> None:
-        if not self.acquired: return
+        stream=self.path.open("a+",encoding="utf-8")
         try:
-            current=json.loads(self.path.read_text(encoding="utf-8"))
-            if current.get("token")==self.token:
-                self.path.unlink(missing_ok=True)
+            try:
+                fcntl.flock(stream.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RunControlError("another training process owns this state directory") from exc
+            payload={"schema":1,"pid":os.getpid(),"token":self.token,"created_unix":time.time()}
+            stream.seek(0); stream.truncate()
+            json.dump(payload,stream,sort_keys=True,separators=(",",":"))
+            stream.flush(); os.fsync(stream.fileno())
+            self._stream=stream; self.acquired=True
+        except Exception:
+            stream.close()
+            raise
+    def release(self) -> None:
+        if not self.acquired or self._stream is None: return
+        stream=self._stream
+        try:
+            stream.flush()
+            fcntl.flock(stream.fileno(),fcntl.LOCK_UN)
         finally:
-            self.acquired=False
+            stream.close(); self._stream=None; self.acquired=False
     def __enter__(self):
         self.acquire(); return self
     def __exit__(self,exc_type,exc,tb):
