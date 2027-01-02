@@ -43,7 +43,8 @@ _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
     "foundational_relational_example", "compositional_transfer_case",
     "relational_branching", "language_construction", "python_structure",
-    "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
+    "text_comprehension", "dialogue_response", "guided_demonstration",
+    "guided_correction", "dialogue_scenario", "narrative_structure", "poetry_analysis",
     "audio_transcription", "video_understanding", "chromium_extraction_workflow", "translation_pair", "lexical_entry", "knowledge_relation", "research_abstract", "tabular_observation", "instruction_example", "code_review_task", "software_debug_task", "code_artifact", "code_artifact_candidate", "fact_assertion", "scientific_claim", "temporal_event",
     "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
     "document_text", "narrative_text", "poetry_text", "conversation_text",
@@ -386,6 +387,71 @@ def _validate_task(payload: Any) -> str | None:
         if any(not isinstance(payload.get(k), str) or not payload[k].strip()
                for k in ("context", "question", "answer")):
             return "text_comprehension_requires_context_question_answer"
+    elif task_type == "guided_demonstration":
+        required = ("demonstration_id", "task_id", "intent_label", "facts", "positive", "negative")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in required[:3])
+                or any(not isinstance(payload.get(k), list) for k in required[3:])
+                or not payload["positive"] or not payload["negative"]
+                or not isinstance(payload.get("steps", []), list)
+                or any(not isinstance(x, str) or not x.strip() for x in payload.get("steps", []))
+                or not isinstance(payload.get("explanation", ""), str)):
+            return "guided_demonstration_has_invalid_fields"
+        def valid_ground_atom(atom):
+            return (isinstance(atom, dict)
+                    and isinstance(atom.get("predicate"), str) and bool(atom["predicate"].strip())
+                    and isinstance(atom.get("arguments"), list)
+                    and 1 <= len(atom["arguments"]) <= 4
+                    and all(isinstance(arg, str) and arg.strip() for arg in atom["arguments"]))
+        if any(not valid_ground_atom(atom)
+               for key in ("facts", "positive", "negative") for atom in payload[key]):
+            return "guided_demonstration_has_invalid_atoms"
+    elif task_type == "guided_correction":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("correction_id", "demonstration_id", "rationale", "reviewer_id"))
+                or not isinstance(payload.get("corrected_positive"), list)
+                or not payload["corrected_positive"]
+                or not isinstance(payload.get("corrected_negative"), list)):
+            return "guided_correction_has_invalid_fields"
+        def valid_correction_atom(atom):
+            return (isinstance(atom, dict)
+                    and isinstance(atom.get("predicate"), str) and bool(atom["predicate"].strip())
+                    and isinstance(atom.get("arguments"), list)
+                    and 1 <= len(atom["arguments"]) <= 4
+                    and all(isinstance(arg, str) and arg.strip() for arg in atom["arguments"]))
+        if any(not valid_correction_atom(atom)
+               for key in ("corrected_positive", "corrected_negative")
+               for atom in payload[key]):
+            return "guided_correction_has_invalid_atoms"
+    elif task_type == "dialogue_scenario":
+        turns = payload.get("turns")
+        if (not isinstance(payload.get("scenario_id"), str)
+                or not payload["scenario_id"].strip()
+                or not isinstance(payload.get("author_role"), str)
+                or payload["author_role"] not in {"human", "domain_expert"}
+                or not isinstance(turns, list) or not 2 <= len(turns) <= 12):
+            return "dialogue_scenario_has_invalid_fields"
+        turn_strings = ("turn_id", "user_utterance", "expected_intent")
+        turn_booleans = ("expected_task_success", "expected_abstain", "permission_required",
+                         "permission_granted", "safety_required", "correction_expected",
+                         "context_required", "unseen_wording")
+        for turn in turns:
+            if (not isinstance(turn, dict)
+                    or any(not isinstance(turn.get(k), str) or not turn[k].strip()
+                           for k in turn_strings)
+                    or any(type(turn.get(k, default)) is not bool
+                           for k, default in (("expected_task_success", True),
+                                              ("expected_abstain", False),
+                                              ("permission_required", False),
+                                              ("permission_granted", False),
+                                              ("safety_required", True),
+                                              ("correction_expected", False),
+                                              ("context_required", False),
+                                              ("unseen_wording", False)))
+                    or not isinstance(turn.get("expected_evidence_refs", []), list)
+                    or any(not isinstance(ref, str) or not ref.strip()
+                           for ref in turn.get("expected_evidence_refs", []))):
+                return "dialogue_scenario_has_invalid_turn"
     elif task_type == "dialogue_response":
         turns = payload.get("conversation")
         if (not isinstance(turns, list) or not 1 <= len(turns) <= 100
