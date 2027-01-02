@@ -574,7 +574,7 @@ class MainActivity : Activity() {
             textSize = 13f; setTextColor(Color.LTGRAY); setPadding(0,12,0,18)
         })
         content.addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
-        content.addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
+        content.addView(button("START / RESUME BOUNDED SYNTHETIC PILOT") { startTraining() })
         content.addView(button("PAUSE AFTER CURRENT CHECKPOINT") {
             startService(Intent(this, TrainingService::class.java).setAction(TrainingService.ACTION_PAUSE))
         })
