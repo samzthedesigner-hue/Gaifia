@@ -27,6 +27,7 @@ from .general_domain_adapters import (
     adapt_hf_software_debug_task, adapt_hf_text_comprehension,
     adapt_hf_fact_assertion, adapt_hf_scientific_claim, adapt_hf_temporal_event,
     adapt_hf_mathematical_proof, adapt_hf_algorithmic_task,
+    adapt_hf_chromium_workflow,
 )
 
 _EQUATION = re.compile(r"^\s*(-?\d+)\s*([+*])\s*(-?\d+)\s*=\s*(-?\d+)\s*$")
@@ -366,7 +367,7 @@ def adapt_source_rows(dataset_id: str, source_format: str,
         "hf_research_abstract", "hf_tabular_observation", "hf_instruction_example",
         "hf_code_review_task", "hf_software_debug_task", "hf_text_comprehension",
         "hf_fact_assertion", "hf_scientific_claim", "hf_temporal_event",
-        "hf_mathematical_proof", "hf_algorithmic_task",
+        "hf_mathematical_proof", "hf_algorithmic_task", "hf_chromium_workflow",
         "mbpp_programming_task", "human_eval_programming_task",
         "programming_task_v1", "algorithmic_task_v1",
     }
@@ -427,6 +428,7 @@ def adapt_source_rows(dataset_id: str, source_format: str,
             "hf_temporal_event": lambda row, did, i: adapt_hf_temporal_event(row, pin=media_pin),
             "hf_mathematical_proof": lambda row, did, i: adapt_hf_mathematical_proof(row, pin=media_pin),
             "hf_algorithmic_task": lambda row, did, i: adapt_hf_algorithmic_task(row, pin=media_pin),
+            "hf_chromium_workflow": lambda row, did, i: adapt_hf_chromium_workflow(row, pin=media_pin),
         }
         decoder = decoders[source_format]
     if decoder is None:
