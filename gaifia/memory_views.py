@@ -300,19 +300,45 @@ class SharedCognitiveMemory:
         return tuple(ids)
 
     def consistency_report(self) -> dict:
+        """Audit view membership and dependency status over one store snapshot."""
         rows = self.store.records()
-        ids = {row.record_id for row in rows}
+        by_id = {row.record_id: row for row in rows}
+        memberships: dict[str, list[str]] = {}
+        for row in rows:
+            memberships[row.record_id] = [
+                name for name, kinds in _VIEW_KINDS.items() if row.kind in kinds
+            ]
         dangling = sorted(
             f"{row.record_id}->{dependency}"
-            for row in rows for dependency in row.dependencies if dependency not in ids
+            for row in rows for dependency in row.dependencies if dependency not in by_id
         )
+        inactive_dependencies = sorted(
+            f"{row.record_id}->{dependency}:{by_id[dependency].status.value}"
+            for row in rows if row.status is RecordStatus.ACTIVE
+            for dependency in row.dependencies
+            if dependency in by_id and by_id[dependency].status is not RecordStatus.ACTIVE
+        )
+        multiply_indexed = sorted(
+            record_id for record_id, names in memberships.items() if len(names) > 1
+        )
+        unclassified = sorted(
+            record_id for record_id, names in memberships.items() if not names
+        )
+        conflicts = self.contradictions()
+        valid = not dangling and not inactive_dependencies and not multiply_indexed
         return {
-            "schema": 1,
+            "schema": 2,
             "single_authoritative_store": True,
             "record_count": len(rows),
-            "view_counts": {name: len(self.view(name)) for name in self.view_names},
+            "dependency_edge_count": sum(len(row.dependencies) for row in rows),
+            "view_counts": {name: sum(name in memberships[row.record_id] for row in rows)
+                            for name in self.view_names},
+            "unclassified_record_ids": unclassified,
+            "multiply_indexed_record_ids": multiply_indexed,
             "dangling_dependencies": dangling,
-            "integrity": "valid" if not dangling else "invalid",
+            "active_records_with_inactive_dependencies": inactive_dependencies,
+            "unresolved_active_contradictions": len(conflicts),
+            "integrity": "valid" if valid else "invalid",
         }
 
 
