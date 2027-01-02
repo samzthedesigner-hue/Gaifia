@@ -1631,7 +1631,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
 def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creator,
                          license_id,license_url,quality_score,provenance_note,
                          human_review_confirmed,max_records=200,page_size=25,
-                         max_episodes=1,token=None):
+                         max_episodes=1,token=None,source_format="gaifia_typed_v1"):
     """Stream a bounded pinned provider slice directly into registered learners.
 
     Only a small in-memory slice is held. The corpus is never written to disk.
@@ -1674,12 +1674,23 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         rights_approved=True, safety_approved=True, privacy_approved=True,
         benchmark_approved=True, quality_approved=True,
     )
+    from gaifia.source_dataset_adapters import adapt_source_rows
+    streamed = list(stream_huggingface_rows(
+        pin,max_records=max_records,page_size=page_size,
+        max_page_bytes=1_000_000,start_offset=checkpoint.next_offset,token=token,
+    ))
+    raw_rows = [row for row, _report in streamed]
+    provider_offset = streamed[-1][1].next_offset if streamed else checkpoint.next_offset
+    converted, adapter_rejected = adapt_source_rows(
+        dataset_id, source_format, raw_rows, revision=revision,
+        config=config, split=split, max_records=max_records,
+    )
+    class _ProviderOffset:
+        def __init__(self, next_offset):
+            self.next_offset = next_offset
+    adapted_stream = ((row, _ProviderOffset(provider_offset)) for row in converted)
     provider_intake=normalize_provider_rows(
-        stream_huggingface_rows(
-            pin,max_records=max_records,page_size=page_size,
-            max_page_bytes=1_000_000,start_offset=checkpoint.next_offset,token=token,
-        ),
-        card=card,review=review,max_records=max_records,
+        adapted_stream, card=card,review=review,max_records=max_records,
         max_row_bytes=1_000_000,max_total_bytes=16*1024*1024,
     )
     normalized_lines=list(provider_intake.jsonl_lines)
@@ -1730,7 +1741,10 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     result["remote_stream"]={
         "provider":"huggingface_dataset_server","dataset_id":dataset_id,
         "revision":revision,"config":config,"split":split,
-        "rows_received":provider_intake.rows_seen,
+        "source_format":source_format,
+        "rows_received":len(raw_rows),
+        "source_adapter_accepted":len(converted),
+        "source_adapter_rejected":list(adapter_rejected[:500]),
         "rows_normalized":provider_intake.rows_accepted,
         "provider_intake_rejected":list(provider_intake.rejected),
         "rows_accepted":len(intake.experiences),
