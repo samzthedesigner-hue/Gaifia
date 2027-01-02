@@ -123,10 +123,10 @@ class D4ContinualProviderTests(unittest.TestCase):
     def test_d4_provider_requires_a_real_previous_ranker_before_workload_creation(self):
         with self.assertRaisesRegex(GaifiaError, "previous ranker"):
             build_d4_continual_workload_provider(
-                previous_ranker=None, new_skill_dataset=None, replay_dataset=None,
-                resource_profile=lambda _context: ({}, {}),
-                rollback_verifier=lambda _context: True,
-                provenance_verifier=lambda _context: True,
+                previous_ranker=None, new_data=None, replay_data=None,
+                resource_usage={}, resource_limits={},
+                rollback_verifier=lambda *_args: True,
+                provenance_verifier=lambda *_args: True,
             )
 
 
