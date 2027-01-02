@@ -806,3 +806,12 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - D5 remains fail-closed behind an identified independent sealed evaluator and candidate-snapshot writer. G68's Ed25519 independent-human release attestation remains separate and cannot be fabricated by the D5 runner.
 - Workflow 53294563983 passed on commit 2d60fdc806ca526e464609c9dfd67a57bbbbda94: 862 Python tests passed, root/Android mirrors passed byte-for-byte, Android lifecycle JVM tests passed, and the arm64 APK built and passed package/ABI/checksum verification. APK SHA-256: d8e4db1ea9f93340601daee9c69a47020ffa1202d8f873fe683e480f9d127d73.
 - D4 provider binding is now tested at code/CI level. The full Android D0-D5 service orchestration, actual reviewed production datasets, physical-device endurance and final human release attestation remain open.
+
+
+### D0-D5 campaign entry-point consolidation and G67 contract repair — CI qualified (2027-01-02)
+
+- Added `run_reviewed_d0_d5_campaign` as one durable orchestration entry point. It requires the frozen G67 manifest, authoritative cognitive store, reviewed D0 workload provider and all five real D1-D5 runners; it creates stable app-private D0 report/candidate paths, the candidate vault and the staged coordinator, then delegates every promotion to the typed gate-controlled commit boundary.
+- The D0 report and candidate remain on their separate restart-safe G85 path; D1-D5 snapshots remain quarantined and can be promoted only by G67 after the corresponding gate passes. Missing stage callbacks are rejected before campaign state is created.
+- Corrected the G67 staged-training model declarations so the manifest factory is a normal function and `StageContext` is restored as an immutable dataclass. This restores construction and collection for all G67 adapters and tests.
+- Workflow `53305533995` passed on commit `ac66a404d4cf75dc5e46b8bc9b649212250cae0d`: **863 Python tests passed**, **363 root/Android source and test files matched byte-for-byte**, Android lifecycle JVM tests passed, and the arm64 APK built with package/ABI/checksum verification. APK SHA-256: `159d540e2f24586ad6d09ed873ce1c9982ae89b9f6fb8f240b2e1efb84637d9d`.
+- This qualifies the durable campaign entry point and G67 stage contracts at code/CI level. It does not supply production-reviewed datasets, prove all D1-D5 callbacks against real owner-reviewed workloads, connect the entry point to the Android foreground service, or qualify physical-device endurance. No full phone developmental campaign is claimed.
