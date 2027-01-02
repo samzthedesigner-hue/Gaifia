@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Callable
 
 from .core import GaifiaError
-from .g55_training_contract import GateEvidence, GateStatus, TrainingStage, evaluate_gate, gate_by_id
+from .g55_training_contract import GateEvidence, TrainingStage, evaluate_gate, gate_by_id
 from .g61_task_dialogue_evaluation import (
     DialogueDataset, DialogueEvaluation, DialogueOutcome, DialogueScenario,
     DialogueTurn, evaluate_dialogue_dataset,
