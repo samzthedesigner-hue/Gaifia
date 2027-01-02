@@ -273,6 +273,48 @@ def adapt_hf_algorithmic_task(row: dict[str, Any], *, pin: HFMediaDatasetPin) ->
     })
 
 
+def adapt_hf_chromium_workflow(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    from .chromium_extraction_workflow import TOOL_SPECS
+    modality = row.get("modality")
+    steps = row.get("steps")
+    outputs = row.get("requested_outputs") or row.get("target_outputs")
+    if modality not in {"audio", "video", "image", "document"}:
+        raise GaifiaError("Chromium workflow row requires a supported media modality")
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 32:
+        raise GaifiaError("Chromium workflow row requires 1..32 ordered steps")
+    if not isinstance(outputs, list) or not outputs or any(not isinstance(x, str) or not x.strip() for x in outputs):
+        raise GaifiaError("Chromium workflow row requires named requested outputs")
+    normalized = []
+    seen = set()
+    for index, step in enumerate(steps):
+        if not isinstance(step, dict):
+            raise GaifiaError("Chromium workflow steps must be objects")
+        tool = step.get("tool_id") or step.get("tool")
+        parameters = step.get("parameters", {})
+        dependencies = step.get("depends_on", [])
+        spec = TOOL_SPECS.get(tool) if isinstance(tool, str) else None
+        if (spec is None or modality not in spec.modalities
+                or not isinstance(parameters, dict) or not isinstance(dependencies, list)
+                or any(not isinstance(dep, str) or dep not in seen for dep in dependencies)):
+            raise GaifiaError("Chromium workflow step has an unknown tool, invalid modality or dependency")
+        if any(not isinstance(key, str) for key in parameters):
+            raise GaifiaError("Chromium workflow parameters must use named fields")
+        step_id = step.get("step_id") or f"step-{index + 1}"
+        if not isinstance(step_id, str) or not step_id.strip() or step_id in seen:
+            raise GaifiaError("Chromium workflow step IDs must be unique and non-empty")
+        normalized.append({
+            "step_id": step_id, "tool_id": tool,
+            "parameters": parameters, "depends_on": dependencies,
+        })
+        seen.add(step_id)
+    return _row(row, pin, ("workflow_id", "task_id", "scenario_id"), {
+        "task_type": "chromium_extraction_workflow",
+        "task_id": "hf-chromium-extraction-workflow",
+        "modality": modality, "steps": normalized,
+        "requested_outputs": list(outputs),
+    })
+
+
 __all__ = [
     "adapt_hf_translation_pair", "adapt_hf_lexical_entry", "adapt_hf_knowledge_relation",
     "adapt_hf_research_abstract", "adapt_hf_tabular_observation",
@@ -282,5 +324,5 @@ __all__ = [
     "adapt_hf_conversation_text", "adapt_hf_text_comprehension",
     "adapt_hf_fact_assertion", "adapt_hf_scientific_claim",
     "adapt_hf_temporal_event", "adapt_hf_mathematical_proof",
-    "adapt_hf_algorithmic_task",
+    "adapt_hf_algorithmic_task", "adapt_hf_chromium_workflow",
 ]
