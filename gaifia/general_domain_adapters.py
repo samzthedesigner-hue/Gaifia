@@ -293,8 +293,10 @@ def adapt_hf_chromium_workflow(row: dict[str, Any], *, pin: HFMediaDatasetPin) -
         parameters = step.get("parameters", {})
         dependencies = step.get("depends_on", [])
         spec = TOOL_SPECS.get(tool) if isinstance(tool, str) else None
+        expected_output = step.get("expected_output")
         if (spec is None or modality not in spec.modalities
                 or not isinstance(parameters, dict) or not isinstance(dependencies, list)
+                or not isinstance(expected_output, dict)
                 or any(not isinstance(dep, str) or dep not in seen for dep in dependencies)):
             raise GaifiaError("Chromium workflow step has an unknown tool, invalid modality or dependency")
         if any(not isinstance(key, str) for key in parameters):
@@ -303,15 +305,23 @@ def adapt_hf_chromium_workflow(row: dict[str, Any], *, pin: HFMediaDatasetPin) -
         if not isinstance(step_id, str) or not step_id.strip() or step_id in seen:
             raise GaifiaError("Chromium workflow step IDs must be unique and non-empty")
         normalized.append({
-            "step_id": step_id, "tool_id": tool,
-            "parameters": parameters, "depends_on": dependencies,
+            "step_id": step_id, "tool": tool, "tool_id": tool,
+            "parameters": parameters, "expected_output": expected_output,
+            "depends_on": dependencies,
         })
         seen.add(step_id)
+    constraints = row.get("constraints")
+    error_cases = row.get("error_cases")
+    result_handling = row.get("result_handling")
+    if (not isinstance(constraints, list) or not isinstance(error_cases, list)
+            or not isinstance(result_handling, dict)):
+        raise GaifiaError("Chromium workflow row requires constraints, error cases and result handling")
     return _row(row, pin, ("workflow_id", "task_id", "scenario_id"), {
         "task_type": "chromium_extraction_workflow",
         "task_id": "hf-chromium-extraction-workflow",
         "modality": modality, "steps": normalized,
-        "requested_outputs": list(outputs),
+        "requested_outputs": list(outputs), "constraints": constraints,
+        "error_cases": error_cases, "result_handling": result_handling,
     })
 
 
