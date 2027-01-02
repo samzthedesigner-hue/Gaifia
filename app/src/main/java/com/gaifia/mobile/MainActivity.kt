@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private lateinit var resourceTitleInput: EditText
     private lateinit var resourceNotesInput: EditText
     private lateinit var resourceKindInput: Spinner
+    private lateinit var codeVaultQueryInput: EditText
     private lateinit var customDatasetNameInput: EditText
     private lateinit var customDatasetTextInput: EditText
     private lateinit var customDatasetDomainInput: EditText
@@ -646,6 +647,16 @@ class MainActivity : Activity() {
         content.addView(customDatasetReviewCheck,matchWrap())
         content.addView(button("ADD DATASET TO GAIFIA TRAINING LIBRARY") { addCustomDataset() })
 
+        content.addView(section("CODEVAULT — PUBLIC SOURCE DATA IMPORT"))
+        content.addView(TextView(this).apply {
+            text = "Read indexed public source files from CodeVault's Neon database or Cloudflare D1 mirror. Imported files enter a review-only inbox because the public API does not supply verified upstream licences and commit revisions."
+            textSize = 12f; setTextColor(Color.LTGRAY); setPadding(0,4,0,8)
+        })
+        codeVaultQueryInput = metadataField("Optional CodeVault filter: repository, path or filename")
+        content.addView(codeVaultQueryInput,matchWrap())
+        content.addView(button("IMPORT NEXT 10 FILES FROM CODEVAULT NEON") { importCodeVaultPage("neon") })
+        content.addView(button("IMPORT NEXT 10 FILES FROM CODEVAULT D1 MIRROR") { importCodeVaultPage("d1") })
+
         content.addView(section("EXTERNAL KNOWLEDGE & DATASET LINK INBOX"))
         content.addView(TextView(this).apply {
             text = "Paste useful website, dataset, paper, documentation or code-repository links. Links are queued for review first; Gaifia will not fetch or learn from them automatically."
@@ -917,6 +928,15 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(picker, 7304)
+    }
+
+    private fun importCodeVaultPage(database: String) {
+        val query = codeVaultQueryInput.text.toString().trim()
+        runStatus("Importing the next CodeVault public source page from " + database.uppercase() + " into the review inbox…") {
+            PythonBridge.importCodeVaultSourcePage(
+                this, java.io.File(filesDir,"gaifia-state").absolutePath, database, query
+            )
+        }
     }
 
     private fun addCustomDataset() {
