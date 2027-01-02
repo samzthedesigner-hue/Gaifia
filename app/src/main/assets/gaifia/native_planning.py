@@ -65,7 +65,15 @@ def derive_typed_bindings(
             raise GaifiaError("activated resources must be a mapping")
         for resource_id, payload in sorted(resources.items()):
             if isinstance(payload, Mapping):
-                add(payload.get("cognitive_value"), ("dacs:" + str(resource_id),))
+                provenance = ("dacs:" + str(resource_id),)
+                record_id = payload.get("record_id")
+                source = payload.get("provenance")
+                if isinstance(record_id, str) and isinstance(source, Mapping):
+                    source_id = source.get("source_id")
+                    if isinstance(source_id, str) and source_id:
+                        # DACS is a residency mechanism, not the epistemic source.
+                        provenance = (record_id, source_id)
+                add(payload.get("cognitive_value"), provenance)
     return {kind: tuple(values) for kind, values in sorted(available.items())}
 
 
