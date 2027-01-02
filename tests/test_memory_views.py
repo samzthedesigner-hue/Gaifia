@@ -32,6 +32,7 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
             rec("m", "meta_policy"),
             rec("l", "language_construction"),
             rec("evidence", "foundation_source_manifest"),
+            rec("qualification", "qualification_evidence"),
         ]
         for row in rows:
             self.store.add(row)
@@ -39,9 +40,10 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
                          ("working", "episodic", "semantic", "procedural",
                           "meta_procedural", "lexical", "evidence_history"))
         self.assertEqual([len(self.memory.view(name)) for name in self.memory.view_names],
-                         [1, 1, 1, 1, 1, 1, 1])
-        self.assertEqual(len(self.store.records()), 7)
-        self.assertEqual(self.memory.view("evidence_history")[0].record_id, "evidence")
+                         [1, 1, 1, 1, 1, 1, 2])
+        self.assertEqual(len(self.store.records()), 8)
+        self.assertEqual([row.record_id for row in self.memory.view("evidence_history")],
+                         ["evidence", "qualification"])
         self.assertTrue(self.memory.consistency_report()["single_authoritative_store"])
 
     def test_consistency_report_detects_active_dependents_of_retracted_sources(self):
