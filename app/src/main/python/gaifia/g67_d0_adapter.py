@@ -16,7 +16,9 @@ from .core import GaifiaError, RecordStatus, stable_digest
 from .g55_training_contract import (
     GateStatus, TrainingStage, evaluate_gate, gate_by_id,
 )
-from .g67_staged_training import StageContext, StageRunResult
+from .g67_staged_training import (
+    StageContext, StageRunResult, expected_stage_split_digest,
+)
 from .g58_foundational_acquisition import FoundationalAcquisitionResult
 from .g59_foundational_evaluation import (
     FoundationalCalibrationResult, FoundationalEvaluationResult,
@@ -161,7 +163,9 @@ def bind_d0_foundational_runner(
         report = execute()
         if not isinstance(report, D0FoundationalReport):
             raise GaifiaError("G85 callback did not return a D0FoundationalReport")
-        if report.split_manifest_digest != context.manifest.split_manifest_digest:
+        if report.split_manifest_digest != expected_stage_split_digest(
+            context.manifest, TrainingStage.FOUNDATIONAL_ACQUISITION,
+        ):
             raise GaifiaError("G85 report split differs from the frozen G67 manifest")
         if report.parent_state_digest != context.parent_state_digest:
             raise GaifiaError("G85 report parent state differs from the frozen G67 parent")
