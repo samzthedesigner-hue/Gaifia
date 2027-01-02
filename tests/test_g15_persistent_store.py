@@ -187,7 +187,8 @@ def test_snapshot_compare_and_swap_rejects_concurrent_parent_change_without_over
         )
     assert live.snapshot() == before
     assert live.get("concurrent") is not None
-\n
+
+
 def test_atomic_replace_failure_preserves_previous_memory_snapshot(tmp_path, monkeypatch):
     path = tmp_path / "faulted-memory.json"
     store = PersistentCognitiveStore(path)
