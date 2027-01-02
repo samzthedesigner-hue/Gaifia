@@ -75,6 +75,20 @@ class MainActivity : Activity() {
         restoredPage = savedInstanceState?.getInt("gaifia_current_page", 0)?.coerceIn(0, pageNames.lastIndex) ?: 0
         buildUi()
         PythonBridge.start(this)
+        val identitySeed = java.io.File(filesDir, "identity_bootstrap.json")
+        if (!identitySeed.isFile) {
+            assets.open("identity_bootstrap.json").use { input ->
+                identitySeed.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        val identityStatus = runCatching {
+            PythonBridge.initializeIdentity(
+                this,
+                java.io.File(filesDir, "gaifia-state").absolutePath,
+                identitySeed.absolutePath,
+            )
+        }.getOrElse { "Identity self-model initialization failed: ${it.message}" }
+        status.text = identityStatus
         Thread {
             val result = runCatching { PythonBridge.inspect(this) }
                 .getOrElse { "Runtime inspection failed: ${it.message}" }
