@@ -3,7 +3,10 @@ from types import SimpleNamespace
 
 from gaifia.core import GaifiaError, stable_digest
 from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
-from gaifia.g67_d1_d2_adapters import (\n    build_d1_guided_runner, build_d2_preference_runner, build_d3_post_training_runner,\n    build_d4_continual_runner, build_d5_qualification_runner, assemble_d0_d5_runner_registry,\n)
+from gaifia.g67_d1_d2_adapters import (
+    build_d1_guided_runner, build_d2_preference_runner, build_d3_post_training_runner,
+    build_d4_continual_runner, build_d5_qualification_runner, assemble_d0_d5_runner_registry,
+)
 
 
 def evidence():
