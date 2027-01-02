@@ -12,7 +12,7 @@ from typing import Callable
 
 from .core import GaifiaError, stable_digest
 from .g55_training_contract import (
-    TrainingStage, evaluate_gate, gate_by_id,
+    GateStatus, TrainingStage, evaluate_gate, gate_by_id,
 )
 from .g67_staged_training import StageContext, StageRunResult
 from .g85_foundational_stage import D0FoundationalReport
