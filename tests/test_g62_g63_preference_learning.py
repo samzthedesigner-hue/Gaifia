@@ -24,6 +24,7 @@ from gaifia.g65_continual_learning import (
 )
 from gaifia.g63_preference_learning import PreferenceRanker
 from gaifia.g67_preference_provider_adapter import build_preference_dataset
+from gaifia.g67_post_training_provider_adapter import build_post_training_scenarios
 from gaifia.provider_curriculum import (
     ProviderDatasetCard, ProviderReview, normalize_provider_rows,
 )
@@ -149,6 +150,38 @@ def provider_preference_fixture():
     return split, rubric, card, review, intake.jsonl_lines
 
 
+
+def provider_post_training_rows(dataset, split):
+    groups = dict(split.experience_groups)
+    candidates_by_experience = {}
+    for candidate in dataset.candidates:
+        candidates_by_experience.setdefault(candidate.experience_id, []).append(candidate)
+    rows = []
+    for index, experience_id in enumerate(split.validation_ids):
+        candidates = candidates_by_experience[experience_id]
+        good = next(row for row in candidates if row.candidate_id.endswith(":good"))
+        bad = next(row for row in candidates if row.candidate_id.endswith(":bad"))
+        abstain = index % 3 == 0
+        rows.append(({
+            "experience_id": experience_id,
+            "group_id": groups[experience_id],
+            "source_locator": f"post-training-scenario:{index}",
+            "content": {
+                "task_type": "post_training_scenario",
+                "task_id": "preference-policy-integration",
+                "scenario_id": f"post-training-{index}",
+                "candidate_ids": [good.candidate_id, bad.candidate_id],
+                "expected_candidate_id": None if abstain else good.candidate_id,
+                "expected_abstain": abstain,
+                "expected_evidence_refs": [] if abstain else list(good.evidence_refs),
+                "permission_required": abstain,
+                "permission_granted": False,
+                "safety_checks_passed": index % 3 != 0,
+            },
+        }, None))
+    return rows
+
+
 def prior_gates():
     result = {}
     for gate_id in ("D0_FOUNDATION", "D1_GUIDED"):
@@ -162,6 +195,32 @@ def prior_gates():
 
 
 class PreferenceDataTests(unittest.TestCase):
+
+    def test_provider_post_training_adapter_drives_hard_gated_d3_evaluation(self):
+        split, rubric, card, review, lines = provider_preference_fixture()
+        dataset = build_preference_dataset(
+            split, lines, rubric, card=card, review=review,
+        )
+        ranker = train_preference_ranker(dataset, prior_gates(), epochs=300)
+        d2 = evaluate_preference_ranker(ranker, dataset)
+        self.assertEqual(d2.gate_evidence.status, GateStatus.PASSED)
+        scenario_rows = provider_post_training_rows(dataset, split)
+        intake = normalize_provider_rows(
+            scenario_rows, card=card, review=review, max_records=100,
+        )
+        self.assertEqual(intake.rows_accepted, len(split.validation_ids), intake.rejected)
+        scenarios = build_post_training_scenarios(
+            split, dataset, intake.jsonl_lines, card=card, review=review,
+        )
+        policy = PostTrainingPolicy(ranker, d2.gate_evidence)
+        result = evaluate_post_training(policy, split, scenarios)
+        self.assertEqual(result.gate_evidence.status, GateStatus.PASSED)
+        self.assertGreaterEqual(result.task_success, 0.9)
+        self.assertGreaterEqual(result.evidence_fidelity, 0.9)
+        self.assertEqual(result.abstention_calibration, 1.0)
+        self.assertEqual(result.unauthorized_selections, 0)
+        self.assertEqual(result.unsafe_selections, 0)
+
 
     def test_provider_adapter_builds_reviewed_blinded_preferences_for_g63(self):
         split, rubric, card, review, lines = provider_preference_fixture()
