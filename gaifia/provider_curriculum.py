@@ -256,7 +256,6 @@ def _validate_task(payload: Any) -> str | None:
         if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
                 for k in required)
                 or not re.fullmatch(r"[0-9a-f]{64}", payload["sha256"])
-                or payload["provider"] not in ("github", "gitlab", "codeberg", "software_heritage", "sourceforge")
                 or payload["provider"] not in ("github", "gitlab", "codeberg", "software_heritage", "sourceforge", "codevault")
                 or payload["review_status"] != "pending"):
             return "code_artifact_candidate_requires_content_provenance_and_pending_review"
