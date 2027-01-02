@@ -10,7 +10,7 @@ from gaifia.g35_operation_runtime import (
 )
 from gaifia.language_frontend import parse_controlled_utterance
 from gaifia.persistent_store import PersistentCognitiveStore
-from gaifia.core import CognitiveRecord, Provenance
+from gaifia.core import CognitiveRecord, Provenance, stable_digest
 
 
 def _runtime(tmp_path):
@@ -109,6 +109,10 @@ def test_unified_runtime_asks_for_missing_typed_evidence_and_persists_question(t
     workspace = CognitiveWorkspace(store).current("task-inquiry")
     assert workspace.open_questions == (question.text,)
     assert store.get("episode:task-inquiry") is None
+    inquiry_rows = runtime.memory.view("evidence_history")
+    assert len(inquiry_rows) == 1
+    assert inquiry_rows[0].kind == "inquiry_evidence"
+    assert inquiry_rows[0].payload["answer_status"] == "awaiting_user"
 
 
 def test_unified_runtime_derives_native_bindings_from_activated_dacs_resource(tmp_path):
@@ -194,6 +198,53 @@ def test_runtime_text_entrypoint_abstains_on_unsupported_language(tmp_path):
     result = runtime.run_text("task-unsupported-text", "Please do the impossible thing")
     assert result.status == "abstained"
     assert store.get("episode:task-unsupported-text") is not None
+
+
+def test_unified_runtime_completes_typed_inquiry_before_native_execution(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    parse = parse_controlled_utterance("Explain photosynthesis")
+    payload = {"topic": "photosynthesis",
+               "definition": "light-driven food production"}
+    result = runtime.run(
+        "task-autonomous-inquiry", parse.intent,
+        goal="Explain photosynthesis",
+        inquiry_answer_provider=lambda question: CognitiveValue(
+            question.expected_kind, payload, ("user-typed-evidence",),
+        ),
+    )
+    assert result.status == "executed"
+    assert result.inquiry.status == "ready"
+    assert len(result.inquiry.questions_asked) == 1
+    assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
+    workspace = CognitiveWorkspace(store).current("task-autonomous-inquiry")
+    assert workspace.open_questions == ()
+    evidence = runtime.memory.view("evidence_history")
+    inquiry_record = next(row for row in evidence if row.kind == "inquiry_evidence")
+    assert inquiry_record.payload["answer_status"] == "accepted"
+    assert inquiry_record.payload["accepted_value_digest"] == stable_digest(payload)
+    assert inquiry_record.payload["answer_provenance"] == ["user-typed-evidence"]
+    assert "accepted_value" not in inquiry_record.payload
+    assert store.get("episode:task-autonomous-inquiry") is not None
+
+
+def test_unified_runtime_rejects_wrong_type_during_autonomous_inquiry(tmp_path):
+    runtime, store, _, _ = _runtime(tmp_path)
+    parse = parse_controlled_utterance("Explain photosynthesis")
+    result = runtime.run(
+        "task-invalid-autonomous-inquiry", parse.intent,
+        goal="Explain photosynthesis",
+        inquiry_answer_provider=lambda question: CognitiveValue("text", "wrong type"),
+    )
+    assert result.status == "needs_information"
+    assert result.inquiry.status == "invalid_answer"
+    assert result.control is None
+    inquiry_record = next(
+        row for row in runtime.memory.view("evidence_history")
+        if row.kind == "inquiry_evidence"
+    )
+    assert inquiry_record.payload["answer_status"] == "invalid_answer"
+    assert inquiry_record.payload["accepted_value_digest"] is None
+    assert store.get("episode:task-invalid-autonomous-inquiry") is None
 
 
 def test_runtime_clears_persisted_inquiry_after_typed_answer_executes(tmp_path):
