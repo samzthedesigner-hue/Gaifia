@@ -150,15 +150,19 @@ def _validate_task(payload: Any) -> str | None:
         if not payload["positive"] or not payload["negative"]:
             return "foundational_relational_example_requires_positive_and_negative_labels"
         def valid_ground_atom(atom):
+            def valid_argument(arg):
+                if isinstance(arg, str):
+                    return bool(arg.strip())
+                return (isinstance(arg, dict)
+                        and isinstance(arg.get("name"), str) and arg["name"].strip()
+                        and isinstance(arg.get("type_name", "entity"), str)
+                        and arg.get("type_name", "entity").strip())
             return (isinstance(atom, dict)
                     and isinstance(atom.get("predicate"), str)
                     and bool(atom["predicate"].strip())
                     and isinstance(atom.get("arguments"), list)
                     and 1 <= len(atom["arguments"]) <= 4
-                    and all(isinstance(arg, dict)
-                            and isinstance(arg.get("name"), str) and arg["name"].strip()
-                            and isinstance(arg.get("type_name"), str) and arg["type_name"].strip()
-                            for arg in atom["arguments"])
+                    and all(valid_argument(arg) for arg in atom["arguments"])
                     and isinstance(atom.get("context", "default"), str)
                     and bool(atom.get("context", "default").strip()))
         if any(not valid_ground_atom(atom)
@@ -196,13 +200,19 @@ def _validate_task(payload: Any) -> str | None:
                 or not isinstance(body, list) or len(body) < 2):
             return "compositional_transfer_case_requires_compositional_target_rule"
         def valid_ground_atom(atom):
+            def valid_argument(arg):
+                if isinstance(arg, str):
+                    return bool(arg.strip())
+                return (isinstance(arg, dict)
+                        and isinstance(arg.get("name"), str) and arg["name"].strip()
+                        and isinstance(arg.get("type_name", "entity"), str)
+                        and arg.get("type_name", "entity").strip())
             return (isinstance(atom, dict)
                     and isinstance(atom.get("predicate"), str)
                     and bool(atom["predicate"].strip())
                     and isinstance(atom.get("arguments"), list)
                     and 1 <= len(atom["arguments"]) <= 4
-                    and all(isinstance(arg, str) and arg.strip()
-                            for arg in atom["arguments"])
+                    and all(valid_argument(arg) for arg in atom["arguments"])
                     and isinstance(atom.get("context", "default"), str)
                     and bool(atom.get("context", "default").strip()))
         def valid_rule_atom(atom):
