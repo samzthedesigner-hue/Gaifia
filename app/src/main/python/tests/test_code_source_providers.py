@@ -153,3 +153,24 @@ def test_fdroid_index_rejects_unbounded_package_limit():
     from gaifia.code_source_providers import parse_fdroid_index_packages
     with __import__("pytest").raises(GaifiaError):
         parse_fdroid_index_packages({"packages": {}}, max_packages=0)
+
+
+def test_fdroid_source_reference_resolves_supported_upstream_forge_without_claiming_pin():
+    from gaifia.code_source_providers import resolve_fdroid_source_reference
+    result = resolve_fdroid_source_reference({
+        "provider": "fdroid", "package_id": "org.example.app",
+        "source_url": "https://github.com/example/app",
+        "license_id": "GPL-3.0-only", "source_revision": "a" * 40,
+    })
+    assert result["provider"] == "github"
+    assert result["project"] == "example/app"
+    assert result["revision_verified"] == "false"
+
+
+def test_fdroid_source_reference_rejects_unsupported_hosts():
+    from gaifia.core import GaifiaError
+    from gaifia.code_source_providers import resolve_fdroid_source_reference
+    with __import__("pytest").raises(GaifiaError):
+        resolve_fdroid_source_reference({
+            "provider": "fdroid", "source_url": "https://unknown.example/project",
+        })
