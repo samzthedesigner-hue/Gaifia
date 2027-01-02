@@ -81,7 +81,9 @@ def _dataset_fixture(
     return split, intake.jsonl_lines, card, review
 
 
-def _fixture():
+def _fixture(dataset_id="fixture/kinship", revision="1" * 40,
+             task_id="grandparent-rule", procedure_id="kinship:grandparent",
+             seed=17, prefix="family"):
     split, lines, _, _ = _dataset_fixture()
     return split, lines
 
@@ -258,6 +260,96 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(len(workload.tasks), 1)
         self.assertEqual(set(workload.test_evidence), {"kinship:grandparent"})
         self.assertEqual(set(workload.calibration_evidence), {"kinship:grandparent"})
+
+    def test_full_d0_runs_provider_backed_source_heldout_and_transfer_evaluators(self):
+        source_split, source_lines = _fixture()
+        source_parts = build_foundational_provider_parts(source_split, source_lines)
+        held_split, held_lines = _fixture(
+            dataset_id="fixture/kinship-heldout", revision="2" * 40,
+            task_id="heldout-grandparent-rule", procedure_id="kinship-heldout:grandparent",
+            seed=23, prefix="heldfamily",
+        )
+        heldout = build_held_out_acquisition_challenge(held_split, held_lines)
+
+        target_rows = tuple(
+            Experience(
+                f"bio-{i}", "fixture/biology", "biology", f"organism-group-{i}",
+                f"unique organism relation observation {i}",
+                fingerprint_text(f"unique organism relation observation {i}"),
+            )
+            for i in range(60)
+        )
+        target_metadata = DatasetMetadata(
+            dataset_id="fixture/biology", title="Reviewed transfer fixture",
+            domain="biology", source_url="https://huggingface.co/datasets/fixture/biology",
+            creator="fixture authors", license_id="CC-BY-4.0",
+            license_url="https://creativecommons.org/licenses/by/4.0/",
+            version="3" * 40, provenance_note="test-only transfer fixture",
+            quality_score=0.95, record_count=len(target_rows),
+            content_fingerprint="b" * 64, safety_reviewed=True,
+        )
+        target_split = build_split_manifest(target_metadata, target_rows, seed=29)
+        target_rule = {
+            "rule_id": "offspring-composition",
+            "head": {"predicate": "offspring", "arguments": [
+                {"name": "X", "type_name": "entity"},
+                {"name": "Z", "type_name": "entity"}]},
+            "body": [
+                {"predicate": "parent", "arguments": [
+                    {"name": "X", "type_name": "entity"},
+                    {"name": "Y", "type_name": "entity"}]},
+                {"predicate": "parent", "arguments": [
+                    {"name": "Y", "type_name": "entity"},
+                    {"name": "Z", "type_name": "entity"}]},
+            ],
+        }
+        payload_rows = []
+        source_task = source_parts.tasks[0]
+        for i, experience in enumerate(target_rows):
+            payload_rows.append(({
+                "experience_id": experience.experience_id,
+                "group_id": experience.group_id,
+                "source_locator": f"biology:{i}",
+                "content": {
+                    "task_type": "compositional_transfer_example",
+                    "task_id": "offspring-transfer",
+                    "source_procedure_id": source_task.procedure_id,
+                    "source_domain_id": source_task.domain,
+                    "target_domain_id": "biology",
+                    "target_context": "organism",
+                    "target_rule": target_rule,
+                    "expected": True,
+                    "facts": [
+                        {"predicate": "parent", "arguments": [f"organism{i}a", f"organism{i}b"]},
+                        {"predicate": "parent", "arguments": [f"organism{i}b", f"organism{i}c"]},
+                    ],
+                },
+            }, None))
+        card = ProviderDatasetCard("fixture/biology", "3" * 40, "CC-BY-4.0")
+        review = ProviderReview("fixture/biology", "3" * 40, "CC-BY-4.0",
+                                "test-owner", "review-biology", True, True, True, True, True)
+        intake = normalize_provider_rows(payload_rows, card=card, review=review)
+        self.assertEqual(intake.rows_accepted, len(target_rows), intake.rejected)
+        target_test_ids = set(target_split.test_ids)
+        transfer_lines = tuple(
+            line for line in intake.jsonl_lines
+            if json.loads(line.decode("utf-8"))["experience_id"] in target_test_ids
+        )
+        transfer = build_compositional_transfer_challenge(
+            target_split, transfer_lines, source_parts.tasks,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            report = run_d0_foundational_stage(
+                live, source_split, source_parts.tasks, source_parts.test_evidence,
+                calibration_evidence=source_parts.calibration_evidence,
+                held_out_acquisition=heldout, compositional_transfer=transfer,
+            )
+        self.assertIsNotNone(report.held_out_acquisition)
+        self.assertTrue(report.held_out_acquisition.passed, report.held_out_acquisition.reasons)
+        self.assertIsNotNone(report.compositional_transfer)
+        self.assertTrue(report.compositional_transfer.passed, report.compositional_transfer.reasons)
+        self.assertTrue(report.promotion_ready, report.blockers)
 
     def test_rejects_incomplete_provider_coverage(self):
         split, lines = _fixture()
