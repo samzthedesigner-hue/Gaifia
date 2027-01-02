@@ -298,3 +298,27 @@ def test_hf_general_domain_formats_route_through_the_revision_pinned_pipeline():
         assert not rejected, (source_format, rejected)
         assert converted[0]["content"]["task_type"] == expected
 
+def test_hf_chromium_workflow_records_preserve_tool_sequence_constraints_and_expected_outputs():
+    row = {
+        "id": "workflow-1", "workflow_id": "video-family-1", "modality": "video",
+        "requested_outputs": ["transcript_segments", "visible_text_segments"],
+        "steps": [{
+            "step_id": "audio", "tool": "extract_video_audio",
+            "parameters": {"video_asset": "source://video-1"},
+            "expected_output": {"audio_asset": "audio://track"},
+            "depends_on": [],
+        }],
+        "constraints": ["explicit_user_consent"],
+        "error_cases": [{"error": "missing_audio", "handling": "abstain"}],
+        "result_handling": {"preserve_timestamps": True},
+    }
+    converted, rejected = adapt_source_rows(
+        "owner/chromium-workflows", "hf_chromium_workflow", [row],
+        revision="d" * 40, config="default", split="train",
+    )
+    assert not rejected
+    payload = converted[0]["content"]
+    assert payload["task_type"] == "chromium_extraction_workflow"
+    assert payload["steps"][0]["tool"] == "extract_video_audio"
+    assert payload["constraints"] == ["explicit_user_consent"]
+
