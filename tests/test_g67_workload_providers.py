@@ -7,7 +7,7 @@ from types import MappingProxyType
 from gaifia.core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
 from gaifia.g55_training_contract import TrainingStage
 from gaifia.g67_candidate_vault import StagedCandidateVault
-from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
+from gaifia.g67_staged_training import StageContext, StagedTrainingManifest, STAGE_ORDER
 from gaifia.g63_preference_learning import DEFAULT_FEATURES, PreferenceRanker
 from gaifia.g67_workload_providers import (
     CandidateSnapshotWriter, assemble_provider_stage_registry,
@@ -16,7 +16,6 @@ from gaifia.g67_workload_providers import (
 )
 from gaifia.g56_data_governance import DatasetSourcePin
 from gaifia.provider_curriculum import ProviderDatasetCard, ProviderReview
-from gaifia.g55_training_contract import STAGE_ORDER
 from gaifia.g67_d0_adapter import D0CampaignBinding
 from gaifia.persistent_store import PersistentCognitiveStore
 
