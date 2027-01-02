@@ -475,7 +475,8 @@ class RestrictedPythonEvaluator:
 
     def execute(self, source: str, args: tuple[Any, ...], kwargs: Mapping[str, Any] | None = None) -> Any:
         function = self._parse(source)
-        if not isinstance(args, tuple) or not isinstance(kwargs or {}, Mapping):
+        if (not isinstance(args, tuple)
+                or (kwargs is not None and not isinstance(kwargs, Mapping))):
             raise GaifiaError("programming invocation requires typed positional and keyword arguments")
         if len(args) != len(function.args.args):
             raise GaifiaError("programming invocation argument count does not match function signature")
