@@ -856,7 +856,7 @@ class MainActivity : Activity() {
                 "hf_research_abstract", "hf_tabular_observation", "hf_instruction_example",
                 "hf_code_review_task", "hf_software_debug_task", "hf_text_comprehension",
                 "hf_fact_assertion", "hf_scientific_claim", "hf_temporal_event",
-                "hf_mathematical_proof", "hf_algorithmic_task",
+                "hf_mathematical_proof", "hf_algorithmic_task", "hf_chromium_workflow",
             )
             adapter = ArrayAdapter(this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item, formats)
