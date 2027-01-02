@@ -1,8 +1,8 @@
 import pytest
 
 from gaifia.chromium_extraction_workflow import (
-    bind_learned_extraction_workflow, execute_extraction_workflow,
-    learn_extraction_workflow, plan_extraction_workflow,
+    ExtractionWorkflow, WorkflowStep, bind_learned_extraction_workflow,
+    execute_extraction_workflow, learn_extraction_workflow, plan_extraction_workflow,
     select_learned_extraction_workflow,
 )
 from gaifia.core import GaifiaError
@@ -104,3 +104,39 @@ def test_reviewed_extraction_workflow_is_learned_and_rebound_to_new_media(tmp_pa
     assert rebound.asset_uri == "content://media/new"
     assert rebound.steps[0].parameters["media_asset"] == {"$input": "asset_uri"}
     assert rebound.steps[1].parameters["audio_asset"] == {"$input": "asset_uri"}
+
+def test_reviewed_expected_output_contract_is_enforced():
+    original = plan_extraction_workflow("audio", "content://media/audio-3")
+    steps = (
+        WorkflowStep("metadata", "inspect_media_metadata", {"media_asset": original.asset_uri},
+                     expected_output={"media_type": "video"}),
+        original.steps[1],
+        original.steps[2],
+    )
+    workflow = ExtractionWorkflow(
+        "expected-output-test", original.modality, original.asset_uri,
+        original.requested_outputs, steps, original.provenance,
+    )
+
+    def executor(tool_id, parameters, prior_results):
+        if tool_id == "inspect_media_metadata":
+            return {"media_type": "audio", "duration_ms": 1000, "metadata": {}}
+        if tool_id == "transcribe_audio":
+            return {"transcript_segments": [{"start_ms": 0, "end_ms": 100, "text": "hi"}]}
+        if tool_id == "merge_media_timeline":
+            return {"timeline": [{"start_ms": 0, "end_ms": 100, "text": "hi"}]}
+        raise AssertionError(tool_id)
+
+    with pytest.raises(GaifiaError, match="expected value"):
+        execute_extraction_workflow(workflow, executor, consent_granted=True)
+
+
+def test_learned_workflow_template_tampering_is_detected(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "cognitive-state.json")
+    workflow = plan_extraction_workflow("audio", "content://media/original")
+    learn_extraction_workflow(store, workflow, reviewer_id="reviewer-1", review_id="review-2")
+    selected = select_learned_extraction_workflow(store, "audio", ("transcript_segments",))
+    selected["modality"] = "video"
+    with pytest.raises(GaifiaError, match="integrity"):
+        bind_learned_extraction_workflow(selected, "content://media/another")
+
