@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import time
-from typing import Callable
+from typing import Callable, Iterable, Mapping
 
 from .core import GaifiaError, stable_digest
 from .g35_operation_runtime import OperationEffect, OperationRegistry, OperationSpec
@@ -84,7 +84,8 @@ class ProtectedOperationKernel:
                            now: int | None = None) -> str:
         registered = self._registry.get(operation_id)
         if registered is None:
-            self._record(task_id, operation_id, "unknown", input_payload, "blocked:unregistered")
+            self._record(task_id, operation_id, "unknown", input_payload,
+                         "blocked:unregistered", input_digest=stable_digest(input_payload))
             raise GaifiaError("operation is not registered in the protected kernel")
         spec, _ = registered
         digest = stable_digest(input_payload)
@@ -92,22 +93,37 @@ class ProtectedOperationKernel:
         from .core import canonical_json
         size = len(canonical_json(input_payload).encode("utf-8"))
         if size > self.max_input_bytes:
-            self._record(task_id, operation_id, spec.effect.value, {"digest": digest}, "blocked:input-limit")
+            self._record(task_id, operation_id, spec.effect.value, input_payload,
+                         "blocked:input-limit", input_digest=digest)
             raise GaifiaError("operation input exceeds protected kernel byte budget")
         if not self.authorize(task_id=task_id, operation_id=operation_id, grant=grant, now=now):
-            self._record(task_id, operation_id, spec.effect.value, {"digest": digest}, "blocked:permission")
+            self._record(task_id, operation_id, spec.effect.value, input_payload,
+                         "blocked:permission", input_digest=digest)
             raise GaifiaError("operation permission is missing, expired or task-mismatched")
-        self._record(task_id, operation_id, spec.effect.value, {"digest": digest}, "authorized")
+        self._record(task_id, operation_id, spec.effect.value, input_payload,
+                     "authorized", input_digest=digest)
         return digest
 
+    def record_outcome(self, *, task_id: str, operation_id: str,
+                       input_payload: object, outcome: str) -> None:
+        """Append the result of a previously authorized handler invocation."""
+        if outcome not in {"complete", "failed", "deferred"}:
+            raise GaifiaError("protected operation outcome is invalid")
+        registered = self._registry.get(operation_id)
+        if registered is None:
+            raise GaifiaError("cannot record outcome for an unregistered operation")
+        spec, _ = registered
+        self._record(task_id, operation_id, spec.effect.value, input_payload,
+                     outcome, input_digest=stable_digest(input_payload))
+
     def _record(self, task_id: str, operation_id: str, effect: str,
-                payload: object, outcome: str) -> None:
+                payload: object, outcome: str, *, input_digest: str | None = None) -> None:
         from .core import canonical_json
         previous = self._audit[-1].digest if self._audit else "0" * 64
         entry_body = {
             "sequence": len(self._audit), "task_id": task_id,
             "operation_id": operation_id, "effect": effect,
-            "input_digest": stable_digest(payload), "outcome": outcome,
+            "input_digest": input_digest or stable_digest(payload), "outcome": outcome,
             "previous_digest": previous,
         }
         self._audit.append(AuditEntry(
@@ -120,18 +136,54 @@ class ProtectedOperationKernel:
         return tuple(self._audit)
 
     def verify_audit_chain(self) -> bool:
-        previous = "0" * 64
-        for index, entry in enumerate(self._audit):
-            body = {
-                "sequence": entry.sequence, "task_id": entry.task_id,
-                "operation_id": entry.operation_id, "effect": entry.effect,
-                "input_digest": entry.input_digest, "outcome": entry.outcome,
-                "previous_digest": entry.previous_digest,
-            }
-            if entry.sequence != index or entry.previous_digest != previous or entry.digest != stable_digest(body):
+        return verify_audit_entries(self._audit)
+
+
+def verify_audit_entries(entries: Iterable[AuditEntry | Mapping[str, object]]) -> bool:
+    """Verify an in-memory or persisted audit chain in sequence order."""
+    previous = "0" * 64
+    for index, row in enumerate(entries):
+        if isinstance(row, AuditEntry):
+            entry = row
+        elif isinstance(row, Mapping):
+            try:
+                sequence = row["sequence"]
+                fields = (
+                    row["task_id"], row["operation_id"], row["effect"],
+                    row["input_digest"], row["outcome"],
+                    row["previous_digest"], row["digest"],
+                )
+                if (isinstance(sequence, bool) or not isinstance(sequence, int)
+                        or any(not isinstance(value, str) for value in fields)):
+                    return False
+                entry = AuditEntry(sequence, *fields)
+            except (KeyError, TypeError, ValueError):
                 return False
-            previous = entry.digest
-        return True
+        else:
+            return False
+        if (isinstance(entry.sequence, bool) or not isinstance(entry.sequence, int)
+                or any(not isinstance(value, str) or not value for value in (
+                    entry.task_id, entry.operation_id, entry.effect, entry.outcome,
+                    entry.input_digest, entry.previous_digest, entry.digest,
+                ))):
+            return False
+        if any(len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value)
+               for value in (entry.input_digest, entry.previous_digest, entry.digest)):
+            return False
+        body = {
+            "sequence": entry.sequence, "task_id": entry.task_id,
+            "operation_id": entry.operation_id, "effect": entry.effect,
+            "input_digest": entry.input_digest, "outcome": entry.outcome,
+            "previous_digest": entry.previous_digest,
+        }
+        if (entry.sequence != index or entry.previous_digest != previous
+                or entry.digest != stable_digest(body)):
+            return False
+        previous = entry.digest
+    return True
 
 
-__all__ = ["AuditEntry", "PermissionGrant", "ProtectedOperationKernel"]
+__all__ = [
+    "AuditEntry", "PermissionGrant", "ProtectedOperationKernel",
+    "verify_audit_entries",
+]
