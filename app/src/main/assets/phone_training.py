@@ -667,9 +667,13 @@ def advance_training(plan_path,state_dir,max_episodes=1):
                           max_records=100000,max_wall_seconds=120.0)
     cpu=time.process_time()
     if not tracemalloc.is_tracing(): tracemalloc.start()
-    progress=run_training_session(store,state/"training-session.json",plan["session_id"],episodes,
+    session_path=state/"training-session.json"
+    progress=run_training_session(store,session_path,plan["session_id"],episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
     current,peak=tracemalloc.get_traced_memory()
+    memory_digest=hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest()
+    session_digest=hashlib.sha256(session_path.read_bytes()).hexdigest()
+    checkpoint_digest=hashlib.sha256((memory_digest+"|"+session_digest).encode("utf-8")).hexdigest()
     report={"session_id":progress.session_id,"total_episodes":progress.total_episodes,
         "next_episode":progress.next_episode,"completed":list(progress.completed),
         "learned":list(progress.learned),"not_learned":list(progress.not_learned),
