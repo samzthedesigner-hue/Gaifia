@@ -744,3 +744,12 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Root, Chaquopy and Android asset modules/tests are byte-identical.
 - Workflow 53290515830 passed on commit 418a6ff4c4bdd553d053be5ed8113a247e3272bf: 845 Python tests passed, 356 source/test files matched byte-for-byte, Android lifecycle JVM tests passed, and arm64 APK build plus package/ABI/checksum verification passed.
 - This qualifies the provider-to-G58/G59 conversion path only. No real provider dataset has yet been selected/reviewed for a live campaign; no D0 held-out/transfer gate, full D0-D5 campaign or physical-device run is claimed.
+
+
+### Protected operation-kernel and provider-row integration qualification (2027-01-02)
+
+- The shared cognitive controller now routes its native operation graph through the G74 protected kernel. It validates each operation's effect and bounded input before handler invocation, records authorization/denial and outcome events in a tamper-evident audit chain, and preserves the audit evidence in the controller episode.
+- G35 execution guard/observer hooks expose pre-execution authorization and post-execution outcomes without changing the ordered typed operation graph or allowing generated code to become a host handler.
+- G85 provider-row parsing is integrated with G77-G80's explicit foundational relational-example task type. The provider adapter preserves exact G56 group/split assignments and separates calibration from learner validation and sealed test evidence.
+- Workflow 53290515830 passed: 845 Python tests, 356 source/test mirror matches, Android lifecycle JVM tests, arm64 APK build and package/ABI/checksum verification. APK SHA-256: 7a044356dc3af1d24502069ad19aac4fe8c91d9d3011525d231caa3012fb0663.
+- This qualifies the protected-kernel/controller and provider-row paths at code/CI level. No real production provider datasets or full D0-D5 training campaign have been executed; physical-device endurance and owner-signed release qualification remain open.
