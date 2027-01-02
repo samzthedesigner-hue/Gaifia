@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from contextlib import contextmanager
 from functools import wraps
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -188,6 +188,148 @@ class DemandActivatedSubsystems:
         except Exception:
             del self.catalogue[descriptor.resource_id]
             raise
+
+    @_synchronized
+    def sync_cognitive_store(self, store, *, max_records: int = 5_000) -> tuple[str, ...]:
+        """Index active structured cognitive resources as regenerable DACS payloads.
+
+        The authoritative records remain in PersistentCognitiveStore. DACS files
+        are integrity-checked, content-addressed residency copies; eviction or
+        deletion of a cache file never retracts or replaces learned state.
+        """
+        from .core import RecordStatus
+
+        if isinstance(max_records, bool) or not isinstance(max_records, int) or max_records < 1:
+            raise GaifiaError("cognitive resource synchronization requires a positive record limit")
+        records = store.records(status=RecordStatus.ACTIVE)
+        if len(records) > max_records:
+            raise GaifiaError("cognitive resource synchronization exceeds its record budget")
+
+        family_map = {
+            "knowledge_resource": ("explain", "investigate", "retrieve"),
+            "causal_model": ("explain", "investigate"),
+            "language_construction": ("explain", "create", "transform"),
+            "lexical_entry": ("explain", "retrieve", "transform"),
+            "procedure": ("compute", "create", "transform"),
+            "algorithmic_procedure": ("compute", "create"),
+            "programming_procedure": ("compute", "create", "transform"),
+            "curriculum_resource": ("learn", "investigate"),
+            "meta_procedure": ("learn", "investigate"),
+        }
+        eligible = []
+        for record in records:
+            if record.kind in {"native_memory", "discourse_turn", "inquiry_evidence",
+                               "cognitive_episode", "user_correction"}:
+                continue
+            value = record.payload.get("cognitive_value")
+            if not isinstance(value, Mapping):
+                continue
+            kind, data = value.get("kind"), value.get("data")
+            if not isinstance(kind, str) or not kind.strip() or "data" not in value:
+                continue
+            explicit_families = record.payload.get("task_families", ())
+            if isinstance(explicit_families, str):
+                explicit_families = (explicit_families,)
+            if not isinstance(explicit_families, (tuple, list, set, frozenset)):
+                raise GaifiaError("cognitive resource task_families must be a string collection")
+            families = tuple(sorted({
+                item.strip().casefold() for item in explicit_families
+                if isinstance(item, str) and item.strip()
+            })) or family_map.get(kind.casefold(), ())
+            if not families:
+                continue
+            domains = record.payload.get("domain_tags", ())
+            if isinstance(domains, str):
+                domains = (domains,)
+            if not isinstance(domains, (tuple, list, set, frozenset)):
+                raise GaifiaError("cognitive resource domain_tags must be a string collection")
+            domain_tags = tuple(sorted({
+                item.strip().casefold() for item in domains
+                if isinstance(item, str) and item.strip()
+            }))
+            resource_payload = {
+                "record_id": record.record_id,
+                "record_version": record.version,
+                "record_kind": record.kind,
+                "cognitive_value": {"kind": kind, "data": data},
+                "provenance": {
+                    "source_id": record.provenance.source_id,
+                    "source_kind": record.provenance.source_kind,
+                    "revision": record.provenance.revision,
+                    "locator": record.provenance.locator,
+                },
+            }
+            raw = json.dumps(
+                resource_payload, sort_keys=True, separators=(",", ":"),
+                ensure_ascii=False, allow_nan=False,
+            ).encode("utf-8")
+            digest = hashlib.sha256(raw).hexdigest()
+            resource_id = f"cognitive:{record.record_id}:v{record.version}:{digest[:12]}"
+            relative_path = "cognitive-resources/" + digest + ".json"
+            eligible.append((record, resource_id, relative_path, raw, digest,
+                             domain_tags, families))
+
+        if len(self.catalogue) + len(eligible) > self.max_catalogue_scan:
+            additional = sum(1 for row in eligible if row[1] not in self.catalogue)
+            if len(self.catalogue) + additional > self.max_catalogue_scan:
+                raise GaifiaError("DACS cognitive resource catalogue would exceed its entry limit")
+
+        active_ids = {row[1] for row in eligible}
+        resource_id_by_record_id = {row[0].record_id: row[1] for row in eligible}
+        old_catalogue = dict(self.catalogue)
+        changed = False
+        try:
+            for record, resource_id, relative_path, raw, digest, domain_tags, families in eligible:
+                path = self.root / relative_path
+                path.parent.mkdir(parents=True, exist_ok=True)
+                if path.exists():
+                    if path.read_bytes() != raw:
+                        raise GaifiaError("content-addressed DACS cognitive resource was altered")
+                else:
+                    fd, temporary_name = tempfile.mkstemp(
+                        prefix=".cognitive-resource-", dir=str(path.parent),
+                    )
+                    try:
+                        with os.fdopen(fd, "wb") as stream:
+                            stream.write(raw)
+                            stream.flush()
+                            os.fsync(stream.fileno())
+                        os.replace(temporary_name, path)
+                    except Exception:
+                        try:
+                            os.unlink(temporary_name)
+                        except FileNotFoundError:
+                            pass
+                        raise
+                dependencies = tuple(
+                    resource_id_by_record_id[dependency]
+                    for dependency in record.dependencies
+                    if dependency in resource_id_by_record_id
+                )
+                descriptor = ResourceDescriptor(
+                    resource_id, relative_path, str(record.version), digest, len(raw),
+                    record.kind.casefold() + "_json", "global", dependencies,
+                    "active", domain_tags, families,
+                )
+                existing = self.catalogue.get(resource_id)
+                if existing is None:
+                    self.catalogue[resource_id] = descriptor
+                    changed = True
+                elif existing != descriptor:
+                    if replace(existing, status="active") != descriptor:
+                        raise GaifiaError("DACS cognitive resource identity changed unexpectedly")
+                    self.catalogue[resource_id] = descriptor
+                    changed = True
+            for resource_id, descriptor in tuple(self.catalogue.items()):
+                if resource_id.startswith("cognitive:") and resource_id not in active_ids and descriptor.status == "active":
+                    self.catalogue[resource_id] = replace(descriptor, status="inactive")
+                    changed = True
+            if changed:
+                self._persist_catalogue()
+        except Exception:
+            self.catalogue = old_catalogue
+            raise
+        return tuple(sorted(active_ids))
 
     @_synchronized
     def find(self, requirements: ActivationRequirements, *, limit: int = 32):
