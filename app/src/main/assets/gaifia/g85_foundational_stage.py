@@ -1,8 +1,12 @@
 """G85: fail-closed D0 foundational acquisition and sealed evaluation."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
+from enum import Enum
+import json
+import os
 from pathlib import Path
+import tempfile
 from typing import Iterable, Mapping
 
 from .core import GaifiaError, ResourceBudget, stable_digest
@@ -13,7 +17,7 @@ from .g85_compositional_transfer import (
     evaluate_compositional_transfer,
 )
 from .g58_foundational_acquisition import (
-    FoundationalEvidence, FoundationalTask, FoundationalAcquisitionResult,
+    FoundationalEvidence, FoundationalTask, FoundationalTaskResult, FoundationalAcquisitionResult,
     run_foundational_acquisition,
 )
 from .g59_foundational_evaluation import (
@@ -39,6 +43,135 @@ class D0FoundationalReport:
     promotion_ready: bool
     blockers: tuple[str, ...]
     candidate_state_path: str | None = None
+
+
+def _d0_jsonable(value):
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
+    if isinstance(value, Enum):
+        return value.value
+    if is_dataclass(value) and not isinstance(value, type):
+        return {field.name: _d0_jsonable(getattr(value, field.name))
+                for field in fields(value)}
+    if isinstance(value, Mapping):
+        if any(not isinstance(key, str) for key in value):
+            raise GaifiaError("D0 report mapping keys must be strings")
+        return {key: _d0_jsonable(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_d0_jsonable(item) for item in value]
+    raise GaifiaError("D0 report contains an unsupported value type")
+
+
+def _decode_d0_report(payload) -> D0FoundationalReport:
+    if not isinstance(payload, dict):
+        raise GaifiaError("D0 report payload must be an object")
+    try:
+        acquisition_raw = payload["acquisition"]
+        if not isinstance(acquisition_raw, dict):
+            raise GaifiaError("D0 acquisition report is malformed")
+        task_results = []
+        for raw in acquisition_raw["task_results"]:
+            row = dict(raw)
+            row["stages"] = tuple(row["stages"])
+            task_results.append(FoundationalTaskResult(**row))
+        acquisition = FoundationalAcquisitionResult(
+            acquisition_raw["dataset_id"], acquisition_raw["dataset_version"],
+            acquisition_raw["split_manifest_digest"], tuple(task_results),
+        )
+        evaluations = []
+        for raw in payload["evaluations"]:
+            row = dict(raw); row["reasons"] = tuple(row["reasons"])
+            evaluations.append(FoundationalEvaluationResult(**row))
+        calibrations = []
+        for raw in payload["calibration_evaluations"]:
+            row = dict(raw); row["reasons"] = tuple(row["reasons"])
+            calibrations.append(FoundationalCalibrationResult(**row))
+        held_raw = payload["held_out_acquisition"]
+        held_out = None
+        if held_raw is not None:
+            row = dict(held_raw); row["reasons"] = tuple(row["reasons"])
+            held_out = HeldOutAcquisitionResult(**row)
+        transfer_raw = payload["compositional_transfer"]
+        transfer = None
+        if transfer_raw is not None:
+            row = dict(transfer_raw); row["reasons"] = tuple(row["reasons"])
+            transfer = CompositionalTransferResult(**row)
+        gate_raw = payload["gate_evidence"]
+        gate = GateEvidence(
+            gate_raw["gate_id"], GateStatus(gate_raw["status"]),
+            gate_raw["metrics"], gate_raw["examples_evaluated"],
+            gate_raw["held_out_split_digest"], gate_raw["hard_constraints_passed"],
+            gate_raw["report_digest"],
+        )
+        report = D0FoundationalReport(
+            payload["dataset_id"], payload["dataset_version"],
+            payload["split_manifest_digest"], payload["parent_state_digest"],
+            acquisition, tuple(evaluations), tuple(calibrations), held_out,
+            transfer, gate, payload["candidate_state_digest"],
+            payload["promotion_ready"], tuple(payload["blockers"]),
+            payload.get("candidate_state_path"),
+        )
+    except GaifiaError:
+        raise
+    except (KeyError, TypeError, ValueError) as exc:
+        raise GaifiaError(f"D0 report contains invalid typed evidence: {exc}") from exc
+    if stable_digest(_d0_jsonable(report)) != stable_digest(payload):
+        raise GaifiaError("D0 report contains unsupported or non-canonical fields")
+    return report
+
+
+def persist_d0_report(report: D0FoundationalReport, path: str | Path) -> str:
+    """Persist a typed G85 report atomically for D0 commit recovery after restart."""
+    if not isinstance(report, D0FoundationalReport):
+        raise GaifiaError("D0 report persistence requires a typed report")
+    target = Path(path)
+    payload = _d0_jsonable(report)
+    digest = stable_digest(payload)
+    raw = json.dumps(
+        {"schema": 1, "payload": payload, "digest": digest},
+        sort_keys=True, separators=(",", ":"), allow_nan=False,
+    )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        try:
+            if target.read_text(encoding="utf-8") == raw:
+                return digest
+        except OSError as exc:
+            raise GaifiaError(f"cannot read existing D0 report: {exc}") from exc
+        raise GaifiaError("D0 report path already contains different evidence")
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=target.parent,
+        prefix="." + target.name + ".", suffix=".tmp", delete=False,
+    ) as stream:
+        temporary = Path(stream.name)
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    try:
+        os.link(temporary, target)
+    except FileExistsError as exc:
+        if target.read_text(encoding="utf-8") != raw:
+            raise GaifiaError("D0 report path was concurrently written with different evidence") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
+    return digest
+
+
+def load_d0_report(path: str | Path) -> D0FoundationalReport:
+    """Load and verify a persisted typed G85 report without rerunning acquisition."""
+    try:
+        envelope = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise GaifiaError(f"cannot load persisted D0 report: {exc}") from exc
+    if (not isinstance(envelope, dict) or envelope.get("schema") != 1
+            or not isinstance(envelope.get("payload"), dict)
+            or not isinstance(envelope.get("digest"), str)
+            or stable_digest(envelope["payload"]) != envelope["digest"]):
+        raise GaifiaError("persisted D0 report failed its integrity check")
+    report = _decode_d0_report(envelope["payload"])
+    if stable_digest(_d0_jsonable(report)) != envelope["digest"]:
+        raise GaifiaError("persisted D0 report failed typed reconstruction")
+    return report
 
 
 @dataclass(frozen=True, slots=True)
@@ -573,5 +706,6 @@ def _run_d0_candidate(
 __all__ = [
     "CompositionalTransferChallenge", "CompositionalTransferResult",
     "D0FoundationalReport", "HeldOutAcquisitionChallenge",
-    "HeldOutAcquisitionResult", "run_d0_foundational_stage",
+    "HeldOutAcquisitionResult", "load_d0_report", "persist_d0_report",
+    "run_d0_foundational_stage",
 ]
