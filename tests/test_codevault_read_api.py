@@ -140,3 +140,11 @@ def test_codevault_candidate_passes_g77_typed_candidate_contract():
     content = CodeVaultSourceContent.from_api(content_row())
     candidate = to_codevault_candidate(metadata, content)
     assert _validate_task(candidate["content"]) is None
+
+
+def test_complete_d1_mirror_content_can_enter_pending_review_candidate():
+    metadata = CodeVaultSourceMetadata.from_api(metadata_row())
+    mirror = CodeVaultSourceContent.from_api(content_row(database="cloudflare_d1"))
+    candidate = to_codevault_candidate(metadata, mirror)
+    assert candidate["content"]["codevault_database"] == "cloudflare_d1"
+    assert candidate["content"]["review_status"] == "pending"
