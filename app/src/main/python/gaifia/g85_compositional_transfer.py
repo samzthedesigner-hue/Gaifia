@@ -48,9 +48,8 @@ def evaluate_compositional_transfer(
     split = challenge.split_manifest
     if not isinstance(split, SplitManifest) or not split.verify():
         raise GaifiaError("compositional transfer requires a verified target split")
-    if (split.dataset_pin.dataset_id == source_split.dataset_pin.dataset_id
-            and split.dataset_pin.version == source_split.dataset_pin.version):
-        raise GaifiaError("compositional transfer must use a separately pinned target dataset")
+    if split.dataset_pin.dataset_id == source_split.dataset_pin.dataset_id:
+        raise GaifiaError("compositional transfer must use a separate target dataset")
     requests = dict(challenge.requests)
     if set(requests) != {task.procedure_id for task in tasks}:
         raise GaifiaError("transfer requests must match every acquired D0 procedure")
@@ -176,7 +175,11 @@ def evaluate_compositional_transfer(
             "target_rule": target_rule,
             "examples": examples,
         }
-        result = run_phone_transfer_request(payload, budget=budget)
+        try:
+            result = run_phone_transfer_request(payload, budget=budget)
+        except (GaifiaError, ValueError) as exc:
+            reasons.append(task.task_id + ":transfer evaluator rejected the request: " + str(exc))
+            continue
         procedures_evaluated += 1
         cases_examined += int(result.get("cases_examined", 0))
         correct_cases += int(result.get("correct_cases", 0))
