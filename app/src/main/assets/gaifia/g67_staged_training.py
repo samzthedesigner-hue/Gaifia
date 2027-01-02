@@ -135,7 +135,6 @@ class StagedTrainingManifest:
         )
 
 
-@dataclass(frozen=True, slots=True)
 def create_staged_training_manifest(
     *,
     run_id: str,
