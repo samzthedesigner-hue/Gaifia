@@ -125,15 +125,86 @@ def _programming_task(
         raise GaifiaError("programming task requires a reference solution")
     if not isinstance(language, str) or not language.strip():
         raise GaifiaError("programming task requires an explicit language")
-    if (not isinstance(tests, list) or not tests
-            or any(not ((isinstance(test, str) and test.strip())
-                        or isinstance(test, dict)) for test in tests)):
+    if language.strip().casefold() != "python":
+        raise GaifiaError("native executable correctness tasks currently support Python only")
+    if not isinstance(tests, list) or not tests:
         raise GaifiaError("programming task requires source-provided test cases")
+
+    # HumanEval-style canonical_solution fields may contain only the indented
+    # function body. Combine them with the source-provided prompt only when the
+    # result parses as a complete function; never infer or generate a body.
+    try:
+        solution_tree = ast.parse(solution)
+    except (SyntaxError, ValueError, RecursionError):
+        solution_tree = None
+    if solution_tree is None or not any(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        for node in solution_tree.body
+    ):
+        try:
+            combined = prompt.rstrip() + "\n" + solution.lstrip("\n")
+            combined_tree = ast.parse(combined)
+        except (SyntaxError, ValueError, RecursionError) as exc:
+            raise GaifiaError("reference solution must be a complete Python function or a valid prompt/body pair") from exc
+        if not any(isinstance(node, ast.FunctionDef) for node in combined_tree.body):
+            raise GaifiaError("programming reference solution has no top-level function")
+        solution = combined
+        solution_tree = combined_tree
+
+    function_names = [
+        node.name for node in solution_tree.body if isinstance(node, ast.FunctionDef)
+    ]
+    if len(function_names) != 1:
+        raise GaifiaError("programming reference must define exactly one top-level function")
+    function_name = function_names[0]
+
+    normalized_tests = []
+    for test in tests:
+        if isinstance(test, dict):
+            args = test.get("args")
+            kwargs = test.get("kwargs", {})
+            expected = test.get("expected")
+            if not isinstance(args, list) or "expected" not in test or not isinstance(kwargs, dict):
+                raise GaifiaError("typed programming tests require args[], expected and optional kwargs")
+        elif isinstance(test, str) and test.strip():
+            try:
+                test_module = ast.parse(test)
+            except (SyntaxError, ValueError, RecursionError) as exc:
+                raise GaifiaError("programming assertion test is not valid Python syntax") from exc
+            if len(test_module.body) != 1 or not isinstance(test_module.body[0], ast.Assert):
+                raise GaifiaError("only one source-provided assert expression per programming test is supported")
+            expression = test_module.body[0].test
+            if (not isinstance(expression, ast.Compare) or len(expression.ops) != 1
+                    or not isinstance(expression.ops[0], ast.Eq)
+                    or len(expression.comparators) != 1
+                    or not isinstance(expression.left, ast.Call)
+                    or not isinstance(expression.left.func, ast.Name)
+                    or expression.left.func.id not in {function_name, "candidate"}):
+                raise GaifiaError("assertion tests must compare one direct function call with a literal expected value")
+            if any(keyword.arg is None for keyword in expression.left.keywords):
+                raise GaifiaError("programming tests cannot use keyword argument unpacking")
+            try:
+                args = [ast.literal_eval(value) for value in expression.left.args]
+                kwargs = {keyword.arg: ast.literal_eval(keyword.value)
+                          for keyword in expression.left.keywords}
+                expected = ast.literal_eval(expression.comparators[0])
+                json.dumps({"args": args, "kwargs": kwargs, "expected": expected},
+                           allow_nan=False)
+            except (ValueError, TypeError, OverflowError) as exc:
+                raise GaifiaError("programming tests must use bounded JSON-compatible literal values") from exc
+        else:
+            raise GaifiaError("programming tests must be typed objects or source assert expressions")
+        try:
+            json.dumps({"args": args, "kwargs": kwargs, "expected": expected}, allow_nan=False)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise GaifiaError("programming tests must contain JSON-compatible literal values") from exc
+        normalized_tests.append({"args": args, "kwargs": kwargs, "expected": expected})
+
     payload = {
         "task_type": "programming_task", "task_id": str(row.get("task_id") or eid),
         "prompt": prompt, "language": language.strip(),
         "reference_solution": solution,
-        "tests": tests,
+        "tests": normalized_tests,
         "source_reference": str(row.get("source_reference") or f"{dataset_id}/row/{eid}"),
     }
     return {
