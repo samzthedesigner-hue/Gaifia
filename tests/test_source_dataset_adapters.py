@@ -182,7 +182,7 @@ def test_mbpp_and_humaneval_adapters_preserve_and_normalize_safe_reference_tests
     }
     human_eval = {
         "task_id": "HumanEval/0", "prompt": "def add(a, b):",
-        "canonical_solution": "\\n    return a + b",
+        "canonical_solution": "\n    return a + b",
         "test": "assert add(1, 2) == 3",
     }
     for source_format, row in [
