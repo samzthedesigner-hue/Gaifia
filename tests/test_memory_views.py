@@ -42,6 +42,22 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
         self.assertEqual(len(self.store.records()), 6)
         self.assertTrue(self.memory.consistency_report()["single_authoritative_store"])
 
+    def test_consistency_report_detects_active_dependents_of_retracted_sources(self):
+        self.store.add(rec("source", "semantic_fact"))
+        self.store.add(rec("derived", "semantic_fact", dependencies=("source",)))
+        self.store.replace_status_many({"source": RecordStatus.RETRACTED})
+        report = self.memory.consistency_report()
+        self.assertEqual(report["integrity"], "invalid")
+        self.assertEqual(report["active_records_with_inactive_dependencies"],
+                         ["derived->source:retracted"])
+
+    def test_consistency_report_identifies_unclassified_records_without_guessing(self):
+        self.store.add(rec("observation", "unclassified_observation"))
+        report = self.memory.consistency_report()
+        self.assertEqual(report["unclassified_record_ids"], ["observation"])
+        self.assertEqual(report["multiply_indexed_record_ids"], [])
+        self.assertEqual(report["integrity"], "valid")
+
     def test_unknown_kind_is_not_guessed_into_a_logical_view(self):
         self.store.add(rec("unknown", "unclassified_observation"))
         self.assertEqual(self.memory.memberships("unknown"), ())
