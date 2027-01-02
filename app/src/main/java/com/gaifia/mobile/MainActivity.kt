@@ -285,6 +285,62 @@ class MainActivity : Activity() {
                 }
             }
         })
+        addView(section("TEACH A LANGUAGE CONSTRUCTION"))
+        addView(TextView(this@MainActivity).apply {
+            text = "Teach a source-language relation or action using your own labelled example. Gaifia tests the construction before storing it in shared memory; it does not translate or invent labels."
+            setTextColor(Color.LTGRAY); textSize = 12f; setPadding(0, 6, 0, 10)
+        })
+        val languageCode = EditText(this@MainActivity).apply {
+            hint = "Language code (e.g. ig, es, zh)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageReviewer = EditText(this@MainActivity).apply {
+            hint = "Human reviewer / teacher ID"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageSentence = EditText(this@MainActivity).apply {
+            hint = "Example sentence (e.g. Ụlọ nwere ụzọ)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageSubject = EditText(this@MainActivity).apply {
+            hint = "Subject phrase (e.g. Ụlọ)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageRelation = EditText(this@MainActivity).apply {
+            hint = "Canonical relation (e.g. has)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageObject = EditText(this@MainActivity).apply {
+            hint = "Object phrase (e.g. ụzọ)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageAction = EditText(this@MainActivity).apply {
+            hint = "Optional action word (e.g. kọwaa)"
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        val languageActionFamily = EditText(this@MainActivity).apply {
+            hint = "Action family: explain / compute / investigate / create / transform / retrieve / learn / act"
+            setText("explain")
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        }
+        listOf(languageCode, languageReviewer, languageSentence, languageSubject,
+            languageRelation, languageObject, languageAction, languageActionFamily).forEach { addView(it) }
+        addView(button("TEACH LABELLED LANGUAGE CONSTRUCTION") {
+            runStatus("Validating and learning the human-labelled construction…") {
+                PythonBridge.teachLanguageConstruction(
+                    this@MainActivity,
+                    java.io.File(filesDir, "gaifia-state").absolutePath,
+                    languageCode.text.toString().trim(),
+                    languageReviewer.text.toString().trim(),
+                    languageSentence.text.toString().trim(),
+                    languageSubject.text.toString().trim(),
+                    languageRelation.text.toString().trim(),
+                    languageObject.text.toString().trim(),
+                    languageAction.text.toString().trim(),
+                    languageActionFamily.text.toString().trim(),
+                )
+            }
+        })
         addView(button("INSPECT COGNITIVE RUNTIME") {
             runStatus("Inspecting runtime…") { PythonBridge.inspect(this@MainActivity) }
         })
