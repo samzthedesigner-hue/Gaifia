@@ -244,6 +244,7 @@ _HF_DOMAIN_TERMS = {
     "code_generation": ("code generation", "program synthesis", "code completion"),
     "debugging": ("debugging", "bug fixing", "program repair"),
     "mobile_development": ("android development", "mobile software", "mobile applications"),
+    "android": ("android source code", "android applications", "android development"),
     "software_engineering": ("software engineering", "code review", "debugging"),
     "software_history": ("software history", "repository history", "version control"),
     "repository_provenance": ("software heritage", "repository provenance", "source code origin"),
