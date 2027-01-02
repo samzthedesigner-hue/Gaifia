@@ -50,7 +50,7 @@ def evaluate_compositional_transfer(
         raise GaifiaError("compositional transfer requires a verified target split")
     if split.dataset_pin.dataset_id == source_split.dataset_pin.dataset_id:
         raise GaifiaError("compositional transfer must use a separate target dataset")
-    if source_split.dataset_pin.domain not in {task.domain for task in tasks}:
+    if any(task.domain != source_split.dataset_pin.domain for task in tasks):
         raise GaifiaError("source task domain differs from its pinned source dataset domain")
     requests = dict(challenge.requests)
     if set(requests) != {task.procedure_id for task in tasks}:
