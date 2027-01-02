@@ -28,6 +28,7 @@ class D0FoundationalReport:
     dataset_id: str
     dataset_version: str
     split_manifest_digest: str
+    parent_state_digest: str
     acquisition: FoundationalAcquisitionResult
     evaluations: tuple[FoundationalEvaluationResult, ...]
     calibration_evaluations: tuple[FoundationalCalibrationResult, ...]
@@ -363,14 +364,17 @@ def run_d0_foundational_stage(
         raise GaifiaError("held-out acquisition and transfer require separate pinned datasets")
 
     from tempfile import TemporaryDirectory
+    parent_snapshot = store.snapshot()
+    parent_state_digest = stable_digest(parent_snapshot)
 
     if candidate_state_path is None:
         with TemporaryDirectory(prefix="gaifia-d0-candidate-") as candidate_dir:
             candidate_store = PersistentCognitiveStore(Path(candidate_dir) / "candidate.json")
-            candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
+            candidate_store.restore_snapshot(parent_snapshot, allow_replace=True)
             return _run_d0_candidate(
                 candidate_store, split_manifest, task_rows, test_rows, calibration_rows,
                 held_out_acquisition, compositional_transfer,
+                parent_state_digest=parent_state_digest,
                 thresholds=thresholds, budget=budget,
             )
 
@@ -381,10 +385,11 @@ def run_d0_foundational_stage(
         raise GaifiaError("D0 candidate-state path already exists; use a fresh quarantine path")
     durable_path.parent.mkdir(parents=True, exist_ok=True)
     candidate_store = PersistentCognitiveStore(durable_path)
-    candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
+    candidate_store.restore_snapshot(parent_snapshot, allow_replace=True)
     return _run_d0_candidate(
         candidate_store, split_manifest, task_rows, test_rows, calibration_rows,
         held_out_acquisition, compositional_transfer,
+        parent_state_digest=parent_state_digest,
         thresholds=thresholds, budget=budget,
         candidate_state_path=str(durable_path),
     )
@@ -399,6 +404,7 @@ def _run_d0_candidate(
     held_out_acquisition: HeldOutAcquisitionChallenge | None,
     compositional_transfer: CompositionalTransferChallenge | None,
     *,
+    parent_state_digest: str,
     thresholds: EvaluationThresholds | None,
     budget: ResourceBudget | None,
     candidate_state_path: str | None = None,
@@ -510,6 +516,7 @@ def _run_d0_candidate(
     }
     report_payload = {
         "dataset_id": split_manifest.dataset_pin.dataset_id,
+        "parent_state_digest": parent_state_digest,
         "dataset_version": split_manifest.dataset_pin.version,
         "split_manifest_digest": split_manifest.digest,
         "acquisition": [
@@ -556,7 +563,7 @@ def _run_d0_candidate(
     return D0FoundationalReport(
         split_manifest.dataset_pin.dataset_id,
         split_manifest.dataset_pin.version,
-        split_manifest.digest,
+        split_manifest.digest, parent_state_digest,
         acquisition, tuple(evaluations), tuple(calibration_evaluations),
         held_out_result, transfer_result, evidence,
         candidate_digest, promotion_ready, tuple(blockers), candidate_state_path,
