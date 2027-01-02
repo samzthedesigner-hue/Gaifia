@@ -142,6 +142,8 @@ def discover_sourceforge_project(project: str, *, timeout: float = 15.0) -> dict
                  token=None, timeout=timeout)
     mounts = []
     candidates = code.get("tools", []) if isinstance(code, dict) else []
+    if isinstance(code, dict) and code.get("clone_url_https_anon"):
+        candidates = [code]
     if isinstance(candidates, list):
         for item in candidates:
             if not isinstance(item, dict):
