@@ -69,7 +69,9 @@ class TrainingLaunchTests(unittest.TestCase):
             run_checkpoint = json.loads((state / "run-checkpoint.json").read_text())
             self.assertEqual(run_checkpoint["cursor"], 1)
             self.assertEqual(run_checkpoint["status"], "paused")
-            self.assertFalse((state / "training-process.lock").exists())
+            self.assertTrue((state / "training-process.lock").is_file())
+            # The stable lock inode remains after release so future processes
+            # always coordinate on the same filesystem object.
             self.assertIn("process_cpu_seconds", first["resource_metrics"])
             self.assertIn("peak_rss_bytes", first["resource_metrics"])
             second = run_launch(manifest, state, max_episodes=2, code_revision="test-sha")
@@ -139,7 +141,7 @@ class TrainingLaunchTests(unittest.TestCase):
             manifest = self.manifest(root)
             state = root / "state"
             run_launch(manifest, state, max_episodes=1, code_revision="revision-A")
-            with self.assertRaisesRegex(GaifiaError, "lock mismatch"):
+            with self.assertRaisesRegex(GaifiaError, "checkpoint belongs to a different run manifest"):
                 run_launch(manifest, state, max_episodes=1, code_revision="revision-B")
 
 
