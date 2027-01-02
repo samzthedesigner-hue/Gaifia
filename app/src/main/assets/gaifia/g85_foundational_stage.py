@@ -357,6 +357,10 @@ def run_d0_foundational_stage(
         raise GaifiaError("calibration entities overlap the sealed test entities")
     if held_out_acquisition is not None:
         _preflight_held_out_dataset_identity(split_manifest, held_out_acquisition)
+    if (held_out_acquisition is not None and compositional_transfer is not None
+            and held_out_acquisition.split_manifest.dataset_pin.dataset_id
+            == compositional_transfer.split_manifest.dataset_pin.dataset_id):
+        raise GaifiaError("held-out acquisition and transfer require separate pinned datasets")
 
     from tempfile import TemporaryDirectory
 
