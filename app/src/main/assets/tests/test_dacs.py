@@ -1,4 +1,5 @@
 import hashlib, json
+from concurrent.futures import ThreadPoolExecutor
 import pytest
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.core import GaifiaError
@@ -71,3 +72,51 @@ def test_dacs_stream_rejects_oversized_line_with_bounded_read(tmp_path):
     assert next(stream)==b'{"ok":true}\n'
     with pytest.raises(GaifiaError,match="line budget"):
         next(stream)
+
+
+def test_dacs_task_scope_releases_hot_resources_after_exception(tmp_path):
+    d = DemandActivatedSubsystems(tmp_path, warm_limit_bytes=1024, hot_limit_bytes=512)
+    d.register(descriptor(tmp_path, "math", "math.json", {"facts": [1, 2]}))
+    with pytest.raises(RuntimeError, match="cancelled"):
+        with d.task_scope("cancelled-task"):
+            assert d.load("math") == {"facts": [1, 2]}
+            assert d.stats()["active_task"] == "cancelled-task"
+            raise RuntimeError("cancelled")
+    stats = d.stats()
+    assert stats["active_task"] is None
+    assert stats["hot_entries"] == 0
+    assert stats["hot_bytes"] == 0
+    assert stats["task_loaded_resources"] == 0
+    assert stats["cold_payloads_preserved"] is True
+
+
+def test_dacs_serializes_concurrent_load_and_preserves_residency_accounting(tmp_path):
+    d = DemandActivatedSubsystems(tmp_path, warm_limit_bytes=4096, hot_limit_bytes=2048)
+    d.register(descriptor(tmp_path, "shared", "shared.json", {"items": list(range(50))}))
+    with d.task_scope("parallel-read"):
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda _: d.load("shared"), range(64)))
+        assert all(row == {"items": list(range(50))} for row in results)
+        stats = d.stats()
+        assert stats["hot_entries"] == 1
+        assert stats["task_loaded_resources"] == 1
+        assert stats["task_bytes"] == d.catalogue["shared"].byte_size
+    assert d.stats()["active_task"] is None
+    assert d.stats()["hot_entries"] == 0
+
+
+def test_dacs_only_one_concurrent_task_can_own_residency(tmp_path):
+    from threading import Barrier
+    d = DemandActivatedSubsystems(tmp_path)
+    barrier = Barrier(2)
+    def begin(task_id):
+        barrier.wait()
+        try:
+            d.begin_task(task_id)
+            return "started"
+        except GaifiaError:
+            return "rejected"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(begin, ("task-a", "task-b")))
+    assert sorted(outcomes) == ["rejected", "started"]
+    d.end_task()
