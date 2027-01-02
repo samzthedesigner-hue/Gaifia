@@ -129,9 +129,158 @@ def adapt_hf_software_debug_task(row: dict[str, Any], *, pin: HFMediaDatasetPin)
     })
 
 
+def adapt_hf_document_text(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    text = row.get("text") or row.get("content") or row.get("document")
+    language = row.get("language") or row.get("lang")
+    if not isinstance(text, str) or not text.strip() or not isinstance(language, str) or not language.strip():
+        raise GaifiaError("document row requires source text and an explicit language")
+    return _row(row, pin, ("document_id", "article_id", "work_id"), {
+        "task_type": "document_text", "task_id": "hf-document-text",
+        "text": text, "language": language,
+    })
+
+
+def adapt_hf_narrative_text(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    narrative = row.get("narrative") or row.get("story") or row.get("text")
+    if not isinstance(narrative, str) or not narrative.strip():
+        raise GaifiaError("narrative row requires source-provided story text")
+    payload = {
+        "task_type": "narrative_text", "task_id": "hf-narrative-text",
+        "narrative": narrative,
+    }
+    for key in ("title", "genre", "language", "author", "collection"):
+        value = row.get(key)
+        if isinstance(value, str) and value.strip():
+            payload[key] = value.strip()
+    return _row(row, pin, ("story_id", "work_id", "collection_id"), payload)
+
+
+def adapt_hf_poetry_text(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    poem = row.get("poem") or row.get("poetry") or row.get("text")
+    if not isinstance(poem, str) or not poem.strip():
+        raise GaifiaError("poetry row requires source-provided poem text")
+    payload = {"task_type": "poetry_text", "task_id": "hf-poetry-text", "poem": poem}
+    for key in ("title", "poet", "language", "form", "collection"):
+        value = row.get(key)
+        if isinstance(value, str) and value.strip():
+            payload[key] = value.strip()
+    return _row(row, pin, ("poem_id", "work_id", "collection_id"), payload)
+
+
+def adapt_hf_conversation_text(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    turns = row.get("turns") or row.get("messages") or row.get("dialogue")
+    if not isinstance(turns, list) or not 2 <= len(turns) <= 500:
+        raise GaifiaError("conversation row requires 2..500 ordered speaker turns")
+    normalized = []
+    for index, turn in enumerate(turns):
+        if not isinstance(turn, dict):
+            raise GaifiaError("conversation turn must be an object")
+        speaker = turn.get("speaker") or turn.get("role")
+        text = turn.get("text") or turn.get("content")
+        if not isinstance(speaker, str) or not speaker.strip() or not isinstance(text, str) or not text.strip():
+            raise GaifiaError("conversation turn requires speaker and text")
+        normalized.append({"turn_index": index, "speaker": speaker.strip(), "text": text.strip()})
+    payload = {"task_type": "conversation_text", "task_id": "hf-conversation-text",
+               "turns": normalized}
+    language = row.get("language")
+    if isinstance(language, str) and language.strip():
+        payload["language"] = language.strip()
+    return _row(row, pin, ("conversation_id", "dialogue_id", "thread_id"), payload)
+
+
+def adapt_hf_text_comprehension(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    context = row.get("context") or row.get("passage") or row.get("document")
+    question = row.get("question")
+    answer = row.get("answer") or row.get("answers")
+    if isinstance(answer, list):
+        answer = answer[0] if answer else None
+    if any(not isinstance(value, str) or not value.strip()
+           for value in (context, question, answer)):
+        raise GaifiaError("comprehension row requires paired context, question and source answer")
+    return _row(row, pin, ("question_id", "document_id", "article_id"), {
+        "task_type": "text_comprehension", "task_id": "hf-text-comprehension",
+        "context": context, "question": question, "answer": answer,
+    })
+
+
+def adapt_hf_fact_assertion(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    required = ("subject", "predicate", "object")
+    if any(not isinstance(row.get(key), str) or not row[key].strip() for key in required):
+        raise GaifiaError("fact row requires source-provided subject, predicate and object")
+    qualifiers = row.get("qualifiers", {})
+    if not isinstance(qualifiers, dict):
+        raise GaifiaError("fact qualifiers must be a source-provided object")
+    return _row(row, pin, ("fact_id", "statement_id", "entity_id"), {
+        "task_type": "fact_assertion", "task_id": "hf-fact-assertion",
+        **{key: row[key].strip() for key in required}, "qualifiers": qualifiers,
+    })
+
+
+def adapt_hf_scientific_claim(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    required = ("claim", "evidence", "method", "uncertainty")
+    if any(not isinstance(row.get(key), str) or not row[key].strip() for key in required):
+        raise GaifiaError("scientific claim requires source-provided claim, evidence, method and uncertainty")
+    return _row(row, pin, ("study_id", "paper_id", "experiment_id"), {
+        "task_type": "scientific_claim", "task_id": "hf-scientific-claim",
+        **{key: row[key].strip() for key in required},
+    })
+
+
+def adapt_hf_temporal_event(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    event, start = row.get("event") or row.get("description"), row.get("start_time") or row.get("date")
+    if not isinstance(event, str) or not event.strip() or not isinstance(start, str) or not start.strip():
+        raise GaifiaError("temporal event requires source-provided event and start time")
+    participants = row.get("participants", [])
+    if not isinstance(participants, list):
+        raise GaifiaError("temporal event participants must be a list")
+    payload = {
+        "task_type": "temporal_event", "task_id": "hf-temporal-event",
+        "event": event.strip(), "start_time": start.strip(), "participants": participants,
+    }
+    end = row.get("end_time")
+    if isinstance(end, str) and end.strip():
+        payload["end_time"] = end.strip()
+    return _row(row, pin, ("event_id", "event_group", "source_id"), payload)
+
+
+def adapt_hf_mathematical_proof(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    required = ("problem", "proof", "conclusion")
+    if any(not isinstance(row.get(key), str) or not row[key].strip() for key in required):
+        raise GaifiaError("proof row requires source-provided problem, proof and conclusion")
+    assumptions = row.get("assumptions", [])
+    if not isinstance(assumptions, list):
+        raise GaifiaError("proof assumptions must be a list")
+    return _row(row, pin, ("problem_id", "theorem_id", "proof_id"), {
+        "task_type": "mathematical_proof", "task_id": "hf-mathematical-proof",
+        **{key: row[key].strip() for key in required}, "assumptions": assumptions,
+    })
+
+
+def adapt_hf_algorithmic_task(row: dict[str, Any], *, pin: HFMediaDatasetPin) -> dict[str, Any]:
+    problem = row.get("problem") or row.get("prompt")
+    algorithm = row.get("algorithm") or row.get("solution")
+    complexity = row.get("complexity") or row.get("time_complexity")
+    cases = row.get("test_cases") or row.get("tests")
+    if (any(not isinstance(value, str) or not value.strip()
+            for value in (problem, algorithm, complexity))
+            or not isinstance(cases, list) or not cases
+            or any(not isinstance(case, dict) for case in cases)):
+        raise GaifiaError("algorithmic task requires problem, reference algorithm, complexity and test cases")
+    return _row(row, pin, ("problem_id", "task_id", "contest_id"), {
+        "task_type": "algorithmic_task", "task_id": "hf-algorithmic-task",
+        "problem": problem, "algorithm": algorithm, "complexity": complexity,
+        "test_cases": cases,
+    })
+
+
 __all__ = [
     "adapt_hf_translation_pair", "adapt_hf_lexical_entry", "adapt_hf_knowledge_relation",
     "adapt_hf_research_abstract", "adapt_hf_tabular_observation",
     "adapt_hf_instruction_example", "adapt_hf_code_review_task",
-    "adapt_hf_software_debug_task",
+    "adapt_hf_software_debug_task", "adapt_hf_document_text",
+    "adapt_hf_narrative_text", "adapt_hf_poetry_text",
+    "adapt_hf_conversation_text", "adapt_hf_text_comprehension",
+    "adapt_hf_fact_assertion", "adapt_hf_scientific_claim",
+    "adapt_hf_temporal_event", "adapt_hf_mathematical_proof",
+    "adapt_hf_algorithmic_task",
 ]
