@@ -33,7 +33,7 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
     (runtime / "gaifia" / "sample.py").write_text("# runtime module\n", encoding="utf-8")
     (runtime / "tests" / "sample_test.py").write_text("# runtime test\n", encoding="utf-8")
     plan = Path("app/src/main/assets/phone_full_training.json")
-    package = tmp_path / "checkpoint.zip"
+    package = tmp_path / "Gaifia.gaf"
 
     report = json.loads(export_cognitive_package(
         str(state), str(package), str(plan), str(runtime)
@@ -47,8 +47,15 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
         assert not any(name.startswith("datasets/") for name in names)
         assert not any(name.startswith("external-sessions/") for name in names)
         manifest = json.loads(archive.read("package-manifest.json"))
-        assert manifest["schema"] == 3
+        assert manifest["schema"] == 4
         assert manifest["dataset_files_included"] == 0
+        assert manifest["artifact_kind"] == "trained_cognitive_model"
+        assert manifest["parameter_count"] is None
+        assert manifest["cognitive_capacity_units"] == 350000000
+        assert "architecture/gaifia-architecture.json" in names
+        architecture = json.loads(archive.read("architecture/gaifia-architecture.json"))
+        assert architecture["neural_core"] is False
+        assert architecture["authoritative_learned_state"] == "cognitive-state/cognitive-state.json"
         assert manifest["portable_state_included"] is True
         assert manifest["remote_stream_cursors_included"] is False
 
