@@ -7,14 +7,20 @@ def test_process_lock_excludes_second_process_and_releases(tmp_path):
     with TrainingProcessLock(path):
         with pytest.raises(RunControlError,match="another training process"):
             TrainingProcessLock(path).acquire()
-    assert not path.exists()
+    # Keep the inode stable: unlinking after unlock can split concurrent lockers.
+    assert path.exists()
+    with TrainingProcessLock(path):
+        assert json.loads(path.read_text())["pid"] == os.getpid()
 
-def test_process_lock_recovers_dead_owner(tmp_path):
+def test_process_lock_recovers_after_dead_owner_metadata(tmp_path):
     path=tmp_path/"training.lock"
     path.write_text(json.dumps({"pid":99999999,"token":"stale"}))
     with TrainingProcessLock(path):
-        assert json.loads(path.read_text())["pid"]==os.getpid()
-    assert not path.exists()
+        current=json.loads(path.read_text())
+        assert current["pid"]==os.getpid()
+        assert current["token"]!="stale"
+    # Kernel flock ownership is released at process exit even if metadata remains.
+    assert path.exists()
 
 def test_checkpoint_is_manifest_bound_and_monotonic(tmp_path):
     checkpoint=RunCheckpoint(tmp_path/"checkpoint.json",{"revision":"abc","seed":7})
