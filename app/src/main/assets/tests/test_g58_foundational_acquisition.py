@@ -141,6 +141,16 @@ class G58FoundationalAcquisitionTests(unittest.TestCase):
             self.assertEqual(result.learned, (task.task_id,),
                              result.task_results[0].reason)
 
+    def test_rejects_task_domain_mismatch_with_pinned_dataset(self):
+        from dataclasses import replace
+        _, split = curriculum()
+        task = replace(self.make_task(split), domain="programming")
+        with tempfile.TemporaryDirectory() as folder:
+            store = PersistentCognitiveStore(Path(folder) / "memory.json")
+            with self.assertRaisesRegex(GaifiaError, "domain differs from its pinned dataset"):
+                run_foundational_acquisition(store, split, (task,))
+            self.assertEqual(store.records(), ())
+
     def test_rejects_train_validation_id_leakage_before_writing(self):
         _, split = curriculum()
         groups = dict(split.experience_groups)
