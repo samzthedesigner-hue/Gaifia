@@ -60,6 +60,29 @@ def _asset_reference(value: Any, *, pin: HFMediaDatasetPin, field: str) -> str:
             + quote(normalized_path, safe="/._-"))
 
 
+def _aligned_text_segments(values: Any, *, field: str) -> list[dict[str, Any]]:
+    if not isinstance(values, list):
+        raise GaifiaError(f"{field} must be a list")
+    normalized = []
+    previous_start = -1
+    for segment in values:
+        if not isinstance(segment, dict):
+            raise GaifiaError(f"{field} entries must be objects")
+        start, end, text = segment.get("start_ms"), segment.get("end_ms"), segment.get("text")
+        if (isinstance(start, bool) or not isinstance(start, int)
+                or isinstance(end, bool) or not isinstance(end, int)
+                or start < 0 or end <= start or start < previous_start
+                or not isinstance(text, str) or not text.strip()):
+            raise GaifiaError(f"{field} entries require ordered timestamps and non-empty text")
+        item = {"start_ms": start, "end_ms": end, "text": text.strip()}
+        speaker = segment.get("speaker")
+        if isinstance(speaker, str) and speaker.strip():
+            item["speaker"] = speaker.strip()
+        normalized.append(item)
+        previous_start = start
+    return normalized
+
+
 def adapt_hf_audio_record(
     row: dict[str, Any], *, pin: HFMediaDatasetPin,
     experience_id: str, group_id: str,
@@ -115,6 +138,9 @@ def adapt_hf_video_record(
                                  pin=pin, field="video")
     frames = row.get("frames")
     speech = row.get("speech_segments", [])
+    subtitles = row.get("subtitle_segments", [])
+    captions = row.get("caption_segments", [])
+    visible_text = row.get("visible_text_segments", row.get("ocr_segments", []))
     if not isinstance(frames, list) or not frames:
         raise GaifiaError("video row requires timestamped frame assets")
     if not isinstance(speech, list):
@@ -145,10 +171,16 @@ def adapt_hf_video_record(
             raise GaifiaError("video speech segments require text and valid source timestamps")
         normalized_speech.append({"start_ms": start, "end_ms": end, "text": text})
         previous_speech_start = start
+    normalized_subtitles = _aligned_text_segments(subtitles, field="subtitle_segments")
+    normalized_captions = _aligned_text_segments(captions, field="caption_segments")
+    normalized_visible_text = _aligned_text_segments(visible_text, field="visible_text_segments")
     content = {
         "task_type": "video_understanding", "task_id": "hf-video-aligned-understanding",
         "video_asset": video_ref, "frames": normalized_frames,
         "speech_segments": normalized_speech,
+        "subtitle_segments": normalized_subtitles,
+        "caption_segments": normalized_captions,
+        "visible_text_segments": normalized_visible_text,
     }
     return {
         "experience_id": experience_id, "group_id": group_id,
