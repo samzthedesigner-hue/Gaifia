@@ -32,7 +32,10 @@ class G67StageAdapterTests(unittest.TestCase):
             qualification_evaluator=lambda ctx: calls.append("evaluate") or evidence(),
             candidate_snapshot=lambda ctx, ev: "b" * 64,
         )
-        result = runner(SimpleNamespace(stage=TrainingStage.QUALIFICATION))
+        result = runner(SimpleNamespace(
+            stage=TrainingStage.QUALIFICATION,
+            prior_gate_evidence={"D4_CONTINUAL": prior_evidence("D4_CONTINUAL")},
+        ))
         self.assertEqual(calls, ["evaluate"])
         self.assertEqual(result.gate_evidence.status, GateStatus.BLOCKED)
         self.assertEqual(result.candidate_state_digest, "b" * 64)
