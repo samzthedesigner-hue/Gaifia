@@ -488,7 +488,7 @@ class MainActivity : Activity() {
         addView(trainingStartPicker, matchWrap())
         addView(TextView(this@MainActivity).apply { text="Stop time";setTextColor(Color.LTGRAY) })
         trainingStopPicker = TimePicker(this@MainActivity).apply {
-            setIs24HourView(false)
+            setIs24HourView(true)
             val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
             hour=prefs.getInt("stop_hour",20); minute=prefs.getInt("stop_minute",0)
         }
