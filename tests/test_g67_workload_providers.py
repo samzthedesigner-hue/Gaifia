@@ -11,12 +11,15 @@ from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.g63_preference_learning import DEFAULT_FEATURES, PreferenceRanker
 from gaifia.g67_workload_providers import (
     CandidateSnapshotWriter, assemble_provider_stage_registry,
+    build_d0_foundational_stage_binding, D0FoundationalWorkload,
     validate_provider_review_pin,
 )
 from gaifia.g56_data_governance import DatasetSourcePin
 from gaifia.provider_curriculum import ProviderDatasetCard, ProviderReview
 from gaifia.g55_training_contract import STAGE_ORDER
 from gaifia.g67_d0_adapter import D0CampaignBinding
+from gaifia.g55_training_contract import GateStatus
+from gaifia.g67_staged_training import StageRunResult
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -180,3 +183,32 @@ class D0ProviderBindingTests(unittest.TestCase):
                 d4_runner=lambda context: None,
                 d5_runner=lambda context: None,
             )
+\n
+    def test_d0_builder_rejects_missing_independent_reviewed_challenges(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            parent = stable_digest(live.snapshot())
+            manifest = StagedTrainingManifest(
+                "d0-provider-run", "a" * 64, "learner-v1", "evaluator-v1",
+                "b" * 64, {}, 11,
+                {"max_steps": 100, "max_candidates": 10, "max_records": 100,
+                 "max_wall_seconds": 5, "max_depth": 16},
+                parent,
+            )
+            stage_manifest = manifest.stage_manifest(TrainingStage.FOUNDATIONAL_ACQUISITION, parent)
+            context = StageContext(
+                TrainingStage.FOUNDATIONAL_ACQUISITION, stage_manifest, {}, parent,
+                ResourceBudget(max_steps=100, max_candidates=10, max_records=100,
+                               max_wall_seconds=5, max_depth=16),
+            )
+            incomplete = D0FoundationalWorkload(
+                None, (), {}, {}, None, None, None, None, None, None, None, None,
+            )
+            binding = build_d0_foundational_stage_binding(
+                live_store=live, candidate_root=Path(directory) / "candidates",
+                run_id="d0-provider-run",
+                workload_provider=lambda _context: incomplete,
+            )
+            with self.assertRaisesRegex(GaifiaError, "typed held-out acquisition"):
+                binding.runner(context)
+            self.assertEqual(live.records(), ())
