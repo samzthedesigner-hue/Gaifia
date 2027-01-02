@@ -199,6 +199,7 @@ def _evaluate_held_out_acquisition(
     baseline_store: PersistentCognitiveStore,
     baseline_split: SplitManifest,
     baseline_tasks: tuple[FoundationalTask, ...],
+    baseline_test_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
     calibration_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
     challenge: HeldOutAcquisitionChallenge,
     *,
@@ -235,9 +236,8 @@ def _evaluate_held_out_acquisition(
         for atom in row.facts + row.positive + row.negative for term in atom.arguments
     )
     baseline_entities.update(
-        term.name for task in baseline_tasks for row in test_rows_for_task
+        term.name for rows in baseline_test_rows.values() for row in rows
         for atom in row.facts + row.positive + row.negative for term in atom.arguments
-        for test_rows_for_task in ()
     )
     challenge_entities = {
         term.name for task in tasks for row in task.training + task.validation
@@ -445,8 +445,9 @@ def _run_d0_candidate(
     else:
         try:
             held_out_result = _evaluate_held_out_acquisition(
-                candidate_store, split_manifest, task_rows, calibration_rows,
-                held_out_acquisition, thresholds=thresholds, budget=budget,
+                candidate_store, split_manifest, task_rows, test_rows,
+                calibration_rows, held_out_acquisition,
+                thresholds=thresholds, budget=budget,
             )
             held_out_score = held_out_result.score
             if not held_out_result.passed:
