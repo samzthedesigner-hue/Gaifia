@@ -247,6 +247,11 @@ def _typed_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any
     experience_id = row.get("experience_id")
     group_id = row.get("group_id")
     content = row.get("content")
+    if isinstance(content, str):
+        try:
+            content = json.loads(content)
+        except (ValueError, RecursionError) as exc:
+            raise GaifiaError("typed dataset content string must contain valid JSON") from exc
     if not isinstance(experience_id, (str, int)) or not str(experience_id).strip():
         raise GaifiaError("typed dataset row requires stable experience_id")
     if not isinstance(group_id, str) or not group_id.strip():
