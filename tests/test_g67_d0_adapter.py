@@ -180,6 +180,26 @@ class G67D0AdapterTests(unittest.TestCase):
             self.assertEqual(promoted, digest)
             self.assertIsNotNone(live.get("learned"))
 
+    def test_rejects_candidate_report_bound_to_a_different_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            expected_parent = stable_digest(live.snapshot())
+            candidate_path = Path(directory) / "candidate.json"
+            candidate = PersistentCognitiveStore(candidate_path)
+            candidate.restore_snapshot(live.snapshot(), allow_replace=True)
+            self._add_d0_provenance(candidate)
+            digest = stable_digest(candidate.snapshot())
+            report_value = self._qualified_d0_report(
+                candidate_path, digest, "f" * 64,
+            )
+            with self.assertRaisesRegex(GaifiaError, "parent state"):
+                commit_d0_candidate_snapshot(
+                    live, report_value,
+                    expected_parent_state_digest=expected_parent,
+                )
+            self.assertEqual(live.snapshot(), PersistentCognitiveStore(
+                Path(directory) / "live.json").snapshot())
+
     def test_d0_candidate_promotion_rejects_concurrent_parent_change(self):
         with tempfile.TemporaryDirectory() as directory:
             live = PersistentCognitiveStore(Path(directory) / "live.json")
