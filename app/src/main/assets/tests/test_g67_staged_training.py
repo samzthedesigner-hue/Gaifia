@@ -9,7 +9,8 @@ from gaifia.g55_training_contract import (
 )
 from gaifia.g67_staged_training import (
     STAGE_ORDER, StageRunResult, StagedTrainingManifest,
-    StagedTrainingOrchestrator,
+    StagedTrainingOrchestrator, expected_stage_split_digest,
+    combined_stage_split_digest,
 )
 
 
@@ -60,6 +61,42 @@ class G67StagedTrainingTests(unittest.TestCase):
             result[stage] = make(stage)
         return result
 
+    def test_manifest_binds_six_independent_immutable_stage_splits(self):
+        supplied = {stage.value: stable_digest({"split": stage.value}) for stage in STAGE_ORDER}
+        root_digest = combined_stage_split_digest(supplied)
+        config = {"stage_split_manifest_digests": supplied, "mode": "multi-source"}
+        multi = StagedTrainingManifest(
+            "multi-source-run", "a" * 64, "learner-v1", "evaluator-v1",
+            root_digest, config, 11,
+            {"max_steps": 1000, "max_candidates": 100, "max_records": 1000,
+             "max_wall_seconds": 30, "max_depth": 32},
+            "c" * 64,
+        )
+        supplied[TrainingStage.GUIDED_COMPETENCE.value] = "f" * 64
+        for stage in STAGE_ORDER:
+            stage_manifest = multi.stage_manifest(stage, "c" * 64)
+            self.assertEqual(
+                expected_stage_split_digest(stage_manifest, stage),
+                stable_digest({"split": stage.value}),
+            )
+        with self.assertRaises(TypeError):
+            multi.configuration["stage_split_manifest_digests"][
+                TrainingStage.GUIDED_COMPETENCE.value
+            ] = "f" * 64
+
+    def test_manifest_rejects_incomplete_or_mismatched_stage_split_map(self):
+        incomplete = {stage.value: "d" * 64 for stage in STAGE_ORDER[:-1]}
+        with self.assertRaisesRegex(GaifiaError, "complete split map"):
+            combined_stage_split_digest(incomplete)
+        complete = {stage.value: "d" * 64 for stage in STAGE_ORDER}
+        with self.assertRaisesRegex(GaifiaError, "run split digest"):
+            StagedTrainingManifest(
+                "bad-multi-source-run", "a" * 64, "learner-v1", "evaluator-v1",
+                "b" * 64, {"stage_split_manifest_digests": complete}, 11,
+                {"max_steps": 100, "max_candidates": 10, "max_records": 100,
+                 "max_wall_seconds": 5, "max_depth": 16}, "c" * 64,
+            )
+
     def test_all_six_stages_run_sequentially_and_commit_only_after_gate(self):
         with tempfile.TemporaryDirectory() as directory:
             calls = []
@@ -76,6 +113,57 @@ class G67StagedTrainingTests(unittest.TestCase):
             self.assertIsNone(report.next_stage)
             self.assertEqual([x[1] for x in calls if x[0] == "commit"], list(STAGE_ORDER))
             self.assertEqual(len(commits), 6)
+
+    def test_multisource_orchestrator_rejects_gate_evidence_from_wrong_stage_split(self):
+        stage_splits = {
+            stage.value: stable_digest({"provider_split": stage.value})
+            for stage in STAGE_ORDER
+        }
+        root = combined_stage_split_digest(stage_splits)
+        run_manifest = StagedTrainingManifest(
+            "multi-source-gate-binding", "a" * 64, "learner-v1", "evaluator-v1",
+            root, {"stage_split_manifest_digests": stage_splits}, 5,
+            {"max_steps": 100, "max_candidates": 10, "max_records": 100,
+             "max_wall_seconds": 5, "max_depth": 16}, "c" * 64,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            commits = []
+            def wrong_runner(context):
+                evidence = passing_evidence(context.stage)
+                return StageRunResult(
+                    stable_digest({"candidate": context.stage.value}),
+                    evidence,
+                )
+            def commit(stage, candidate, parent):
+                commits.append(stage)
+                return candidate
+            report = StagedTrainingOrchestrator(directory).run(
+                run_manifest, {stage: wrong_runner for stage in STAGE_ORDER}, commit,
+            )
+            self.assertEqual(report.status, "paused")
+            self.assertEqual(report.completed_stages, ())
+            self.assertIn("not bound to its frozen stage-specific split", report.failure_reason)
+            self.assertEqual(commits, [])
+
+            def correct_runner(context):
+                evidence = passing_evidence(context.stage)
+                evidence = GateEvidence(
+                    evidence.gate_id, evidence.status, dict(evidence.metrics),
+                    evidence.examples_evaluated,
+                    expected_stage_split_digest(context.manifest, context.stage),
+                    evidence.hard_constraints_passed, evidence.report_digest,
+                )
+                return StageRunResult(
+                    stable_digest({"candidate": context.stage.value}),
+                    evidence,
+                )
+            resumed = StagedTrainingOrchestrator(directory).run(
+                run_manifest, {stage: correct_runner for stage in STAGE_ORDER},
+                commit, resume=True, max_stages=1,
+            )
+            self.assertEqual(resumed.status, "paused")
+            self.assertEqual(resumed.completed_stages, (TrainingStage.FOUNDATIONAL_ACQUISITION,))
+            self.assertEqual(commits, [TrainingStage.FOUNDATIONAL_ACQUISITION])
 
     def test_interrupted_pipeline_resumes_without_repeating_committed_stages(self):
         with tempfile.TemporaryDirectory() as directory:
