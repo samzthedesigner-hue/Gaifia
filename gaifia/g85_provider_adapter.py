@@ -314,10 +314,17 @@ def build_compositional_transfer_challenge(
 def build_compositional_transfer_challenge(
     split_manifest: SplitManifest,
     normalized_rows: Iterable[bytes],
+    source_tasks: Iterable[FoundationalTask],
 ) -> CompositionalTransferChallenge:
     """Build a sealed cross-domain challenge from target-dataset test rows only."""
     if not isinstance(split_manifest, SplitManifest) or not split_manifest.verify():
         raise GaifiaError("compositional transfer adapter requires a verified target split")
+    source_rows = tuple(source_tasks)
+    if (not source_rows
+            or any(not isinstance(task, FoundationalTask) for task in source_rows)
+            or len({task.procedure_id for task in source_rows}) != len(source_rows)):
+        raise GaifiaError("transfer challenge requires unique typed source procedures")
+    source_by_procedure = {task.procedure_id: task for task in source_rows}
     parsed = []
     for line in normalized_rows:
         try:
@@ -372,6 +379,9 @@ def build_compositional_transfer_challenge(
                 or group_to_split.get(group_id) != "test"):
             raise GaifiaError("transfer case group differs from sealed target split")
         procedure_id = payload["source_procedure_id"]
+        source_task = source_by_procedure.get(procedure_id)
+        if source_task is None or payload["source_domain_id"] != source_task.domain:
+            raise GaifiaError("transfer case does not bind to an acquired source procedure/domain")
         signature = (
             payload["source_domain_id"], payload["target_domain_id"],
             payload["target_context"], json.dumps(payload["target_rule"], sort_keys=True),
@@ -392,6 +402,8 @@ def build_compositional_transfer_challenge(
             "source_locator": locator, "facts": facts, "expected": payload["expected"],
         })
         seen_groups.setdefault(procedure_id, set()).add(group_id)
+    if set(requests) != set(source_by_procedure):
+        raise GaifiaError("transfer cases must cover every acquired source procedure exactly")
     if any(len(groups) < 2 for groups in seen_groups.values()):
         raise GaifiaError("each transfer procedure requires two independent sealed groups")
     return CompositionalTransferChallenge(split_manifest, requests)
