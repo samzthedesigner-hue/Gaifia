@@ -127,7 +127,7 @@ def _make_file(pin: CodeSourcePin, path: str, raw: bytes, max_file_bytes: int) -
 
 
 _SOURCEFORGE_PROJECT = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9-]{1,62}$")
-_FDROID_PACKAGE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+$")
+_FDROID_PACKAGE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$")
 
 
 def discover_sourceforge_project(project: str, *, timeout: float = 15.0) -> dict[str, Any]:
