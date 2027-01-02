@@ -7,11 +7,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
-from typing import Iterable
+from typing import Iterable, Mapping
+
+from .core import stable_digest
+from .g85_compositional_transfer import CompositionalTransferChallenge
+from .g85_foundational_stage import HeldOutAcquisitionChallenge
 
 from .core import Atom, GaifiaError, Term, TermKind
 from .g56_data_governance import SplitManifest
 from .g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
+from .g85_foundational_stage import HeldOutAcquisitionChallenge
+from .g85_compositional_transfer import CompositionalTransferChallenge
 from .g85_foundational_stage import HeldOutAcquisitionChallenge
 
 
@@ -131,6 +137,164 @@ def build_held_out_acquisition_challenge(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class CompositionalTransferProviderExample:
+    experience_id: str
+    group_id: str
+    task_id: str
+    procedure_id: str
+    source_domain_id: str
+    target_domain_id: str
+    target_context: str
+    target_rule: Mapping[str, object]
+    expected: bool
+    facts: tuple[Atom, ...]
+    source_locator: str
+
+    def __post_init__(self) -> None:
+        for name in ("experience_id", "group_id", "task_id", "procedure_id",
+                     "source_domain_id", "target_domain_id", "target_context",
+                     "source_locator"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise GaifiaError(name + " must be non-empty")
+        if self.source_domain_id == self.target_domain_id:
+            raise GaifiaError("transfer source and target domains must differ")
+        if type(self.expected) is not bool:
+            raise GaifiaError("transfer expected value must be boolean")
+        if not isinstance(self.target_rule, Mapping):
+            raise GaifiaError("transfer target rule must be an explicit object")
+        if any(not isinstance(atom, Atom) for atom in self.facts) or not self.facts:
+            raise GaifiaError("transfer facts must be non-empty typed atoms")
+        head = self.target_rule.get("head")
+        body = self.target_rule.get("body")
+        if (not isinstance(head, Mapping) or not isinstance(body, list) or len(body) < 2
+                or not isinstance(head.get("predicate"), str)
+                or any(atom.predicate == head.get("predicate") for atom in self.facts)):
+            raise GaifiaError("transfer target rule is malformed or leaks into facts")
+        object.__setattr__(self, "target_rule", dict(self.target_rule))
+        object.__setattr__(self, "facts", tuple(self.facts))
+
+
+def parse_compositional_transfer_provider_row(
+    normalized_line: bytes,
+) -> CompositionalTransferProviderExample:
+    """Parse one explicitly annotated transfer row from normalized provider JSONL."""
+    if not isinstance(normalized_line, bytes):
+        raise GaifiaError("transfer provider row must be normalized JSONL bytes")
+    try:
+        outer = json.loads(normalized_line.decode("utf-8"))
+        payload = json.loads(outer["content"])
+    except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+        raise GaifiaError("transfer provider row is not valid normalized JSONL") from exc
+    if not isinstance(outer, dict) or not isinstance(payload, dict):
+        raise GaifiaError("transfer provider row must contain an object payload")
+    if payload.get("task_type") != "compositional_transfer_example":
+        raise GaifiaError("provider row is not a compositional-transfer example")
+    facts = payload.get("facts")
+    if not isinstance(facts, list):
+        raise GaifiaError("transfer facts must be an array")
+    return CompositionalTransferProviderExample(
+        str(outer.get("experience_id", "")), str(outer.get("group_id", "")),
+        str(payload.get("task_id", "")), str(payload.get("procedure_id", "")),
+        str(payload.get("source_domain_id", "")), str(payload.get("target_domain_id", "")),
+        str(payload.get("target_context", "")), payload.get("target_rule", {}),
+        payload.get("expected"), tuple(_atom(row) for row in facts),
+        str(outer.get("source_locator", "")),
+    )
+
+
+def build_held_out_acquisition_challenge(
+    split_manifest: SplitManifest, normalized_rows: Iterable[bytes],
+    *, calibration_group_count: int = 2,
+) -> HeldOutAcquisitionChallenge:
+    """Build an independently pinned held-out acquisition challenge."""
+    parts = build_foundational_provider_parts(
+        split_manifest, normalized_rows, calibration_group_count=calibration_group_count,
+    )
+    return HeldOutAcquisitionChallenge(
+        split_manifest, parts.tasks, parts.test_evidence,
+    )
+
+
+def build_compositional_transfer_challenge(
+    split_manifest: SplitManifest,
+    normalized_rows: Iterable[bytes],
+    *,
+    source_domain_id: str,
+    required_procedure_ids: Iterable[str],
+) -> CompositionalTransferChallenge:
+    """Build sealed cross-domain transfer cases from a separate reviewed provider pin."""
+    if not isinstance(split_manifest, SplitManifest) or not split_manifest.verify():
+        raise GaifiaError("transfer provider adapter requires a verified G56 split")
+    if (not isinstance(source_domain_id, str) or not source_domain_id.strip()
+            or source_domain_id == split_manifest.dataset_pin.domain):
+        raise GaifiaError("transfer provider must pin a different target domain")
+    required = tuple(required_procedure_ids)
+    if not required or any(not isinstance(value, str) or not value.strip() for value in required):
+        raise GaifiaError("transfer adapter requires the exact D0 procedure IDs")
+    parsed = tuple(parse_compositional_transfer_provider_row(line) for line in normalized_rows)
+    if not parsed:
+        raise GaifiaError("transfer provider stream is empty")
+    if len({row.experience_id for row in parsed}) != len(parsed):
+        raise GaifiaError("transfer provider stream contains duplicate experience IDs")
+    id_to_group = dict(split_manifest.experience_groups)
+    assigned = set(split_manifest.training_ids + split_manifest.validation_ids
+                   + split_manifest.test_ids)
+    if {row.experience_id for row in parsed} != assigned:
+        raise GaifiaError("transfer provider rows must exactly cover the frozen G56 split")
+    if len(set(required)) != len(required):
+        raise GaifiaError("D0 procedure IDs must be unique")
+    test_ids = set(split_manifest.test_ids)
+    grouped: dict[str, list[CompositionalTransferProviderExample]] = {}
+    identity: dict[str, tuple[str, str, str, str]] = {}
+    for row in parsed:
+        if id_to_group.get(row.experience_id) != row.group_id:
+            raise GaifiaError("transfer example group differs from the G56 manifest")
+        if row.source_domain_id != source_domain_id:
+            raise GaifiaError("transfer example source domain differs from the D0 source")
+        if row.target_domain_id != split_manifest.dataset_pin.domain:
+            raise GaifiaError("transfer example target domain differs from its pinned dataset")
+        rule_digest = stable_digest(row.target_rule)
+        current = (row.task_id, row.source_domain_id, row.target_domain_id, rule_digest)
+        previous = identity.setdefault(row.procedure_id, current)
+        if previous != current:
+            raise GaifiaError("transfer task contains inconsistent target-rule metadata")
+        grouped.setdefault(row.procedure_id, []).append(row)
+    if set(grouped) != set(required):
+        raise GaifiaError("transfer provider procedures must exactly match the D0 learned procedures")
+    requests = {}
+    for procedure_id in sorted(grouped):
+        rows = grouped[procedure_id]
+        sealed = [row for row in rows if row.experience_id in test_ids]
+        if len(sealed) < 2 or len({row.group_id for row in sealed}) < 2:
+            raise GaifiaError("each transfer procedure needs two independent sealed target cases")
+        first = rows[0]
+        requests[procedure_id] = {
+            "source_domain_id": first.source_domain_id,
+            "target_domain_id": first.target_domain_id,
+            "target_context": first.target_context,
+            "target_rule": dict(first.target_rule),
+            "examples": [
+                {
+                    "case_id": row.experience_id,
+                    "group_id": row.group_id,
+                    "expected": row.expected,
+                    "facts": [
+                        {
+                            "predicate": atom.predicate,
+                            "arguments": [term.name for term in atom.arguments],
+                            "context": atom.context,
+                        }
+                        for atom in row.facts
+                    ],
+                }
+                for row in sealed
+            ],
+        }
+    return CompositionalTransferChallenge(split_manifest, requests)
+
+
 def build_foundational_provider_parts(
     split_manifest: SplitManifest,
     normalized_rows: Iterable[bytes],
@@ -214,6 +378,105 @@ def build_foundational_provider_parts(
     return FoundationalProviderParts(
         tuple(tasks), test_evidence, calibration_evidence,
     )
+
+
+def build_held_out_acquisition_challenge(
+    split_manifest: SplitManifest,
+    normalized_rows: Iterable[bytes],
+    *,
+    calibration_group_count: int = 2,
+) -> HeldOutAcquisitionChallenge:
+    """Build a separate G85 held-out acquisition challenge from reviewed rows."""
+    parts = build_foundational_provider_parts(
+        split_manifest, normalized_rows,
+        calibration_group_count=calibration_group_count,
+    )
+    return HeldOutAcquisitionChallenge(
+        split_manifest, parts.tasks, parts.test_evidence,
+    )
+
+
+def build_compositional_transfer_challenge(
+    split_manifest: SplitManifest,
+    normalized_rows: Iterable[bytes],
+    source_tasks: Iterable[FoundationalTask],
+) -> CompositionalTransferChallenge:
+    """Build a sealed cross-domain transfer challenge from reviewed test rows."""
+    if not isinstance(split_manifest, SplitManifest) or not split_manifest.verify():
+        raise GaifiaError("transfer adapter requires a verified G56 split manifest")
+    tasks = tuple(source_tasks)
+    if not tasks or any(not isinstance(task, FoundationalTask) for task in tasks):
+        raise GaifiaError("transfer adapter requires the actual acquired source tasks")
+    if len({task.procedure_id for task in tasks}) != len(tasks):
+        raise GaifiaError("transfer source procedure IDs must be unique")
+    expected_procedures = {task.procedure_id: task.domain for task in tasks}
+    id_to_group = dict(split_manifest.experience_groups)
+    rows_by_procedure: dict[str, list[dict]] = {}
+    identities: dict[str, tuple[str, str, str, str]] = {}
+    rules: dict[str, Mapping] = {}
+    seen_ids: set[str] = set()
+    for line in normalized_rows:
+        try:
+            outer = json.loads(line.decode("utf-8"))
+            payload = json.loads(outer["content"])
+        except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+            raise GaifiaError("transfer provider row is not valid normalized JSONL") from exc
+        if not isinstance(outer, dict) or not isinstance(payload, dict):
+            raise GaifiaError("transfer provider row must contain an object payload")
+        if payload.get("task_type") != "compositional_transfer_case":
+            raise GaifiaError("provider row is not a compositional-transfer case")
+        case_id = outer.get("experience_id")
+        group_id = outer.get("group_id")
+        if (not isinstance(case_id, str) or case_id not in split_manifest.test_ids
+                or case_id in seen_ids or not isinstance(group_id, str)
+                or id_to_group.get(case_id) != group_id
+                or dict(split_manifest.group_assignments).get(group_id) != "test"):
+            raise GaifiaError("transfer case is not bound to the frozen sealed test split")
+        procedure_id = payload.get("procedure_id")
+        if procedure_id not in expected_procedures:
+            raise GaifiaError("transfer case references an unknown source procedure")
+        source_domain = payload.get("source_domain_id")
+        target_domain = payload.get("target_domain_id")
+        target_context = payload.get("target_context")
+        target_rule = payload.get("target_rule")
+        expected = payload.get("expected")
+        facts = payload.get("facts")
+        if (source_domain != expected_procedures[procedure_id]
+                or target_domain != split_manifest.dataset_pin.domain
+                or target_domain == source_domain
+                or not isinstance(target_context, str) or not target_context.strip()
+                or not isinstance(target_rule, Mapping)
+                or type(expected) is not bool
+                or not isinstance(facts, list) or not facts):
+            raise GaifiaError("transfer case domains, target rule, label or facts are invalid")
+        identity = (source_domain, target_domain, target_context,
+                    stable_digest(target_rule))
+        previous = identities.setdefault(procedure_id, identity)
+        if previous != identity:
+            raise GaifiaError("transfer cases disagree on their procedure's target rule or domain")
+        rules.setdefault(procedure_id, target_rule)
+        rows_by_procedure.setdefault(procedure_id, []).append({
+            "case_id": case_id, "group_id": group_id,
+            "expected": expected, "facts": facts,
+        })
+        seen_ids.add(case_id)
+    if seen_ids != set(split_manifest.test_ids):
+        raise GaifiaError("transfer provider rows must exactly cover the frozen sealed test IDs")
+    requests = {}
+    for procedure_id, source_domain in expected_procedures.items():
+        examples = rows_by_procedure.get(procedure_id, [])
+        groups = {row["group_id"] for row in examples}
+        if len(examples) < 2 or len(groups) < 2:
+            raise GaifiaError("each transfer procedure needs at least two independent sealed cases")
+        identity = identities[procedure_id]
+        requests[procedure_id] = {
+            "source_domain_id": identity[0],
+            "target_domain_id": identity[1],
+            "target_context": identity[2],
+            "target_rule": rules[procedure_id],
+            "examples": examples,
+        }
+    return CompositionalTransferChallenge(split_manifest, requests)
 
 
 __all__ = [
