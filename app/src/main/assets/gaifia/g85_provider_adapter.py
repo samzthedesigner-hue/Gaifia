@@ -12,6 +12,7 @@ from typing import Iterable
 from .core import Atom, GaifiaError, Term, TermKind
 from .g56_data_governance import SplitManifest
 from .g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
+from .g85_foundational_stage import HeldOutAcquisitionChallenge
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +109,22 @@ def parse_foundational_provider_row(normalized_line: bytes) -> FoundationalProvi
     )
 
 
+def build_held_out_acquisition_challenge(
+    split_manifest: SplitManifest,
+    normalized_rows: Iterable[bytes],
+    *,
+    calibration_group_count: int = 2,
+) -> HeldOutAcquisitionChallenge:
+    """Create a separately pinned held-out acquisition challenge from governed rows."""
+    parts = build_foundational_provider_parts(
+        split_manifest, normalized_rows,
+        calibration_group_count=calibration_group_count,
+    )
+    return HeldOutAcquisitionChallenge(
+        split_manifest, parts.tasks, parts.test_evidence,
+    )
+
+
 def build_foundational_provider_parts(
     split_manifest: SplitManifest,
     normalized_rows: Iterable[bytes],
@@ -195,5 +212,6 @@ def build_foundational_provider_parts(
 
 __all__ = [
     "FoundationalProviderExample", "FoundationalProviderParts",
-    "build_foundational_provider_parts", "parse_foundational_provider_row",
+    "build_foundational_provider_parts", "build_held_out_acquisition_challenge",
+    "parse_foundational_provider_row",
 ]
