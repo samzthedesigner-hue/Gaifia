@@ -404,6 +404,12 @@ class StagedTrainingOrchestrator:
                     journal["failure_reason"] = None
                     self._save(journal)
                     return self._report(journal)
+                if "stage_split_manifest_digests" in stage_manifest.configuration:
+                    expected_split = expected_stage_split_digest(stage_manifest, stage)
+                    if result.gate_evidence.held_out_split_digest != expected_split:
+                        raise GaifiaError(
+                            "stage gate evidence is not bound to its frozen stage-specific split"
+                        )
                 if not evaluate_gate(stage_gate, result.gate_evidence):
                     journal["status"] = "failed"
                     journal["failed_stage"] = stage.value
