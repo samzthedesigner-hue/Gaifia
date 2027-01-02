@@ -920,6 +920,9 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
             raise ValueError("portable checkpoint manifest is missing or invalid") from exc
         if not isinstance(manifest,dict) or manifest.get("project")!="Gaifia":
             raise ValueError("unsupported Gaifia model manifest")
+        hashes=manifest.get("runtime_source_sha256")
+        if not manifest.get("runtime_source_included") or not isinstance(hashes,dict) or not hashes:
+            raise ValueError("portable checkpoint is missing runtime integrity metadata")
         if manifest.get("schema") in (2,3):
             if manifest.get("format")!="portable-cognitive-checkpoint":
                 raise ValueError("unsupported legacy portable checkpoint")
@@ -962,9 +965,6 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                 raise ValueError("GAF architecture descriptor is incompatible")
         else:
             raise ValueError("unsupported Gaifia model artifact schema")
-        hashes=manifest.get("runtime_source_sha256")
-        if not manifest.get("runtime_source_included") or not isinstance(hashes,dict) or not hashes:
-            raise ValueError("portable checkpoint is missing runtime integrity metadata")
         for relative,digest in hashes.items():
             if (not isinstance(relative,str) or not relative.endswith(".py")
                     or relative.startswith("/") or ".." in Path(relative).parts
