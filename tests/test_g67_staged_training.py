@@ -199,6 +199,57 @@ class G67StagedTrainingTests(unittest.TestCase):
             }])
             self.assertEqual(commits, [TrainingStage.FOUNDATIONAL_ACQUISITION])
 
+    def test_recovers_write_ahead_commit_without_repeating_the_stage_runner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            orchestrator = StagedTrainingOrchestrator(directory)
+            calls = []
+            candidate = stable_digest({"candidate": "already-promoted"})
+            evidence = passing_evidence(TrainingStage.FOUNDATIONAL_ACQUISITION)
+
+            def d0(context):
+                calls.append("D0")
+                return StageRunResult(candidate, evidence)
+
+            runners = {stage: d0 if stage is TrainingStage.FOUNDATIONAL_ACQUISITION
+                       else self.runners([], )[stage] for stage in STAGE_ORDER}
+            promoted = {"digest": None, "attempts": 0}
+
+            def commit(stage, digest, parent):
+                promoted["attempts"] += 1
+                if promoted["digest"] is None:
+                    promoted["digest"] = digest
+                    raise RuntimeError("simulated crash after candidate promotion")
+                if promoted["digest"] != digest:
+                    raise GaifiaError("recovery candidate changed")
+                return digest
+
+            first = orchestrator.run(manifest(), runners, commit, max_stages=1)
+            self.assertEqual(first.status, "paused")
+            self.assertEqual(first.completed_stages, ())
+            self.assertEqual(first.next_stage, TrainingStage.FOUNDATIONAL_ACQUISITION)
+            journal = __import__("json").loads(
+                (Path(directory) / "staged-training-journal.json").read_text()
+            )
+            self.assertEqual(journal["pending_commit"]["candidate_state_digest"], candidate)
+
+            def must_not_repeat(context):
+                raise AssertionError("stage runner repeated instead of recovering pending commit")
+
+            resumed_runners = dict(runners)
+            resumed_runners[TrainingStage.FOUNDATIONAL_ACQUISITION] = must_not_repeat
+            resumed = orchestrator.run(
+                manifest(), resumed_runners, commit, max_stages=1, resume=True,
+            )
+            self.assertEqual(resumed.completed_stages,
+                             (TrainingStage.FOUNDATIONAL_ACQUISITION,))
+            self.assertEqual(resumed.next_stage, TrainingStage.GUIDED_COMPETENCE)
+            self.assertEqual(calls, ["D0"])
+            self.assertEqual(promoted["attempts"], 2)
+            saved = __import__("json").loads(
+                (Path(directory) / "staged-training-journal.json").read_text()
+            )
+            self.assertNotIn("pending_commit", saved)
+
     def test_candidate_is_not_committed_when_commit_callback_digest_mismatches(self):
         with tempfile.TemporaryDirectory() as directory:
             calls = []
