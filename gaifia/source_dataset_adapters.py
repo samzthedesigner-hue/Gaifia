@@ -20,6 +20,14 @@ from .text_dataset_adapters import (
     adapt_hf_conversation_row, adapt_hf_document_row,
     adapt_hf_narrative_row, adapt_hf_poetry_row,
 )
+from .general_domain_adapters import (
+    adapt_hf_translation_pair, adapt_hf_lexical_entry, adapt_hf_knowledge_relation,
+    adapt_hf_research_abstract, adapt_hf_tabular_observation,
+    adapt_hf_instruction_example, adapt_hf_code_review_task,
+    adapt_hf_software_debug_task, adapt_hf_text_comprehension,
+    adapt_hf_fact_assertion, adapt_hf_scientific_claim, adapt_hf_temporal_event,
+    adapt_hf_mathematical_proof, adapt_hf_algorithmic_task,
+)
 
 _EQUATION = re.compile(r"^\s*(-?\d+)\s*([+*])\s*(-?\d+)\s*=\s*(-?\d+)\s*$")
 
@@ -354,6 +362,11 @@ def adapt_source_rows(dataset_id: str, source_format: str,
         "gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1", "codevault_v1",
         "hf_document_text", "hf_narrative_text", "hf_poetry_text",
         "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",
+        "hf_translation_pair", "hf_lexical_entry", "hf_knowledge_relation",
+        "hf_research_abstract", "hf_tabular_observation", "hf_instruction_example",
+        "hf_code_review_task", "hf_software_debug_task", "hf_text_comprehension",
+        "hf_fact_assertion", "hf_scientific_claim", "hf_temporal_event",
+        "hf_mathematical_proof", "hf_algorithmic_task",
         "mbpp_programming_task", "human_eval_programming_task",
         "programming_task_v1", "algorithmic_task_v1",
     }
@@ -399,6 +412,21 @@ def adapt_source_rows(dataset_id: str, source_format: str,
             "hf_video_aligned": lambda row, did, i: adapt_hf_video_record(
                 row, pin=media_pin, experience_id=_experience(row),
                 group_id=_group(row, ("video_id", "clip_id", "source_video_id"))),
+            "hf_translation_pair": lambda row, did, i: adapt_hf_translation_pair(row, pin=media_pin),
+            "hf_lexical_entry": lambda row, did, i: adapt_hf_lexical_entry(row, pin=media_pin),
+            "hf_knowledge_relation": lambda row, did, i: adapt_hf_knowledge_relation(row, pin=media_pin),
+            "hf_research_abstract": lambda row, did, i: adapt_hf_research_abstract(row, pin=media_pin),
+            "hf_tabular_observation": lambda row, did, i: adapt_hf_tabular_observation(
+                row, pin=media_pin, fields=row.get("fields") or row.get("schema")),
+            "hf_instruction_example": lambda row, did, i: adapt_hf_instruction_example(row, pin=media_pin),
+            "hf_code_review_task": lambda row, did, i: adapt_hf_code_review_task(row, pin=media_pin),
+            "hf_software_debug_task": lambda row, did, i: adapt_hf_software_debug_task(row, pin=media_pin),
+            "hf_text_comprehension": lambda row, did, i: adapt_hf_text_comprehension(row, pin=media_pin),
+            "hf_fact_assertion": lambda row, did, i: adapt_hf_fact_assertion(row, pin=media_pin),
+            "hf_scientific_claim": lambda row, did, i: adapt_hf_scientific_claim(row, pin=media_pin),
+            "hf_temporal_event": lambda row, did, i: adapt_hf_temporal_event(row, pin=media_pin),
+            "hf_mathematical_proof": lambda row, did, i: adapt_hf_mathematical_proof(row, pin=media_pin),
+            "hf_algorithmic_task": lambda row, did, i: adapt_hf_algorithmic_task(row, pin=media_pin),
         }
         decoder = decoders[source_format]
     if decoder is None:
