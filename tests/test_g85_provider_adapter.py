@@ -37,7 +37,7 @@ def _dataset_fixture(
 ):
     rows = tuple(
         Experience(
-            f"{prefix}-{i}", dataset_id, domain, f"{prefix}-group-{i}",
+            f"{prefix}-{i}", dataset_id, domain, f"{prefix}-group-{i // 2}",
             f"unique {prefix} source statement {i}",
             fingerprint_text(f"unique {prefix} source statement {i}"),
         )
@@ -238,10 +238,15 @@ class G85ProviderAdapterTests(unittest.TestCase):
 
     def test_builds_human_guided_d1_workloads_and_binds_corrections(self):
         split, _, card, review = _dataset_fixture()
-        source_parts = build_foundational_provider_parts(split, _dataset_fixture()[1])
+        source_lines = _dataset_fixture()[1]
+        source_parts = build_foundational_provider_parts(split, source_lines)
         task = source_parts.tasks[0]
-        train_id = split.training_ids[0]
-        group = dict(split.experience_groups)[train_id]
+        group_to_ids = {}
+        for experience_id in split.training_ids:
+            group_to_ids.setdefault(dict(split.experience_groups)[experience_id], []).append(experience_id)
+        group, pair = next((group, ids[:2]) for group, ids in group_to_ids.items()
+                           if len(ids) >= 2)
+        demo_id, correction_id = pair
         demo = {
             "task_type": "guided_demonstration", "demonstration_id": "demo-001",
             "task_id": task.task_id, "intent_label": "derive-grandparent",
@@ -259,16 +264,16 @@ class G85ProviderAdapterTests(unittest.TestCase):
             "rationale": "The target relation requires two parent edges.",
             "reviewer_id": "human-reviewer",
         }
-        def line(payload):
-            outer = {
-                "experience_id": train_id, "group_id": group,
-                "source_locator": "guided-fixture:1",
-                "content": json.dumps(payload, sort_keys=True),
-            }
-            return (json.dumps(outer, sort_keys=True, separators=(",", ":")) + "\n").encode()
+        rows = [
+            ({"experience_id": demo_id, "group_id": group,
+              "source_locator": "guided-fixture:demo", "content": demo}, None),
+            ({"experience_id": correction_id, "group_id": group,
+              "source_locator": "guided-fixture:correction", "content": correction}, None),
+        ]
+        intake = normalize_provider_rows(rows, card=card, review=review)
+        self.assertEqual(intake.rows_accepted, 2, intake.rejected)
         guided = build_guided_competence_tasks(
-            split, source_parts.tasks, (line(correction), line(demo)),
-            card=card, review=review,
+            split, source_parts.tasks, intake.jsonl_lines, card=card, review=review,
         )
         self.assertEqual(len(guided), 1)
         self.assertEqual(len(guided[0].demonstrations), 1)
