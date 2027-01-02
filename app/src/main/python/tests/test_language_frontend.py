@@ -161,3 +161,32 @@ if __name__ == "__main__":
         self.assertEqual(result.meaning.relation, "contains")
         self.assertEqual(result.meaning.subject, "a plant")
         self.assertEqual(result.meaning.object, "chlorophyll")
+
+
+    def test_surface_analysis_covers_determiners_quantifiers_modality_and_tense(self):
+        from gaifia.language_frontend import analyse_english_constructions
+        features = analyse_english_constructions(
+            "All the engineers could have tested three systems, but they did not."
+        )
+        self.assertIn("all", features.quantifiers)
+        self.assertIn("the", features.determiners)
+        self.assertIn("could", features.modal_auxiliaries)
+        self.assertIn("past_or_past_modal", features.tense_markers)
+        self.assertIn("but", features.coordination_markers)
+        self.assertIn("not", features.negation_markers)
+        self.assertIn("three", features.number_markers)
+
+    def test_surface_analysis_detects_progressive_perfect_and_passive_candidates(self):
+        from gaifia.language_frontend import analyse_english_constructions
+        progressive = analyse_english_constructions("The team is building a system.")
+        perfect = analyse_english_constructions("The team has completed the system.")
+        passive = analyse_english_constructions("The system was designed by engineers.")
+        self.assertIn("progressive_candidate", progressive.aspect_markers)
+        self.assertIn("perfect_candidate", perfect.aspect_markers)
+        self.assertIn("passive_candidate", passive.voice_markers)
+
+    def test_surface_analysis_preserves_contraction_and_subordination_evidence(self):
+        from gaifia.language_frontend import analyse_english_constructions
+        features = analyse_english_constructions("They won't leave because the work isn't finished.")
+        self.assertEqual(features.contractions, ("won't", "isn't"))
+        self.assertIn("because", features.subordination_markers)
