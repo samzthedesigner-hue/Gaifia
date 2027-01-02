@@ -47,6 +47,8 @@ class ResourceDescriptor:
     domain_tags: tuple[str, ...] = ()
     task_families: tuple[str, ...] = ()
     priority: int = 0
+    source_id: str | None = None
+    source_locator: str | None = None
 
     def __post_init__(self):
         required = (self.resource_id, self.relative_path, self.version,
@@ -63,6 +65,13 @@ class ResourceDescriptor:
             raise GaifiaError("duplicate DACS dependencies")
         if self.priority < 0:
             raise GaifiaError("DACS priority cannot be negative")
+        if (self.source_id is None) != (self.source_locator is None):
+            raise GaifiaError("DACS provenance requires both source_id and source_locator")
+        if self.source_id is not None and (
+            not isinstance(self.source_id, str) or not self.source_id.strip()
+            or not isinstance(self.source_locator, str) or not self.source_locator.strip()
+        ):
+            raise GaifiaError("DACS provenance fields must be non-empty strings")
         object.__setattr__(self, "dependencies", tuple(self.dependencies))
         object.__setattr__(self, "domain_tags",
                            tuple(sorted({str(x).strip().casefold() for x in self.domain_tags if str(x).strip()})))
@@ -156,6 +165,7 @@ class DemandActivatedSubsystems:
                 "dependencies": list(item.dependencies), "status": item.status,
                 "domain_tags": list(item.domain_tags), "task_families": list(item.task_families),
                 "priority": item.priority,
+                "source_id": item.source_id, "source_locator": item.source_locator,
             })
         raw = json.dumps(rows, sort_keys=True, separators=(",", ":"), allow_nan=False)
         fd, tmp = tempfile.mkstemp(prefix=".dacs-catalogue-", dir=str(self.root))
@@ -196,6 +206,8 @@ class DemandActivatedSubsystems:
         resource_id: str,
         version: str,
         resource_type: str,
+        source_id: str,
+        source_locator: str,
         chunks,
         max_bytes: int,
         max_chunks: int = 4096,
@@ -217,6 +229,9 @@ class DemandActivatedSubsystems:
             raise GaifiaError("streamed DACS resource requires an identity")
         if not isinstance(version, str) or not version.strip():
             raise GaifiaError("streamed DACS resource requires a pinned version")
+        if (not isinstance(source_id, str) or not source_id.strip()
+                or not isinstance(source_locator, str) or not source_locator.strip()):
+            raise GaifiaError("streamed DACS resource requires pinned source provenance")
         if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
             raise GaifiaError("streamed DACS resource requires a positive byte limit")
         if isinstance(max_chunks, bool) or not isinstance(max_chunks, int) or max_chunks < 1:
@@ -276,9 +291,11 @@ class DemandActivatedSubsystems:
                 os.replace(temporary, final_path)
                 created_payload = True
             descriptor = ResourceDescriptor(
-                resource_id, relative_path, version, actual_digest, total,
-                resource_type, scope, tuple(dependencies), "active",
-                tuple(domain_tags), tuple(task_families), priority,
+                resource_id=resource_id, relative_path=relative_path, version=version,
+                sha256=actual_digest, byte_size=total, resource_type=resource_type,
+                scope=scope, dependencies=tuple(dependencies), status="active",
+                domain_tags=tuple(domain_tags), task_families=tuple(task_families),
+                priority=priority, source_id=source_id, source_locator=source_locator,
             )
             self.register(descriptor)
             return descriptor
