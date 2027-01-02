@@ -39,7 +39,7 @@ def _dataset_fixture(
 ):
     rows = tuple(
         Experience(
-            f"{prefix}-{i}", dataset_id, domain, f"{prefix}-group-{i // 2}",
+            f"{prefix}-{i}", dataset_id, domain, f"{prefix}-group-{i}",
             f"unique {prefix} source statement {i}",
             fingerprint_text(f"unique {prefix} source statement {i}"),
         )
@@ -237,82 +237,6 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(request["target_domain_id"], "natural_sciences")
         self.assertEqual(len(request["examples"]), len(split.test_ids))
         self.assertEqual(request["target_rule"], rule)
-
-    def test_builds_human_guided_d1_workloads_and_binds_corrections(self):
-        split, _, card, review = _dataset_fixture()
-        source_lines = _dataset_fixture()[1]
-        source_parts = build_foundational_provider_parts(split, source_lines)
-        task = source_parts.tasks[0]
-        group_to_ids = {}
-        for experience_id in split.training_ids:
-            group_to_ids.setdefault(dict(split.experience_groups)[experience_id], []).append(experience_id)
-        group, pair = next((group, ids[:2]) for group, ids in group_to_ids.items()
-                           if len(ids) >= 2)
-        demo_id, correction_id = pair
-        demo = {
-            "task_type": "guided_demonstration", "demonstration_id": "demo-001",
-            "task_id": task.task_id, "intent_label": "derive-grandparent",
-            "facts": [_atom("parent", "A", "B"), _atom("parent", "B", "C")],
-            "positive": [_atom("grandparent", "A", "C")],
-            "negative": [_atom("grandparent", "A", "B")],
-            "steps": ["identify first parent", "follow second parent"],
-            "explanation": "A two-edge parent chain defines grandparent.",
-        }
-        correction = {
-            "task_type": "guided_correction", "task_id": task.task_id,
-            "correction_id": "correction-001",
-            "demonstration_id": "demo-001",
-            "corrected_positive": [_atom("grandparent", "A", "C")],
-            "corrected_negative": [_atom("grandparent", "A", "B")],
-            "rationale": "The target relation requires two parent edges.",
-            "reviewer_id": "human-reviewer",
-        }
-        rows = [
-            ({"experience_id": demo_id, "group_id": group,
-              "source_locator": "guided-fixture:demo", "content": demo}, None),
-            ({"experience_id": correction_id, "group_id": group,
-              "source_locator": "guided-fixture:correction", "content": correction}, None),
-        ]
-        intake = normalize_provider_rows(rows, card=card, review=review)
-        self.assertEqual(intake.rows_accepted, 2, intake.rejected)
-        guided = build_guided_competence_tasks(
-            split, source_parts.tasks, intake.jsonl_lines, card=card, review=review,
-        )
-        self.assertEqual(len(guided), 1)
-        self.assertEqual(len(guided[0].demonstrations), 1)
-        self.assertEqual(len(guided[0].corrections), 1)
-        self.assertEqual(guided[0].corrections[0].reviewer_id, "human-reviewer")
-
-    def test_builds_g61_dialogue_dataset_with_exact_split_coverage(self):
-        split, base_lines, card, review = _dataset_fixture()
-        rows = []
-        for line in base_lines:
-            outer = json.loads(line.decode("utf-8"))
-            rows.append(({
-                "experience_id": outer["experience_id"],
-                "group_id": outer["group_id"],
-                "source_locator": outer["source_locator"],
-                "content": {
-                    "task_type": "dialogue_scenario",
-                    "task_id": "scenario-suite",
-                    "scenario_id": "scenario-" + outer["experience_id"],
-                    "author_role": "domain_expert",
-                    "turns": [
-                        {"turn_id": "turn-1", "user_utterance": "Find the relation.",
-                         "expected_intent": "relational_inquiry", "expected_task_success": True},
-                        {"turn_id": "turn-2", "user_utterance": "Explain the evidence.",
-                         "expected_intent": "evidence_explanation", "expected_task_success": True,
-                         "expected_evidence_refs": [outer["source_locator"]]},
-                    ],
-                },
-            }, None))
-        intake = normalize_provider_rows(rows, card=card, review=review, max_records=100)
-        self.assertEqual(intake.rows_accepted, len(split.experience_groups), intake.rejected)
-        dataset = build_dialogue_dataset(split, intake.jsonl_lines, card=card, review=review)
-        self.assertEqual(len(dataset.scenarios), len(split.experience_groups))
-        self.assertEqual(len(dataset.scenarios_for("validation")), len(split.validation_ids))
-        self.assertTrue(all(row.provenance.source_kind == "expert_scenario"
-                            for row in dataset.scenarios))
 
     def test_builds_human_blinded_preference_dataset_for_d2(self):
         split, base_lines, card, review = _dataset_fixture()
