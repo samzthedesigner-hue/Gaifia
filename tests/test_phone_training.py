@@ -260,3 +260,54 @@ def test_staged_programming_tasks_use_group_disjoint_reference_verification_and_
     learned_ids = {row.payload["claim_key"].split(":")[-1] for row in learned}
     assert learned_ids == {row["task_id"] for row in report["procedures"]}
     assert report["scope_note"].startswith("Only provider reference procedures")
+
+
+def test_remote_mbpp_adapter_streams_into_on_device_programming_learner(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import gaifia.remote_dataset_stream as remote
+    from phone_training import train_remote_dataset
+
+    dataset = "owner/mbpp-sample"
+    revision = "a" * 40
+    provider_rows = []
+    for index in range(6):
+        provider_rows.append({
+            "row": {
+                "task_id":f"mbpp-{index}",
+                "text":"Write a function that adds two integers.",
+                "code":"def add(a, b):\n    return a + b",
+                "test_list":[f"assert add({index}, 2) == {index + 2}"],
+            }
+        })
+
+    monkeypatch.setattr(remote,"inspect_huggingface_dataset",lambda *_args,**_kwargs:{
+        "revision":revision,"license_id":"MIT","gated":False,"private":False,
+    })
+    def stream(_pin, **kwargs):
+        assert kwargs["start_offset"] == 0
+        for index,row in enumerate(provider_rows,1):
+            yield row,SimpleNamespace(next_offset=index)
+    monkeypatch.setattr(remote,"stream_huggingface_rows",stream)
+
+    state = tmp_path / "remote-programming"
+    result = json.loads(train_remote_dataset(
+        str(state),dataset,revision,"default","train","programming",
+        "Dataset owner","MIT","https://opensource.org/license/mit/",
+        0.95,"Pinned MBPP sample; owner reviewed.",True,
+        max_records=6,page_size=6,max_episodes=1,token=None,
+        source_format="mbpp_programming_task",
+    ))
+    assert result["status"] == "programming_reference_procedures_acquired"
+    assert result["programming"]["promoted_procedures"] >= 1
+    assert result["remote_stream"]["source_format"] == "mbpp_programming_task"
+    assert result["remote_stream"]["rows_received"] == 6
+    assert result["remote_stream"]["source_adapter_accepted"] == 6
+    assert result["remote_stream"]["checkpoint_advanced"] is True
+    pin_key = hashlib.sha256(
+        (dataset+"|"+revision+"|default|train|mbpp_programming_task").encode()
+    ).hexdigest()[:24]
+    checkpoint = json.loads(
+        (state/"remote-stream-checkpoints"/(pin_key+".json")).read_text()
+    )
+    assert checkpoint["next_offset"] == 6
+    assert result["remote_stream"]["persisted_corpus"] is False
