@@ -200,6 +200,7 @@ class D0ProviderBindingTests(unittest.TestCase):
             )
             incomplete = D0FoundationalWorkload(
                 None, (), {}, {}, None, None, None, None, None, None, None, None,
+                "0" * 64, "1" * 64, "2" * 64,
             )
             binding = build_d0_foundational_stage_binding(
                 live_store=live, candidate_root=Path(directory) / "candidates",
