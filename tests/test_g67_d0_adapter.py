@@ -179,6 +179,10 @@ class G67D0AdapterTests(unittest.TestCase):
                 live, report_value, expected_parent_state_digest=expected_parent,
             )
             self.assertEqual(promoted, digest)
+            retried = commit_d0_candidate_snapshot(
+                live, report_value, expected_parent_state_digest=expected_parent,
+            )
+            self.assertEqual(retried, digest)
             self.assertIsNotNone(live.get("learned"))
 
     def test_rejects_candidate_report_bound_to_a_different_parent(self):
