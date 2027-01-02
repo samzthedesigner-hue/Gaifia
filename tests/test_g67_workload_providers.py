@@ -8,6 +8,7 @@ from gaifia.core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget
 from gaifia.g55_training_contract import TrainingStage
 from gaifia.g67_candidate_vault import StagedCandidateVault
 from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
+from gaifia.g63_preference_learning import DEFAULT_FEATURES, PreferenceRanker
 from gaifia.g67_workload_providers import CandidateSnapshotWriter
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -63,6 +64,24 @@ class CandidateSnapshotWriterTests(unittest.TestCase):
             self.live.get("ranker:model-1").payload["weights"],
             {"accuracy": 0.7, "safety": 0.3},
         )
+
+    def test_serializes_the_real_preference_ranker_dataclass(self):
+        weights = {name: 1.0 / len(DEFAULT_FEATURES) for name in DEFAULT_FEATURES}
+        ranker = PreferenceRanker(
+            "model-1", "rubric-1", DEFAULT_FEATURES, weights,
+            "a" * 64, "b" * 64, ("preference-exp-1",), "v1",
+        )
+        digest = self.writer.persist_record(
+            self.context, "preference-ranker:model-1", "preference_ranker",
+            ranker, Provenance("preferences", "human_preference_ranker", revision="v1"),
+        )
+        self.vault.commit(
+            TrainingStage.PREFERENCE_JUDGEMENT, digest,
+            expected_parent_digest=self.parent,
+        )
+        saved = self.live.get("preference-ranker:model-1")
+        self.assertEqual(saved.payload["model_id"], "model-1")
+        self.assertEqual(set(saved.payload["weights"]), set(DEFAULT_FEATURES))
 
     def test_rejects_stale_parent_before_writing_candidate(self):
         self.live.add(CognitiveRecord(
