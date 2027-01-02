@@ -6,9 +6,14 @@ never manufacture evidence or bypass prior-stage gates.
 """
 from __future__ import annotations
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Callable
 
-from .core import GaifiaError
+from .core import GaifiaError, stable_digest
+from .g56_data_governance import SplitManifest
+from .g60_guided_competence import GuidedCompetenceTask, run_guided_competence
+from .persistent_store import PersistentCognitiveStore
 from .g55_training_contract import GateEvidence, TrainingStage, evaluate_gate, gate_by_id
 from .g61_task_dialogue_evaluation import (
     DialogueDataset, DialogueEvaluation, DialogueOutcome, DialogueScenario,
@@ -25,6 +30,57 @@ from .g64_post_training import (
 from .g65_continual_learning import (
     ContinualLearningDecision, evaluate_continual_update,
 )
+
+
+def build_g60_guided_training_callback(
+    *,
+    live_store: PersistentCognitiveStore,
+    guided_workload: Callable[[StageContext], tuple[SplitManifest, tuple[GuidedCompetenceTask, ...]]],
+    candidate_snapshot: Callable[[StageContext, PersistentCognitiveStore], str],
+) -> Callable[[StageContext], str]:
+    """Run the real G60 learner in isolation and durably quarantine its snapshot.
+
+    The callback never trains directly into live memory. It copies the committed
+    D0 state, applies reviewed G60 demonstrations/corrections, requires every
+    requested task to be learned, and persists the candidate through the caller's
+    G67 candidate-vault callback.
+    """
+    if (not isinstance(live_store, PersistentCognitiveStore)
+            or not callable(guided_workload) or not callable(candidate_snapshot)):
+        raise GaifiaError("G60 integration requires a live store, workload and durable snapshot callback")
+
+    def train(context: StageContext) -> str:
+        if not isinstance(context, StageContext) or context.stage is not TrainingStage.GUIDED_COMPETENCE:
+            raise GaifiaError("G60 candidate training requires a typed D1 stage context")
+        _require_passed_prior_gate(context, "D0_FOUNDATION")
+        parent_digest = stable_digest(live_store.snapshot())
+        if parent_digest != context.parent_state_digest:
+            raise GaifiaError("G60 candidate training context is bound to stale parent memory")
+        split, tasks = guided_workload(context)
+        if not isinstance(split, SplitManifest) or not split.verify():
+            raise GaifiaError("G60 workload must provide a verified pinned split")
+        if split.digest != context.manifest.split_manifest_digest:
+            raise GaifiaError("G60 workload split differs from frozen G67 manifest")
+        tasks = tuple(tasks)
+        if not tasks or any(not isinstance(row, GuidedCompetenceTask) for row in tasks):
+            raise GaifiaError("G60 workload must provide typed guided competence tasks")
+        with TemporaryDirectory(prefix="gaifia-d1-candidate-") as folder:
+            candidate_store = PersistentCognitiveStore(Path(folder) / "candidate.json")
+            candidate_store.restore_snapshot(live_store.snapshot(), allow_replace=True)
+            result = run_guided_competence(
+                candidate_store, split, tasks, budget=context.budget,
+            )
+            if (len(result.acquisition.learned) != len(tasks)
+                    or result.acquisition.deferred
+                    or len(result.acquisition.task_results) != len(tasks)):
+                raise GaifiaError("G60 did not acquire every guided task; candidate remains uncommitted")
+            digest = candidate_snapshot(context, candidate_store)
+            expected = stable_digest(candidate_store.snapshot())
+            if not isinstance(digest, str) or digest != expected:
+                raise GaifiaError("G67 vault did not persist the exact G60 candidate snapshot")
+            return digest
+
+    return train
 
 
 def build_d1_guided_runner(
@@ -236,7 +292,7 @@ def assemble_d0_d5_runner_registry(
 
 
 __all__ = [
-    "build_d1_guided_runner", "build_d2_preference_runner",
+    "build_g60_guided_training_callback", "build_d1_guided_runner", "build_d2_preference_runner",
     "build_d3_post_training_runner", "build_d4_continual_runner",
     "build_d5_qualification_runner", "assemble_d0_d5_runner_registry",
 ]
