@@ -120,7 +120,8 @@ def test_dacs_only_one_concurrent_task_can_own_residency(tmp_path):
         outcomes = list(pool.map(begin, ("task-a", "task-b")))
     assert sorted(outcomes) == ["rejected", "started"]
     d.end_task()
-\n
+
+
 def test_dacs_eviction_and_cold_reload_do_not_remove_durable_learned_memory(tmp_path):
     from gaifia.native_memory import NativeCognitiveMemory
     from gaifia.persistent_store import PersistentCognitiveStore
