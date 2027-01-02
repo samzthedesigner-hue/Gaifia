@@ -223,6 +223,7 @@ class CodeVaultReadOnlyClient:
         if len(items) > limit:
             raise GaifiaError("CodeVault public API exceeded the requested page limit")
         records: list[dict[str, Any]] = []
+        api_version = "1.1.0"
         for item in items:
             if not isinstance(item, dict):
                 continue
@@ -242,6 +243,7 @@ class CodeVaultReadOnlyClient:
             meta = payload.get("meta")
             if not isinstance(data, dict) or not isinstance(meta, dict) or meta.get("read_only") is not True:
                 continue
+            api_version = str(meta.get("api_version", api_version))
             source = data.get("content")
             if (not isinstance(source, str) or data.get("content_truncated") is True
                     or len(source.encode("utf-8")) > 250_000 or "\x00" in source):
@@ -258,7 +260,6 @@ class CodeVaultReadOnlyClient:
                 or not isinstance(next_offset, int) or next_offset < offset):
             raise GaifiaError("CodeVault pagination returned an invalid next offset")
         next_cursor = str(next_offset) if next_offset is not None else None
-        api_version = str(meta.get("api_version", "1.1.0")) if items else "1.1.0"
         return CodeVaultImportPage(tuple(records), next_cursor,
                                    "codevault-public-api:" + api_version)
 
