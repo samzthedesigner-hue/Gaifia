@@ -82,3 +82,18 @@ next complete workflow run.
 - Added a read-only `CodeVaultReadOnlyClient` contract for paginated dataset retrieval from a CodeVault HTTPS API backed by its Neon primary database and D1 synchronized read model. It keeps DB credentials on the CodeVault server, accepts bounded cursor pages, and maps source files to inert code-artifact records with original provider/repository/revision/licence/path/language and content hashes. Imported code is not executed.
 - CodeVault's exact read API route and response schema have not yet been exposed in the Gaifia repository, so the bridge is implemented as a strict client contract but is not yet connected to a live CodeVault endpoint. It must not guess SQL table names or use the CodeVault database password inside Gaifia. The live connection requires the corresponding read-only endpoint to be confirmed/implemented on the CodeVault service.
 - This workspace expands ingestion/staging, not learner coverage: many task types can now be preserved and governed, but the current phone training runner still has registered learners for only a subset. Dataset intake must not be reported as learned competence.
+
+
+## CodeVault source parity expansion — 2027-01-02
+
+The Gaifia registry now includes every code-source family previously used or planned in CodeVault:
+
+- GitHub, GitLab, Hugging Face datasets/models, Codeberg and Software Heritage.
+- SourceForge and F-Droid.
+- CodeVault's own governed source-code records.
+
+The existing revision-pinned file adapters cover GitHub, GitLab, Codeberg and Software Heritage. Hugging Face code datasets use the existing Hub metadata discovery and immutable-revision dataset-server streaming route. The new `code_dataset_catalog.py` adds discovery seeds for The Stack v2, StarCoderData, CodeSearchNet, MBPP, HumanEval, CodeContests, CodeAlpaca, CommitPack and other software task families. These are discovery hints, not claims that every named dataset is currently available, licensed, or approved. Each must resolve against the live Hub and pass exact revision, licence, split, provenance and task checks.
+
+SourceForge now has a bounded metadata adapter for public project and Git-mount metadata. F-Droid has a bounded parser for already obtained signed index-v1 metadata, extracting upstream source URLs and declared licence/version information only; it never treats APK binaries as training examples. These two sources are explicitly marked `metadata_only`: Gaifia does not yet retrieve source files from SourceForge or automatically resolve F-Droid source URLs into verified forge pins. Their presence in the registry is not represented as full source ingestion.
+
+Other CodeVault providers and adjacent domains are retained in the cross-domain registry. No provider's public availability implies a training licence. The CodeVault bridge remains a client contract pending the live read-only CodeVault API endpoint and authentication contract.
