@@ -204,6 +204,33 @@ def _validate_task(payload: Any) -> str | None:
             return "compositional_transfer_example_has_invalid_atoms"
         if any(atom["predicate"] == rule["head"]["predicate"] for atom in payload["facts"]):
             return "compositional_transfer_example_target_predicate_leakage"
+    elif task_type == "compositional_transfer_case":
+        required = ("procedure_id", "source_domain_id", "target_domain_id",
+                    "target_context", "target_rule", "expected", "facts")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in required[:4])
+                or not isinstance(payload.get("target_rule"), dict)
+                or type(payload.get("expected")) is not bool
+                or not isinstance(payload.get("facts"), list)
+                or not payload["facts"]):
+            return "compositional_transfer_case_has_invalid_fields"
+        rule = payload["target_rule"]
+        if (not isinstance(rule.get("head"), dict)
+                or not isinstance(rule.get("body"), list) or len(rule["body"]) < 2):
+            return "compositional_transfer_case_requires_compositional_target_rule"
+        def valid_transfer_atom(atom):
+            args = atom.get("arguments") if isinstance(atom, dict) else None
+            return (isinstance(atom, dict)
+                    and isinstance(atom.get("predicate"), str)
+                    and bool(atom["predicate"].strip())
+                    and isinstance(args, list) and 1 <= len(args) <= 4
+                    and all(isinstance(arg, dict)
+                            and isinstance(arg.get("name"), str) and arg["name"].strip()
+                            and isinstance(arg.get("type_name", "entity"), str)
+                            and arg.get("type_name", "entity").strip()
+                            for arg in args))
+        if any(not valid_transfer_atom(atom) for atom in payload["facts"]):
+            return "compositional_transfer_case_has_invalid_facts"
     elif task_type in ("relational_chain", "relational_branching"):
         required = ("target_predicate", "training_facts", "training_positive",
                     "training_negative", "validation_facts", "validation_positive",
