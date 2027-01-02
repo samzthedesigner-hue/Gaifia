@@ -120,10 +120,31 @@ class PersistentCognitiveStore:
         self._lock = RLock()
         self.path = Path(path)
         with self._file_lock():
+            self._cleanup_orphaned_temporary_files()
             if self.path.exists():
                 self._store = _decode_snapshot(self.path.read_text(encoding="utf-8"))
             else:
                 self._store = CognitiveStore()
+
+    def _cleanup_orphaned_temporary_files(self) -> None:
+        """Remove only this store's abandoned atomic-write files after a crash.
+
+        The OS-backed store lock is held by the caller, so no live writer for
+        this store can own one of these temporary files while cleanup runs.
+        The canonical snapshot is never touched by this recovery path.
+        """
+        prefix = f".{self.path.name}."
+        try:
+            candidates = tuple(self.path.parent.iterdir())
+        except OSError:
+            return
+        for candidate in candidates:
+            if (candidate.name.startswith(prefix) and candidate.name.endswith(".tmp")
+                    and candidate.is_file()):
+                try:
+                    candidate.unlink()
+                except FileNotFoundError:
+                    pass
 
     @contextmanager
     def _file_lock(self):
