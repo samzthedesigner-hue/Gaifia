@@ -257,7 +257,8 @@ class G85ProviderAdapterTests(unittest.TestCase):
             "explanation": "A two-edge parent chain defines grandparent.",
         }
         correction = {
-            "task_type": "guided_correction", "correction_id": "correction-001",
+            "task_type": "guided_correction", "task_id": task.task_id,
+            "correction_id": "correction-001",
             "demonstration_id": "demo-001",
             "corrected_positive": [_atom("grandparent", "A", "C")],
             "corrected_negative": [_atom("grandparent", "A", "B")],
