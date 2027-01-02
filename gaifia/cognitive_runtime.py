@@ -386,7 +386,7 @@ class UnifiedCognitiveRuntime:
             return RuntimeResult(
                 task_id, control.status.value, control.reason, activation, decision,
                 control, worker_result, consolidations,
-                tuple(sorted(active_resources)), residency,
+                tuple(sorted(active_resources)), residency, inquiry,
             )
         finally:
             self.dacs.end_task()
