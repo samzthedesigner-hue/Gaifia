@@ -791,7 +791,12 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         "parameter_count_is_intelligence_metric":False,
         "cognitive_capacity_units":350000000,
         "runtime_modules":[source.relative_to(runtime_root).as_posix()
-                           for source in source_files if source.is_file()],
+                           for source in source_files if source.is_file()
+                           and (source == runtime_root/"phone_training.py"
+                                or source.parent == runtime_root/"gaifia")],
+        "qualification_tests":[source.relative_to(runtime_root).as_posix()
+                               for source in source_files if source.is_file()
+                               and source.parent == runtime_root/"tests"],
         "authoritative_learned_state":"cognitive-state/cognitive-state.json",
         "resident_resource_cache":"optional_regenerable_dacs_cache",
     }
@@ -860,8 +865,11 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         except FileNotFoundError: pass
     return json.dumps({"path":str(out),"session_complete":session_complete,
         "runtime_files_included":len(hashes),"final_qualification":manifest["fully_qualified_final_ai"],
-        "package_type":"fully_qualified_final_ai" if manifest["fully_qualified_final_ai"] else "portable_checkpoint",
-        "portable_state_included":True,"dataset_corpora_included":False},sort_keys=True)
+        "package_type":"gaf_model_artifact",
+        "artifact_format":"gaf",
+        "fully_qualified":manifest["fully_qualified_final_ai"],
+        "portable_state_included":True,"architecture_included":True,
+        "dataset_corpora_included":False},sort_keys=True)
 
 def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                             max_uncompressed_bytes=268435456,max_entries=5000):
