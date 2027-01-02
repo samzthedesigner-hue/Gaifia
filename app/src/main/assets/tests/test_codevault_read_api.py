@@ -63,7 +63,7 @@ class CodeVaultReadAPITests(unittest.TestCase):
         with self.assertRaises(GaifiaError):
             CodeVaultSourceContent.from_api(content_row(content_truncated=True))
         with self.assertRaises(GaifiaError):
-            CodeVaultSourceContent.from_api(content_row(database="cloudflare_d1"), allow_truncated=True)
+            CodeVaultSourceContent.from_api(content_row(database="cloudflare_d1"))
 
     def test_candidate_preserves_provenance_and_stays_pending_review(self):
         metadata = CodeVaultSourceMetadata.from_api(metadata_row())
@@ -150,7 +150,7 @@ def test_codevault_candidate_passes_g77_typed_candidate_contract():
 
 def test_complete_d1_mirror_content_requires_explicit_review_only_import():
     metadata = CodeVaultSourceMetadata.from_api(metadata_row())
-    mirror = CodeVaultSourceContent.from_api(content_row(database="cloudflare_d1"))
+    mirror = CodeVaultSourceContent.from_api(content_row(database="cloudflare_d1"), allow_truncated=True)
     with __import__("pytest").raises(GaifiaError):
         to_codevault_candidate(metadata, mirror)
     candidate = to_codevault_candidate(metadata, mirror, allow_d1_preview=True)
