@@ -262,7 +262,7 @@ def build_compositional_transfer_challenge(
         raise GaifiaError("D0 procedure IDs must be unique")
     test_ids = set(split_manifest.test_ids)
     grouped: dict[str, list[CompositionalTransferProviderExample]] = {}
-    identity: dict[str, tuple[str, str, str, str]] = {}
+    identity: dict[str, tuple[str, str, str, str, str]] = {}
     for row in parsed:
         if id_to_group.get(row.experience_id) != row.group_id:
             raise GaifiaError("transfer example group differs from the G56 manifest")
