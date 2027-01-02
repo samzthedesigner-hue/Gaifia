@@ -6,7 +6,7 @@ extraction workflows through an explicitly supplied, permission-aware executor.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
@@ -70,6 +70,7 @@ class WorkflowStep:
     tool_id: str
     parameters: Mapping[str, Any]
     depends_on: tuple[str, ...] = ()
+    expected_output: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         if not isinstance(self.step_id, str) or not self.step_id.strip():
@@ -88,8 +89,12 @@ class WorkflowStep:
         dependencies = tuple(self.depends_on)
         if any(not isinstance(value, str) or not value.strip() for value in dependencies):
             raise GaifiaError("extraction step dependencies must be named")
+        expected = dict(self.expected_output)
+        if not isinstance(self.expected_output, Mapping) or set(expected) - set(spec.output_fields):
+            raise GaifiaError("extraction expected-output contract references undeclared fields")
         object.__setattr__(self, "parameters", MappingProxyType(params))
         object.__setattr__(self, "depends_on", dependencies)
+        object.__setattr__(self, "expected_output", MappingProxyType(expected))
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +105,9 @@ class ExtractionWorkflow:
     requested_outputs: tuple[str, ...]
     steps: tuple[WorkflowStep, ...]
     provenance: Provenance
+    constraints: tuple[str, ...] = ("user_consent_required", "preserve_timestamps", "raw_media_not_persisted")
+    error_cases: tuple[Mapping[str, Any], ...] = ()
+    result_handling: Mapping[str, Any] = field(default_factory=lambda: {"preserve_timestamps": True, "raw_media_persisted": False})
 
     def __post_init__(self):
         if self.modality not in {"audio", "video", "image", "document"}:
@@ -125,8 +133,24 @@ class ExtractionWorkflow:
             raise GaifiaError("extraction workflow requires requested output names")
         if not isinstance(self.provenance, Provenance):
             raise GaifiaError("learned extraction workflow requires source provenance")
+        constraints = tuple(self.constraints)
+        if (not constraints or any(value not in {
+                "user_consent_required", "preserve_timestamps", "raw_media_not_persisted",
+                "stop_on_tool_error",
+            } for value in constraints)):
+            raise GaifiaError("extraction workflow contains an unsupported safety constraint")
+        errors = tuple(self.error_cases)
+        if any(not isinstance(row, Mapping) or row.get("handling") != "abstain" for row in errors):
+            raise GaifiaError("extraction workflow error cases must fail closed to abstention")
+        handling = dict(self.result_handling)
+        if (handling.get("preserve_timestamps") is not True
+                or handling.get("raw_media_persisted") is not False):
+            raise GaifiaError("extraction result handling must preserve timestamps and discard raw media")
         object.__setattr__(self, "steps", steps)
         object.__setattr__(self, "requested_outputs", outputs)
+        object.__setattr__(self, "constraints", constraints)
+        object.__setattr__(self, "error_cases", errors)
+        object.__setattr__(self, "result_handling", MappingProxyType(handling))
 
     @property
     def digest(self) -> str:
@@ -136,7 +160,11 @@ class ExtractionWorkflow:
             "steps": [{
                 "step_id": step.step_id, "tool_id": step.tool_id,
                 "parameters": dict(step.parameters), "depends_on": step.depends_on,
+                "expected_output": dict(step.expected_output),
             } for step in self.steps],
+            "constraints": self.constraints,
+            "error_cases": [dict(row) for row in self.error_cases],
+            "result_handling": dict(self.result_handling),
             "provenance": {
                 "source_id": self.provenance.source_id,
                 "source_kind": self.provenance.source_kind,
@@ -218,7 +246,11 @@ def learn_extraction_workflow(
                 for key, value in step.parameters.items()
             },
             "depends_on": list(step.depends_on),
+            "expected_output": dict(step.expected_output),
         } for step in workflow.steps],
+        "constraints": list(workflow.constraints),
+        "error_cases": [dict(row) for row in workflow.error_cases],
+        "result_handling": dict(workflow.result_handling),
         "workflow_digest": workflow.digest, "review_id": review_id,
         "reviewer_id": reviewer_id,
     }
@@ -257,7 +289,7 @@ def bind_learned_extraction_workflow(
             raise GaifiaError("learned extraction workflow parameters are malformed")
         steps.append(WorkflowStep(
             row.get("step_id"), row.get("tool_id"), parameters,
-            tuple(row.get("depends_on", ())),
+            tuple(row.get("depends_on", ())), row.get("expected_output", {}),
         ))
     provenance = Provenance(
         "learned:" + str(payload.get("workflow_id", "unknown")),
@@ -268,6 +300,9 @@ def bind_learned_extraction_workflow(
         str(payload.get("workflow_id", "learned-workflow")),
         str(payload.get("modality", "")), asset_uri,
         tuple(payload.get("requested_outputs", ())), tuple(steps), provenance,
+        tuple(payload.get("constraints", ("user_consent_required", "preserve_timestamps", "raw_media_not_persisted"))),
+        tuple(payload.get("error_cases", ())),
+        payload.get("result_handling", {"preserve_timestamps": True, "raw_media_persisted": False}),
     )
 
 
@@ -355,6 +390,35 @@ def _validate_result(tool_id: str, result: Any) -> dict[str, Any]:
     return result
 
 
+def _validate_expected_output(result: Mapping[str, Any], expected: Mapping[str, Any]) -> None:
+    for field_name, contract in expected.items():
+        if field_name not in result:
+            raise GaifiaError("extraction tool omitted an expected output field")
+        value = result[field_name]
+        if not isinstance(contract, Mapping):
+            if value != contract:
+                raise GaifiaError("extraction output did not match its reviewed expected value")
+            continue
+        expected_type = contract.get("type")
+        type_checks = {
+            "str": lambda item: isinstance(item, str),
+            "list": lambda item: isinstance(item, list),
+            "dict": lambda item: isinstance(item, dict),
+            "int": lambda item: isinstance(item, int) and not isinstance(item, bool),
+            "bool": lambda item: isinstance(item, bool),
+        }
+        if expected_type is not None and (
+                expected_type not in type_checks or not type_checks[expected_type](value)):
+            raise GaifiaError("extraction output violated its reviewed type contract")
+        if contract.get("non_empty") is True and not value:
+            raise GaifiaError("extraction output violated its non-empty contract")
+        if isinstance(value, list):
+            if "min_items" in contract and len(value) < int(contract["min_items"]):
+                raise GaifiaError("extraction output contains too few items")
+            if "max_items" in contract and len(value) > int(contract["max_items"]):
+                raise GaifiaError("extraction output exceeds its item limit")
+
+
 def execute_extraction_workflow(
     workflow: ExtractionWorkflow, executor: Callable[[str, Mapping[str, Any], Mapping[str, Any]], Any],
     *, max_steps: int = 32, consent_granted: bool = False,
@@ -374,8 +438,13 @@ def execute_extraction_workflow(
         for key in TOOL_SPECS[step.tool_id].required_parameters:
             if key not in parameters:
                 raise GaifiaError("resolved extraction parameters are incomplete")
-        raw = executor(step.tool_id, parameters, MappingProxyType(dict(results)))
-        results[step.step_id] = _validate_result(step.tool_id, raw)
+        try:
+            raw = executor(step.tool_id, parameters, MappingProxyType(dict(results)))
+        except Exception as exc:
+            raise GaifiaError("media extraction tool failed; workflow aborted without fallback") from exc
+        validated = _validate_result(step.tool_id, raw)
+        _validate_expected_output(validated, step.expected_output)
+        results[step.step_id] = validated
     outputs = {}
     for result in results.values():
         outputs.update(result)
