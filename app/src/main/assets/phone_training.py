@@ -678,7 +678,9 @@ def advance_training(plan_path,state_dir,max_episodes=1):
         "cpu_seconds":round(time.process_time()-cpu,4),"python_heap_current_bytes":current,
         "python_heap_peak_bytes":peak,"budget":{"steps":budget.steps_used,
         "candidates":budget.candidates_used,"records":budget.records_used,
-        "wall_seconds":budget.max_wall_seconds},"execution":"on_device_only"}
+        "wall_seconds":budget.max_wall_seconds},"execution":"on_device_only",
+        "memory_sha256":hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest(),
+        "session_sha256":hashlib.sha256((state/"training-session.json").read_bytes()).hexdigest()}
     _append_jsonl(state/"training-metrics.jsonl",report)
     _write_json(state/"latest-training-report.json",report)
     return json.dumps(report,sort_keys=True)
@@ -1395,6 +1397,8 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
         "invalid":list(progress.invalid),"paused":progress.paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
         "rejected":rejected,"execution":"on_device_only","auxiliary_adapters":auxiliary,
+        "memory_sha256":hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest(),
+        "session_sha256":hashlib.sha256(journal.read_bytes()).hexdigest(),
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
     _write_json(state/"latest-external-training-report.json",result)
     _append_jsonl(state/"training-metrics.jsonl",result)
