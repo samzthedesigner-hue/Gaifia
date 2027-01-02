@@ -1173,9 +1173,18 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
     dacs.register(ResourceDescriptor(staged_id,str(target.resolve().relative_to(state.resolve())),
         metadata.version,staged_hash,target.stat().st_size,"application/jsonl",domain))
     _write_json(target.with_suffix(".metadata.json"),{
-        "dataset_id":dataset_id,"revision":metadata.version,"license":metadata.license_id,
-        "source_url":metadata.source_url,"source_sha256":fingerprint,
-        "normalized_sha256":normalized_fingerprint,"accepted_records":len(intake.experiences),
+        "dataset_id":dataset_id,"title":metadata.title,"domain":metadata.domain,
+        "revision":metadata.version,"license":metadata.license_id,
+        "license_id":metadata.license_id,"license_url":metadata.license_url,
+        "creator":metadata.creator,"provenance_note":metadata.provenance_note,
+        "quality_score":metadata.quality_score,"source_url":metadata.source_url,
+        "source_sha256":fingerprint,"normalized_sha256":normalized_fingerprint,
+        "content_fingerprint":normalized_fingerprint,
+        "record_count":len(intake.experiences),"accepted_records":len(intake.experiences),
+        "safety_reviewed":metadata.safety_reviewed,
+        "contains_personal_data":metadata.contains_personal_data,
+        "known_benchmark_contamination":metadata.known_benchmark_contamination,
+        "executable_payloads":metadata.executable_payloads,
         "normalization_rejected":normalization_rejected,"g33_rejected":len(intake.rejected),
         "status":"eligible_staged_not_learned"})
     return json.dumps({"status":"eligible_staged_not_learned",
@@ -1591,10 +1600,31 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     if source_meta is None:
         raise ValueError("staged dataset provenance metadata is missing")
     revision=str(source_meta.get("revision","unknown"))
+    dataset_metadata = None
+    try:
+        required = ("title","domain","source_url","creator","license_id",
+                    "license_url","provenance_note","quality_score","content_fingerprint")
+        if all(key in source_meta for key in required):
+            dataset_metadata = DatasetMetadata(
+                dataset_id=dataset_id,title=source_meta["title"],domain=source_meta["domain"],
+                source_url=source_meta["source_url"],creator=source_meta["creator"],
+                license_id=source_meta["license_id"],license_url=source_meta["license_url"],
+                version=revision,provenance_note=source_meta["provenance_note"],
+                quality_score=float(source_meta["quality_score"]),
+                record_count=int(source_meta.get("record_count",source_meta.get("accepted_records",0))),
+                content_fingerprint=source_meta["content_fingerprint"],
+                safety_reviewed=bool(source_meta.get("safety_reviewed",False)),
+                contains_personal_data=bool(source_meta.get("contains_personal_data",False)),
+                known_benchmark_contamination=bool(source_meta.get("known_benchmark_contamination",False)),
+                executable_payloads=bool(source_meta.get("executable_payloads",False)),
+            )
+    except (TypeError,ValueError,KeyError):
+        dataset_metadata = None
     rows=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
         max_records=5000,max_line_bytes=1_000_000)
     return _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes,
-        session_scope="local:"+local_filename,local_filename=local_filename)
+        session_scope="local:"+local_filename,local_filename=local_filename,
+        dataset_metadata=dataset_metadata)
 
 
 def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creator,
@@ -1687,11 +1717,12 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     raw_result=_train_dataset_rows(
         state_dir,dataset_id,revision,iter(training_rows),max_episodes,
         session_scope=session_scope,auxiliary_rows=training_rows,
-        auxiliary_revision=revision,
+        auxiliary_revision=revision,dataset_metadata=metadata,
     )
     result=json.loads(raw_result)
     advanced=False
-    if result.get("status") in ("complete","auxiliary_adapters_complete"):
+    if result.get("status") in ("complete","auxiliary_adapters_complete",
+                                "programming_reference_procedures_acquired"):
         RemoteStreamCheckpoint(pin,provider_intake.next_offset,
             checkpoint.rows_acknowledged+len(normalized_lines)).save(checkpoint_path)
         advanced=True
