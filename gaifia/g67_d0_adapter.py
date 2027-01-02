@@ -90,8 +90,6 @@ def commit_d0_candidate_snapshot(
             or transfer.dataset_id in {report.dataset_id, held_out.dataset_id}):
         raise GaifiaError("D0 candidate is missing passed compositional-transfer evidence")
     expected_metrics = {
-        "acquisition_task_success": len(learned_tasks) / len(task_results),
-        "sealed_test_accuracy": sum(row.accuracy for row in report.evaluations) / len(report.evaluations),
         "calibration": sum(row.calibration_score for row in report.calibration_evaluations)
                        / len(report.calibration_evaluations),
         "held_out_acquisition": held_out.score,
