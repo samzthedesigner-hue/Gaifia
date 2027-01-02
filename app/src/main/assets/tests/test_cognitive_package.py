@@ -30,7 +30,9 @@ def _package(tmp_path):
     (runtime / "gaifia" / "core.py").write_text("# runtime\n", encoding="utf-8")
     (runtime / "tests" / "test_core.py").write_text("# tests\n", encoding="utf-8")
     package = tmp_path / "Gaifia.gaf"
-    export_cognitive_package(str(state), str(package), str(plan), str(runtime))
+    report = json.loads(export_cognitive_package(str(state), str(package), str(plan), str(runtime)))
+    assert report["artifact_format"] == "gaf"
+    assert report["package_type"] == "gaf_model_artifact"
     return package
 
 
@@ -68,3 +70,22 @@ def test_portable_checkpoint_rejects_archive_path_traversal(tmp_path):
         archive.writestr("../escape.txt", "unsafe")
     with pytest.raises(ValueError, match="unsafe archive path"):
         import_cognitive_package(str(package), str(tmp_path / "target"))
+
+def test_gaf_rejects_tampered_architecture_and_learned_state_before_restore(tmp_path):
+    package = _package(tmp_path)
+    for target_entry, replacement, label in (
+        ("architecture/gaifia-architecture.json", b'{"schema":1,"neural_core":true}', "architecture"),
+        ("cognitive-state/cognitive-state.json", b'{"records":[]}', "state"),
+    ):
+        tampered = tmp_path / f"tampered-{label}.gaf"
+        with zipfile.ZipFile(package, "r") as source, zipfile.ZipFile(tampered, "w") as target:
+            for item in source.infolist():
+                raw = source.read(item.filename)
+                if item.filename == target_entry:
+                    raw = replacement
+                target.writestr(item.filename, raw)
+        destination = tmp_path / f"restore-{label}"
+        with pytest.raises(ValueError, match="integrity"):
+            import_cognitive_package(str(tampered), str(destination))
+        assert not (destination / "cognitive-state.json").exists()
+
