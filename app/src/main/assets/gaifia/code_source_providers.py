@@ -131,30 +131,27 @@ _FDROID_PACKAGE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*
 
 
 def discover_sourceforge_project(project: str, *, timeout: float = 15.0) -> dict[str, Any]:
-    """Read SourceForge project and code-tool metadata; does not fetch source files."""
+    """Read SourceForge project and Git-mount metadata; does not fetch source files."""
     if not isinstance(project, str) or not _SOURCEFORGE_PROJECT.fullmatch(project):
         raise GaifiaError("SourceForge project must be a valid project short name")
     metadata = _json("https://sourceforge.net/rest/p/" + quote(project, safe=""),
                      token=None, timeout=timeout)
     if not isinstance(metadata, dict) or metadata.get("private") is True:
         raise GaifiaError("SourceForge project metadata is unavailable or private")
-    code = _json("https://sourceforge.net/rest/p/" + quote(project, safe="") + "/code",
-                 token=None, timeout=timeout)
     mounts = []
-    candidates = code.get("tools", []) if isinstance(code, dict) else []
-    if isinstance(code, dict) and code.get("clone_url_https_anon"):
-        candidates = [code]
-    if isinstance(candidates, list):
-        for item in candidates:
-            if not isinstance(item, dict):
+    tools = metadata.get("tools", [])
+    if isinstance(tools, list):
+        for item in tools:
+            if not isinstance(item, dict) or str(item.get("name", "")).casefold() != "git":
                 continue
-            clone = item.get("clone_url_https_anon")
-            if isinstance(clone, str) and clone.startswith("https://"):
-                mounts.append({
-                    "name": item.get("name"), "mount_point": item.get("mount_point"),
-                    "clone_url": clone, "api_url": item.get("api_url"),
-                    "commit_count": item.get("commit_count"),
-                })
+            mount = item.get("mount_point")
+            if not isinstance(mount, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", mount):
+                continue
+            mounts.append({
+                "name": "git", "mount_point": mount,
+                "clone_url": f"https://git.code.sf.net/p/{project}/{mount}",
+                "api_url": f"https://sourceforge.net/rest/p/{project}/{mount}",
+            })
     return {
         "provider": "sourceforge", "project": project,
         "canonical_url": "https://sourceforge.net/projects/" + project + "/",
