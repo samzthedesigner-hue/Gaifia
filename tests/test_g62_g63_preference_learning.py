@@ -241,7 +241,7 @@ class PreferenceDataTests(unittest.TestCase):
             build_preference_dataset(split, lines[:-1], rubric, card=card, review=review)
         first = json.loads(lines[0])
         first["group_id"] = "forged-preference-group"
-        forged = (json.dumps(first, sort_keys=True, separators=(",", ":")) + "\\n").encode()
+        forged = (json.dumps(first, sort_keys=True, separators=(",", ":")) + "\n").encode()
         with self.assertRaisesRegex(GaifiaError, "outside its frozen source group"):
             build_preference_dataset(
                 split, (forged,) + lines[1:], rubric, card=card, review=review,
