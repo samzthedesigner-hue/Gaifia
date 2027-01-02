@@ -10,11 +10,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from .core import GaifiaError, stable_digest
+from .core import GaifiaError, RecordStatus, stable_digest
 from .g55_training_contract import (
     GateStatus, TrainingStage, evaluate_gate, gate_by_id,
 )
 from .g67_staged_training import StageContext, StageRunResult
+from .g58_foundational_acquisition import FoundationalAcquisitionResult
 from .g85_foundational_stage import D0FoundationalReport
 from .persistent_store import PersistentCognitiveStore
 
@@ -32,8 +33,14 @@ def commit_d0_candidate_snapshot(
         raise GaifiaError("D0 promotion requires its typed foundational report")
     gate = gate_by_id("D0_FOUNDATION")
     if (not report.promotion_ready or report.blockers
+            or report.gate_evidence.held_out_split_digest != report.split_manifest_digest
             or not evaluate_gate(gate, report.gate_evidence)):
         raise GaifiaError("D0 candidate is not qualified for promotion")
+    if (not isinstance(report.acquisition, FoundationalAcquisitionResult)
+            or report.acquisition.dataset_id != report.dataset_id
+            or report.acquisition.dataset_version != report.dataset_version
+            or report.acquisition.split_manifest_digest != report.split_manifest_digest):
+        raise GaifiaError("D0 report and acquisition provenance do not match")
     if report.candidate_state_path is None:
         raise GaifiaError("D0 candidate has no durable snapshot locator")
     candidate_path = Path(report.candidate_state_path)
@@ -45,6 +52,28 @@ def commit_d0_candidate_snapshot(
     validated = PersistentCognitiveStore(candidate_path)
     if stable_digest(validated.snapshot()) != report.candidate_state_digest:
         raise GaifiaError("D0 durable candidate snapshot failed store validation")
+    learned_tasks = tuple(
+        row for row in report.acquisition.task_results
+        if row.status == "learned" and row.procedure_id
+    )
+    if not learned_tasks:
+        raise GaifiaError("D0 candidate contains no acquired foundational procedures")
+    for task in learned_tasks:
+        source = validated.get("foundation-source:" + task.procedure_id)
+        procedure = validated.get(task.procedure_id)
+        if (source is None or source.kind != "foundation_source_manifest"
+                or source.status is not RecordStatus.ACTIVE
+                or source.payload.get("dataset_id") != report.dataset_id
+                or source.payload.get("dataset_version") != report.dataset_version
+                or source.payload.get("split_manifest_digest") != report.split_manifest_digest
+                or source.provenance.source_id != report.dataset_id
+                or source.provenance.revision != report.dataset_version):
+            raise GaifiaError("D0 candidate is missing its matching active source manifest")
+        if (procedure is None or procedure.kind != "procedure"
+                or procedure.status is not RecordStatus.ACTIVE
+                or procedure.provenance.source_id != report.dataset_id
+                or procedure.provenance.revision != report.dataset_version):
+            raise GaifiaError("D0 candidate is missing its matching active learned procedure")
     live_store.compare_and_swap_snapshot(
         snapshot, expected_current_digest=expected_parent_state_digest,
     )
