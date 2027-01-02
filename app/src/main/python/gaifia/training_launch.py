@@ -225,6 +225,35 @@ def run_launch(
     try:
         with TrainingProcessLock(state / "training-process.lock"):
             checkpoint = RunCheckpoint(state / "run-checkpoint.json", frozen_manifest)
+            # Validate recovery metadata before any learner can mutate cognitive state.
+            # The G27 session journal is the authoritative per-episode commit log;
+            # this outer checkpoint must never claim progress beyond that journal.
+            checkpoint_state = checkpoint.load()
+            journal_path = state / "session-journal.json"
+            if checkpoint_state is not None:
+                if not journal_path.is_file():
+                    if int(checkpoint_state.get("cursor", 0)) != 0:
+                        raise GaifiaError(
+                            "run checkpoint has committed progress but its session journal is missing"
+                        )
+                else:
+                    try:
+                        journal_envelope = json.loads(journal_path.read_text(encoding="utf-8"))
+                        journal_payload = journal_envelope.get("payload")
+                        journal_digest = journal_envelope.get("digest")
+                        if (not isinstance(journal_payload, dict)
+                                or stable_digest(journal_payload) != journal_digest):
+                            raise GaifiaError("training-session journal integrity check failed")
+                        journal_cursor = journal_payload.get("next_episode")
+                        if (isinstance(journal_cursor, bool)
+                                or not isinstance(journal_cursor, int) or journal_cursor < 0):
+                            raise GaifiaError("training-session journal cursor is invalid")
+                        if int(checkpoint_state.get("cursor", 0)) > journal_cursor:
+                            raise GaifiaError(
+                                "run checkpoint is ahead of the committed session journal"
+                            )
+                    except (OSError, ValueError, TypeError, AttributeError) as exc:
+                        raise GaifiaError(f"cannot validate training recovery journal: {exc}") from exc
             result = _run_launch_unlocked(manifest_path, state_dir, **kwargs)
             checkpoint.save(
                 cursor=int(result["next_episode"]),
