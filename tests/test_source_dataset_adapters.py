@@ -308,9 +308,9 @@ def test_hf_chromium_workflow_records_preserve_tool_sequence_constraints_and_exp
             "expected_output": {"audio_asset": "audio://track"},
             "depends_on": [],
         }],
-        "constraints": ["explicit_user_consent"],
+        "constraints": ["user_consent_required", "preserve_timestamps", "raw_media_not_persisted"],
         "error_cases": [{"error": "missing_audio", "handling": "abstain"}],
-        "result_handling": {"preserve_timestamps": True},
+        "result_handling": {"preserve_timestamps": True, "raw_media_persisted": False},
     }
     converted, rejected = adapt_source_rows(
         "owner/chromium-workflows", "hf_chromium_workflow", [row],
