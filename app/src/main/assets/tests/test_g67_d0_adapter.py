@@ -164,7 +164,8 @@ class G67D0AdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             live = PersistentCognitiveStore(Path(directory) / "live.json")
             live.add(CognitiveRecord("parent", "concept", {"value": "base"}, Provenance("base", "test")))
-            expected_parent = stable_digest(live.snapshot())
+            before = live.snapshot()
+            expected_parent = stable_digest(before)
             candidate_path = Path(directory) / "candidate.json"
             candidate = PersistentCognitiveStore(candidate_path)
             candidate.restore_snapshot(live.snapshot(), allow_replace=True)
@@ -197,8 +198,7 @@ class G67D0AdapterTests(unittest.TestCase):
                     live, report_value,
                     expected_parent_state_digest=expected_parent,
                 )
-            self.assertEqual(live.snapshot(), PersistentCognitiveStore(
-                Path(directory) / "live.json").snapshot())
+            self.assertEqual(live.snapshot(), before)
 
     def test_d0_candidate_promotion_rejects_concurrent_parent_change(self):
         with tempfile.TemporaryDirectory() as directory:
