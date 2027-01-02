@@ -28,6 +28,8 @@ data class DeviceQualificationReport(
     val peakPrivateDirtyBytes: Long,
     val minAvailableSystemMemoryBytes: Long,
     val wallTimeMs: Long,
+    val largestSampleGapMs: Long,
+    val maximumAllowedSampleGapMs: Long,
     val processCpuTimeMs: Long,
     val maxThermalStatus: Int,
     val thermalRecoveryCount: Int,
@@ -56,6 +58,8 @@ data class DeviceQualificationReport(
         "peak_private_dirty_bytes" to peakPrivateDirtyBytes,
         "min_available_system_memory_bytes" to minAvailableSystemMemoryBytes,
         "wall_time_ms" to wallTimeMs,
+        "largest_sample_gap_ms" to largestSampleGapMs,
+        "maximum_allowed_sample_gap_ms" to maximumAllowedSampleGapMs,
         "process_cpu_time_ms" to processCpuTimeMs,
         "max_thermal_status" to maxThermalStatus,
         "thermal_recovery_count" to thermalRecoveryCount,
@@ -84,7 +88,8 @@ class DeviceQualificationAccumulator(
     private val minimumAvailableMemoryBytes: Long = 300L * 1024L * 1024L,
     private val minimumWallTimeMs: Long = 6L * 60L * 60L * 1000L,
     private val minimumSampleCount: Int = 100,
-    private val maximumSafeThermalStatus: Int = 2
+    private val maximumSafeThermalStatus: Int = 2,
+    private val maximumSampleGapMs: Long = 15_000L
 ) {
     private val samples = mutableListOf<DeviceResourceSample>()
     private var thermalRecoveryCount = 0
@@ -100,6 +105,7 @@ class DeviceQualificationAccumulator(
         require(minimumWallTimeMs >= 0L)
         require(minimumSampleCount >= 1)
         require(maximumSafeThermalStatus >= 0)
+        require(maximumSampleGapMs >= 1L)
     }
 
     @Synchronized
@@ -149,6 +155,9 @@ class DeviceQualificationAccumulator(
         val finalBattery = validBattery.lastOrNull() ?: -1
         val wallTime = if (first != null && last != null)
             (last.elapsedRealtimeMs - first.elapsedRealtimeMs).coerceAtLeast(0L) else 0L
+        val largestSampleGap = samples.zipWithNext().maxOfOrNull {
+            (it.second.elapsedRealtimeMs - it.first.elapsedRealtimeMs).coerceAtLeast(0L)
+        } ?: 0L
         val cpuTime = if (first != null && last != null)
             (last.processCpuTimeMs - first.processCpuTimeMs).coerceAtLeast(0L) else 0L
         val maxThermal = samples.maxOfOrNull { it.thermalStatus } ?: 0
@@ -157,7 +166,8 @@ class DeviceQualificationAccumulator(
         val systemPassed = count > 0 && minAvailable >= minimumAvailableMemoryBytes
         val checkpointPassed = checkpointCount > 0 && checkpointDigestsValid
         val durationPassed = count > 0 && wallTime >= minimumWallTimeMs
-        val samplingPassed = count >= minimumSampleCount
+        val samplingPassed = count >= minimumSampleCount &&
+            largestSampleGap <= maximumSampleGapMs
         val thermalPassed = count > 0 && maxThermal <= maximumSafeThermalStatus
         val completed = trainingStatus == "completed"
         val passed = ordinaryPassed && peakPassed && systemPassed &&
@@ -165,7 +175,8 @@ class DeviceQualificationAccumulator(
             thermalPassed && completed
         return DeviceQualificationReport(
             trainingStatus, count, averagePss, peakPss, peakPrivateDirty,
-            minAvailable, wallTime, cpuTime, maxThermal, thermalRecoveryCount,
+            minAvailable, wallTime, largestSampleGap, maximumSampleGapMs,
+            cpuTime, maxThermal, thermalRecoveryCount,
             totalRestTimeMs, initialBattery, finalBattery, checkpointCount,
             checkpointDigests.toList(), checkpointDigestsValid,
             ordinaryPassed, peakPassed, systemPassed,
