@@ -425,11 +425,11 @@ def _validate_task(payload: Any) -> str | None:
                for atom in payload[key]):
             return "guided_correction_has_invalid_atoms"
     elif task_type == "preference_judgement":
-        required = ("rubric_id", "candidates", "left_candidate_id",
+        required = ("rubric_id", "judgement_id", "candidates", "left_candidate_id",
                     "right_candidate_id", "preferred_candidate_id", "display_order",
                     "annotator_id", "annotator_role", "confidence", "rationale")
         if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
-                for k in ("rubric_id", "left_candidate_id", "right_candidate_id",
+                for k in ("rubric_id", "judgement_id", "left_candidate_id", "right_candidate_id",
                           "preferred_candidate_id", "annotator_id", "annotator_role", "rationale"))
                 or payload["annotator_role"] not in {"human", "domain_expert"}
                 or not isinstance(payload.get("candidates"), list)
