@@ -41,7 +41,7 @@ _LICENSES = {
 }
 _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
-    "foundational_relational_example",
+    "foundational_relational_example", "compositional_transfer_example",
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
     "audio_transcription", "video_understanding", "chromium_extraction_workflow", "translation_pair", "lexical_entry", "knowledge_relation", "research_abstract", "tabular_observation", "instruction_example", "code_review_task", "software_debug_task", "code_artifact", "code_artifact_candidate", "fact_assertion", "scientific_claim", "temporal_event",
@@ -171,6 +171,39 @@ def _validate_task(payload: Any) -> str | None:
         negatives = {json.dumps(atom, sort_keys=True) for atom in payload["negative"]}
         if positives & negatives:
             return "foundational_relational_example_contradictory_labels"
+    elif task_type == "compositional_transfer_example":
+        required = ("source_domain_id", "target_domain_id", "target_context",
+                    "target_rule", "expected", "facts")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in required[:3])
+                or payload["source_domain_id"] == payload["target_domain_id"]
+                or not isinstance(payload.get("target_rule"), dict)
+                or not isinstance(payload.get("expected"), bool)
+                or not isinstance(payload.get("facts"), list)
+                or not payload["facts"]):
+            return "compositional_transfer_example_has_invalid_fields"
+        rule = payload["target_rule"]
+        if (not isinstance(rule.get("head"), dict)
+                or not isinstance(rule.get("head", {}).get("predicate"), str)
+                or not rule["head"]["predicate"].strip()
+                or not isinstance(rule.get("body"), list)
+                or len(rule["body"]) < 2):
+            return "compositional_transfer_example_requires_compositional_target_rule"
+        def valid_transfer_atom(atom):
+            return (isinstance(atom, dict)
+                    and isinstance(atom.get("predicate"), str)
+                    and bool(atom["predicate"].strip())
+                    and isinstance(atom.get("arguments"), list)
+                    and 1 <= len(atom["arguments"]) <= 4
+                    and all(isinstance(arg, str) and arg.strip()
+                            for arg in atom["arguments"])
+                    and isinstance(atom.get("context", "default"), str)
+                    and bool(atom.get("context", "default").strip()))
+        if any(not valid_transfer_atom(atom)
+               for atom in payload["facts"] + rule["body"]):
+            return "compositional_transfer_example_has_invalid_atoms"
+        if any(atom["predicate"] == rule["head"]["predicate"] for atom in payload["facts"]):
+            return "compositional_transfer_example_target_predicate_leakage"
     elif task_type in ("relational_chain", "relational_branching"):
         required = ("target_predicate", "training_facts", "training_positive",
                     "training_negative", "validation_facts", "validation_positive",
