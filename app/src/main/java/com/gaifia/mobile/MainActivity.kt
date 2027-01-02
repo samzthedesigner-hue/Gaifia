@@ -921,11 +921,11 @@ class MainActivity : Activity() {
 
     private fun addCustomDataset() {
         val pasted = customDatasetTextInput.text.toString()
-        val source = selectedCustomDatasetFile ?: if (pasted.isNotBlank()) {
+        val source = if (pasted.isNotBlank() && customDatasetFormatGroup.checkedRadioButtonId != 7403) {
             java.io.File(cacheDir, "gaifia-paste-" + System.currentTimeMillis() + ".txt").apply {
                 writeText(pasted, Charsets.UTF_8)
             }
-        } else null
+        } else selectedCustomDatasetFile
         val name = customDatasetNameInput.text.toString().trim()
         val domain = customDatasetDomainInput.text.toString().trim()
         val creator = customDatasetCreatorInput.text.toString().trim()
