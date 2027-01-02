@@ -801,7 +801,7 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         "resident_resource_cache":"optional_regenerable_dacs_cache",
     }
     architecture_bytes=(json.dumps(architecture_descriptor,sort_keys=True,
-                                   separators=(",",":"))+"\\n").encode("utf-8")
+                                   separators=(",",":"))+"\n").encode("utf-8")
     architecture_digest=hashlib.sha256(architecture_bytes).hexdigest()
     try:
       with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
