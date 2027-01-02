@@ -152,10 +152,21 @@ def build_d1_guided_stage_runner(
         candidate = state.get("candidate")
         if not isinstance(candidate, PersistentCognitiveStore):
             raise GaifiaError("D1 dialogue evaluation has no isolated G60 candidate")
+        before_factory = stable_digest(candidate.snapshot())
         runtime = dialogue_runtime_factory(candidate, context)
         if not callable(runtime):
             raise GaifiaError("D1 runtime factory did not return a dialogue runner")
-        return dialogue_dataset, runtime
+        if stable_digest(candidate.snapshot()) != before_factory:
+            raise GaifiaError("D1 runtime factory mutated candidate memory before held-out evaluation")
+
+        def guarded_runtime(scenario, turn, history):
+            before_turn = stable_digest(candidate.snapshot())
+            outcome = runtime(scenario, turn, history)
+            if stable_digest(candidate.snapshot()) != before_turn:
+                raise GaifiaError("D1 held-out dialogue evaluation mutated candidate memory")
+            return outcome
+
+        return dialogue_dataset, guarded_runtime
 
     base_runner = build_d1_guided_runner(
         guided_training=guided_training,
