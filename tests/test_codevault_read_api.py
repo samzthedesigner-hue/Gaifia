@@ -76,6 +76,8 @@ class CodeVaultReadAPITests(unittest.TestCase):
         self.assertEqual(candidate["group_id"], "github:owner/repo")
         self.assertEqual(payload["sha256"], hashlib.sha256(content.content.encode()).hexdigest())
         self.assertNotIn("license_approved", payload)
+        self.assertFalse(payload["training_eligible"])
+        self.assertTrue(payload["review_only"])
 
     def test_candidate_rejects_mismatched_metadata_and_content(self):
         metadata = CodeVaultSourceMetadata.from_api(metadata_row())
@@ -156,3 +158,4 @@ def test_complete_d1_mirror_content_requires_explicit_review_only_import():
     assert candidate["content"]["review_status"] == "pending"
     assert candidate["content"]["training_eligible"] is False
     assert candidate["content"]["review_only"] is True
+    assert candidate["content"]["content_complete"] is True
