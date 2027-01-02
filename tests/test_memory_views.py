@@ -23,7 +23,7 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
         self.store = PersistentCognitiveStore(self.path)
         self.memory = SharedCognitiveMemory(self.store)
 
-    def test_six_views_are_indexes_over_one_store(self):
+    def test_seven_views_are_indexes_over_one_store(self):
         rows = [
             rec("w", "working_memory"),
             rec("e", "cognitive_episode"),
@@ -31,15 +31,17 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
             rec("p", "procedure"),
             rec("m", "meta_policy"),
             rec("l", "language_construction"),
+            rec("evidence", "foundation_source_manifest"),
         ]
         for row in rows:
             self.store.add(row)
         self.assertEqual(self.memory.view_names,
                          ("working", "episodic", "semantic", "procedural",
-                          "meta_procedural", "lexical"))
+                          "meta_procedural", "lexical", "evidence_history"))
         self.assertEqual([len(self.memory.view(name)) for name in self.memory.view_names],
-                         [1, 1, 1, 1, 1, 1])
-        self.assertEqual(len(self.store.records()), 6)
+                         [1, 1, 1, 1, 1, 1, 1])
+        self.assertEqual(len(self.store.records()), 7)
+        self.assertEqual(self.memory.view("evidence_history")[0].record_id, "evidence")
         self.assertTrue(self.memory.consistency_report()["single_authoritative_store"])
 
     def test_consistency_report_detects_active_dependents_of_retracted_sources(self):
@@ -138,6 +140,15 @@ class SharedCognitiveMemoryTests(unittest.TestCase):
                 "missing": RecordStatus.DISPUTED,
             })
         self.assertEqual(self.store.snapshot(), before)
+
+    def test_memory_view_and_consistency_scans_are_bounded(self):
+        self.store.add(rec("one", "semantic_fact"))
+        self.store.add(rec("two", "foundation_source_manifest"))
+        bounded = SharedCognitiveMemory(self.store, max_scan=1)
+        with self.assertRaisesRegex(GaifiaError, "view scan exceeds"):
+            bounded.view("semantic")
+        with self.assertRaisesRegex(GaifiaError, "consistency scan exceeds"):
+            bounded.consistency_report()
 
     def test_dependency_scan_is_bounded(self):
         self.store.add(rec("source", "semantic_fact"))
