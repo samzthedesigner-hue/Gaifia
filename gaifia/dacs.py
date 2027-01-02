@@ -275,6 +275,7 @@ class DemandActivatedSubsystems:
                 raise GaifiaError("DACS cognitive resource catalogue would exceed its entry limit")
 
         active_ids = {row[1] for row in eligible}
+        resource_id_by_record_id = {row[0].record_id: row[1] for row in eligible}
         old_catalogue = dict(self.catalogue)
         changed = False
         try:
@@ -301,23 +302,9 @@ class DemandActivatedSubsystems:
                             pass
                         raise
                 dependencies = tuple(
-                    f"cognitive:{dependency}:v{store.get(dependency).version}:"
-                    f"{hashlib.sha256(json.dumps({
-                        'record_id': store.get(dependency).record_id,
-                        'record_version': store.get(dependency).version,
-                        'record_kind': store.get(dependency).kind,
-                        'cognitive_value': store.get(dependency).payload.get('cognitive_value'),
-                        'provenance': {
-                            'source_id': store.get(dependency).provenance.source_id,
-                            'source_kind': store.get(dependency).provenance.source_kind,
-                            'revision': store.get(dependency).provenance.revision,
-                            'locator': store.get(dependency).provenance.locator,
-                        },
-                    }, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')).hexdigest()[:12]}"
+                    resource_id_by_record_id[dependency]
                     for dependency in record.dependencies
-                    if store.get(dependency) is not None and
-                       f"cognitive:{dependency}:v{store.get(dependency).version}:" in
-                       "\n".join(active_ids)
+                    if dependency in resource_id_by_record_id
                 )
                 descriptor = ResourceDescriptor(
                     resource_id, relative_path, str(record.version), digest, len(raw),
