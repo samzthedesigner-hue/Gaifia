@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping
+from uuid import uuid4
 
 from .adaptive_planning import AdaptivePlanner, PlanCandidate, PlanDecision
 from .cognitive_controller import CognitiveController, CognitiveControlResult, ControlStatus
 from .cognitive_workspace import CognitiveWorkspace
-from .core import GaifiaError, ResourceBudget
+from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
 from .dacs import (
     ActivationReport,
     ActivationRequirements,
@@ -26,7 +27,8 @@ from .g35_operation_runtime import CognitiveValue, OperationGraph, OperationRegi
 from .persistent_store import PersistentCognitiveStore
 from .specialist_workers import SequentialSpecialistCoordinator, TaskEnvelope
 from .native_planning import derive_typed_bindings, synthesize_plan_candidates
-from .native_inquiry import InquiryResult, generate_native_inquiry
+from .native_inquiry import InquiryQuestion, InquiryResult, generate_native_inquiry
+from .g72_autonomous_inquiry import AutonomousInquiryReport, run_typed_inquiry_loop
 
 
 def _meaning_payload(meaning):
@@ -64,7 +66,7 @@ class RuntimeResult:
     consolidations: tuple[ConsolidationResult, ...]
     resource_ids: tuple[str, ...]
     residency_before_release: Mapping[str, Any]
-    inquiry: InquiryResult | None = None
+    inquiry: InquiryResult | AutonomousInquiryReport | None = None
 
 
 PlanFactory = Callable[[Mapping[str, Any]], Iterable[PlanCandidate]]
@@ -140,6 +142,7 @@ class UnifiedCognitiveRuntime:
         target_output_kind: str | None = None,
         max_active_resources: int = 4,
         max_resource_bytes: int = 8 * 1024 * 1024,
+        inquiry_answer_provider: Callable[[InquiryQuestion], CognitiveValue | None] | None = None,
     ) -> RuntimeResult:
         """Interpret a supported controlled-language utterance and run the unified path.
 
@@ -182,7 +185,37 @@ class UnifiedCognitiveRuntime:
             target_output_kind=target_output_kind,
             max_active_resources=max_active_resources,
             max_resource_bytes=max_resource_bytes,
+            inquiry_answer_provider=inquiry_answer_provider,
         )
+
+    def _persist_inquiry_history(
+        self, task_id: str, task_family: str,
+        questions: Iterable[InquiryQuestion],
+        accepted_answers: Iterable[Any], status: str,
+    ) -> None:
+        """Append provenance-bound inquiry outcomes without storing raw answer content."""
+        answer_by_id = {answer.question_id: answer.value for answer in accepted_answers}
+        workspace = self.workspace.current(task_id)
+        dependencies = (() if workspace is None else
+                        (f"workspace:{task_id}:{workspace.revision:08d}",))
+        for question in tuple(questions):
+            value = answer_by_id.get(question.question_id)
+            answer_status = "accepted" if value is not None else status
+            payload = {
+                "task_id": task_id, "task_family": task_family,
+                "question_id": question.question_id,
+                "question_text": question.text,
+                "input_name": question.input_name,
+                "expected_kind": question.expected_kind,
+                "answer_status": answer_status,
+                "accepted_value_digest": stable_digest(value.data) if value is not None else None,
+                "answer_provenance": list(value.provenance) if value is not None else [],
+            }
+            self.store.add(CognitiveRecord(
+                "inquiry:" + uuid4().hex, "inquiry_evidence", payload,
+                Provenance(task_id, "native_autonomous_inquiry", revision="1"),
+                dependencies=dependencies,
+            ))
 
     def run(
         self,
@@ -198,7 +231,10 @@ class UnifiedCognitiveRuntime:
         target_output_kind: str | None = None,
         max_active_resources: int = 4,
         max_resource_bytes: int = 8 * 1024 * 1024,
+        inquiry_answer_provider: Callable[[InquiryQuestion], CognitiveValue | None] | None = None,
     ) -> RuntimeResult:
+        if inquiry_answer_provider is not None and not callable(inquiry_answer_provider):
+            raise GaifiaError("inquiry answer provider must be callable")
         if not isinstance(task_id, str) or not task_id.strip():
             raise GaifiaError("runtime task ID is required")
         active_budget = budget or ResourceBudget()
@@ -272,19 +308,66 @@ class UnifiedCognitiveRuntime:
                 decision.selected.graph if decision.selected is not None else None
             )
             if graph is None and task_family:
-                inquiry = generate_native_inquiry(self.registry, task_family, native_bindings)
-                workspace = self.workspace.current(task_id)
-                if workspace is not None and inquiry.status == "needs_information":
-                    questions = tuple(question.text for question in inquiry.questions)
-                    if workspace.open_questions != questions:
+                if inquiry_answer_provider is not None:
+                    inquiry = run_typed_inquiry_loop(
+                        self.registry, task_family, native_bindings,
+                        inquiry_answer_provider, max_questions=8,
+                    )
+                    questions = tuple(question.text for question in inquiry.questions_asked)
+                    workspace = self.workspace.current(task_id)
+                    if workspace is not None and workspace.open_questions != questions:
                         self.workspace.update(task_id, expected_revision=workspace.revision,
                                               open_questions=questions)
-                residency = self.dacs.stats()
-                status = "needs_information" if inquiry.status == "needs_information" else "abstained"
-                return RuntimeResult(
-                    task_id, status, inquiry.reason, activation, decision, None,
-                    worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
-                )
+                    self._persist_inquiry_history(
+                        task_id, task_family, inquiry.questions_asked,
+                        inquiry.answers_accepted, inquiry.status,
+                    )
+                    if inquiry.status == "ready":
+                        native_bindings = dict(inquiry.bindings)
+                        candidates = synthesize_plan_candidates(
+                            self.registry, task_family, native_bindings,
+                            max_nodes=min(self.controller.max_graph_nodes, 16),
+                        )
+                        decision = self.planner.select(
+                            candidates, budget=active_budget,
+                            target_output_kind=target_output_kind,
+                        )
+                        graph = (decision.selected.graph
+                                 if decision.selected is not None else None)
+                        if graph is None:
+                            residency = self.dacs.stats()
+                            return RuntimeResult(
+                                task_id, "abstained",
+                                "typed inquiry completed but no safe native plan could be synthesized",
+                                activation, decision, None, worker_result, (),
+                                tuple(sorted(active_resources)), residency, inquiry,
+                            )
+                    else:
+                        residency = self.dacs.stats()
+                        status = ("abstained" if inquiry.status == "unsupported"
+                                  else "needs_information")
+                        return RuntimeResult(
+                            task_id, status, inquiry.stop_reason, activation, decision, None,
+                            worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
+                        )
+                else:
+                    inquiry = generate_native_inquiry(self.registry, task_family, native_bindings)
+                    workspace = self.workspace.current(task_id)
+                    if workspace is not None and inquiry.status == "needs_information":
+                        questions = tuple(question.text for question in inquiry.questions)
+                        if workspace.open_questions != questions:
+                            self.workspace.update(task_id, expected_revision=workspace.revision,
+                                                  open_questions=questions)
+                    if inquiry.status == "needs_information":
+                        self._persist_inquiry_history(
+                            task_id, task_family, inquiry.questions, (), "awaiting_user",
+                        )
+                    residency = self.dacs.stats()
+                    status = "needs_information" if inquiry.status == "needs_information" else "abstained"
+                    return RuntimeResult(
+                        task_id, status, inquiry.reason, activation, decision, None,
+                        worker_result, (), tuple(sorted(active_resources)), residency, inquiry,
+                    )
             control = self.controller.run(
                 task_id, resolution, graph, budget=active_budget,
             )
