@@ -243,6 +243,8 @@ def test_dacs_registers_bounded_stream_as_content_addressed_resource(tmp_path):
         resource_id="hf:dataset@revision:page-0",
         version="revision-40",
         resource_type="application/json",
+        source_id="owner/dataset",
+        source_locator="hf://datasets/owner/dataset@revision-40/config/split/page-0",
         chunks=(raw[:8], raw[8:19], raw[19:]),
         max_bytes=128,
         expected_sha256=hashlib.sha256(raw).hexdigest(),
@@ -251,9 +253,13 @@ def test_dacs_registers_bounded_stream_as_content_addressed_resource(tmp_path):
     )
     assert descriptor.byte_size == len(raw)
     assert descriptor.sha256 == hashlib.sha256(raw).hexdigest()
+    assert descriptor.source_id == "owner/dataset"
+    assert descriptor.source_locator.startswith("hf://datasets/")
     assert descriptor.relative_path == f"resources/{descriptor.sha256}.blob"
     assert dacs.load(descriptor.resource_id) == {"knowledge": "bounded provider page"}
     reopened = DemandActivatedSubsystems(tmp_path)
+    assert reopened.catalogue[descriptor.resource_id].source_id == "owner/dataset"
+    assert reopened.catalogue[descriptor.resource_id].source_locator == descriptor.source_locator
     assert reopened.load(descriptor.resource_id) == {"knowledge": "bounded provider page"}
 
 
@@ -262,11 +268,13 @@ def test_dacs_stream_registration_rejects_byte_and_chunk_budget_overruns(tmp_pat
     with pytest.raises(GaifiaError, match="byte budget"):
         dacs.register_streamed_resource(
             resource_id="too-large", version="r1", resource_type="application/octet-stream",
+            source_id="owner/data", source_locator="https://huggingface.co/datasets/owner/data",
             chunks=(b"1234", b"5678"), max_bytes=7,
         )
     with pytest.raises(GaifiaError, match="chunk budget"):
         dacs.register_streamed_resource(
             resource_id="too-many", version="r1", resource_type="application/octet-stream",
+            source_id="owner/data", source_locator="https://huggingface.co/datasets/owner/data",
             chunks=(b"", b"", b"x"), max_bytes=4, max_chunks=2,
         )
     assert "too-large" not in dacs.catalogue
@@ -280,6 +288,7 @@ def test_dacs_stream_registration_rejects_digest_mismatch_without_installing_pay
     with pytest.raises(GaifiaError, match="digest differs"):
         dacs.register_streamed_resource(
             resource_id="tampered", version="r1", resource_type="application/octet-stream",
+            source_id="owner/data", source_locator="https://huggingface.co/datasets/owner/data",
             chunks=(b"actual bytes",), max_bytes=64, expected_sha256="0" * 64,
         )
     assert "tampered" not in dacs.catalogue
@@ -295,6 +304,7 @@ def test_dacs_stream_registration_rejects_non_byte_chunks_and_cleans_partial_wri
     with pytest.raises(GaifiaError, match="byte sequences"):
         dacs.register_streamed_resource(
             resource_id="invalid", version="r1", resource_type="application/octet-stream",
+            source_id="owner/data", source_locator="https://huggingface.co/datasets/owner/data",
             chunks=invalid_stream(), max_bytes=64,
         )
     assert "invalid" not in dacs.catalogue
