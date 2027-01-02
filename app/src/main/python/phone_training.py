@@ -777,8 +777,30 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     source_files.extend(sorted((runtime_root/"gaifia").glob("*.py")))
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
     hashes={}
+    architecture_descriptor={
+        "schema":1,
+        "project":"Gaifia",
+        "artifact_kind":"trained_cognitive_model",
+        "architecture":"one autonomous controller; one shared provenance-aware cognitive state; one native learning, unlearning, relearning and consolidation lifecycle; demand-activated specialist workers; bounded protected operation runtime",
+        "core_mechanism":"developmental acquisition, structured representation construction, evidence-tested procedure induction, planning, execution, evaluation and transactional memory revision",
+        "inference_objective":"interpret a task; select relevant learned concepts and procedures; construct and test a bounded plan; execute permitted operations; verify evidence and outcomes; update shared memory only with validated learning; communicate or abstain",
+        "training_objective":"acquire reusable concepts, relations, procedures and language constructions that improve held-out task success, compositional transfer, calibration, retention and safe execution",
+        "neural_core":False,
+        "external_llm_required":False,
+        "pretrained_weights_required":False,
+        "parameter_count_is_intelligence_metric":False,
+        "cognitive_capacity_units":350000000,
+        "runtime_modules":[source.relative_to(runtime_root).as_posix()
+                           for source in source_files if source.is_file()],
+        "authoritative_learned_state":"cognitive-state/cognitive-state.json",
+        "resident_resource_cache":"optional_regenerable_dacs_cache",
+    }
+    architecture_bytes=(json.dumps(architecture_descriptor,sort_keys=True,
+                                   separators=(",",":"))+"\\n").encode("utf-8")
+    architecture_digest=hashlib.sha256(architecture_bytes).hexdigest()
     try:
       with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+        z.writestr("architecture/gaifia-architecture.json",architecture_bytes)
         z.writestr("cognitive-state/cognitive-state.json",cognitive_store.snapshot())
         z.write(portable_path,"cognitive-state/portable-state.json")
         for name in ("training-session.json","training-metrics.jsonl",
@@ -796,11 +818,22 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
                 hashes[rel]=hashlib.sha256(raw).hexdigest()
                 z.writestr("runtime/"+rel,raw)
         manifest={
-            "schema":3,"project":"Gaifia","format":"portable-cognitive-checkpoint",
-            "nominal_parameter_target":350000000,
+            "schema":4,"project":"Gaifia","format":"gaifia-model-artifact",
+            "artifact_kind":"trained_cognitive_model",
+            "model_version":"gaf-1",
+            "cognitive_capacity_units":350000000,
+            "parameter_count":None,
             "parameter_count_is_intelligence_metric":False,
             "neural_parameter_tensor_allocated":False,
-            "architecture":"resource-bounded developmental symbolic cognitive system",
+            "neural_core":False,
+            "external_llm_required":False,
+            "pretrained_weights_required":False,
+            "architecture":"resource-bounded developmental cognitive system",
+            "architecture_descriptor":"architecture/gaifia-architecture.json",
+            "architecture_descriptor_sha256":architecture_digest,
+            "trained_state":"cognitive-state/cognitive-state.json",
+            "trained_state_digest":hashlib.sha256(cognitive_store.snapshot().encode("utf-8")).hexdigest(),
+            "runtime_role":"executable cognitive architecture required to operate the trained state",
             "training_location":"android_local_device_only",
             "session_complete":session_complete,
             "external_session_files_included":external_session_count,
@@ -871,10 +904,40 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
             manifest=json.loads(archive.read("package-manifest.json").decode("utf-8"))
         except (KeyError,UnicodeDecodeError,json.JSONDecodeError) as exc:
             raise ValueError("portable checkpoint manifest is missing or invalid") from exc
-        if (not isinstance(manifest,dict) or manifest.get("schema") not in (2,3)
-                or manifest.get("project")!="Gaifia"
-                or manifest.get("format")!="portable-cognitive-checkpoint"):
-            raise ValueError("unsupported portable checkpoint manifest")
+        if not isinstance(manifest,dict) or manifest.get("project")!="Gaifia":
+            raise ValueError("unsupported Gaifia model manifest")
+        if manifest.get("schema") in (2,3):
+            if manifest.get("format")!="portable-cognitive-checkpoint":
+                raise ValueError("unsupported legacy portable checkpoint")
+        elif manifest.get("schema")==4:
+            if (manifest.get("format")!="gaifia-model-artifact"
+                    or manifest.get("artifact_kind")!="trained_cognitive_model"
+                    or manifest.get("model_version")!="gaf-1"
+                    or manifest.get("neural_core") is not False
+                    or manifest.get("external_llm_required") is not False
+                    or manifest.get("pretrained_weights_required") is not False):
+                raise ValueError("unsupported or incompatible GAF model artifact")
+            descriptor_name=manifest.get("architecture_descriptor")
+            descriptor_digest=manifest.get("architecture_descriptor_sha256")
+            if (descriptor_name!="architecture/gaifia-architecture.json"
+                    or not isinstance(descriptor_digest,str)
+                    or not re.fullmatch(r"[0-9a-f]{64}",descriptor_digest)
+                    or descriptor_name not in names):
+                raise ValueError("GAF architecture descriptor is missing or malformed")
+            descriptor_raw=archive.read(descriptor_name)
+            if hashlib.sha256(descriptor_raw).hexdigest()!=descriptor_digest:
+                raise ValueError("GAF architecture descriptor integrity check failed")
+            try:
+                descriptor=json.loads(descriptor_raw.decode("utf-8"))
+            except (UnicodeDecodeError,json.JSONDecodeError) as exc:
+                raise ValueError("GAF architecture descriptor is invalid") from exc
+            if (not isinstance(descriptor,dict) or descriptor.get("schema")!=1
+                    or descriptor.get("project")!="Gaifia"
+                    or descriptor.get("artifact_kind")!="trained_cognitive_model"
+                    or descriptor.get("neural_core") is not False):
+                raise ValueError("GAF architecture descriptor is incompatible")
+        else:
+            raise ValueError("unsupported Gaifia model artifact schema")
         hashes=manifest.get("runtime_source_sha256")
         if not manifest.get("runtime_source_included") or not isinstance(hashes,dict) or not hashes:
             raise ValueError("portable checkpoint is missing runtime integrity metadata")
@@ -898,6 +961,8 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
         snapshot=state_entries.get("cognitive-state.json")
         if snapshot is None:
             raise ValueError("portable checkpoint has no cognitive state snapshot")
+        if manifest.get("schema")==4 and hashlib.sha256(snapshot).hexdigest()!=manifest.get("trained_state_digest"):
+            raise ValueError("GAF trained cognitive state digest mismatch")
         portable_snapshot=state_entries.get("portable-state.json")
         if manifest.get("schema")==3 and portable_snapshot is None:
             raise ValueError("portable checkpoint is missing the versioned cognitive-state envelope")
@@ -945,6 +1010,8 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
         "runtime_files_verified":len(hashes),"runtime_code_installed":False,
         "dataset_corpora_restored":False,
         "checkpoint_type":"portable_cognitive_state",
+        "model_artifact_type":"gaf" if manifest.get("schema")==4 else "legacy_checkpoint",
+        "architecture_restored_with_state":manifest.get("schema")==4,
     },sort_keys=True)
 
 
