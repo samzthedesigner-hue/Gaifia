@@ -231,3 +231,47 @@ def test_file_fsync_failure_preserves_previous_memory_snapshot(tmp_path, monkeyp
     assert store.get("stable") is not None
     assert store.get("uncommitted") is None
     assert not list(tmp_path.glob(".fsync-memory.json.*.tmp"))
+
+
+
+def _crash_before_cognitive_store_replace(path):
+    import os
+    import gaifia.persistent_store as persistent_store_module
+
+    store = PersistentCognitiveStore(path)
+
+    def terminate_before_replace(_source, _destination):
+        # The temporary snapshot has already been flushed and fsynced.
+        os._exit(73)
+
+    persistent_store_module.os.replace = terminate_before_replace
+    store.add(record("interrupted", {"value": "must-not-commit"}))
+
+
+def test_process_death_before_atomic_replace_keeps_old_snapshot_and_cleans_orphan(tmp_path):
+    import multiprocessing
+
+    path = tmp_path / "crash-safe-memory.json"
+    store = PersistentCognitiveStore(path)
+    store.add(record("durable", {"value": "committed"}))
+    previous_bytes = path.read_bytes()
+
+    process = multiprocessing.Process(
+        target=_crash_before_cognitive_store_replace, args=(str(path),),
+    )
+    process.start()
+    process.join(20)
+    assert process.exitcode == 73
+    assert path.read_bytes() == previous_bytes
+    assert list(tmp_path.glob(".crash-safe-memory.json.*.tmp"))
+
+    recovered = PersistentCognitiveStore(path)
+    assert recovered.get("durable") is not None
+    assert recovered.get("interrupted") is None
+    assert not list(tmp_path.glob(".crash-safe-memory.json.*.tmp"))
+
+    recovered.add(record("after-recovery", {"value": "new-commit"}))
+    reopened = PersistentCognitiveStore(path)
+    assert reopened.get("durable") is not None
+    assert reopened.get("after-recovery") is not None
+    assert reopened.get("interrupted") is None
