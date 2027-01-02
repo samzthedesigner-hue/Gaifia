@@ -87,6 +87,28 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertIsNone(store.get("foundation-source:" + task.procedure_id))
             self.assertIsNone(store.get(task.procedure_id))
 
+    def test_candidate_snapshot_can_be_persisted_in_a_quarantine_path(self):
+        from gaifia.core import stable_digest
+        split, task, sealed = make_fixture()
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "live-memory.json")
+            candidate_path = Path(directory) / "quarantine" / "d0-candidate.json"
+            report = run_d0_foundational_stage(
+                store, split, (task,), {task.procedure_id: sealed},
+                candidate_state_path=candidate_path,
+            )
+            self.assertTrue(candidate_path.is_file())
+            self.assertEqual(report.candidate_state_path, str(candidate_path.resolve()))
+            self.assertEqual(stable_digest(candidate_path.read_text()), report.candidate_state_digest)
+            self.assertFalse(report.promotion_ready)
+            # Durable quarantine is exportable to G67, but never changes live memory.
+            self.assertIsNone(store.get(task.procedure_id))
+            with self.assertRaisesRegex(ValueError, "already exists"):
+                run_d0_foundational_stage(
+                    store, split, (task,), {task.procedure_id: sealed},
+                    candidate_state_path=candidate_path,
+                )
+
     def test_rejects_test_entity_leakage_before_mutating_cognitive_memory(self):
         split, task, sealed = make_fixture()
         leaking = replace(
