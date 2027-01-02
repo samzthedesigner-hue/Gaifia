@@ -129,13 +129,14 @@ def teach_language_construction(
     """
     from gaifia.language_frontend import LanguageLexicon
     from gaifia.g34_intent_frame import TaskFamily
+    from gaifia.core import RecordStatus
     if (not isinstance(language_code, str)
             or not re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*", language_code)):
         raise ValueError("language_code must be a BCP-47-style language tag")
     if not isinstance(reviewer_id, str) or not reviewer_id.strip() or len(reviewer_id) > 128:
         raise ValueError("human reviewer identity is required")
     store = PersistentCognitiveStore(Path(state_dir) / "cognitive-state.json")
-    lexicon = load_language_lexicon(store.records())
+    lexicon = load_language_lexicon(store.records(status=RecordStatus.ACTIVE))
     learned = False
     if any((utterance, subject, canonical_relation, object_phrase)):
         if not all(isinstance(value, str) and value.strip()
