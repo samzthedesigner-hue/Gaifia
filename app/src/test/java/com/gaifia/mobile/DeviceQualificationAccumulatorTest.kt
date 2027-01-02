@@ -6,7 +6,9 @@ import org.junit.Test
 class DeviceQualificationAccumulatorTest {
     @Test
     fun recordsCpuMemoryThermalAndCheckpointQualification() {
-        val accumulator = DeviceQualificationAccumulator()
+        val accumulator = DeviceQualificationAccumulator(
+            minimumWallTimeMs = 1L, minimumSampleCount = 2,
+        )
         accumulator.recordSample(
             DeviceResourceSample(
                 elapsedRealtimeMs = 1_000L,
@@ -46,6 +48,9 @@ class DeviceQualificationAccumulatorTest {
         assertEquals(91, report.initialBatteryPercent)
         assertEquals(90, report.finalBatteryPercent)
         assertTrue(report.checkpointIntegrityPassed)
+        assertTrue(report.minimumDurationPassed)
+        assertTrue(report.samplingCoveragePassed)
+        assertTrue(report.thermalSafetyPassed)
         assertEquals(listOf("a".repeat(64)), report.checkpointDigests)
         assertTrue(report.passed)
     }
@@ -86,15 +91,18 @@ class DeviceQualificationAccumulatorTest {
 
     @Test
     fun pausedTrainingIsNotReportedAsCompletedQualification() {
-        val accumulator = DeviceQualificationAccumulator()
+        val accumulator = DeviceQualificationAccumulator(
+            minimumWallTimeMs = 1L, minimumSampleCount = 1,
+        )
         accumulator.recordSample(
-            DeviceResourceSample(1L, 1L, 10L, 10L, 1_000_000_000L, 0, 80)
+            DeviceResourceSample(1L, 1L, 10L, 10L, 1_000_000_000L, 3, 80)
         )
         accumulator.recordCheckpointDigest("c".repeat(64))
         val report = accumulator.finish("paused")
 
         assertTrue(report.checkpointIntegrityPassed)
         assertFalse(report.trainingCompleted)
+        assertFalse(report.thermalSafetyPassed)
         assertFalse(report.passed)
     }
 }
