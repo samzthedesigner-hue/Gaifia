@@ -122,9 +122,11 @@ def commit_d0_candidate_snapshot(
     if current_digest == report.candidate_state_digest:
         # Recovery after a crash between D0 promotion and G67 journal commit.
         return report.candidate_state_digest
-    live_store.compare_and_swap_snapshot(
-        snapshot, expected_current_digest=expected_parent_state_digest,
-    )
+    current_digest = stable_digest(live_store.snapshot())
+    if current_digest != report.candidate_state_digest:
+        live_store.compare_and_swap_snapshot(
+            snapshot, expected_current_digest=expected_parent_state_digest,
+        )
     promoted_digest = stable_digest(live_store.snapshot())
     if promoted_digest != report.candidate_state_digest:
         raise GaifiaError("D0 promotion did not preserve the qualified candidate digest")
