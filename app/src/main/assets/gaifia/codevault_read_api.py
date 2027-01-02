@@ -266,9 +266,14 @@ class CodeVaultSourceContent:
 
 
 def to_codevault_candidate(
-    metadata: CodeVaultSourceMetadata, content: CodeVaultSourceContent,
+    metadata: CodeVaultSourceMetadata, content: CodeVaultSourceContent, *,
+    allow_d1_preview: bool = False,
 ) -> dict[str, Any]:
-    """Create a pending-review G77 row; never silently approve a licence or revision."""
+    """Create a pending-review G77 row; never silently approve a licence or revision.
+
+    D1 previews are optional review evidence only. Even a non-truncated mirror
+    result is not treated as the canonical full-content Neon record.
+    """
     if metadata.source_file_id != content.source_file_id:
         raise GaifiaError("CodeVault metadata/content identity mismatch")
     if (metadata.platform, metadata.repository_name, metadata.path, metadata.language) != (
@@ -295,6 +300,8 @@ def to_codevault_candidate(
         "raw_url": content.raw_url,
         "review_status": "pending",
         "codevault_database": content.database,
+        "content_truncated": content.content_truncated,
+        "training_eligible": is_neon and not content.content_truncated,
     }
     if metadata.revision:
         payload["revision"] = metadata.revision
