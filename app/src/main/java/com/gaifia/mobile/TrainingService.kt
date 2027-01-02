@@ -127,7 +127,7 @@ class TrainingService : Service() {
                     plan.outputStream().use { output -> input.copyTo(output) }
                 }
             }
-            publish("running", "Gaifia runtime initialised on this phone. Training compute is local.")
+            publish("running", if (externalDatasetId == null) "Synthetic smoke-test pilot running locally; full D0-D5 campaign is not configured." else "Reviewed staged dataset training running locally.")
             var previous = -1
             val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
             var thermalMode = prefs.getBoolean("thermal_mode", false)
@@ -225,7 +225,7 @@ class TrainingService : Service() {
                 else "Training episodes: $next/$total | promoted: $learned | rejected: $notLearned | deferred: $deferred | invalid: $invalid"
                 publish("running", progressText)
                 val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, notification(if (externalDatasetId != null) "Dataset learning $next/$total" else "Local training $next/$total"))
+                manager.notify(NOTIFICATION_ID, notification(if (externalDatasetId != null) "Dataset learning $next/$total" else "Synthetic pilot $next/$total"))
                 val thermalAfterQuantum = thermalThrottleReason()
                 if (thermalAfterQuantum != null) {
                     beginThermalRecovery(thermalAfterQuantum)
