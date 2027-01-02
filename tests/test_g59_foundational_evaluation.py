@@ -11,7 +11,8 @@ from gaifia.g58_foundational_acquisition import (
     FoundationalEvidence, FoundationalTask, run_foundational_acquisition,
 )
 from gaifia.g59_foundational_evaluation import (
-    EvaluationThresholds, evaluate_foundational_procedure,
+    EvaluationThresholds, evaluate_foundational_calibration,
+    evaluate_foundational_procedure,
 )
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -89,6 +90,26 @@ class G59FoundationalEvaluationTests(unittest.TestCase):
         self.assertEqual(result.calibration_status,
                          "not_estimable_deterministic_binary_adapter")
         self.assertEqual(self.store.snapshot(), before)
+
+    def test_independent_calibration_uses_disjoint_validation_groups(self):
+        calibration = evidence_for(self.split.validation_ids[2:4],
+                                   dict(self.split.experience_groups), "cal")
+        result = evaluate_foundational_calibration(
+            self.store, self.split, self.task.procedure_id,
+            self.task.target_predicate, calibration,
+        )
+        self.assertTrue(result.passed, result.reasons)
+        self.assertEqual(result.examples_evaluated, len(calibration))
+        self.assertEqual(result.brier_score, 0.0)
+        self.assertEqual(result.expected_calibration_error, 0.0)
+        self.assertEqual(result.calibration_score, 1.0)
+
+    def test_calibration_cannot_reuse_the_learner_validation_examples(self):
+        with self.assertRaisesRegex(GaifiaError, "overlaps training or validation"):
+            evaluate_foundational_calibration(
+                self.store, self.split, self.task.procedure_id,
+                self.task.target_predicate, (self.task.validation[0],),
+            )
 
     def test_training_or_validation_ids_cannot_be_used_as_sealed_test(self):
         with self.assertRaisesRegex(GaifiaError, "overlaps training or validation"):
