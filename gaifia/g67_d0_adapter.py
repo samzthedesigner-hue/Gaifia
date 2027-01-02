@@ -2,7 +2,8 @@
 
 This adapter binds D0 execution to the staged manifest and carries its genuine
 held-out evidence into G67. It never upgrades blocked evidence or fabricates a
-candidate snapshot. The current G85 evaluator intentionally remains fail-closed.
+candidate snapshot. Durable snapshots are digest- and envelope-validated before G67 can
+offer their digest to its transactional commit callback; blocked evidence stays blocked.
 """
 from __future__ import annotations
 
