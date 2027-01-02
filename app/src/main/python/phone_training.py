@@ -1120,7 +1120,7 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
             stream_out.write(json.dumps({"experience_id":item.experience_id,"dataset_id":item.dataset_id,
                 "domain":item.domain,"group_id":item.group_id,"content":item.content,
                 "content_fingerprint":item.content_fingerprint,"source_locator":item.source_locator},
-                sort_keys=True,ensure_ascii=False)+"\\n")
+                sort_keys=True,ensure_ascii=False)+"\n")
     with target.open("rb") as staged_stream:
         staged_hash=hashlib.file_digest(staged_stream,"sha256").hexdigest()
     staged_id="staged:"+dataset_id+":"+source_file.name
