@@ -815,7 +815,6 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             if p.exists(): z.write(p,"cognitive-state/"+name)
         external_session_count=0
         dataset_file_count=0
-        z.write(plan_path,"curriculum/phone_full_training.json")
         for source in source_files:
             if source.is_file():
                 rel=source.relative_to(runtime_root).as_posix()
@@ -856,7 +855,14 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "runtime_source_included":True,
             "runtime_source_sha256":hashes,
             "curriculum_session_id":plan["session_id"],
+            "training_source_pin":{
+                "source_id":plan["source"]["source_id"],
+                "source_kind":plan["source"]["source_kind"],
+                "revision":plan["source"]["revision"],
+                "license":plan["source"]["license"],
+            },
             "episodes_in_manifest":len(plan.get("episodes",[])),
+            "training_examples_included":False,
             "warning":"A checkpoint is not a claim of general intelligence. Final qualification requires every G0-G6 acceptance gate and held-out evaluations to pass."
         }
         z.writestr("package-manifest.json",json.dumps(manifest,sort_keys=True,indent=2))
