@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from gaifia.core import ResourceBudget, stable_digest
+from gaifia.core import GaifiaError, ResourceBudget, stable_digest
 from gaifia.g55_training_contract import TrainingStage
 from gaifia.g67_candidate_vault import StagedCandidateVault
 from gaifia.g67_d1_d2_adapters import build_g63_preference_snapshot_callback
@@ -73,7 +73,7 @@ class G63G67SnapshotTests(unittest.TestCase):
             callback = build_g63_preference_snapshot_callback(
                 live_store=live, candidate_vault=vault,
             )
-            with self.assertRaisesRegex(Exception, "non-training or unpinned"):
+            with self.assertRaisesRegex(GaifiaError, "non-training or unpinned"):
                 callback(context, invalid, dataset)
             self.assertFalse((vault.root / "D2.snapshot.json").exists())
             self.assertEqual(live.records(), ())
