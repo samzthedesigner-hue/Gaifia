@@ -97,7 +97,7 @@ class CodeVaultReadAPITests(unittest.TestCase):
             "data": [metadata_row()],
             "pagination": {"next_offset": 1},
         }
-        with patch.object(api, "_get_json", return_value=payload) as request:
+        with patch("gaifia.codevault_read_api.CodeVaultAPI._get_json", return_value=payload) as request:
             page = api.list_source_files(query="python", platform="github", language="Python")
         self.assertEqual(page.next_offset, 1)
         self.assertEqual(page.records[0].source_file_id, "cv-file-1")
@@ -105,7 +105,7 @@ class CodeVaultReadAPITests(unittest.TestCase):
 
     def test_content_fetch_uses_primary_neon_route(self):
         api = CodeVaultAPI()
-        with patch.object(api, "_get_json", return_value={
+        with patch("gaifia.codevault_read_api.CodeVaultAPI._get_json", return_value={
             "data": content_row(), "meta": {"read_only": True, "database": "neon_postgresql"}
         }) as request:
             result = api.fetch_source_file("cv-file-1")
@@ -116,7 +116,7 @@ class CodeVaultReadAPITests(unittest.TestCase):
         api = CodeVaultAPI()
         preview = content_row(database="cloudflare_d1", content_truncated=True,
                               content_bytes=100, returned_bytes=len("print('hello')"))
-        with patch.object(api, "_get_json", return_value={"data": preview, "meta": {"read_only": True, "database": "cloudflare_d1"}}):
+        with patch("gaifia.codevault_read_api.CodeVaultAPI._get_json", return_value={"data": preview, "meta": {"read_only": True, "database": "cloudflare_d1"}}):
             mirror = api.fetch_mirror_content("cv-file-1")
         self.assertTrue(mirror.content_truncated)
         metadata = CodeVaultSourceMetadata.from_api(metadata_row())
