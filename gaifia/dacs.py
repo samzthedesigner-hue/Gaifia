@@ -8,6 +8,8 @@ knowledge. This is symbolic resource scheduling, not neural MoE routing.
 from __future__ import annotations
 
 from collections import OrderedDict
+from contextlib import contextmanager
+from functools import wraps
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -16,9 +18,19 @@ import os
 from pathlib import Path
 import tempfile
 import time
+from threading import RLock
 from typing import Any, Mapping
 
 from .core import GaifiaError
+
+
+def _synchronized(method):
+    """Serialize catalogue, residency and task-lifecycle mutations per DACS instance."""
+    @wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return wrapper
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +99,7 @@ class DemandActivatedSubsystems:
                  max_catalogue_scan: int = 10000):
         if min(warm_limit_bytes, hot_limit_bytes, max_depth, max_catalogue_scan) < 1:
             raise GaifiaError("DACS limits must be positive")
+        self._lock = RLock()
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.warm_limit_bytes = warm_limit_bytes
@@ -159,6 +172,7 @@ class DemandActivatedSubsystems:
                 pass
             raise
 
+    @_synchronized
     def register(self, descriptor: ResourceDescriptor):
         if len(self.catalogue) >= self.max_catalogue_scan and descriptor.resource_id not in self.catalogue:
             raise GaifiaError("DACS catalogue entry limit exceeded")
@@ -175,6 +189,7 @@ class DemandActivatedSubsystems:
             del self.catalogue[descriptor.resource_id]
             raise
 
+    @_synchronized
     def find(self, requirements: ActivationRequirements, *, limit: int = 32):
         """Metadata-only lookup; this method never reads a resource payload."""
         if limit < 1:
@@ -214,6 +229,7 @@ class DemandActivatedSubsystems:
         rows.sort(key=lambda x: (-x[0], x[1], x[2]))
         return tuple(row[3] for row in rows[:limit])
 
+    @_synchronized
     def begin_task(self, task_id: str):
         if not isinstance(task_id, str) or not task_id.strip():
             raise GaifiaError("DACS task ID is required")
@@ -225,6 +241,7 @@ class DemandActivatedSubsystems:
         self.task_loaded_ids.clear()
         self.task_bytes = 0
 
+    @_synchronized
     def end_task(self):
         ended = self.task_id
         self.hot.clear()
@@ -233,6 +250,22 @@ class DemandActivatedSubsystems:
         self.task_bytes = 0
         self.task_id = None
         return ended
+
+    @contextmanager
+    def task_scope(self, task_id: str):
+        """Own one task's hot residency and always release it on exit.
+
+        The scope is exception-safe and cancellation-safe: a caller may stop
+        iterating or raise at any point without leaving task-local resources
+        resident. Warm cache entries remain bounded and reusable.
+        """
+        self.begin_task(task_id)
+        try:
+            yield self
+        finally:
+            with self._lock:
+                if self.task_id == task_id:
+                    self.end_task()
 
     def _event(self, resource_id: str, action: str, **extra):
         event = {
@@ -287,6 +320,7 @@ class DemandActivatedSubsystems:
             ordered.append(resource_id)
         return ordered
 
+    @_synchronized
     def load(self, resource_id: str, *, expected_version: str | None = None,
              scope: str | None = None, _stack: tuple[str, ...] = ()):
         if len(_stack) >= self.max_depth:
@@ -334,6 +368,7 @@ class DemandActivatedSubsystems:
                         version=descriptor.version, bytes=size)
         return value
 
+    @_synchronized
     def activate(self, task_id: str, requirements: ActivationRequirements, *,
                  max_resources: int = 4, max_bytes: int = 8 * 1024 * 1024,
                  max_candidates: int = 32) -> ActivationReport:
@@ -394,6 +429,7 @@ class DemandActivatedSubsystems:
         return ActivationReport(task_id, status, tuple(selected), tuple(loaded),
                                 tuple(missing), bytes_loaded, cache_hits, reason)
 
+    @_synchronized
     def record_use(self, resource_id: str, *, outcome: str, reason: str = ""):
         if self.task_id is None:
             raise GaifiaError("resource use must belong to an active DACS task")
@@ -401,6 +437,7 @@ class DemandActivatedSubsystems:
             raise GaifiaError("cannot record use of a resource that was not loaded for this task")
         self._event(resource_id, "used", outcome=outcome, reason=reason)
 
+    @_synchronized
     def stream_lines(self, resource_id: str, *, max_bytes: int,
                      max_records: int, max_line_bytes: int = 1_000_000,
                      scope: str | None = None):
@@ -453,6 +490,7 @@ class DemandActivatedSubsystems:
                     yield line
         return generate()
 
+    @_synchronized
     def stats(self):
         return {
             "version": self.VERSION, "catalogue_entries": len(self.catalogue),
