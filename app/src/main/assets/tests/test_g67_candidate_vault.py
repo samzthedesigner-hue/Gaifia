@@ -107,7 +107,12 @@ class StagedCandidateVaultTests(unittest.TestCase):
                    for stage in STAGE_ORDER}
         report = run_staged_campaign(
             StagedTrainingOrchestrator(self.root / "journal"),
-            manifest, runners, self.vault, max_stages=1,
+            manifest, runners, self.vault,
+            d0_commit=lambda digest, parent: self.vault.commit(
+                TrainingStage.FOUNDATIONAL_ACQUISITION, digest,
+                expected_parent_digest=parent,
+            ),
+            max_stages=1,
         )
         self.assertEqual(calls, ["D0"])
         self.assertEqual(report.completed_stages, (TrainingStage.FOUNDATIONAL_ACQUISITION,))
