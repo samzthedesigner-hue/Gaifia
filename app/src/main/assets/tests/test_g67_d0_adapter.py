@@ -35,7 +35,7 @@ def report(split_digest="b" * 64, promotion_ready=False):
         0, split_digest, False, stable_digest({"blocked": True}),
     )
     return D0FoundationalReport(
-        "dataset", "revision", split_digest, None, (), evidence,
+        "dataset", "revision", split_digest, None, (), (), None, None, evidence,
         stable_digest({"candidate": "isolated"}), promotion_ready,
         ("independent calibration missing",),
     )
@@ -72,8 +72,9 @@ class G67D0AdapterTests(unittest.TestCase):
             durable = D0FoundationalReport(
                 original.dataset_id, original.dataset_version,
                 original.split_manifest_digest, original.acquisition,
-                original.evaluations, original.gate_evidence, digest,
-                False, original.blockers, str(path),
+                original.evaluations, original.calibration_evaluations,
+                original.held_out_acquisition, original.compositional_transfer,
+                original.gate_evidence, digest, False, original.blockers, str(path),
             )
             runner = bind_d0_foundational_runner(lambda: durable)
             result = runner(context())
@@ -112,8 +113,9 @@ class G67D0AdapterTests(unittest.TestCase):
         )
         return D0FoundationalReport(
             original.dataset_id, original.dataset_version, original.split_manifest_digest,
-            acquisition, original.evaluations, evidence,
-            candidate_digest, True, (), str(candidate_path),
+            acquisition, original.evaluations, original.calibration_evaluations,
+            original.held_out_acquisition, original.compositional_transfer,
+            evidence, candidate_digest, True, (), str(candidate_path),
         )
 
     def test_promotes_qualified_d0_candidate_with_parent_digest_cas(self):
