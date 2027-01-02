@@ -1735,7 +1735,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
             "content_fingerprint":experience.content_fingerprint,
             "source_locator":experience.source_locator,
         },ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode("utf-8"))
-    session_scope="remote:"+config+":"+split+":"+str(start_offset)
+    session_scope="remote:"+source_format+":"+config+":"+split+":"+str(start_offset)
     raw_result=_train_dataset_rows(
         state_dir,dataset_id,revision,iter(training_rows),max_episodes,
         session_scope=session_scope,auxiliary_rows=training_rows,
