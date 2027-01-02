@@ -128,6 +128,8 @@ def test_phone_codevault_import_persists_review_only_candidate_and_cursor(tmp_pa
     assert not (state / "datasets" / "staged").exists()
     cursor = json.loads((state / "datasets" / "codevault_candidates" / "neon.cursor.json").read_text())
     assert cursor["next_offset"] == 10
+    assert cursor["completed"] is False
+    assert cursor["query_digest"] == hashlib.sha256("owner/repo".encode()).hexdigest()
 
 
 def test_phone_codevault_import_rejects_invalid_database(tmp_path):
@@ -170,3 +172,5 @@ def test_phone_codevault_d1_import_is_explicitly_review_only(tmp_path):
     assert row["content"]["content_truncated"] is True
     assert row["content"]["training_eligible"] is False
     assert row["content"]["review_only"] is True
+    cursor=json.loads((tmp_path/"state"/"datasets"/"codevault_candidates"/"d1.cursor.json").read_text())
+    assert cursor["completed"] is True
