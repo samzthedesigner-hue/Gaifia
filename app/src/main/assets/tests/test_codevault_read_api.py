@@ -135,6 +135,7 @@ def test_codevault_candidate_passes_g77_typed_candidate_contract():
     content = CodeVaultSourceContent.from_api(content_row())
     candidate = to_codevault_candidate(metadata, content)
     assert _validate_task(candidate["content"]) is None
+    assert candidate["content"]["training_eligible"] is False
 
 
 def test_codevault_candidate_passes_g77_typed_candidate_contract():
