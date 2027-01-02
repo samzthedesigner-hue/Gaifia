@@ -263,21 +263,23 @@ def prepare_codevault_page(
         if not all(isinstance(v, str) and v.strip()
                    for v in (source, path, repository, provider, language, source_reference)):
             continue
-        rows.append({
+        row = {
             "task_type": "code_artifact_candidate",
             "task_id": f"codevault-candidate:{record.get('source_file_id', index)}",
             "provider": "codevault", "platform": provider,
             "repository": repository, "path": path, "language": language,
             "source": source,
             "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
-            "source_blob_sha": record.get("source_blob_sha"),
             "source_database": record.get("source_database", "neon"),
             "content_truncated": bool(record.get("content_truncated", False)),
-            "source_revision": record.get("source_revision"),
-            "license_id": record.get("license_id"),
             "source_reference": source_reference,
             "review_status": "pending", "training_eligible": False,
-        })
+        }
+        for optional in ("source_blob_sha", "source_revision", "license_id"):
+            value = record.get(optional)
+            if isinstance(value, str) and value.strip():
+                row[optional] = value
+        rows.append(row)
     if not rows:
         raise GaifiaError("CodeVault page contains no importable public source files")
     payload = json.dumps(rows, ensure_ascii=False)
