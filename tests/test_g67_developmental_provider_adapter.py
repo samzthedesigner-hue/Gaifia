@@ -164,7 +164,7 @@ class G67DevelopmentalProviderAdapterTests(unittest.TestCase):
                 "group_id": experience.group_id,
                 "source_locator": f"dialogue:{index}",
                 "content": {
-                    "task_type": "dialogue_scenario",
+                    "task_type": "dialogue_scenario", "task_id": "dialogue-suite",
                     "scenario_id": f"scenario-{index}",
                     "author_role": "human" if index % 2 == 0 else "domain_expert",
                     "turns": [
