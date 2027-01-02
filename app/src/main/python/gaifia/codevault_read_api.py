@@ -56,6 +56,11 @@ class CodeVaultAPI:
         }, method="GET")
         try:
             with urlopen(request, timeout=self.timeout) as response:
+                final = urlsplit(response.geturl())
+                if final.scheme != "https" or final.hostname != "codevault-edge.samzthedesigner.workers.dev":
+                    raise GaifiaError("CodeVault API redirected outside its verified HTTPS host")
+                if getattr(response, "status", 200) != 200:
+                    raise GaifiaError("CodeVault API returned a non-success status")
                 raw = response.read(self.max_response_bytes + 1)
         except (HTTPError, URLError, TimeoutError, OSError) as exc:
             raise GaifiaError(f"CodeVault public API request failed: {exc}") from exc
@@ -98,6 +103,8 @@ class CodeVaultAPI:
             rows = data
         if not isinstance(rows, list):
             raise GaifiaError("CodeVault source-files response has no data array")
+        if not isinstance(pagination, dict) or "next_offset" not in pagination:
+            raise GaifiaError("CodeVault source-files response is missing documented pagination.next_offset")
         records = tuple(CodeVaultSourceMetadata.from_api(row) for row in rows)
         pagination = payload.get("pagination")
         if not isinstance(pagination, dict):
@@ -121,8 +128,9 @@ class CodeVaultAPI:
         if record.source_file_id != source_file_id:
             raise GaifiaError("CodeVault content response ID does not match the requested record")
         meta = payload.get("meta")
-        if isinstance(meta, dict) and meta.get("read_only") is not True:
-            raise GaifiaError("CodeVault content response did not confirm read-only access")
+        if (not isinstance(meta, dict) or meta.get("read_only") is not True
+                or meta.get("database") != "neon_postgresql"):
+            raise GaifiaError("CodeVault primary content response did not confirm read-only Neon access")
         return record
 
     def fetch_mirror_content(self, source_file_id: str) -> "CodeVaultSourceContent":
@@ -137,8 +145,10 @@ class CodeVaultAPI:
         record = CodeVaultSourceContent.from_api(data, allow_truncated=True)
         if record.source_file_id != source_file_id:
             raise GaifiaError("CodeVault D1 mirror ID does not match the requested record")
-        if record.database != "cloudflare_d1":
-            raise GaifiaError("CodeVault mirror route did not identify Cloudflare D1")
+        meta = payload.get("meta")
+        if (record.database != "cloudflare_d1" or not isinstance(meta, dict)
+                or meta.get("read_only") is not True or meta.get("database") != "cloudflare_d1"):
+            raise GaifiaError("CodeVault mirror response did not confirm read-only D1 access")
         return record
 
 
