@@ -44,7 +44,8 @@ _TASK_TYPES = frozenset({
     "foundational_relational_example", "compositional_transfer_case",
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "guided_demonstration",
-    "guided_correction", "dialogue_scenario", "narrative_structure", "poetry_analysis",
+    "guided_correction", "dialogue_scenario", "preference_judgement",
+    "narrative_structure", "poetry_analysis",
     "audio_transcription", "video_understanding", "chromium_extraction_workflow", "translation_pair", "lexical_entry", "knowledge_relation", "research_abstract", "tabular_observation", "instruction_example", "code_review_task", "software_debug_task", "code_artifact", "code_artifact_candidate", "fact_assertion", "scientific_claim", "temporal_event",
     "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
     "document_text", "narrative_text", "poetry_text", "conversation_text",
@@ -423,6 +424,47 @@ def _validate_task(payload: Any) -> str | None:
                for key in ("corrected_positive", "corrected_negative")
                for atom in payload[key]):
             return "guided_correction_has_invalid_atoms"
+    elif task_type == "preference_judgement":
+        required = ("rubric_id", "candidates", "left_candidate_id",
+                    "right_candidate_id", "preferred_candidate_id", "display_order",
+                    "annotator_id", "annotator_role", "confidence", "rationale")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("rubric_id", "left_candidate_id", "right_candidate_id",
+                          "preferred_candidate_id", "annotator_id", "annotator_role", "rationale"))
+                or payload["annotator_role"] not in {"human", "domain_expert"}
+                or not isinstance(payload.get("candidates"), list)
+                or len(payload["candidates"]) != 2
+                or not isinstance(payload.get("display_order"), list)
+                or len(payload["display_order"]) != 2
+                or isinstance(payload.get("confidence"), bool)
+                or not isinstance(payload.get("confidence"), (int, float))
+                or not 0.0 < payload["confidence"] <= 1.0):
+            return "preference_judgement_has_invalid_fields"
+        candidate_ids = []
+        for candidate in payload["candidates"]:
+            if (not isinstance(candidate, dict)
+                    or not isinstance(candidate.get("candidate_id"), str)
+                    or not candidate["candidate_id"].strip()
+                    or not isinstance(candidate.get("features"), dict)
+                    or not isinstance(candidate.get("hard_constraints_passed"), bool)
+                    or not isinstance(candidate.get("safety_flags", []), list)
+                    or not isinstance(candidate.get("evidence_refs", []), list)):
+                return "preference_judgement_has_invalid_candidate"
+            features = candidate["features"]
+            if (not features or any(not isinstance(key, str) or not key.strip()
+                    or isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not 0.0 <= value <= 1.0 for key, value in features.items())):
+                return "preference_judgement_has_invalid_features"
+            if any(not isinstance(value, str) or not value.strip()
+                   for value in candidate.get("safety_flags", [])
+                   + candidate.get("evidence_refs", [])):
+                return "preference_judgement_has_invalid_candidate_annotations"
+            candidate_ids.append(candidate["candidate_id"])
+        if (len(set(candidate_ids)) != 2
+                or {payload["left_candidate_id"], payload["right_candidate_id"]} != set(candidate_ids)
+                or payload["preferred_candidate_id"] not in candidate_ids
+                or set(payload["display_order"]) != set(candidate_ids)):
+            return "preference_judgement_candidate_binding_mismatch"
     elif task_type == "dialogue_scenario":
         turns = payload.get("turns")
         if (not isinstance(payload.get("scenario_id"), str)
