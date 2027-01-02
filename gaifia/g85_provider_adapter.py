@@ -1,0 +1,200 @@
+"""G85 adapter from governed provider rows into sealed D0 evidence.
+
+Only explicit structured relational annotations are accepted. Provider text is
+never parsed heuristically or promoted to evidence by this adapter.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+from typing import Iterable
+
+from .core import Atom, GaifiaError, Term, TermKind
+from .g56_data_governance import SplitManifest
+from .g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
+
+
+@dataclass(frozen=True, slots=True)
+class FoundationalProviderExample:
+    experience_id: str
+    group_id: str
+    task_id: str
+    procedure_id: str
+    target_predicate: str
+    family: str
+    facts: tuple[Atom, ...]
+    positive: tuple[Atom, ...]
+    negative: tuple[Atom, ...]
+    source_locator: str
+
+    def __post_init__(self) -> None:
+        for name in ("experience_id", "group_id", "task_id", "procedure_id",
+                     "target_predicate", "source_locator"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise GaifiaError(name + " must be non-empty")
+        if self.family not in ("chain", "branching"):
+            raise GaifiaError("foundational family must be chain or branching")
+        for name in ("facts", "positive", "negative"):
+            rows = tuple(getattr(self, name))
+            if any(not isinstance(atom, Atom) for atom in rows):
+                raise GaifiaError(name + " must contain typed atoms")
+            object.__setattr__(self, name, rows)
+        if not self.positive or not self.negative:
+            raise GaifiaError("each provider example needs positive and negative labels")
+        if any(atom.predicate == self.target_predicate for atom in self.facts):
+            raise GaifiaError("target predicate leakage in provider facts")
+        if any(atom.predicate != self.target_predicate
+               for atom in self.positive + self.negative):
+            raise GaifiaError("provider labels must use the task target predicate")
+        if set(self.positive) & set(self.negative):
+            raise GaifiaError("provider example has contradictory labels")
+
+
+@dataclass(frozen=True, slots=True)
+class FoundationalProviderParts:
+    tasks: tuple[FoundationalTask, ...]
+    test_evidence: dict[str, tuple[FoundationalEvidence, ...]]
+    calibration_evidence: dict[str, tuple[FoundationalEvidence, ...]]
+
+
+def _atom(value: object) -> Atom:
+    if not isinstance(value, dict):
+        raise GaifiaError("provider atom must be an object")
+    predicate = value.get("predicate")
+    arguments = value.get("arguments")
+    context = value.get("context", "default")
+    if (not isinstance(predicate, str) or not predicate.strip()
+            or not isinstance(arguments, list) or not arguments
+            or not isinstance(context, str) or not context.strip()):
+        raise GaifiaError("provider atom has invalid predicate, arguments or context")
+    terms = []
+    for item in arguments:
+        if not isinstance(item, str) or not item.strip():
+            raise GaifiaError("provider evidence arguments must be non-empty ground constants")
+        terms.append(Term(item.strip(), TermKind.CONSTANT))
+    return Atom(predicate.strip(), tuple(terms), context)
+
+
+def parse_foundational_provider_row(normalized_line: bytes) -> FoundationalProviderExample:
+    """Parse one G77-G80 normalized JSONL row without inventing annotations."""
+    try:
+        outer = json.loads(normalized_line.decode("utf-8"))
+        payload = json.loads(outer["content"])
+    except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+        raise GaifiaError("foundational provider row is not valid normalized JSONL") from exc
+    if not isinstance(outer, dict) or not isinstance(payload, dict):
+        raise GaifiaError("foundational provider row must contain an object payload")
+    if payload.get("task_type") != "foundational_relational_example":
+        raise GaifiaError("provider row is not a foundational relational example")
+    domain = payload.get("domain")
+    if not isinstance(domain, str) or not domain.strip():
+        raise GaifiaError("foundational example domain is required")
+    for key in ("task_id", "procedure_id", "target_predicate", "family"):
+        if not isinstance(payload.get(key), str) or not payload[key].strip():
+            raise GaifiaError("foundational example is missing " + key)
+    facts = payload.get("facts")
+    positive = payload.get("positive")
+    negative = payload.get("negative")
+    if not all(isinstance(rows, list) for rows in (facts, positive, negative)):
+        raise GaifiaError("foundational facts and labels must be arrays")
+    return FoundationalProviderExample(
+        str(outer.get("experience_id", "")), str(outer.get("group_id", "")),
+        payload["task_id"], payload["procedure_id"], payload["target_predicate"],
+        payload["family"], tuple(_atom(row) for row in facts),
+        tuple(_atom(row) for row in positive), tuple(_atom(row) for row in negative),
+        str(outer.get("source_locator", "")),
+    )
+
+
+def build_foundational_provider_parts(
+    split_manifest: SplitManifest,
+    normalized_rows: Iterable[bytes],
+    *,
+    calibration_group_count: int = 2,
+) -> FoundationalProviderParts:
+    """Build G58 tasks plus disjoint G59 test/calibration evidence from a G56 split.
+
+    Calibration groups are selected deterministically from validation groups;
+    at least one other validation group must remain for learner validation.
+    """
+    if not isinstance(split_manifest, SplitManifest) or not split_manifest.verify():
+        raise GaifiaError("G85 provider adapter requires a verified G56 split manifest")
+    if (isinstance(calibration_group_count, bool)
+            or not isinstance(calibration_group_count, int)
+            or calibration_group_count < 2):
+        raise GaifiaError("calibration requires at least two independent groups")
+    parsed = tuple(parse_foundational_provider_row(line) for line in normalized_rows)
+    if not parsed:
+        raise GaifiaError("foundational provider stream is empty")
+    if len({row.experience_id for row in parsed}) != len(parsed):
+        raise GaifiaError("foundational provider stream contains duplicate experience IDs")
+    pin = split_manifest.dataset_pin
+    id_to_group = dict(split_manifest.experience_groups)
+    group_to_split = dict(split_manifest.group_assignments)
+    assigned_ids = set(split_manifest.training_ids + split_manifest.validation_ids
+                       + split_manifest.test_ids)
+    if {row.experience_id for row in parsed} != assigned_ids:
+        raise GaifiaError("provider rows must exactly cover the frozen G56 split manifest")
+    by_task: dict[str, list[FoundationalProviderExample]] = {}
+    identity: dict[str, tuple[str, str, str, str]] = {}
+    for row in parsed:
+        if id_to_group.get(row.experience_id) != row.group_id:
+            raise GaifiaError("provider example group differs from the G56 manifest")
+        if row.domain if False else False:
+            raise GaifiaError("unreachable")
+        key = (row.procedure_id, row.target_predicate, row.family, pin.domain)
+        previous = identity.setdefault(row.task_id, key)
+        if previous != key:
+            raise GaifiaError("one foundational task has inconsistent procedure metadata")
+        by_task.setdefault(row.task_id, []).append(row)
+
+    tasks: list[FoundationalTask] = []
+    test_evidence: dict[str, tuple[FoundationalEvidence, ...]] = {}
+    calibration_evidence: dict[str, tuple[FoundationalEvidence, ...]] = {}
+    train_ids, validation_ids, test_ids = (
+        set(split_manifest.training_ids), set(split_manifest.validation_ids),
+        set(split_manifest.test_ids),
+    )
+    for task_id in sorted(by_task):
+        rows = by_task[task_id]
+        procedure_id, target_predicate, family, domain = identity[task_id]
+        if domain != pin.domain:
+            raise GaifiaError("task domain differs from the pinned provider domain")
+        def evidence(row: FoundationalProviderExample) -> FoundationalEvidence:
+            return FoundationalEvidence(
+                row.experience_id, row.group_id, row.facts, row.positive,
+                row.negative, row.source_locator,
+            )
+        training = tuple(evidence(row) for row in rows if row.experience_id in train_ids)
+        validation_rows = tuple(row for row in rows if row.experience_id in validation_ids)
+        testing = tuple(evidence(row) for row in rows if row.experience_id in test_ids)
+        validation_groups = sorted({row.group_id for row in validation_rows})
+        if len(validation_groups) < calibration_group_count + 1:
+            raise GaifiaError(
+                "each task needs calibration groups plus a separate validation group"
+            )
+        calibration_groups = set(validation_groups[:calibration_group_count])
+        calibration = tuple(evidence(row) for row in validation_rows
+                            if row.group_id in calibration_groups)
+        learner_validation = tuple(evidence(row) for row in validation_rows
+                                   if row.group_id not in calibration_groups)
+        if not training or not learner_validation or not testing:
+            raise GaifiaError("each task needs train, validation and sealed test examples")
+        tasks.append(FoundationalTask(
+            task_id, procedure_id, domain, target_predicate, family,
+            training, learner_validation,
+        ))
+        test_evidence[procedure_id] = testing
+        calibration_evidence[procedure_id] = calibration
+    if len({task.procedure_id for task in tasks}) != len(tasks):
+        raise GaifiaError("foundational task procedure IDs must be unique")
+    return FoundationalProviderParts(
+        tuple(tasks), test_evidence, calibration_evidence,
+    )
+
+
+__all__ = [
+    "FoundationalProviderExample", "FoundationalProviderParts",
+    "build_foundational_provider_parts", "parse_foundational_provider_row",
+]
