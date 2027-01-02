@@ -293,7 +293,7 @@ _HF_DOMAIN_TERMS = {
     "accessibility": "inclusive design",
     "cooking": "recipes",
     "games": "video games",
-    " sports": "athletics",
+    "sports": "athletics",
     "transportation": "traffic systems",
     "architecture": "urban planning",
     "philosophy": "epistemology",
