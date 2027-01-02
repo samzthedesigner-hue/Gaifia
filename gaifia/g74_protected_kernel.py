@@ -147,15 +147,28 @@ def verify_audit_entries(entries: Iterable[AuditEntry | Mapping[str, object]]) -
             entry = row
         elif isinstance(row, Mapping):
             try:
-                entry = AuditEntry(
-                    int(row["sequence"]), str(row["task_id"]),
-                    str(row["operation_id"]), str(row["effect"]),
-                    str(row["input_digest"]), str(row["outcome"]),
-                    str(row["previous_digest"]), str(row["digest"]),
+                sequence = row["sequence"]
+                fields = (
+                    row["task_id"], row["operation_id"], row["effect"],
+                    row["input_digest"], row["outcome"],
+                    row["previous_digest"], row["digest"],
                 )
+                if (isinstance(sequence, bool) or not isinstance(sequence, int)
+                        or any(not isinstance(value, str) for value in fields)):
+                    return False
+                entry = AuditEntry(sequence, *fields)
             except (KeyError, TypeError, ValueError):
                 return False
         else:
+            return False
+        if (isinstance(entry.sequence, bool) or not isinstance(entry.sequence, int)
+                or any(not isinstance(value, str) or not value for value in (
+                    entry.task_id, entry.operation_id, entry.effect, entry.outcome,
+                    entry.input_digest, entry.previous_digest, entry.digest,
+                ))):
+            return False
+        if any(len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value)
+               for value in (entry.input_digest, entry.previous_digest, entry.digest)):
             return False
         body = {
             "sequence": entry.sequence, "task_id": entry.task_id,
