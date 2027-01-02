@@ -10,6 +10,7 @@ import android.os.Process
 import android.os.SystemClock
 import org.json.JSONObject
 import java.io.File
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -50,10 +51,30 @@ class AndroidDeviceResourceSampler(
         val sessionDigest = report.optString("session_sha256", "")
         val checkpointDigest = report.optString("checkpoint_sha256", "")
         val valid = Regex("[0-9a-f]{64}")
-        val allValid = memoryDigest.matches(valid) && sessionDigest.matches(valid) &&
-            checkpointDigest.matches(valid)
-        accumulator.recordCheckpointDigest(checkpointDigest.takeIf { allValid })
+        val sessionId = report.optString("session_id", "")
+        val sessionFile = if (report.has("dataset_id") &&
+            sessionId.matches(Regex("[A-Za-z0-9._-]{1,128}"))) {
+            File(File(stateDirectory, "external-sessions"), "$sessionId.json")
+        } else {
+            File(stateDirectory, "training-session.json")
+        }
+        val memoryFile = File(stateDirectory, "cognitive-state.json")
+        val memoryOnDisk = runCatching { sha256(memoryFile.readBytes()) }.getOrNull()
+        val sessionOnDisk = runCatching { sha256(sessionFile.readBytes()) }.getOrNull()
+        val combined = if (memoryDigest.matches(valid) && sessionDigest.matches(valid)) {
+            sha256("$memoryDigest|$sessionDigest".toByteArray(Charsets.UTF_8))
+        } else {
+            ""
+        }
+        val verified = memoryDigest.matches(valid) && sessionDigest.matches(valid) &&
+            checkpointDigest.matches(valid) && memoryOnDisk == memoryDigest &&
+            sessionOnDisk == sessionDigest && combined == checkpointDigest
+        accumulator.recordCheckpointDigest(checkpointDigest.takeIf { verified })
     }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { byte -> "%02x".format(byte) }
 
     fun recordThermalRecovery() {
         accumulator.recordThermalRecovery()
