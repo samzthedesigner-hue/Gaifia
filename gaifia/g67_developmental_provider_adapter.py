@@ -96,11 +96,15 @@ def build_guided_competence_tasks(
                 if demonstration_id in seen_ids:
                     raise GaifiaError("guided demonstration IDs must be unique")
                 seen_ids.add(demonstration_id)
+                facts = tuple(_atom(row) for row in payload["facts"])
+                positive = tuple(_atom(row) for row in payload["positive"])
+                negative = tuple(_atom(row) for row in payload["negative"])
+                target = by_task[task_id].target_predicate
+                if (any(atom.predicate == target for atom in facts)
+                        or any(atom.predicate != target for atom in positive + negative)):
+                    raise GaifiaError("guided demonstration leaks or mismatches its task target predicate")
                 evidence = FoundationalEvidence(
-                    experience_id, group_id,
-                    tuple(_atom(row) for row in payload["facts"]),
-                    tuple(_atom(row) for row in payload["positive"]),
-                    tuple(_atom(row) for row in payload["negative"]),
+                    experience_id, group_id, facts, positive, negative,
                     outer["source_locator"],
                 )
                 demo = GuidedDemonstration(
@@ -115,10 +119,19 @@ def build_guided_competence_tasks(
                 if owner is None or owner[1] != group_id:
                     raise GaifiaError("guided correction must reference a demonstration in the same source group")
                 task_id = owner[0]
+                corrected_positive = tuple(
+                    _atom(row) for row in payload["corrected_positive"]
+                )
+                corrected_negative = tuple(
+                    _atom(row) for row in payload["corrected_negative"]
+                )
+                target = by_task[task_id].target_predicate
+                if any(atom.predicate != target
+                       for atom in corrected_positive + corrected_negative):
+                    raise GaifiaError("guided correction labels differ from their task target predicate")
                 corrections[task_id].append(GuidedCorrection(
                     payload["correction_id"], demonstration_id,
-                    tuple(_atom(row) for row in payload["corrected_positive"]),
-                    tuple(_atom(row) for row in payload["corrected_negative"]),
+                    corrected_positive, corrected_negative,
                     payload["rationale"], payload["reviewer_id"],
                 ))
     result = []
@@ -151,6 +164,11 @@ def build_dialogue_dataset(
         if groups.get(experience_id) != group_id or experience_id in seen_ids:
             raise GaifiaError("dialogue scenario identity/group is duplicate or unbound")
         seen_ids.add(experience_id)
+        if payload.get("author_role") not in {"human", "domain_expert"}:
+            raise GaifiaError("dialogue scenario author must be human or domain_expert")
+        raw_turns = payload.get("turns")
+        if not isinstance(raw_turns, list):
+            raise GaifiaError("dialogue scenario turns must be an array")
         turns = tuple(DialogueTurn(
             turn["turn_id"], turn["user_utterance"], turn["expected_intent"],
             turn.get("expected_task_success", True),
@@ -162,7 +180,7 @@ def build_dialogue_dataset(
             turn.get("correction_expected", False),
             turn.get("context_required", False),
             turn.get("unseen_wording", False),
-        ) for turn in payload["turns"])
+        ) for turn in raw_turns)
         provenance = Provenance(
             split_manifest.dataset_pin.dataset_id,
             "human_scenario" if payload["author_role"] == "human" else "expert_scenario",
