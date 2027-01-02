@@ -1,11 +1,14 @@
 """Tests for the real G85-to-G67 D0 adapter."""
+import tempfile
 import unittest
+from pathlib import Path
 
 from gaifia.core import GaifiaError, ResourceBudget, stable_digest
 from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage
 from gaifia.g67_d0_adapter import bind_d0_foundational_runner
 from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.g85_foundational_stage import D0FoundationalReport
+from gaifia.persistent_store import PersistentCognitiveStore
 
 
 def context():
@@ -54,8 +57,29 @@ class G67D0AdapterTests(unittest.TestCase):
 
     def test_never_offers_isolated_candidate_for_promotion(self):
         runner = bind_d0_foundational_runner(lambda: report(promotion_ready=True))
-        with self.assertRaisesRegex(GaifiaError, "durable candidate-state handoff"):
+        with self.assertRaisesRegex(GaifiaError, "durable snapshot"):
             runner(context())
+
+    def test_validates_durable_candidate_snapshot_before_returning_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "candidate.json"
+            candidate_store = PersistentCognitiveStore(path)
+            snapshot = candidate_store.snapshot()
+            candidate_store.restore_snapshot(snapshot, allow_replace=True)
+            digest = stable_digest(path.read_text(encoding="utf-8"))
+            original = report()
+            durable = D0FoundationalReport(
+                original.dataset_id, original.dataset_version,
+                original.split_manifest_digest, original.acquisition,
+                original.evaluations, original.gate_evidence, digest,
+                False, original.blockers, str(path),
+            )
+            runner = bind_d0_foundational_runner(lambda: durable)
+            result = runner(context())
+            self.assertEqual(result.candidate_state_digest, digest)
+            path.write_text("{}")
+            with self.assertRaisesRegex(GaifiaError, "digest mismatch"):
+                runner(context())
 
     def test_rejects_non_d0_context(self):
         runner = bind_d0_foundational_runner(lambda: report())
