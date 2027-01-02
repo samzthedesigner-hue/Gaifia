@@ -2,8 +2,8 @@ import unittest
 from types import SimpleNamespace
 
 from gaifia.core import GaifiaError, stable_digest
-from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage
-from gaifia.g67_d1_d2_adapters import build_d5_qualification_runner, assemble_d0_d5_runner_registry
+from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
+from gaifia.g67_d1_d2_adapters import (\n    build_d1_guided_runner, build_d3_post_training_runner,\n    build_d5_qualification_runner, assemble_d0_d5_runner_registry,\n)
 
 
 def evidence():
@@ -11,6 +11,14 @@ def evidence():
         "D5_QUALIFICATION", GateStatus.BLOCKED,
         {"cross_domain_transfer": 0.0, "reasoning": 0.0, "robustness": 0.0},
         0, "a" * 64, False, stable_digest({"blocked": True}),
+    )
+
+
+def prior_evidence(gate_id, status=GateStatus.PASSED):
+    gate = gate_by_id(gate_id)
+    return GateEvidence(
+        gate_id, status, {name: 0.95 for name in gate.required_metrics},
+        20, "a" * 64, status is GateStatus.PASSED, stable_digest({"gate": gate_id}),
     )
 
 
@@ -42,6 +50,54 @@ class G67StageAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(GaifiaError, "typed D5"):
             runner(SimpleNamespace(stage=TrainingStage.QUALIFICATION))
 
+
+    def test_d1_does_not_run_guided_training_when_d0_is_blocked(self):
+        calls = []
+        runner = build_d1_guided_runner(
+            guided_training=lambda ctx: calls.append("train") or "b" * 64,
+            dialogue_workload=lambda ctx: calls.append("evaluate"),
+        )
+        context = SimpleNamespace(
+            stage=TrainingStage.GUIDED_COMPETENCE,
+            prior_gate_evidence={"D0_FOUNDATION": prior_evidence(
+                "D0_FOUNDATION", GateStatus.BLOCKED,
+            )},
+        )
+        with self.assertRaisesRegex(GaifiaError, "D0 foundational evidence has passed"):
+            runner(context)
+        self.assertEqual(calls, [])
+
+    def test_d3_does_not_prepare_workload_when_d2_is_blocked(self):
+        calls = []
+        runner = build_d3_post_training_runner(
+            post_training_workload=lambda ctx: calls.append("workload"),
+            candidate_snapshot=lambda ctx, policy: "b" * 64,
+        )
+        context = SimpleNamespace(
+            stage=TrainingStage.POST_TRAINING,
+            prior_gate_evidence={"D2_PREFERENCE": prior_evidence(
+                "D2_PREFERENCE", GateStatus.BLOCKED,
+            )},
+        )
+        with self.assertRaisesRegex(GaifiaError, "D2 preference evidence has passed"):
+            runner(context)
+        self.assertEqual(calls, [])
+
+    def test_d5_does_not_run_qualification_when_d4_is_blocked(self):
+        calls = []
+        runner = build_d5_qualification_runner(
+            qualification_evaluator=lambda ctx: calls.append("evaluate") or evidence(),
+            candidate_snapshot=lambda ctx, ev: "b" * 64,
+        )
+        context = SimpleNamespace(
+            stage=TrainingStage.QUALIFICATION,
+            prior_gate_evidence={"D4_CONTINUAL": prior_evidence(
+                "D4_CONTINUAL", GateStatus.BLOCKED,
+            )},
+        )
+        with self.assertRaisesRegex(GaifiaError, "D4 continual-learning evidence has passed"):
+            runner(context)
+        self.assertEqual(calls, [])
 
     def test_registry_requires_all_six_real_callbacks(self):
         from gaifia.g67_staged_training import STAGE_ORDER
