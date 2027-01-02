@@ -289,7 +289,7 @@ def to_codevault_candidate(
     if content.content_truncated and not (is_d1 and allow_d1_preview):
         raise GaifiaError("truncated CodeVault content cannot enter complete source intake")
     digest = hashlib.sha256(content.content.encode("utf-8")).hexdigest()
-    if _SHA256.fullmatch(content.sha) and digest != content.sha:
+    if _SHA256.fullmatch(content.sha) and not content.content_truncated and digest != content.sha:
         raise GaifiaError("CodeVault source SHA-256 does not match returned content")
     payload: dict[str, Any] = {
         "task_type": "code_artifact_candidate",
