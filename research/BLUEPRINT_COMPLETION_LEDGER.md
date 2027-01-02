@@ -734,3 +734,13 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - The G67 workload-provider layer now has a typed D0 workload contract requiring three independent immutable provider pins with explicit human review, plus real D0 runner/commit binding and D1-D5 provider adapters. Regression coverage includes D0 provider binding/restart and complete six-stage callback assembly.
 - Workflow `53290416239` passed: **844 Python tests**, **356 source/test mirror matches**, Android lifecycle JVM tests passed, arm64 APK built, and package/ABI/checksum verification passed.
 - Remaining: actual reviewed provider datasets must be supplied for the three D0 pins and D1-D5 workloads; the Android foreground service must wire the complete campaign using stable app-private state paths; physical-device/endurance qualification remains open. No full training launch is claimed.
+
+
+### G85 governed relational-provider adapter — CI qualified (2027-01-02)
+
+- Added a strict foundational_relational_example provider schema. Each row must carry typed ground facts, positive and negative target labels, task/procedure identity, domain, family, stable experience ID, source-family group ID and source locator. Target-predicate leakage, malformed atoms and contradictory labels are rejected at intake.
+- Added g85_provider_adapter.py to transform G77-G80 normalized rows plus a frozen G56 split into actual G58 FoundationalTask objects, sealed G59 test evidence and calibration evidence. It requires exact split-manifest coverage, verifies every row/group binding, reserves at least two independent validation groups for calibration, and leaves separate validation groups for acquisition validation. It does not parse prose or synthesize missing annotations.
+- Added an integration regression proving the resulting provider parts execute the native G58 relational learner and G59 sealed test/calibration evaluators; D0 remains blocked until separate held-out acquisition and cross-domain transfer challenges are supplied.
+- Root, Chaquopy and Android asset modules/tests are byte-identical.
+- Workflow 53290515830 passed on commit 418a6ff4c4bdd553d053be5ed8113a247e3272bf: 845 Python tests passed, 356 source/test files matched byte-for-byte, Android lifecycle JVM tests passed, and arm64 APK build plus package/ABI/checksum verification passed.
+- This qualifies the provider-to-G58/G59 conversion path only. No real provider dataset has yet been selected/reviewed for a live campaign; no D0 held-out/transfer gate, full D0-D5 campaign or physical-device run is claimed.
