@@ -131,3 +131,23 @@ class G36OperationCatalogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_defensive_security_review_runs_as_a_trusted_non_executing_operation(self):
+        source = 'def unsafe(value):\n    return eval(value)\n'
+        graph = OperationGraph("security-review", (
+            OperationNode("review", "g94.defensive_static_review", {
+                "source_artifact": CognitiveValue("source_artifact", {
+                    "path": "src/unsafe.py", "language": "python", "source": source,
+                }, ("codevault:pending-review-1",)),
+            }),
+        ))
+        budget = ResourceBudget(max_steps=100)
+        result = execute_graph(graph, build_core_operation_registry(), budget=budget)
+        self.assertEqual(result.status, ExecutionStatus.COMPLETE)
+        report = result.outputs["review"].data
+        self.assertEqual(report["status"], "findings_present")
+        self.assertTrue(any(item["rule_id"] == "PYTHON_DYNAMIC_EVAL"
+                            for item in report["findings"]))
+        self.assertEqual(result.outputs["review"].provenance, ("codevault:pending-review-1",))
+        self.assertGreater(budget.steps_used, 1)
+
