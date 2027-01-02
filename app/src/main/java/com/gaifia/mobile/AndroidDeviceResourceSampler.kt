@@ -116,8 +116,12 @@ class AndroidDeviceResourceSampler(
     private fun writeReport(report: DeviceQualificationReport) {
         stateDirectory.mkdirs()
         val destination = File(stateDirectory, "device-qualification.json")
+        val history = File(stateDirectory, "device-qualification.jsonl")
         val temporary = File(stateDirectory, "device-qualification.json.tmp")
-        temporary.writeText(JSONObject(report.toMap()).toString(), Charsets.UTF_8)
+        val encoded = JSONObject(report.toMap())
+            .put("recorded_at_ms", System.currentTimeMillis()).toString()
+        history.appendText(encoded + "\\n", Charsets.UTF_8)
+        temporary.writeText(encoded, Charsets.UTF_8)
         if (destination.exists() && !destination.delete()) {
             temporary.delete()
             throw IllegalStateException("Could not replace the previous device qualification report")
