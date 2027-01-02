@@ -195,33 +195,39 @@ def build_reviewed_d0_workload(
     if transfer_split.dataset_pin.domain == source_split.dataset_pin.domain:
         raise GaifiaError("D0 transfer provider must pin a distinct target domain")
     def freeze_stream(rows, label):
+        try:
+            frozen = rows if isinstance(rows, tuple) else tuple(rows)
+        except TypeError as exc:
+            raise GaifiaError(label + " provider stream must be iterable JSONL bytes") from exc
         digest = hashlib.sha256()
-        frozen = []
         total_bytes = 0
-        for row in rows:
+        for row in frozen:
             if not isinstance(row, bytes):
                 raise GaifiaError(label + " provider stream must contain normalized JSONL bytes")
             total_bytes += len(row)
-            if total_bytes > 32 * 1024 * 1024:
-                raise GaifiaError(label + " provider stream exceeds the 32 MiB D0 intake bound")
+            if total_bytes > 16 * 1024 * 1024:
+                raise GaifiaError(label + " provider stream exceeds the 16 MiB D0 intake bound")
             digest.update(row)
-            frozen.append(row)
         if not frozen:
             raise GaifiaError(label + " provider stream is empty")
-        return tuple(frozen), digest.hexdigest()
+        return frozen, digest.hexdigest()
 
+    # Parse one stream at a time to avoid retaining three raw provider bundles.
     source_rows, source_stream_digest = freeze_stream(source_rows, "source")
-    held_out_rows, held_out_stream_digest = freeze_stream(held_out_rows, "held-out")
-    transfer_rows, transfer_stream_digest = freeze_stream(transfer_rows, "transfer")
     source_parts = build_foundational_provider_parts(
         source_split, source_rows, calibration_group_count=calibration_group_count,
     )
+    del source_rows
+    held_out_rows, held_out_stream_digest = freeze_stream(held_out_rows, "held-out")
     held_out = build_held_out_acquisition_challenge(
         held_out_split, held_out_rows, calibration_group_count=calibration_group_count,
     )
+    del held_out_rows
+    transfer_rows, transfer_stream_digest = freeze_stream(transfer_rows, "transfer")
     transfer = build_compositional_transfer_challenge(
         transfer_split, transfer_rows, source_parts.tasks,
     )
+    del transfer_rows
     return D0FoundationalWorkload(
         source_split, source_parts.tasks, source_parts.test_evidence,
         source_parts.calibration_evidence, held_out, transfer,
