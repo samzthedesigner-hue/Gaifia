@@ -57,6 +57,9 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
         assert manifest["fully_qualified_final_ai"] is False
         assert manifest["qualification_status"] == "not_qualified"
         assert manifest["cognitive_capacity_units"] == 350000000
+        assert manifest["file_extension"] == ".gaf"
+        assert manifest["compression_policy"] == "lossless_deflate"
+        assert manifest["quantization_applied"] is False
         assert "architecture/gaifia-architecture.json" in names
         architecture = json.loads(archive.read("architecture/gaifia-architecture.json"))
         assert architecture["neural_core"] is False
