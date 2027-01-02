@@ -671,7 +671,7 @@ def advance_training(plan_path,state_dir,max_episodes=1):
     progress=run_training_session(store,session_path,plan["session_id"],episodes,
         max_episodes=max_episodes,budget_per_episode=budget)
     current,peak=tracemalloc.get_traced_memory()
-    memory_digest=hashlib.sha256(store.snapshot().encode("utf-8")).hexdigest()
+    memory_digest=hashlib.sha256((state/"cognitive-state.json").read_bytes()).hexdigest()
     session_digest=hashlib.sha256(session_path.read_bytes()).hexdigest()
     checkpoint_digest=hashlib.sha256((memory_digest+"|"+session_digest).encode("utf-8")).hexdigest()
     report={"session_id":progress.session_id,"total_episodes":progress.total_episodes,
