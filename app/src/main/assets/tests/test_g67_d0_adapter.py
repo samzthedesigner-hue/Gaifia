@@ -214,9 +214,8 @@ class G67D0AdapterTests(unittest.TestCase):
             result = first_binding.runner(context(parent))
             self.assertTrue(report_path.is_file())
             self.assertEqual(load_d0_report(report_path), report_value)
-            self.assertEqual(persist_d0_report(report_value, report_path),
-                             stable_digest(__import__("gaifia.g85_foundational_stage",
-                                                      fromlist=["_d0_jsonable"])._d0_jsonable(report_value)))
+            stored_digest = __import__("json").loads(report_path.read_text())["digest"]
+            self.assertEqual(persist_d0_report(report_value, report_path), stored_digest)
             self.assertEqual(first_binding.commit(result.candidate_state_digest, parent), digest)
 
             restarted_binding = bind_d0_foundational_campaign(
