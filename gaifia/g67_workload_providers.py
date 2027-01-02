@@ -6,7 +6,7 @@ callbacks remain explicit inputs; the core never substitutes an external LLM.
 """
 from __future__ import annotations
 
-from dataclasses import fields, is_dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 import math
 from pathlib import Path
