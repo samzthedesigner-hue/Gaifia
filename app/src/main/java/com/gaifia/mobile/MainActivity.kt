@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     @Volatile private var pendingCognitiveUtterance: String? = null
     private lateinit var tokenStore: SecureTokenStore
     private lateinit var tokenInput: EditText
+    private lateinit var githubTokenInput: EditText
     private lateinit var searchInput: EditText
     private lateinit var datasetIdInput: EditText
     private lateinit var datasetFileInput: EditText
@@ -709,8 +710,41 @@ class MainActivity : Activity() {
         }
         content.addView(tokenInput, matchWrap())
         content.addView(button("SAVE TOKEN SECURELY") {
-            tokenStore.save(tokenInput.text.toString()); tokenInput.text.clear()
-            status.text = "Token encrypted with Android Keystore. It is not logged or committed."
+            runCatching { tokenStore.save(tokenInput.text.toString()) }
+                .onSuccess {
+                    tokenInput.text.clear()
+                    status.text = "Hugging Face token encrypted with its dedicated Android Keystore key."
+                }
+                .onFailure { status.text = "Hugging Face token save failed: ${it.message}" }
+        })
+        githubTokenInput = EditText(this).apply {
+            hint = "Optional GitHub token (encrypted separately on device)"
+            inputType = 129
+            setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            setBackgroundColor(Color.rgb(17,38,65))
+        }
+        content.addView(githubTokenInput, matchWrap())
+        content.addView(button("SAVE GITHUB TOKEN SECURELY") {
+            runCatching { tokenStore.saveGitHub(githubTokenInput.text.toString()) }
+                .onSuccess {
+                    githubTokenInput.text.clear()
+                    status.text = "GitHub token encrypted with a separate Android Keystore key."
+                }
+                .onFailure { status.text = "GitHub token save failed: ${it.message}" }
+        })
+        content.addView(button("CLEAR HUGGING FACE TOKEN") {
+            runCatching { tokenStore.clear() }
+                .onSuccess { status.text = "Hugging Face token cleared from the device vault." }
+                .onFailure { status.text = "Hugging Face token clear failed: ${it.message}" }
+        })
+        content.addView(button("CLEAR GITHUB TOKEN") {
+            runCatching { tokenStore.clearGitHub() }
+                .onSuccess { status.text = "GitHub token cleared from the device vault." }
+                .onFailure { status.text = "GitHub token clear failed: ${it.message}" }
+        })
+        content.addView(TextView(this).apply {
+            text = "Vault status — Hugging Face: ${if (tokenStore.hasHuggingFaceToken()) "stored" else "not stored"} • GitHub: ${if (tokenStore.hasGitHubToken()) "stored" else "not stored"}"
+            setTextColor(Color.LTGRAY); textSize = 11f; setPadding(0, 6, 0, 8)
         })
         content.addView(button("DISCOVER DATASETS") { searchDatasets() })
         content.addView(button("DISCOVER ALL DOMAINS & CACHE METADATA — NO DOWNLOADS") { discoverAllDatasets() })
