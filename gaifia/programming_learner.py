@@ -11,7 +11,7 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from .core import CognitiveRecord, GaifiaError, Provenance, RecordStatus, stable_digest
 from .g56_data_governance import SplitManifest
@@ -159,12 +159,16 @@ class RestrictedPythonEvaluator:
 
     def __init__(self, *, max_steps: int = MAX_STEPS,
                  max_loop_iterations: int = MAX_LOOP_ITERATIONS,
-                 max_collection_items: int = MAX_COLLECTION_ITEMS):
+                 max_collection_items: int = MAX_COLLECTION_ITEMS,
+                 step_callback: Callable[[int], None] | None = None):
         if min(max_steps, max_loop_iterations, max_collection_items) < 1:
             raise GaifiaError("programming interpreter budgets must be positive")
         self.max_steps = max_steps
         self.max_loop_iterations = max_loop_iterations
         self.max_collection_items = max_collection_items
+        if step_callback is not None and not callable(step_callback):
+            raise GaifiaError("programming step callback must be callable")
+        self.step_callback = step_callback
         self.steps = 0
         self.function: ast.FunctionDef | None = None
 
@@ -172,6 +176,8 @@ class RestrictedPythonEvaluator:
         self.steps += 1
         if self.steps > self.max_steps:
             raise GaifiaError("programming interpreter step budget exhausted")
+        if self.step_callback is not None:
+            self.step_callback(1)
 
     @staticmethod
     def _target_name(node: ast.AST) -> str:
