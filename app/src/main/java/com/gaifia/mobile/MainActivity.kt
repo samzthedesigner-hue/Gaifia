@@ -200,7 +200,7 @@ class MainActivity : Activity() {
             0 -> overviewPage()
             1 -> cognitivePage()
             2 -> trainingPage()
-            3 -> buildLegacyTrainingPage()
+            3 -> datasetAcquisitionPage()
             4 -> memoryPage()
             5 -> resourcePage()
             6 -> evaluationPage()
@@ -297,6 +297,10 @@ class MainActivity : Activity() {
             text = "Training executes on this phone. Runs advance only at durable episode boundaries; Android may defer work under battery, memory and thermal safeguards. Resume reopens the same checkpointed session."
             setTextColor(Color.LTGRAY); textSize = 13f; setPadding(0, 8, 0, 14)
         })
+        addView(TextView(this@MainActivity).apply {
+            text = "Important: the built-in local curriculum is a bounded synthetic smoke-test pilot. It verifies the on-device learning/session machinery; it is not the full provider-backed D0-D5 developmental training campaign."
+            setTextColor(Color.rgb(255, 205, 120)); textSize = 12f; setPadding(0, 4, 0, 14)
+        })
         addView(section("PERSISTED RUN STATUS"))
         trainingRunStatus = TextView(this@MainActivity).apply {
             val prefs = getSharedPreferences("gaifia_training_runtime", MODE_PRIVATE)
@@ -310,7 +314,7 @@ class MainActivity : Activity() {
             status.text = "Requesting persisted training status…"
         })
         addView(button("VIEW COMPLETE TRAINING PHASES") { showTrainingPlan() })
-        addView(button("START / RESUME LOCAL CURRICULUM") { startTraining() })
+        addView(button("START / RESUME BOUNDED SYNTHETIC PILOT") { startTraining() })
         addView(button("PAUSE AFTER CURRENT CHECKPOINT") { requestTrainingBoundaryStop(false) })
         addView(button("STOP AFTER CURRENT CHECKPOINT") { requestTrainingBoundaryStop(true) })
         addView(button("OPEN TRAINING SETTINGS") { showPage(7) })
@@ -554,7 +558,7 @@ class MainActivity : Activity() {
         if (currentPage != 0) showPage(0) else super.onBackPressed()
     }
 
-    private fun buildLegacyTrainingPage(): View {
+    private fun datasetAcquisitionPage(): View {
         val scroll = ScrollView(this)
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(TextView(this).apply {
