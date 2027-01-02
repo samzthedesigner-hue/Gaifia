@@ -117,7 +117,8 @@ class CandidateSnapshotWriterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-\n
+
+
 class D0ProviderBindingTests(unittest.TestCase):
     def test_d0_review_is_bound_to_exact_immutable_provider_pin(self):
         revision = "a" * 40
