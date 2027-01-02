@@ -270,7 +270,6 @@ class DemandActivatedSubsystems:
             eligible.append((record, resource_id, relative_path, raw, digest,
                              domain_tags, families))
 
-        active_resource_records = {row[0].record_id for row in eligible}
         blocked_records = set()
         for record, *_ in eligible:
             for dependency in record.dependencies:
