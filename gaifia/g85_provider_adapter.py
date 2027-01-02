@@ -253,6 +253,7 @@ def build_compositional_transfer_challenge(
     id_to_group = dict(split_manifest.experience_groups)
     rows_by_procedure: dict[str, list[dict]] = {}
     identities: dict[str, tuple[str, str, str, str]] = {}
+    rules: dict[str, Mapping] = {}
     seen_ids: set[str] = set()
     for line in normalized_rows:
         try:
@@ -293,6 +294,7 @@ def build_compositional_transfer_challenge(
         previous = identities.setdefault(procedure_id, identity)
         if previous != identity:
             raise GaifiaError("transfer cases disagree on their procedure's target rule or domain")
+        rules.setdefault(procedure_id, target_rule)
         rows_by_procedure.setdefault(procedure_id, []).append({
             "case_id": case_id, "group_id": group_id,
             "expected": expected, "facts": facts,
@@ -311,19 +313,9 @@ def build_compositional_transfer_challenge(
             "source_domain_id": identity[0],
             "target_domain_id": identity[1],
             "target_context": identity[2],
-            "target_rule": next(
-                json.loads(line.decode("utf-8"))["content"] for line in ()
-            ) if False else None,
+            "target_rule": rules[procedure_id],
             "examples": examples,
         }
-    # Recover the target rule from the first normalized row for each procedure.
-    rules: dict[str, Mapping] = {}
-    for line in normalized_rows:
-        outer = json.loads(line.decode("utf-8"))
-        payload = json.loads(outer["content"])
-        rules.setdefault(payload["procedure_id"], payload["target_rule"])
-    for procedure_id in requests:
-        requests[procedure_id]["target_rule"] = rules[procedure_id]
     return CompositionalTransferChallenge(split_manifest, requests)
 
 
