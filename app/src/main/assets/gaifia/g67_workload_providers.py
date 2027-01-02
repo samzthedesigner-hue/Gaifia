@@ -209,12 +209,18 @@ def d0_workload_manifest_pins(workload: D0FoundationalWorkload) -> dict[str, str
     return {
         "d0_dataset_id": source.dataset_id,
         "d0_dataset_revision": source.version,
+        "d0_source_license_id": source.license_id,
+        "d0_source_split_digest": workload.source_split.digest,
         "d0_review_id": workload.source_review.review_id,
         "d0_held_out_dataset_id": held.dataset_id,
         "d0_held_out_dataset_revision": held.version,
+        "d0_held_out_license_id": held.license_id,
+        "d0_held_out_split_digest": workload.held_out.split_manifest.digest,
         "d0_held_out_review_id": workload.held_out_review.review_id,
         "d0_transfer_dataset_id": transfer.dataset_id,
         "d0_transfer_dataset_revision": transfer.version,
+        "d0_transfer_license_id": transfer.license_id,
+        "d0_transfer_split_digest": workload.transfer.split_manifest.digest,
         "d0_transfer_review_id": workload.transfer_review.review_id,
     }
 
