@@ -273,10 +273,12 @@ class TrainingService : Service() {
                     val finalState = prefs.getString("state", "unknown") ?: "unknown"
                     val previousMessage = prefs.getString("message", "") ?: ""
                     val report = monitor.finish(finalState)
-                    val summary = "Device qualification: average PSS ${report.averagePssBytes / (1024L * 1024L)} MiB, " +
-                        "peak ${report.peakPssBytes / (1024L * 1024L)} MiB, " +
-                        "checkpoint integrity ${if (report.checkpointIntegrityPassed) "passed" else "failed"}, " +
-                        "overall ${if (report.passed) "passed" else "not qualified"}. " +
+                    val summary = "Device telemetry: ${report.sampleCount} samples over ${report.wallTimeMs / 3_600_000L}h, " +
+                        "CPU ${report.processCpuTimeMs / 60_000L}m, average/peak PSS " +
+                        "${report.averagePssBytes / (1024L * 1024L)}/${report.peakPssBytes / (1024L * 1024L)} MiB, " +
+                        "thermal max ${report.maxThermalStatus}, battery ${report.initialBatteryPercent}->${report.finalBatteryPercent}%, " +
+                        "checkpoint ${if (report.checkpointIntegrityPassed) "verified" else "unverified"}, " +
+                        "endurance ${if (report.passed) "qualified" else "not qualified"}. " +
                         "Report: gaifia-state/device-qualification.json"
                     publish(finalState, listOf(previousMessage, summary)
                         .filter { it.isNotBlank() }.joinToString(" | "))
