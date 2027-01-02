@@ -582,3 +582,9 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 ### Qualification feedback for stage-boundary hardening (2027-01-02)
 - The first CI run after D0-D5 prerequisite enforcement verified all 343 root/Android source and test files were byte-identical, then reported **782 passed, 2 failed**. Both failures were legacy D5 adapter tests that constructed a stage context without the now-required prior D4 evidence; the adapter correctly rejected that incomplete context before invoking its evaluator.
 - Updated those test fixtures to supply a passed D4 gate, preserving the new fail-closed runtime behavior. A fresh qualification run is pending; no pass is claimed yet.
+
+
+### D0 promotion provenance binding (2027-01-02)
+- Tightened the D0 promotion helper: the typed acquisition report must match the report's dataset ID, immutable version and split digest; the D0 gate evidence must bind to that same split; every learned task must have its active G58 source manifest and active procedure in the candidate snapshot, with matching source ID and revision.
+- This prevents a valid-but-unrelated cognitive snapshot from being promoted merely because its file digest is correct. The candidate must contain the actual acquired procedure records tied to the reviewed source and frozen split.
+- Added source-manifest/procedure-backed promotion fixtures and mirrored the updated adapter/tests. The next full regression is required before treating this promotion path as qualified.
