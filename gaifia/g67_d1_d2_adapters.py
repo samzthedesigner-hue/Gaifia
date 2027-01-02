@@ -292,7 +292,7 @@ def assemble_d0_d5_runner_registry(
 
 
 __all__ = [
-    "build_d1_guided_runner", "build_d2_preference_runner",
+    "build_g60_guided_training_callback", "build_d1_guided_runner", "build_d2_preference_runner",
     "build_d3_post_training_runner", "build_d4_continual_runner",
     "build_d5_qualification_runner", "assemble_d0_d5_runner_registry",
 ]
