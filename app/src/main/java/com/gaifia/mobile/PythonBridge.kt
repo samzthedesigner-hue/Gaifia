@@ -13,6 +13,12 @@ object PythonBridge {
     @Synchronized fun start(context: Context) {
         if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
     }
+    fun initializeIdentity(context: Context, statePath: String, seedPath: String): String {
+        start(context)
+        return module("phone_training").callAttr(
+            "initialize_identity_self_model", statePath, seedPath,
+        ).toString()
+    }
     fun inspect(context: Context): String {
         start(context)
         return module("phone_training").callAttr("inspect_runtime").toString()
