@@ -29,6 +29,57 @@ def _valid_digest(value: str) -> bool:
             and all(ch in "0123456789abcdef" for ch in value))
 
 
+def expected_stage_split_digest(
+    manifest: TrainingRunManifest | "StagedTrainingManifest",
+    stage: TrainingStage,
+) -> str:
+    """Resolve the immutable split pin for one stage, with legacy fallback."""
+    if stage not in STAGE_ORDER:
+        raise GaifiaError("unknown developmental stage for split resolution")
+    configuration = manifest.configuration
+    stage_digests = configuration.get("stage_split_manifest_digests")
+    if stage_digests is None:
+        return manifest.split_manifest_digest
+    if not isinstance(stage_digests, Mapping):
+        raise GaifiaError("stage_split_manifest_digests must be a mapping")
+    digest = stage_digests.get(stage.value)
+    if not isinstance(digest, str) or not _valid_digest(digest):
+        raise GaifiaError("developmental stage has no valid frozen split digest")
+    return digest
+
+
+def combined_stage_split_digest(stage_digests: Mapping[str, str]) -> str:
+    """Create the run-level digest binding all six independent stage splits."""
+    expected = {stage.value for stage in STAGE_ORDER}
+    if not isinstance(stage_digests, Mapping) or set(stage_digests) != expected:
+        raise GaifiaError("a complete split map for all six stages is required")
+    if any(not isinstance(value, str) or not _valid_digest(value)
+           for value in stage_digests.values()):
+        raise GaifiaError("every stage split must be a lowercase SHA-256 digest")
+    return stable_digest({key: stage_digests[key] for key in sorted(stage_digests)})
+
+
+def _freeze_stage_config(value):
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_stage_config(item)
+                                 for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_stage_config(item) for item in value)
+    if isinstance(value, set):
+        return frozenset(_freeze_stage_config(item) for item in value)
+    return value
+
+
+def _thaw_stage_config(value):
+    if isinstance(value, Mapping):
+        return {key: _thaw_stage_config(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_thaw_stage_config(item) for item in value]
+    if isinstance(value, (set, frozenset)):
+        return sorted(_thaw_stage_config(item) for item in value)
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class StagedTrainingManifest:
     run_id: str
@@ -50,7 +101,12 @@ class StagedTrainingManifest:
         )
         if not _valid_digest(self.parent_state_digest):
             raise GaifiaError("staged training requires an initial parent-state digest")
-        object.__setattr__(self, "configuration", MappingProxyType(dict(self.configuration)))
+        stage_digests = self.configuration.get("stage_split_manifest_digests")
+        if stage_digests is not None:
+            combined = combined_stage_split_digest(stage_digests)
+            if self.split_manifest_digest != combined:
+                raise GaifiaError("run split digest must bind the complete stage-specific split map")
+        object.__setattr__(self, "configuration", _freeze_stage_config(self.configuration))
         object.__setattr__(self, "budgets", MappingProxyType(dict(self.budgets)))
 
     @property
@@ -61,7 +117,7 @@ class StagedTrainingManifest:
             "learner_version": self.learner_version,
             "evaluator_version": self.evaluator_version,
             "split_manifest_digest": self.split_manifest_digest,
-            "configuration": dict(self.configuration),
+            "configuration": _thaw_stage_config(self.configuration),
             "seed": self.seed,
             "budgets": dict(self.budgets),
             "parent_state_digest": self.parent_state_digest,
@@ -398,5 +454,6 @@ class StagedTrainingOrchestrator:
 
 __all__ = [
     "STAGE_ORDER", "StageContext", "StageRunResult", "StagedTrainingManifest",
+    "expected_stage_split_digest", "combined_stage_split_digest",
     "StagedTrainingOrchestrator", "StagedTrainingReport",
 ]
