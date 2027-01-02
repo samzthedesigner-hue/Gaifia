@@ -1233,7 +1233,8 @@ class MainActivity : Activity() {
     private fun chooseCognitivePackage() {
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/zip"
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/zip"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivityForResult(picker,7305)
@@ -1246,7 +1247,7 @@ class MainActivity : Activity() {
                 outputStream().use { output -> input.copyTo(output) }
             }
         }.absolutePath
-        val out = java.io.File(cacheDir,"gaifia-cognitive-package.zip").absolutePath
+        val out = java.io.File(cacheDir,"Gaifia.gaf").absolutePath
         Thread {
             val runtimeSource = java.io.File(filesDir,"gaifia-runtime-source")
             val result = runCatching {
@@ -1257,8 +1258,8 @@ class MainActivity : Activity() {
                 if (result.isFailure) { status.text = "Export failed: ${result.exceptionOrNull()?.message}"; return@runOnUiThread }
                 pendingExport = out
                 val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/zip"
-                    putExtra(Intent.EXTRA_TITLE,"Gaifia-Cognitive-State.zip")
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE,"Gaifia.gaf")
                 }
                 startActivityForResult(picker,7303)
             }
@@ -1306,12 +1307,12 @@ class MainActivity : Activity() {
             contentResolver.openOutputStream(data.data!!)?.use { output ->
                 java.io.FileInputStream(source).use { input -> input.copyTo(output) }
             }
-            status.text = "Portable cognitive-state package exported. Runtime source remains in the APK."
+            status.text = "Gaifia .gaf model artifact exported: trained cognitive state plus its verified executable architecture."
         } else if (requestCode==7305 && resultCode==RESULT_OK && data?.data!=null) {
             val uri=data.data!!
             android.app.AlertDialog.Builder(this)
-                .setTitle("Restore cognitive checkpoint?")
-                .setMessage("This replaces the current durable cognitive state. The package is integrity-checked first. Continue?")
+                .setTitle("Load Gaifia model (.gaf)?")
+                .setMessage("This loads the trained cognitive state from a .gaf artifact after verifying its architecture, runtime and integrity. The current durable state will be replaced. Continue?")
                 .setNegativeButton("Cancel",null)
                 .setPositiveButton("Replace and restore") { _, _ ->
                     Thread {
