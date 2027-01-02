@@ -99,7 +99,7 @@ def inspect_memory_inventory(state_dir):
 
 
 def inspect_memory_views(state_dir):
-    """Inspect six logical views without creating separate memory stores."""
+    """Inspect seven logical views without creating separate memory stores."""
     from gaifia.memory_views import SharedCognitiveMemory
     store=PersistentCognitiveStore(Path(state_dir)/"cognitive-state.json")
     memory=SharedCognitiveMemory(store)
