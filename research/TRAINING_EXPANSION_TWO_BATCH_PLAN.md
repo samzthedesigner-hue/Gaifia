@@ -86,3 +86,7 @@ Do not treat a successful training-service start, a provider batch, a staged man
 - G81 now accepts the explicit `gaifia_typed_v1` source format. It preserves supplied experience IDs, source-family group IDs, asset references and annotations; it rejects missing IDs or unstructured labels rather than inventing supervision.
 - Root and Android Python/assets mirrors and regression fixtures were updated. These contracts ensure source records are genuinely modality-aligned; they do not themselves implement audio/video perception, a Chromium tool executor, or learner mastery. Actual reviewed provider datasets, media asset accessibility, modality-specific learners, and held-out evaluations remain required before training can claim these capabilities.
 - Audio/video examples must include the actual source media reference, not transcript-only substitutes. Chromium workflow examples teach procedure/parameter/error/result handling and must be paired with execution traces and outcome checks by a real learner.
+
+
+### Durable D0 snapshot handoff — 2027-01-02
+G85 now supports an explicitly named, non-overwriting quarantine file for its candidate cognitive snapshot. G67 validates the persisted bytes and snapshot envelope before it can offer the candidate digest to the coordinator. This removes the prior temporary-directory-only limitation, but does not solve the separate independent-calibration, compositional-transfer or held-out-acquisition D0 gate requirements, and it does not by itself wire a durable candidate importer into the Android campaign.
