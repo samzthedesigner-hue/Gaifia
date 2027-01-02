@@ -1,4 +1,5 @@
 """G85 D0 tests: isolated candidate acquisition, sealed evaluation and fail-closed promotion."""
+import hashlib
 import tempfile
 import unittest
 from dataclasses import replace
@@ -437,6 +438,9 @@ class G85FoundationalStageTests(unittest.TestCase):
             {task.procedure_id: calibration}, held_out, transfer,
             source_card, source_review, held_card, held_review,
             transfer_card, transfer_review,
+            hashlib.sha256(b"source-stream").hexdigest(),
+            hashlib.sha256(b"held-out-stream").hexdigest(),
+            hashlib.sha256(b"transfer-stream").hexdigest(),
         )
         configuration = d0_workload_manifest_pins(workload)
 
