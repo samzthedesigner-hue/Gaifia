@@ -629,7 +629,6 @@ def build_d5_qualification_stage_runner(
 __all__ = [
     "CandidateSnapshotWriter", "D0FoundationalWorkload",
     "assemble_provider_stage_registry", "build_d0_foundational_stage_binding",
-    "build_d4_continual_workload_provider",
     "build_d1_guided_stage_runner", "build_d2_preference_stage_runner",
     "build_d3_post_training_stage_runner", "build_d4_continual_stage_runner",
     "build_d4_continual_workload_provider",
