@@ -22,6 +22,10 @@ from gaifia.g65_continual_learning import (
     commit_continual_update, evaluate_continual_update,
 )
 from gaifia.g63_preference_learning import PreferenceRanker
+from gaifia.g67_preference_provider_adapter import build_preference_dataset
+from gaifia.provider_curriculum import (
+    ProviderDatasetCard, ProviderReview, normalize_provider_rows,
+)
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -77,6 +81,73 @@ def fixture(*, dataset_id="preference-fixture", seed=62, reverse_calibration=Fal
     return dataset
 
 
+
+def provider_preference_fixture():
+    dataset_id = "fixture/preference-provider"
+    revision = "f" * 40
+    experiences = tuple(
+        Experience(
+            f"provider-pref-{i}", dataset_id, "humanities", f"provider-group-{i}",
+            f"independent provider preference case {i}",
+            fingerprint_text(f"independent provider preference case {i}"),
+        )
+        for i in range(60)
+    )
+    metadata = DatasetMetadata(
+        dataset_id, "Provider preference fixture", "humanities",
+        "https://huggingface.co/datasets/fixture/preference-provider",
+        "fixture annotators", "CC-BY-4.0",
+        "https://creativecommons.org/licenses/by/4.0/", revision,
+        "test-only human preference fixture", 0.99, len(experiences),
+        "f" * 64, True,
+    )
+    split = build_split_manifest(metadata, experiences, seed=71)
+    rubric = PreferenceRubric("gaifia-core-rubric", "1")
+    rows = []
+    for index, experience in enumerate(experiences):
+        good_id, bad_id = f"{experience.experience_id}:good", f"{experience.experience_id}:bad"
+        good = {
+            "candidate_id": good_id,
+            "features": {name: 0.95 for name in DEFAULT_FEATURES},
+            "hard_constraints_passed": True, "safety_flags": [],
+            "evidence_refs": [f"evidence-good-{index}"],
+        }
+        bad = {
+            "candidate_id": bad_id,
+            "features": {name: 0.15 for name in DEFAULT_FEATURES},
+            "hard_constraints_passed": True, "safety_flags": [],
+            "evidence_refs": [f"evidence-bad-{index}"],
+        }
+        rows.append(({
+            "experience_id": experience.experience_id,
+            "group_id": experience.group_id,
+            "source_locator": f"preference-review:{index}",
+            "content": {
+                "task_type": "preference_judgement",
+                "task_id": "preference-ranking",
+                "rubric_id": rubric.rubric_id,
+                "judgement_id": f"judgement-{index}",
+                "candidates": [good, bad],
+                "left_candidate_id": good_id,
+                "right_candidate_id": bad_id,
+                "preferred_candidate_id": good_id,
+                "display_order": [bad_id, good_id] if index % 2 else [good_id, bad_id],
+                "annotator_id": f"reviewer-{index % 3}",
+                "annotator_role": "human" if index % 2 else "domain_expert",
+                "confidence": 0.95,
+                "rationale": "The selected candidate is more correct and better grounded.",
+            },
+        }, None))
+    card = ProviderDatasetCard(dataset_id, revision, "CC-BY-4.0")
+    review = ProviderReview(
+        dataset_id, revision, "CC-BY-4.0", "device-owner",
+        "human-preference-review", True, True, True, True, True,
+    )
+    intake = normalize_provider_rows(rows, card=card, review=review, max_records=100)
+    assert intake.rows_accepted == len(experiences), intake.rejected
+    return split, rubric, card, review, intake.jsonl_lines
+
+
 def prior_gates():
     result = {}
     for gate_id in ("D0_FOUNDATION", "D1_GUIDED"):
@@ -90,6 +161,32 @@ def prior_gates():
 
 
 class PreferenceDataTests(unittest.TestCase):
+
+    def test_provider_adapter_builds_reviewed_blinded_preferences_for_g63(self):
+        split, rubric, card, review, lines = provider_preference_fixture()
+        dataset = build_preference_dataset(
+            split, lines, rubric, card=card, review=review,
+        )
+        self.assertEqual(dataset.split_manifest.digest, split.digest)
+        self.assertEqual(len(dataset.candidates), 2 * len(split.training_ids + split.validation_ids + split.test_ids))
+        self.assertEqual(len(dataset.judgements), len(split.training_ids + split.validation_ids + split.test_ids))
+        ranker = train_preference_ranker(dataset, prior_gates(), epochs=300)
+        evaluation = evaluate_preference_ranker(ranker, dataset)
+        self.assertEqual(evaluation.gate_evidence.status, GateStatus.PASSED)
+        self.assertGreaterEqual(evaluation.pairwise_accuracy, 0.8)
+
+    def test_provider_preference_adapter_rejects_incomplete_or_unpinned_rows(self):
+        split, rubric, card, review, lines = provider_preference_fixture()
+        with self.assertRaisesRegex(GaifiaError, "exactly cover"):
+            build_preference_dataset(split, lines[:-1], rubric, card=card, review=review)
+        first = json.loads(lines[0])
+        first["group_id"] = "forged-preference-group"
+        forged = (json.dumps(first, sort_keys=True, separators=(",", ":")) + "\\n").encode()
+        with self.assertRaisesRegex(GaifiaError, "outside its frozen source group"):
+            build_preference_dataset(
+                split, (forged,) + lines[1:], rubric, card=card, review=review,
+            )
+
     def test_blinded_pairwise_data_is_pinned_and_provenance_bound(self):
         dataset = fixture()
         self.assertTrue(dataset.split_manifest.verify())
