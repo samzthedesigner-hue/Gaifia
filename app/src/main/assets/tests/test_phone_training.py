@@ -34,6 +34,28 @@ def test_staged_arithmetic_examples_train_through_registered_local_adapter(tmp_p
     assert result["status"] in {"complete","paused_or_in_progress"}
     assert result["episodes_total"]==1
     assert result["execution"]=="on_device_only"
+    for key in ("memory_sha256", "session_sha256", "checkpoint_sha256"):
+        assert len(result[key]) == 64
+        assert all(char in "0123456789abcdef" for char in result[key])
+    assert result["checkpoint_sha256"] == hashlib.sha256(
+        (result["memory_sha256"] + "|" + result["session_sha256"]).encode()
+    ).hexdigest()
+
+def test_phone_local_training_reports_a_bound_durable_checkpoint_digest(tmp_path):
+    from phone_training import advance_training
+    plan = Path("app/src/main/assets/phone_full_training.json")
+    state = tmp_path / "local-training"
+    result = json.loads(advance_training(str(plan), str(state), 1))
+    assert result["execution"] == "on_device_only"
+    assert len(result["memory_sha256"]) == 64
+    assert len(result["session_sha256"]) == 64
+    assert result["checkpoint_sha256"] == hashlib.sha256(
+        (result["memory_sha256"] + "|" + result["session_sha256"]).encode()
+    ).hexdigest()
+    assert hashlib.sha256(
+        (state / "cognitive-state.json").read_text(encoding="utf-8").encode()
+    ).hexdigest() == result["memory_sha256"]
+
 
 def test_unregistered_dataset_rows_are_not_claimed_as_training(tmp_path):
     dataset="local/unregistered"
