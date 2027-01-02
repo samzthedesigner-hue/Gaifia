@@ -23,6 +23,7 @@ def derive_typed_bindings(
     *,
     max_records: int = 5_000,
     max_values: int = 1_024,
+    exclude_record_ids: Iterable[str] = (),
 ) -> dict[str, tuple[CognitiveValue, ...]]:
     """Derive typed planner inputs from active shared memory and DACS resources.
 
@@ -34,6 +35,9 @@ def derive_typed_bindings(
         raise GaifiaError("max_records must be positive")
     if isinstance(max_values, bool) or not isinstance(max_values, int) or max_values < 1:
         raise GaifiaError("max_values must be positive")
+    excluded = set(exclude_record_ids)
+    if any(not isinstance(record_id, str) or not record_id for record_id in excluded):
+        raise GaifiaError("excluded native record IDs must be non-empty strings")
     rows = store.records(status=RecordStatus.ACTIVE)
     if len(rows) > max_records:
         raise GaifiaError("native binding scan exceeds its record budget")
@@ -52,6 +56,8 @@ def derive_typed_bindings(
         available.setdefault(kind, []).append(value)
 
     for record in rows:
+        if record.record_id in excluded:
+            continue
         add(record.payload.get("cognitive_value"),
             (record.record_id, record.provenance.source_id))
     if resources is not None:
