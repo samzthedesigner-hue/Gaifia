@@ -136,6 +136,32 @@ class StagedTrainingManifest:
 
 
 @dataclass(frozen=True, slots=True)
+def create_staged_training_manifest(
+    *,
+    run_id: str,
+    curriculum_digest: str,
+    learner_version: str,
+    evaluator_version: str,
+    stage_split_digests: Mapping[str, str],
+    configuration: Mapping[str, Any],
+    seed: int,
+    budgets: Mapping[str, int | float],
+    parent_state_digest: str,
+) -> StagedTrainingManifest:
+    """Build a run manifest that cryptographically binds all six stage splits."""
+    if not isinstance(configuration, Mapping):
+        raise GaifiaError("staged training configuration must be a mapping")
+    if "stage_split_manifest_digests" in configuration:
+        raise GaifiaError("stage split pins must be supplied through the dedicated argument")
+    split_digest = combined_stage_split_digest(stage_split_digests)
+    config = dict(configuration)
+    config["stage_split_manifest_digests"] = dict(stage_split_digests)
+    return StagedTrainingManifest(
+        run_id, curriculum_digest, learner_version, evaluator_version,
+        split_digest, config, seed, budgets, parent_state_digest,
+    )
+
+
 class StageContext:
     stage: TrainingStage
     manifest: TrainingRunManifest
@@ -461,5 +487,6 @@ class StagedTrainingOrchestrator:
 __all__ = [
     "STAGE_ORDER", "StageContext", "StageRunResult", "StagedTrainingManifest",
     "expected_stage_split_digest", "combined_stage_split_digest",
+    "create_staged_training_manifest",
     "StagedTrainingOrchestrator", "StagedTrainingReport",
 ]
