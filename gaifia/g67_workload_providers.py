@@ -556,9 +556,10 @@ def build_d4_continual_workload_provider(
             raise GaifiaError("D4 workload requires frozen prior-stage gate evidence")
         manifest = getattr(context, "manifest", None)
         if (manifest is not None
-                and getattr(manifest, "split_manifest_digest", None)
-                != new_data.split_manifest.digest):
-            raise GaifiaError("D4 new-skill dataset differs from the frozen campaign split")
+                and expected_stage_split_digest(
+                    manifest, TrainingStage.CONTINUAL_LEARNING,
+                ) != new_data.split_manifest.digest):
+            raise GaifiaError("D4 new-skill dataset differs from its frozen stage split")
         candidate = train_preference_ranker(new_data, prior_gates, epochs=epochs)
         rollback_ok = rollback_verifier(context, previous_ranker, candidate)
         provenance_ok = provenance_verifier(context, new_data, replay_data)
