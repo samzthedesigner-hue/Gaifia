@@ -25,7 +25,7 @@ _VIEW_KINDS = {
     }),
     "meta_procedural": frozenset({
         "meta_procedure", "meta_policy", "meta_rule",
-        "learning_preference", "meta_judgement",
+        "learning_preference", "meta_judgement", "preference_ranker",
     }),
     "lexical": frozenset({
         "lexical_entry", "language_construction", "lexical_construction",
