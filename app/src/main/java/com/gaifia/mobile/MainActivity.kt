@@ -1297,7 +1297,7 @@ class MainActivity : Activity() {
         val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/zip"))
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/vnd.gaifia.model", "application/octet-stream", "application/zip"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivityForResult(picker,7305)
