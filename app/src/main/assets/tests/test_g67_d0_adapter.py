@@ -8,7 +8,11 @@ from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage
 from gaifia.g67_d0_adapter import bind_d0_foundational_runner, commit_d0_candidate_snapshot
 from gaifia.g58_foundational_acquisition import FoundationalAcquisitionResult, FoundationalTaskResult
 from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
-from gaifia.g85_foundational_stage import D0FoundationalReport
+from gaifia.g59_foundational_evaluation import (
+    FoundationalCalibrationResult, FoundationalEvaluationResult,
+)
+from gaifia.g85_foundational_stage import D0FoundationalReport, HeldOutAcquisitionResult
+from gaifia.g85_compositional_transfer import CompositionalTransferResult
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -111,10 +115,27 @@ class G67D0AdapterTests(unittest.TestCase):
                 "procedure", 1, ("acquisition",), "learned",
             ),),
         )
+        evaluation = FoundationalEvaluationResult(
+            "procedure", original.dataset_id, original.split_manifest_digest,
+            2, 2, 1, 0, 1, 0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.5,
+            True, (), "not_estimable_deterministic_binary_adapter",
+            stable_digest("sealed-evaluation"),
+        )
+        calibration = FoundationalCalibrationResult(
+            "procedure", original.dataset_id, original.split_manifest_digest,
+            2, 2, 0.0, 0.0, 1.0, True, (), stable_digest("calibration"),
+        )
+        held_out = HeldOutAcquisitionResult(
+            "dataset-heldout", "revision-2", "d" * 64,
+            1, 1, 1.0, 1.0, 1.0, True, (), stable_digest("heldout"),
+        )
+        transfer = CompositionalTransferResult(
+            "dataset-transfer", "revision-3", "e" * 64,
+            1, 2, 2, 2, 1.0, True, (), stable_digest("transfer"),
+        )
         return D0FoundationalReport(
             original.dataset_id, original.dataset_version, original.split_manifest_digest,
-            acquisition, original.evaluations, original.calibration_evaluations,
-            original.held_out_acquisition, original.compositional_transfer,
+            acquisition, (evaluation,), (calibration,), held_out, transfer,
             evidence, candidate_digest, True, (), str(candidate_path),
         )
 
