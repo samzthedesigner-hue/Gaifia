@@ -120,7 +120,7 @@ def review_source_artifact(
     if not isinstance(language, str) or not language.strip():
         raise GaifiaError("security review requires an explicit language")
     raw = source.encode("utf-8")
-    if len(raw) > max_bytes or max_bytes > 2_000_000:
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or not 1 <= max_bytes <= 2_000_000 or len(raw) > max_bytes:
         raise GaifiaError("security review source exceeds the configured byte budget")
     if isinstance(max_findings, bool) or not 1 <= max_findings <= 500:
         raise GaifiaError("security finding budget must be in 1..500")
