@@ -50,6 +50,8 @@ def evaluate_compositional_transfer(
         raise GaifiaError("compositional transfer requires a verified target split")
     if split.dataset_pin.dataset_id == source_split.dataset_pin.dataset_id:
         raise GaifiaError("compositional transfer must use a separate target dataset")
+    if source_split.dataset_pin.domain not in {task.domain for task in tasks}:
+        raise GaifiaError("source task domain differs from its pinned source dataset domain")
     requests = dict(challenge.requests)
     if set(requests) != {task.procedure_id for task in tasks}:
         raise GaifiaError("transfer requests must match every acquired D0 procedure")
@@ -90,7 +92,9 @@ def evaluate_compositional_transfer(
         target_context = request.get("target_context")
         target_rule = request.get("target_rule")
         examples = request.get("examples")
-        if source_domain != task.domain or not isinstance(target_domain, str) or target_domain == source_domain:
+        if (source_domain != task.domain or source_domain != source_split.dataset_pin.domain
+                or not isinstance(target_domain, str) or target_domain == source_domain
+                or target_domain != split.dataset_pin.domain):
             reasons.append(task.task_id + ":source and target domains are invalid")
             continue
         if not isinstance(target_context, str) or not target_context.strip():
