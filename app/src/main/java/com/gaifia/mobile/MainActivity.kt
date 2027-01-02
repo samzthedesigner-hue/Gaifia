@@ -850,6 +850,13 @@ class MainActivity : Activity() {
             val formats = listOf(
                 "gaifia_typed_v1", "gsm8k", "mbpp_programming_task",
                 "human_eval_programming_task", "programming_task_v1",
+                "hf_document_text", "hf_narrative_text", "hf_poetry_text",
+                "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",
+                "hf_translation_pair", "hf_lexical_entry", "hf_knowledge_relation",
+                "hf_research_abstract", "hf_tabular_observation", "hf_instruction_example",
+                "hf_code_review_task", "hf_software_debug_task", "hf_text_comprehension",
+                "hf_fact_assertion", "hf_scientific_claim", "hf_temporal_event",
+                "hf_mathematical_proof", "hf_algorithmic_task",
             )
             adapter = ArrayAdapter(this@MainActivity,
                 android.R.layout.simple_spinner_dropdown_item, formats)
