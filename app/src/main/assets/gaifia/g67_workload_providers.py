@@ -542,6 +542,8 @@ def build_d4_continual_workload_provider(
         raise GaifiaError("D4 requires executable rollback and provenance verifiers")
     if isinstance(epochs, bool) or not isinstance(epochs, int) or not 1 <= epochs <= 5000:
         raise GaifiaError("D4 preference training epochs must be in [1,5000]")
+    if not isinstance(resource_usage, Mapping) or not isinstance(resource_limits, Mapping):
+        raise GaifiaError("D4 resource usage and limits must be mappings")
     usage = dict(resource_usage)
     limits = dict(resource_limits)
     if not usage or not limits:
