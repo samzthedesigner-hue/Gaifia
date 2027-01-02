@@ -170,6 +170,9 @@ def _validate_d0_workload(context: StageContext, workload: D0FoundationalWorkloa
         raise GaifiaError("D0 requires typed held-out acquisition and transfer challenges")
     if not isinstance(workload.source_split, SplitManifest) or not workload.source_split.verify():
         raise GaifiaError("D0 source split must be a verified immutable manifest")
+    if (not isinstance(workload.test_evidence, Mapping)
+            or not isinstance(workload.calibration_evidence, Mapping)):
+        raise GaifiaError("D0 sealed test and calibration evidence must be typed mappings")
     if context.manifest.split_manifest_digest != workload.source_split.digest:
         raise GaifiaError("D0 source split differs from the frozen staged manifest")
     validate_provider_review_pin(
