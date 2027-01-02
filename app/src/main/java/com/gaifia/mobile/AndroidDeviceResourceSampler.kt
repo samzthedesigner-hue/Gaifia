@@ -120,7 +120,7 @@ class AndroidDeviceResourceSampler(
         val temporary = File(stateDirectory, "device-qualification.json.tmp")
         val encoded = JSONObject(report.toMap())
             .put("recorded_at_ms", System.currentTimeMillis()).toString()
-        history.appendText(encoded + "\\n", Charsets.UTF_8)
+        history.appendText(encoded + "\n", Charsets.UTF_8)
         temporary.writeText(encoded, Charsets.UTF_8)
         if (destination.exists() && !destination.delete()) {
             temporary.delete()
