@@ -23,6 +23,7 @@ from .g59_foundational_evaluation import (
 )
 from .g85_foundational_stage import (
     D0FoundationalReport, HeldOutAcquisitionResult,
+    load_d0_report, persist_d0_report,
 )
 from .g85_compositional_transfer import CompositionalTransferResult
 from .persistent_store import PersistentCognitiveStore
@@ -196,11 +197,37 @@ def bind_d0_foundational_runner(
 def bind_d0_foundational_campaign(
     execute: Callable[[], D0FoundationalReport],
     live_store: PersistentCognitiveStore,
+    *,
+    report_path: str | Path | None = None,
+    candidate_state_path: str | Path | None = None,
 ) -> D0CampaignBinding:
     """Bind the real G85 runner and its G85-specific atomic promotion callback."""
     if not callable(execute) or not isinstance(live_store, PersistentCognitiveStore):
         raise GaifiaError("D0 campaign binding requires an execution callback and live store")
+    if report_path is not None and not isinstance(report_path, (str, Path)):
+        raise GaifiaError("D0 report path must be a filesystem path")
+    if candidate_state_path is not None and not isinstance(candidate_state_path, (str, Path)):
+        raise GaifiaError("D0 candidate path must be a filesystem path")
+    report_file = Path(report_path) if report_path is not None else None
+    candidate_file = Path(candidate_state_path) if candidate_state_path is not None else None
+    if report_file is not None and candidate_file is not None:
+        if report_file.resolve() == candidate_file.resolve():
+            raise GaifiaError("D0 report and candidate snapshot paths must be distinct")
     state: dict[str, object] = {}
+
+    def obtain_report() -> D0FoundationalReport:
+        if report_file is not None and report_file.is_file():
+            return load_d0_report(report_file)
+        # A candidate without its report cannot be safely promoted. It is an
+        # orphan from an interrupted pre-journal run and can be rebuilt.
+        if candidate_file is not None:
+            candidate_file.unlink(missing_ok=True)
+        report = execute()
+        if not isinstance(report, D0FoundationalReport):
+            raise GaifiaError("G85 callback did not return a D0FoundationalReport")
+        if report_file is not None:
+            persist_d0_report(report, report_file)
+        return report
 
     def run(context: StageContext) -> StageRunResult:
         if not isinstance(context, StageContext):
@@ -208,25 +235,26 @@ def bind_d0_foundational_campaign(
         parent_digest = stable_digest(live_store.snapshot())
         if parent_digest != context.parent_state_digest:
             raise GaifiaError("D0 campaign context is bound to a stale parent memory state")
-        report = execute()
-        if not isinstance(report, D0FoundationalReport):
-            raise GaifiaError("G85 callback did not return a D0FoundationalReport")
+        report = obtain_report()
         state["report"] = report
         state["parent_digest"] = parent_digest
         return bind_d0_foundational_runner(lambda: report)(context)
 
     def commit(candidate_digest: str, parent_digest: str) -> str:
         report = state.get("report")
-        if (not isinstance(report, D0FoundationalReport)
-                or state.get("parent_digest") != parent_digest
+        if not isinstance(report, D0FoundationalReport):
+            if report_file is None:
+                raise GaifiaError("D0 commit report is unavailable after process restart")
+            report = load_d0_report(report_file)
+            state["report"] = report
+        bound_parent = state.get("parent_digest", report.parent_state_digest)
+        if (bound_parent != parent_digest
+                or report.parent_state_digest != parent_digest
                 or report.candidate_state_digest != candidate_digest):
-            raise GaifiaError("D0 commit request does not match its executed G85 report")
+            raise GaifiaError("D0 commit request does not match its persisted G85 report")
         promoted = commit_d0_candidate_snapshot(
             live_store, report, expected_parent_state_digest=parent_digest,
         )
-        # Retain the typed report until the staged journal records the commit.
-        # This permits an idempotent retry if promotion succeeded but journal
-        # persistence was interrupted in the same process.
         return promoted
 
     return D0CampaignBinding(run, commit)
