@@ -4,7 +4,7 @@ Only reviewed host functions are registered here. The catalog is deliberately
 small: it connects the existing G1 and G2 relational inference engines.
 """
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import hashlib
 from typing import Iterable, Mapping
 
@@ -15,6 +15,7 @@ from .g35_operation_runtime import (
     CognitiveValue, OperationRegistry, OperationSpec,
 )
 from .programming_learner import RestrictedPythonEvaluator
+from .defensive_security_review import review_source_artifact
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +103,23 @@ def build_core_operation_registry() -> OperationRegistry:
          "arguments": "programming_arguments"},
         "programming_result", estimated_steps=1,
     ), execute_programming_procedure)
+
+    def static_security_review(inputs, budget: ResourceBudget):
+        payload = inputs["source_artifact"].data
+        if not isinstance(payload, Mapping):
+            raise TypeError("source artifact must be a typed mapping")
+        budget.consume_steps()
+        report = review_source_artifact(
+            payload.get("path"), payload.get("source"),
+            language=payload.get("language"),
+        )
+        return CognitiveValue("security_review_report", asdict(report))
+
+    registry.register(OperationSpec(
+        "g94.defensive_static_review", "1", "defensive_security",
+        {"source_artifact": "source_artifact"},
+        "security_review_report", estimated_steps=1,
+    ), static_security_review)
     return registry
 
 
