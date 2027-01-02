@@ -111,7 +111,7 @@ def inspect_memory_views(state_dir):
               for row in memory.view(name)]
         for name in memory.view_names
     }
-    report["architecture"]="six logical views over one authoritative store"
+    report["architecture"]="seven logical views over one authoritative store"
     return json.dumps(report,sort_keys=True)
 
 def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persist_bindings=False):
