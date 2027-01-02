@@ -120,6 +120,8 @@ class SharedCognitiveMemory:
         source = self.store.get(record_id)
         if source is None:
             raise GaifiaError("unknown cognitive record")
+        if source.kind == "identity_self_model":
+            raise GaifiaError("founder-authored identity seed is protected from ordinary forgetting")
         dependents = self.dependent_records(record_id, recursive=True)
         changes = {record_id: RecordStatus.RETRACTED}
         for dependent_id in dependents:
@@ -151,6 +153,8 @@ class SharedCognitiveMemory:
         prior = self.store.get(record_id)
         if prior is None:
             raise GaifiaError("unknown cognitive record")
+        if prior.kind == "identity_self_model":
+            raise GaifiaError("founder-authored identity seed requires an explicit approved seed migration")
         if not isinstance(replacement, CognitiveRecord):
             raise GaifiaError("replacement must be a CognitiveRecord")
         if replacement.record_id == record_id or self.store.get(replacement.record_id) is not None:
