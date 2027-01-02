@@ -122,6 +122,96 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertTrue(all(row.experience_id in split.test_ids
                             for row in challenge.test_evidence["kinship:grandparent"]))
 
+
+    def test_builds_separate_held_out_acquisition_challenge(self):
+        split, lines = _fixture()
+        challenge = build_held_out_acquisition_challenge(split, lines)
+        self.assertEqual(challenge.split_manifest.digest, split.digest)
+        self.assertEqual(len(challenge.tasks), 1)
+        self.assertTrue(challenge.test_evidence[challenge.tasks[0].procedure_id])
+
+    def test_builds_transfer_challenge_from_sealed_provider_rows(self):
+        source_split, source_lines = _fixture()
+        source_parts = build_foundational_provider_parts(source_split, source_lines)
+        rows = tuple(
+            Experience(
+                f"transfer-{i}", "fixture/transfer", "natural_sciences",
+                f"target-family-{i}", f"unique transfer family statement {i}",
+                fingerprint_text(f"unique transfer family statement {i}"),
+            )
+            for i in range(60)
+        )
+        metadata = DatasetMetadata(
+            dataset_id="fixture/transfer", title="Reviewed transfer fixture",
+            domain="natural_sciences", source_url="https://huggingface.co/datasets/fixture/transfer",
+            creator="fixture authors", license_id="CC-BY-4.0",
+            license_url="https://creativecommons.org/licenses/by/4.0/",
+            version="2" * 40, provenance_note="test-only transfer fixture",
+            quality_score=0.95, record_count=len(rows),
+            content_fingerprint="b" * 64, safety_reviewed=True,
+        )
+        split = build_split_manifest(metadata, rows, seed=29)
+        groups = dict(split.experience_groups)
+        rule = {
+            "rule_id": "ecology:upstream",
+            "head": {"predicate": "upstream", "arguments": [
+                {"name": "X", "type_name": "person"},
+                {"name": "Z", "type_name": "person"},
+            ]},
+            "body": [
+                {"predicate": "flows_to", "arguments": [
+                    {"name": "X", "type_name": "person"},
+                    {"name": "Y", "type_name": "person"},
+                ]},
+                {"predicate": "flows_to", "arguments": [
+                    {"name": "Y", "type_name": "person"},
+                    {"name": "Z", "type_name": "person"},
+                ]},
+            ],
+        }
+        provider_rows = []
+        for index, case_id in enumerate(split.test_ids):
+            prefix = f"target{index}"
+            facts = [
+                {"predicate": "flows_to", "arguments": [
+                    {"name": prefix + "a", "type_name": "person"},
+                    {"name": prefix + "b", "type_name": "person"},
+                ]}
+            ]
+            expected = False
+            if index % 2 == 0:
+                facts.append({"predicate": "flows_to", "arguments": [
+                    {"name": prefix + "b", "type_name": "person"},
+                    {"name": prefix + "c", "type_name": "person"},
+                ]})
+                expected = True
+            provider_rows.append(({
+                "experience_id": case_id, "group_id": groups[case_id],
+                "source_locator": f"transfer:{index}",
+                "content": {
+                    "task_type": "compositional_transfer_case",
+                    "task_id": "kinship-to-ecology",
+                    "procedure_id": source_parts.tasks[0].procedure_id,
+                    "source_domain_id": "social_sciences",
+                    "target_domain_id": "natural_sciences",
+                    "target_context": "natural_sciences",
+                    "target_rule": rule, "expected": expected, "facts": facts,
+                },
+            }, None))
+        card = ProviderDatasetCard("fixture/transfer", "2" * 40, "CC-BY-4.0")
+        review = ProviderReview("fixture/transfer", "2" * 40, "CC-BY-4.0",
+                                "test-owner", "transfer-review", True, True, True, True, True)
+        intake = normalize_provider_rows(provider_rows, card=card, review=review)
+        self.assertEqual(intake.rows_accepted, len(provider_rows), intake.rejected)
+        challenge = build_compositional_transfer_challenge(
+            split, intake.jsonl_lines, source_parts.tasks,
+        )
+        request = challenge.requests[source_parts.tasks[0].procedure_id]
+        self.assertEqual(request["source_domain_id"], "social_sciences")
+        self.assertEqual(request["target_domain_id"], "natural_sciences")
+        self.assertEqual(len(request["examples"]), len(split.test_ids))
+        self.assertEqual(request["target_rule"], rule)
+
     def test_rejects_incomplete_provider_coverage(self):
         split, lines = _fixture()
         with self.assertRaisesRegex(ValueError, "exactly cover"):
