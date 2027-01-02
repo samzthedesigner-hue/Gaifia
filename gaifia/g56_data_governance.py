@@ -19,6 +19,7 @@ from .g25_curriculum import (
 @dataclass(frozen=True, slots=True)
 class DatasetSourcePin:
     dataset_id: str
+    domain: str
     source_url: str
     creator: str
     version: str
@@ -33,7 +34,7 @@ class DatasetSourcePin:
         if decision.status is not IntakeStatus.ELIGIBLE:
             raise GaifiaError("dataset is not eligible: " + "; ".join(decision.reasons))
         return cls(
-            metadata.dataset_id, metadata.source_url, metadata.creator,
+            metadata.dataset_id, metadata.domain, metadata.source_url, metadata.creator,
             metadata.version, metadata.license_id, metadata.license_url,
             metadata.provenance_note, metadata.content_fingerprint,
         )
