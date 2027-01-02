@@ -610,3 +610,12 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Latest workflow `53276070600` includes the source-manifest/procedure provenance checks and atomic D0 promotion tests.
 - Python regression: **784 passed**; mirror integrity: **343 files matched byte-for-byte**.
 - The Android arm64 job is currently running its SDK/build/lifecycle qualification on this same revision; no result is claimed until that job completes.
+
+
+### Batch 2A durable recovery hardening (2027-01-02)
+- `run_launch` now validates the manifest-bound outer checkpoint and the committed G27 session journal before invoking any learner. A corrupt checkpoint, malformed journal, or checkpoint cursor ahead of the committed journal blocks before cognitive state can advance.
+- Replaced the O_EXCL/PID stale-lock cleanup with a kernel advisory `flock` held for the full run. The kernel releases ownership on process death; the lock inode is retained so concurrent processes cannot accidentally lock different inodes at the same path.
+- G27 resume now checks that the journal cursor is within the frozen episode manifest, completed episode IDs exactly match the committed prefix, learned/not-learned/deferred outcomes partition those completed episodes, invalid outcomes are a subset of not-learned, and cumulative resource usage is valid.
+- Added regressions for corrupt outer checkpoint preflight, a checkpoint ahead of the session journal, valid-digest but impossible journal cursors, inconsistent outcome categories, and actual process termination releasing the OS lock.
+- Root Python and both Android runtime mirrors, plus Android test assets, have been synchronized byte-for-byte.
+- Full CI requalification is required before declaring Batch 2A complete. This entry records implementation progress, not a verified pass or a full training launch.
