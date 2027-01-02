@@ -82,3 +82,44 @@ def test_native_memory_phone_bridge_remembers_recalls_and_relearns(tmp_path):
     assert after["count"] == 1
     assert after["memories"][0]["record_id"] == revised["new_record_id"]
     assert json.loads(recall_native_memory(state, "original"))["count"] == 0
+
+
+def test_phone_codevault_import_persists_review_only_candidate_and_cursor(tmp_path):
+    from unittest.mock import patch
+    from gaifia.dataset_workspace import CodeVaultImportPage
+    from phone_training import import_codevault_source_page
+
+    source = "print('candidate')\\n"
+    page = CodeVaultImportPage(({
+        "provider": "github", "repository": "owner/repo", "path": "main.py",
+        "language": "Python", "source": source, "source_file_id": "12345678-1234-1234-1234-123456789abc",
+        "source_reference": "https://codevault-edge.samzthedesigner.workers.dev/api/public/v1/source-files/12345678/content",
+        "source_database": "neon",
+    },), "10", "codevault-public-api:1.1.0")
+
+    class FakeClient:
+        def fetch_page(self, **kwargs):
+            assert kwargs["database"] == "neon"
+            assert kwargs["limit"] == 10
+            return page
+
+    state = tmp_path / "state"
+    with patch("gaifia.dataset_workspace.CodeVaultReadOnlyClient", return_value=FakeClient()):
+        result = json.loads(import_codevault_source_page(str(state), "neon", "owner/repo"))
+
+    assert result["status"] == "imported_to_review_inbox"
+    assert result["training_eligible"] is False
+    imported = Path(result["file"])
+    row = json.loads(imported.read_text(encoding="utf-8").splitlines()[0])
+    assert row["task_type"] == "code_artifact_candidate"
+    assert row["review_status"] == "pending"
+    assert not (state / "datasets" / "staged").exists()
+    cursor = json.loads((state / "datasets" / "codevault_candidates" / "neon.cursor.json").read_text())
+    assert cursor["next_offset"] == 10
+
+
+def test_phone_codevault_import_rejects_invalid_database(tmp_path):
+    from phone_training import import_codevault_source_page
+    import pytest
+    with pytest.raises(ValueError):
+        import_codevault_source_page(str(tmp_path), "invalid")
