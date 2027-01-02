@@ -254,6 +254,7 @@ def learn_extraction_workflow(
         "workflow_digest": workflow.digest, "review_id": review_id,
         "reviewer_id": reviewer_id,
     }
+    payload["template_digest"] = stable_digest(payload)
     record_id = "chromium-workflow:" + workflow.digest
     record = CognitiveRecord(
         record_id, "learned_chromium_extraction_workflow", payload,
@@ -277,6 +278,15 @@ def bind_learned_extraction_workflow(
     """Bind a reviewed learned workflow template to the current user's asset."""
     if not isinstance(payload, Mapping) or payload.get("schema") != 1:
         raise GaifiaError("learned extraction workflow payload is unsupported")
+    frozen_payload = dict(payload)
+    template_digest = frozen_payload.pop("template_digest", None)
+    if not isinstance(template_digest, str) or stable_digest(frozen_payload) != template_digest:
+        raise GaifiaError("learned extraction workflow template integrity check failed")
+    if (not isinstance(payload.get("reviewer_id"), str) or not payload["reviewer_id"].strip()
+            or not isinstance(payload.get("review_id"), str) or not payload["review_id"].strip()
+            or not isinstance(payload.get("workflow_digest"), str)
+            or len(payload["workflow_digest"]) != 64):
+        raise GaifiaError("learned extraction workflow lacks review or source identity")
     steps_raw = payload.get("steps")
     if not isinstance(steps_raw, list) or not 1 <= len(steps_raw) <= 32:
         raise GaifiaError("learned extraction workflow has invalid steps")
@@ -318,6 +328,10 @@ def select_learned_extraction_workflow(
             continue
         payload = record.payload
         if not isinstance(payload, dict) or payload.get("schema") != 1 or payload.get("modality") != modality:
+            continue
+        frozen_payload = dict(payload)
+        template_digest = frozen_payload.pop("template_digest", None)
+        if not isinstance(template_digest, str) or stable_digest(frozen_payload) != template_digest:
             continue
         outputs = payload.get("requested_outputs")
         steps = payload.get("steps")
