@@ -4,6 +4,10 @@ import unittest
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g85_provider_adapter import build_foundational_provider_parts
+from gaifia.g85_foundational_stage import run_d0_foundational_stage
+from gaifia.persistent_store import PersistentCognitiveStore
+from pathlib import Path
+import tempfile
 from gaifia.provider_curriculum import ProviderDatasetCard, ProviderReview, normalize_provider_rows
 
 
@@ -88,6 +92,24 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(train_groups, {
             group for group, label in split.group_assignments if label == "train"
         })
+
+    def test_provider_parts_drive_real_g58_acquisition_and_g59_calibration(self):
+        split, lines = _fixture()
+        parts = build_foundational_provider_parts(split, lines)
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_d0_foundational_stage(
+                PersistentCognitiveStore(Path(directory) / "memory.json"),
+                split, parts.tasks, parts.test_evidence,
+                calibration_evidence=parts.calibration_evidence,
+            )
+        self.assertEqual(report.acquisition.learned, ("grandparent-rule",))
+        self.assertEqual(len(report.evaluations), 1)
+        self.assertTrue(report.evaluations[0].passed)
+        self.assertEqual(len(report.calibration_evaluations), 1)
+        self.assertTrue(report.calibration_evaluations[0].passed)
+        self.assertFalse(report.promotion_ready)
+        self.assertTrue(any("held-out acquisition" in reason for reason in report.blockers))
+        self.assertTrue(any("compositional transfer" in reason for reason in report.blockers))
 
     def test_rejects_incomplete_provider_coverage(self):
         split, lines = _fixture()
