@@ -43,7 +43,7 @@ _TASK_TYPES = frozenset({
     "arithmetic", "nary_integer_expression", "relational_chain",
     "relational_branching", "language_construction", "python_structure",
     "text_comprehension", "dialogue_response", "narrative_structure", "poetry_analysis",
-    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",
+    "audio_transcription", "video_understanding", "chromium_extraction_workflow", "translation_pair", "lexical_entry", "knowledge_relation", "research_abstract", "tabular_observation", "instruction_example", "code_review_task", "software_debug_task", "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",
     "geospatial_observation", "mathematical_proof", "programming_task", "algorithmic_task",
     "document_text", "narrative_text", "poetry_text", "conversation_text",
 })
@@ -199,6 +199,47 @@ def _validate_task(payload: Any) -> str | None:
                 or not isinstance(payload.get("test_cases"), list) or not payload["test_cases"]
                 or any(not isinstance(case, dict) for case in payload["test_cases"])):
             return "algorithmic_task_requires_problem_algorithm_complexity_tests_and_source"
+    elif task_type == "translation_pair":
+        required = ("source_text", "source_language", "target_text", "target_language", "source_reference")
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip() for k in required)
+                or payload["source_language"].casefold() == payload["target_language"].casefold()):
+            return "translation_pair_requires_distinct_languages_and_paired_source_target"
+    elif task_type == "lexical_entry":
+        if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
+                for k in ("lemma", "language", "part_of_speech", "definition", "source_reference"))
+                or not isinstance(payload.get("senses"), list) or not payload["senses"]):
+            return "lexical_entry_requires_lemma_language_pos_senses_definition_and_source"
+    elif task_type == "knowledge_relation":
+        if any(not isinstance(payload.get(k), str) or not payload[k].strip()
+               for k in ("subject", "predicate", "object", "source_reference")):
+            return "knowledge_relation_requires_subject_predicate_object_and_source"
+    elif task_type == "research_abstract":
+        if any(not isinstance(payload.get(k), str) or not payload[k].strip()
+               for k in ("title", "abstract", "source_reference")):
+            return "research_abstract_requires_title_abstract_and_source"
+    elif task_type == "tabular_observation":
+        if (not isinstance(payload.get("fields"), dict) or not payload["fields"]
+                or not isinstance(payload.get("values"), dict) or not payload["values"]
+                or not isinstance(payload.get("source_reference"), str)
+                or not payload["source_reference"].strip()):
+            return "tabular_observation_requires_schema_values_and_source"
+    elif task_type == "instruction_example":
+        if (not isinstance(payload.get("instruction"), str) or not payload["instruction"].strip()
+                or not isinstance(payload.get("expected_output"), str) or not payload["expected_output"].strip()
+                or not isinstance(payload.get("source_reference"), str) or not payload["source_reference"].strip()):
+            return "instruction_example_requires_instruction_output_and_source"
+    elif task_type == "code_review_task":
+        if (not isinstance(payload.get("source"), str) or not payload["source"].strip()
+                or not isinstance(payload.get("review_findings"), list)
+                or not isinstance(payload.get("source_reference"), str) or not payload["source_reference"].strip()):
+            return "code_review_task_requires_source_findings_and_provenance"
+    elif task_type == "software_debug_task":
+        if (not isinstance(payload.get("problem"), str) or not payload["problem"].strip()
+                or not isinstance(payload.get("source"), str) or not payload["source"].strip()
+                or not isinstance(payload.get("tests"), list) or not payload["tests"]
+                or not isinstance(payload.get("expected_fix"), str) or not payload["expected_fix"].strip()
+                or not isinstance(payload.get("source_reference"), str) or not payload["source_reference"].strip()):
+            return "software_debug_task_requires_problem_source_tests_fix_and_provenance"
     elif task_type == "code_artifact":
         required = ("provider", "repository", "revision", "license_id",
                     "path", "language", "source", "sha256")
