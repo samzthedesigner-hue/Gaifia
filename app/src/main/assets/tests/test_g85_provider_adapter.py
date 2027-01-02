@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -269,6 +270,12 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(pins["d0_source_license_id"], source_card.license_id)
         self.assertEqual(pins["d0_held_out_license_id"], held_card.license_id)
         self.assertEqual(pins["d0_transfer_license_id"], transfer_card.license_id)
+        self.assertEqual(pins["d0_source_stream_digest"],
+                         hashlib.sha256(b"".join(source_lines)).hexdigest())
+        self.assertEqual(pins["d0_held_out_stream_digest"],
+                         hashlib.sha256(b"".join(held_lines)).hexdigest())
+        self.assertEqual(pins["d0_transfer_stream_digest"],
+                         hashlib.sha256(b"".join(transfer_lines)).hexdigest())
 
     def test_full_d0_runs_provider_backed_source_heldout_and_transfer_evaluators(self):
         source = _dataset_fixture(
