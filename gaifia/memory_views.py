@@ -35,6 +35,7 @@ _VIEW_KINDS = {
         "foundation_source_manifest", "learning_experience", "evidence_record",
         "evaluation_report", "transfer_evidence", "inquiry_evidence",
         "hypothesis_evidence", "validation_evidence", "experiment_evidence",
+        "qualification_evidence",
     }),
     "evidence_history": frozenset({
         "foundation_source_manifest", "learning_experience", "evidence_record",
