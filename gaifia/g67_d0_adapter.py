@@ -7,6 +7,7 @@ offer their digest to its transactional commit callback; blocked evidence stays 
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 import math
@@ -126,6 +127,12 @@ def commit_d0_candidate_snapshot(
     return promoted_digest
 
 
+@dataclass(frozen=True, slots=True)
+class D0CampaignBinding:
+    runner: Callable[[StageContext], StageRunResult]
+    commit: Callable[[str, str], str]
+
+
 def bind_d0_foundational_runner(
     execute: Callable[[], D0FoundationalReport],
 ) -> Callable[[StageContext], StageRunResult]:
@@ -178,4 +185,44 @@ def bind_d0_foundational_runner(
     return run
 
 
-__all__ = ["bind_d0_foundational_runner", "commit_d0_candidate_snapshot"]
+def bind_d0_foundational_campaign(
+    execute: Callable[[], D0FoundationalReport],
+    live_store: PersistentCognitiveStore,
+) -> D0CampaignBinding:
+    """Bind the real G85 runner and its G85-specific atomic promotion callback."""
+    if not callable(execute) or not isinstance(live_store, PersistentCognitiveStore):
+        raise GaifiaError("D0 campaign binding requires an execution callback and live store")
+    state: dict[str, object] = {}
+
+    def run(context: StageContext) -> StageRunResult:
+        if not isinstance(context, StageContext):
+            raise GaifiaError("D0 campaign requires a typed stage context")
+        parent_digest = stable_digest(live_store.snapshot())
+        if parent_digest != context.parent_state_digest:
+            raise GaifiaError("D0 campaign context is bound to a stale parent memory state")
+        report = execute()
+        if not isinstance(report, D0FoundationalReport):
+            raise GaifiaError("G85 callback did not return a D0FoundationalReport")
+        state["report"] = report
+        state["parent_digest"] = parent_digest
+        return bind_d0_foundational_runner(lambda: report)(context)
+
+    def commit(candidate_digest: str, parent_digest: str) -> str:
+        report = state.get("report")
+        if (not isinstance(report, D0FoundationalReport)
+                or state.get("parent_digest") != parent_digest
+                or report.candidate_state_digest != candidate_digest):
+            raise GaifiaError("D0 commit request does not match its executed G85 report")
+        promoted = commit_d0_candidate_snapshot(
+            live_store, report, expected_parent_state_digest=parent_digest,
+        )
+        state.clear()
+        return promoted
+
+    return D0CampaignBinding(run, commit)
+
+
+__all__ = [
+    "D0CampaignBinding", "bind_d0_foundational_campaign",
+    "bind_d0_foundational_runner", "commit_d0_candidate_snapshot",
+]
