@@ -249,6 +249,8 @@ def _codevault_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[str,
         raise GaifiaError("CodeVault row must remain a pending code-artifact candidate")
     if content.get("provider") != "codevault" or content.get("review_status") != "pending":
         raise GaifiaError("CodeVault source candidates cannot bypass provenance review")
+    if content.get("content_truncated") is True or content.get("training_eligible") is False:
+        raise GaifiaError("CodeVault D1 previews and incomplete content are review-only, not training rows")
     required = ("repository", "path", "language", "source", "sha256", "source_reference")
     if any(not isinstance(content.get(key), str) or not content[key].strip() for key in required):
         raise GaifiaError("CodeVault candidate is missing source content or provenance")
