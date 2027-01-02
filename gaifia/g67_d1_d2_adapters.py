@@ -244,7 +244,9 @@ def build_d2_preference_runner(
         dataset = preference_workload(context)
         if not isinstance(dataset, PreferenceDataset):
             raise GaifiaError("D2 workload must return a validated PreferenceDataset")
-        if dataset.split_manifest.digest != context.manifest.split_manifest_digest:
+        if dataset.split_manifest.digest != expected_stage_split_digest(
+            context.manifest, TrainingStage.PREFERENCE_JUDGEMENT,
+        ):
             raise GaifiaError("D2 preference split differs from frozen G67 manifest")
         ranker = train_preference_ranker(
             dataset, context.prior_gate_evidence, epochs=epochs,
