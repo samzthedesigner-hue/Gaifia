@@ -152,7 +152,7 @@ if __name__ == "__main__":
             }],
             "constraints": ["user_consent_required"],
             "error_cases": [{"error": "missing_audio", "handling": "abstain"}],
-            "result_handling": {"preserve_timestamps": True},
+            "result_handling": {"preserve_timestamps": True, "raw_media_persisted": False},
         }, pin=self.pin)
         self.check_valid(row)
         self.assertEqual(row["content"]["task_type"], "chromium_extraction_workflow")
