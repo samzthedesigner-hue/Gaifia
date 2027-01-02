@@ -12,7 +12,7 @@ from gaifia.g63_preference_learning import DEFAULT_FEATURES, PreferenceRanker
 from gaifia.g67_workload_providers import (
     CandidateSnapshotWriter, assemble_provider_stage_registry,
     build_d0_foundational_stage_binding, build_d4_continual_workload_provider,
-    D0FoundationalWorkload,
+    D0FoundationalWorkload, run_reviewed_d0_d5_campaign,
     validate_provider_review_pin,
 )
 from gaifia.g56_data_governance import DatasetSourcePin
@@ -117,6 +117,28 @@ class CandidateSnapshotWriterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompleteCampaignEntryPointTests(unittest.TestCase):
+    def test_campaign_entry_point_rejects_missing_real_stage_callbacks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            parent = stable_digest(live.snapshot())
+            manifest = StagedTrainingManifest(
+                "complete-run", "a" * 64, "learner-v1", "evaluator-v1",
+                "b" * 64, {"source": "reviewed"}, 7,
+                {"max_steps": 1000, "max_candidates": 100, "max_records": 1000,
+                 "max_wall_seconds": 30, "max_depth": 32}, parent,
+            )
+            with self.assertRaisesRegex(GaifiaError, "real D1-D5 stage runners"):
+                run_reviewed_d0_d5_campaign(
+                    live_store=live, state_dir=Path(directory) / "campaign",
+                    manifest=manifest, d0_workload_provider=lambda _context: None,
+                    d1_runner=None, d2_runner=lambda _context: None,
+                    d3_runner=lambda _context: None, d4_runner=lambda _context: None,
+                    d5_runner=lambda _context: None,
+                )
+            self.assertFalse((Path(directory) / "campaign").exists())
 
 
 class D4ContinualProviderTests(unittest.TestCase):
