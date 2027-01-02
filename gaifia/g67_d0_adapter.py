@@ -118,6 +118,10 @@ def commit_d0_candidate_snapshot(
                 or procedure.provenance.source_id != report.dataset_id
                 or procedure.provenance.revision != report.dataset_version):
             raise GaifiaError("D0 candidate is missing its matching active learned procedure")
+    current_digest = stable_digest(live_store.snapshot())
+    if current_digest == report.candidate_state_digest:
+        # Recovery after a crash between D0 promotion and G67 journal commit.
+        return report.candidate_state_digest
     live_store.compare_and_swap_snapshot(
         snapshot, expected_current_digest=expected_parent_state_digest,
     )
@@ -218,7 +222,9 @@ def bind_d0_foundational_campaign(
         promoted = commit_d0_candidate_snapshot(
             live_store, report, expected_parent_state_digest=parent_digest,
         )
-        state.clear()
+        # Retain the typed report until the staged journal records the commit.
+        # This permits an idempotent retry if promotion succeeded but journal
+        # persistence was interrupted in the same process.
         return promoted
 
     return D0CampaignBinding(run, commit)
