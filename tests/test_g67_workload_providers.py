@@ -182,7 +182,6 @@ class D0ProviderBindingTests(unittest.TestCase):
                 d4_runner=lambda context: None,
                 d5_runner=lambda context: None,
             )
-\n
     def test_d0_builder_rejects_missing_independent_reviewed_challenges(self):
         with tempfile.TemporaryDirectory() as directory:
             live = PersistentCognitiveStore(Path(directory) / "live.json")
