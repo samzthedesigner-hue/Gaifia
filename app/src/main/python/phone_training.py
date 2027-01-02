@@ -1172,10 +1172,12 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
 
 
 def import_codevault_source_page(state_dir, database="neon", query="", limit=10):
-    """Import one read-only CodeVault source page into a non-training quarantine inbox."""
-    from gaifia.dataset_workspace import CodeVaultReadOnlyClient, prepare_codevault_page
+    """Import one CodeVault Neon/D1 page as canonical, pending-review G77 rows."""
+    from gaifia.codevault_read_api import CodeVaultAPI, to_codevault_candidate
     if database not in ("neon", "d1"):
         raise ValueError("database must be neon or d1")
+    if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=10:
+        raise ValueError("CodeVault phone import limit must be in 1..10")
     inbox=Path(state_dir)/"datasets"/"codevault_candidates"
     inbox.mkdir(parents=True,exist_ok=True)
     cursor_path=inbox/(database+".cursor.json")
@@ -1188,36 +1190,44 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
     offset=cursor_data.get("next_offset",0)
     if isinstance(offset,bool) or not isinstance(offset,int) or offset<0:
         raise ValueError("CodeVault import cursor must be a non-negative integer")
-    client=CodeVaultReadOnlyClient()
-    page=client.fetch_page(cursor=str(offset) if offset else None,limit=limit,
-                           query=query,database=database)
-    if not page.records:
-        return json.dumps({"status":"empty","database":database,"offset":offset,
-                           "next_cursor":page.next_cursor,"training_eligible":False})
-    batch=prepare_codevault_page(page,dataset_name="CodeVault public source files",
-                                 domain="programming")
-    filename=f"codevault-{database}-{offset}-{batch.digest[:16]}.jsonl"
-    target=inbox/filename
+    api=CodeVaultAPI()
+    page=api.list_source_files(query=query,limit=limit,offset=offset)
+    candidates=[]
+    rejected=[]
+    for metadata in page.records:
+        try:
+            content=(api.fetch_source_file(metadata.source_file_id) if database=="neon"
+                     else api.fetch_mirror_content(metadata.source_file_id))
+            candidates.append(to_codevault_candidate(metadata,content))
+        except Exception as exc:
+            rejected.append({"source_file_id":metadata.source_file_id,"reason":str(exc)[:200]})
+    next_offset=page.next_offset
+    _write_json(cursor_path,{"schema":1,"database":database,
+        "next_offset":next_offset if next_offset is not None else offset,
+        "last_imported_offset":offset})
+    if not candidates:
+        return json.dumps({"status":"no_complete_source_files" if page.records else "empty",
+            "database":database,"offset":offset,"next_offset":next_offset,
+            "rejected":rejected,"training_eligible":False},ensure_ascii=False)
     encoded="".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\\n"
-                    for row in batch.rows)
+                    for row in candidates)
+    digest=hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    filename=f"codevault-{database}-{offset}-{digest[:16]}.jsonl"
+    target=inbox/filename
     target.write_text(encoded,encoding="utf-8")
-    next_offset=int(page.next_cursor) if page.next_cursor is not None else None
-    _write_json(cursor_path,{"schema":1,"database":database,"next_offset":next_offset or 0,
-                             "last_batch_digest":batch.digest})
     metadata={
         "origin":"codevault_public_read_api","database":database,
-        "api_revision":page.source_revision,"offset":offset,"next_offset":next_offset,
+        "offset":offset,"next_offset":next_offset,
         "dataset_name":"CodeVault public source files","domain":"programming",
-        "records":len(batch.rows),"intake_digest":batch.digest,
+        "records":len(candidates),"intake_digest":digest,
         "review_status":"pending","training_eligible":False,
-        "reason":"CodeVault public API does not provide verified upstream licence and commit revision.",
-        "rejected_rows":list(batch.rejected),
+        "reason":"Source records remain pending upstream licence and immutable revision verification.",
+        "rejected_rows":rejected,
     }
     _write_json(target.with_name(target.name+".metadata.json"),metadata)
     return json.dumps({"status":"imported_to_review_inbox","database":database,
-        "records":len(batch.rows),"file":str(target),"metadata":metadata,
+        "records":len(candidates),"file":str(target),"metadata":metadata,
         "training_eligible":False},ensure_ascii=False)
-
 
 
 def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
