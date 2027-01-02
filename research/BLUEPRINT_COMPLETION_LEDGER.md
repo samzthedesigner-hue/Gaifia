@@ -555,3 +555,10 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Added a regression where the selected candidate is wrong but the act/abstain decision is correct; task success drops while abstention calibration remains 1.0.
 - Mirrored the runtime correction to Android Python and assets; mirrored the regression into the Android asset test bundle.
 - This fixes a measurement defect only. It does not establish D3 qualification or close the D0-D5 learner integration.
+
+
+### D0-D5 stage prerequisite enforcement (2027-01-02)
+- Hardened the concrete G67 stage adapters so each stage checks its required prior gate before invoking workload providers or learner callbacks: D1 requires passed D0; D2 requires passed D0 and D1; D3 requires passed D2 and binds its policy to that exact committed D2 report; D4 requires passed D3; D5 requires passed D4.
+- This closes a bypass in which direct invocation of a stage adapter could start loading or processing later-stage workloads with only a present-but-blocked prior gate. G67's coordinator checks remain in place; adapters now defend their own boundary too.
+- Added regression tests proving blocked prior evidence prevents the D1, D2, D3, D4 and D5 workload callbacks from running. Runtime and tests are mirrored to Android Python/assets.
+- The new tests have not yet been confirmed by a completed CI run. No D0-D5 campaign is claimed to be executable end-to-end; real workload providers, durable candidate-state handoff and D0 independent evaluation gaps remain.
