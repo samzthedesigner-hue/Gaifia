@@ -202,7 +202,10 @@ class CodeVaultReadOnlyClient:
         return payload
 
     def fetch_page(self, *, cursor: str | None = None, limit: int = 10,
-                   query: str = "", platform: str = "", language: str = "") -> CodeVaultImportPage:
+                   query: str = "", platform: str = "", language: str = "",
+                   database: str = "neon") -> CodeVaultImportPage:
+        if database not in {"neon", "d1"}:
+            raise GaifiaError("CodeVault source database must be neon or d1")
         if isinstance(limit, bool) or not 1 <= limit <= 10:
             raise GaifiaError("CodeVault page limit must be in 1..10 to bound full-content reads")
         if cursor is None or cursor == "":
@@ -237,7 +240,8 @@ class CodeVaultReadOnlyClient:
                     or not all(isinstance(v, str) and v.strip()
                                for v in (repository, path, language_name))):
                 continue
-            content_url = self.endpoint + "/source-files/" + urllib.parse.quote(file_id, safe="") + "/content"
+            content_path = ("/source-files/" if database == "neon" else "/mirror/source-files/")
+            content_url = self.endpoint + content_path + urllib.parse.quote(file_id, safe="") + "/content"
             payload = self._get_json(content_url, 400_000)
             data = payload.get("data")
             meta = payload.get("meta")
@@ -252,6 +256,7 @@ class CodeVaultReadOnlyClient:
                 "provider": provider, "repository": repository, "path": path,
                 "language": language_name, "source": source,
                 "source_blob_sha": item.get("sha"),
+                "source_database": database,
                 "source_file_id": file_id,
                 "source_reference": content_url,
             })
@@ -288,6 +293,7 @@ def prepare_codevault_page(
             "language": language, "source": source,
             "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
             "source_blob_sha": record.get("source_blob_sha"),
+            "source_database": record.get("source_database", "neon"),
             "source_reference": source_reference,
             "review_status": "pending",
         })
