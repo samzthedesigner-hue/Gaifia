@@ -79,6 +79,18 @@ class G67DevelopmentalProviderAdapterTests(unittest.TestCase):
         same_group = groups[first]
         second = next(row.experience_id for row in experiences
                       if groups[row.experience_id] == same_group and row.experience_id != first)
+        source_evidence = next(
+            row for row in parts.tasks[0].training if row.experience_id == first
+        )
+        def atom_rows(atoms):
+            return [{
+                "predicate": atom.predicate,
+                "arguments": [term.name for term in atom.arguments],
+                "context": atom.context,
+            } for atom in atoms]
+        demo_facts = atom_rows(source_evidence.facts)
+        demo_positive = atom_rows(source_evidence.positive)
+        demo_negative = atom_rows(source_evidence.negative)
         demo_rows = [
             ({
                 "experience_id": first, "group_id": same_group,
@@ -88,9 +100,9 @@ class G67DevelopmentalProviderAdapterTests(unittest.TestCase):
                     "task_id": "kinship-grandparent-rule",
                     "demonstration_id": "demo-1",
                     "intent_label": "infer-grandparent",
-                    "facts": [_atom("parent", "A", "B"), _atom("parent", "B", "C")],
-                    "positive": [_atom("grandparent", "A", "C")],
-                    "negative": [_atom("grandparent", "A", "B")],
+                    "facts": demo_facts,
+                    "positive": demo_positive,
+                    "negative": demo_negative,
                     "steps": ["find two parent links", "join on the middle person"],
                     "explanation": "A grandparent is two parent links away.",
                 },
@@ -103,8 +115,8 @@ class G67DevelopmentalProviderAdapterTests(unittest.TestCase):
                     "task_id": "kinship-grandparent-rule",
                     "correction_id": "correction-1",
                     "demonstration_id": "demo-1",
-                    "corrected_positive": [_atom("grandparent", "A", "C")],
-                    "corrected_negative": [_atom("grandparent", "A", "B")],
+                    "corrected_positive": demo_positive,
+                    "corrected_negative": demo_negative,
                     "rationale": "The middle entity must be shared by both links.",
                     "reviewer_id": "domain-expert-1",
                 },
