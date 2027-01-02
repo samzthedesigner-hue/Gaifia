@@ -193,6 +193,27 @@ def test_runtime_text_entrypoint_uses_controlled_parser_and_shared_cognition(tmp
     assert store.get("episode:task-text-entry") is not None
 
 
+def test_runtime_text_entrypoint_auto_activates_structured_native_dacs_resources(tmp_path):
+    runtime, store, dacs, _ = _runtime(tmp_path)
+    store.add(CognitiveRecord(
+        "knowledge:dacs-photosynthesis", "semantic_fact",
+        {"cognitive_value": {
+            "kind": "knowledge_resource",
+            "data": {"topic": "photosynthesis",
+                     "definition": "light-driven food production"},
+        }},
+        Provenance("reviewed-lesson", "human_teaching", revision="r1"),
+    ))
+    result = runtime.run_text("task-auto-dacs", "Explain photosynthesis")
+    assert result.status == "executed"
+    assert len(result.resource_ids) == 1
+    assert result.resource_ids[0].startswith("cognitive:knowledge:dacs-photosynthesis:")
+    assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
+    assert dacs.stats()["active_task"] is None
+    assert dacs.stats()["hot_entries"] == 0
+    assert store.get("knowledge:dacs-photosynthesis") is not None
+
+
 def test_runtime_text_entrypoint_abstains_on_unsupported_language(tmp_path):
     runtime, store, _, _ = _runtime(tmp_path)
     result = runtime.run_text("task-unsupported-text", "Please do the impossible thing")
