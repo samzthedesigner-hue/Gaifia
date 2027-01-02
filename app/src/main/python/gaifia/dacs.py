@@ -251,6 +251,7 @@ class DemandActivatedSubsystems:
                 "record_id": record.record_id,
                 "record_version": record.version,
                 "record_kind": record.kind,
+                "dependencies": list(record.dependencies),
                 "cognitive_value": {"kind": kind, "data": data},
                 "provenance": {
                     "source_id": record.provenance.source_id,
@@ -268,6 +269,19 @@ class DemandActivatedSubsystems:
             relative_path = "cognitive-resources/" + digest + ".json"
             eligible.append((record, resource_id, relative_path, raw, digest,
                              domain_tags, families))
+
+        active_resource_records = {row[0].record_id for row in eligible}
+        blocked_records = set()
+        for record, *_ in eligible:
+            for dependency in record.dependencies:
+                dependency_record = store.get(dependency)
+                if (dependency_record is not None
+                        and isinstance(dependency_record.payload.get("cognitive_value"), Mapping)
+                        and dependency_record.status is not RecordStatus.ACTIVE):
+                    blocked_records.add(record.record_id)
+                    break
+        if blocked_records:
+            eligible = [row for row in eligible if row[0].record_id not in blocked_records]
 
         if len(self.catalogue) + len(eligible) > self.max_catalogue_scan:
             additional = sum(1 for row in eligible if row[1] not in self.catalogue)
