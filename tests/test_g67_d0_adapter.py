@@ -6,7 +6,8 @@ from pathlib import Path
 from gaifia.core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
 from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
 from gaifia.g67_d0_adapter import bind_d0_foundational_runner, commit_d0_candidate_snapshot
-from gaifia.g58_foundational_acquisition import FoundationalAcquisitionResult, FoundationalTaskResult\nfrom gaifia.g67_staged_training import StageContext, StagedTrainingManifest
+from gaifia.g58_foundational_acquisition import FoundationalAcquisitionResult, FoundationalTaskResult
+from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.g85_foundational_stage import D0FoundationalReport
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -143,6 +144,7 @@ class G67D0AdapterTests(unittest.TestCase):
             candidate_path = Path(directory) / "candidate.json"
             candidate = PersistentCognitiveStore(candidate_path)
             candidate.restore_snapshot(live.snapshot(), allow_replace=True)
+            self._add_d0_provenance(candidate)
             candidate.add(CognitiveRecord("learned", "concept", {"value": "new"},
                                           Provenance("dataset", "reviewed_dataset_annotation"),
                                           dependencies=("parent",)))
