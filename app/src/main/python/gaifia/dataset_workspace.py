@@ -122,7 +122,7 @@ def prepare_pasted_dataset(
                 "chromium_extraction_workflow", "translation_pair", "lexical_entry",
                 "knowledge_relation", "research_abstract", "tabular_observation",
                 "instruction_example", "code_review_task", "software_debug_task",
-                "code_artifact", "fact_assertion", "scientific_claim", "temporal_event",
+                "code_artifact", "code_artifact_candidate", "fact_assertion", "scientific_claim", "temporal_event",
                 "geospatial_observation", "mathematical_proof", "programming_task",
                 "algorithmic_task", "document_text", "narrative_text", "poetry_text",
                 "conversation_text",
