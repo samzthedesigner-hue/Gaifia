@@ -150,10 +150,7 @@ def evaluate_continual_update(
         "D4_CONTINUAL", GateStatus.PASSED if passed else GateStatus.FAILED,
         metrics, len(new_dataset.judgements_for("validation"))
         + len(replay_dataset.judgements_for("validation")),
-        stable_digest({
-            "new_validation": new_dataset.split_manifest.validation_ids,
-            "replay_validation": replay_dataset.split_manifest.validation_ids,
-        }),
+        new_dataset.split_manifest.digest,
         hard_ok,
         stable_digest(report),
     )
