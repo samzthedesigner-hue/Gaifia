@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from gaifia.core import GaifiaError, stable_digest
 from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
-from gaifia.g67_d1_d2_adapters import (\n    build_d1_guided_runner, build_d3_post_training_runner,\n    build_d5_qualification_runner, assemble_d0_d5_runner_registry,\n)
+from gaifia.g67_d1_d2_adapters import (\n    build_d1_guided_runner, build_d2_preference_runner, build_d3_post_training_runner,\n    build_d4_continual_runner, build_d5_qualification_runner, assemble_d0_d5_runner_registry,\n)
 
 
 def evidence():
@@ -64,6 +64,37 @@ class G67StageAdapterTests(unittest.TestCase):
             )},
         )
         with self.assertRaisesRegex(GaifiaError, "D0 foundational evidence has passed"):
+            runner(context)
+        self.assertEqual(calls, [])
+
+    def test_d2_does_not_load_preference_data_when_d0_is_blocked(self):
+        calls = []
+        runner = build_d2_preference_runner(
+            preference_workload=lambda ctx: calls.append("workload"),
+            candidate_snapshot=lambda ctx, ranker: "b" * 64,
+        )
+        context = SimpleNamespace(
+            stage=TrainingStage.PREFERENCE_JUDGEMENT,
+            prior_gate_evidence={
+                "D0_FOUNDATION": prior_evidence("D0_FOUNDATION", GateStatus.BLOCKED),
+                "D1_GUIDED": prior_evidence("D1_GUIDED", GateStatus.PASSED),
+            },
+        )
+        with self.assertRaisesRegex(GaifiaError, "D0_FOUNDATION evidence has passed"):
+            runner(context)
+        self.assertEqual(calls, [])
+
+    def test_d4_does_not_load_continual_workload_when_d3_is_blocked(self):
+        calls = []
+        runner = build_d4_continual_runner(
+            continual_workload=lambda ctx: calls.append("workload"),
+            candidate_snapshot=lambda ctx, decision: "b" * 64,
+        )
+        context = SimpleNamespace(
+            stage=TrainingStage.CONTINUAL_LEARNING,
+            prior_gate_evidence={"D3_POST": prior_evidence("D3_POST", GateStatus.BLOCKED)},
+        )
+        with self.assertRaisesRegex(GaifiaError, "D3_POST evidence has passed"):
             runner(context)
         self.assertEqual(calls, [])
 
