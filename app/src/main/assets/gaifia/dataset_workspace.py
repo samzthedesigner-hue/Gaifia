@@ -217,10 +217,11 @@ def prepare_codevault_page(
             continue
         rows.append({
             "task_type": "code_artifact", "task_id": f"codevault:{page.source_revision}:{index}",
-            "provider": "codevault", "repository": repository,
-            "revision": page.source_revision, "license_id": record.get("license_id", ""),
+            "provider": record.get("provider", "codevault"), "repository": repository,
+            "revision": record.get("revision", page.source_revision), "license_id": record.get("license_id", ""),
             "path": path, "language": record.get("language", "unknown"),
-            "source": source, "source_reference": record.get("source_reference", f"codevault:{repository}/{path}"),
+            "source": source, "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+            "source_reference": record.get("source_reference", f"codevault:{repository}/{path}"),
             "source_family_id": source_family_id,
         })
     if not rows:
