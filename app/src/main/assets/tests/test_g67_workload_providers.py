@@ -9,7 +9,14 @@ from gaifia.g55_training_contract import TrainingStage
 from gaifia.g67_candidate_vault import StagedCandidateVault
 from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.g63_preference_learning import DEFAULT_FEATURES, PreferenceRanker
-from gaifia.g67_workload_providers import CandidateSnapshotWriter
+from gaifia.g67_workload_providers import (
+    CandidateSnapshotWriter, assemble_provider_stage_registry,
+    validate_provider_review_pin,
+)
+from gaifia.g56_data_governance import DatasetSourcePin
+from gaifia.provider_curriculum import ProviderDatasetCard, ProviderReview
+from gaifia.g55_training_contract import STAGE_ORDER
+from gaifia.g67_d0_adapter import D0CampaignBinding
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -109,3 +116,67 @@ class CandidateSnapshotWriterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+\n
+class D0ProviderBindingTests(unittest.TestCase):
+    def test_d0_review_is_bound_to_exact_immutable_provider_pin(self):
+        revision = "a" * 40
+        pin = DatasetSourcePin(
+            "org/foundations", "social_sciences",
+            "https://huggingface.co/datasets/org/foundations",
+            "Dataset author", revision, "CC-BY-4.0",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "Reviewed source", "b" * 64,
+        )
+        card = ProviderDatasetCard("org/foundations", revision, "CC-BY-4.0")
+        review = ProviderReview(
+            "org/foundations", revision, "CC-BY-4.0",
+            "device-owner", "review-001", True, True, True, True, True,
+        )
+        validate_provider_review_pin(pin, card, review)
+
+        wrong_revision = ProviderDatasetCard("org/foundations", "c" * 40, "CC-BY-4.0")
+        with self.assertRaisesRegex(GaifiaError, "immutable dataset pin"):
+            validate_provider_review_pin(pin, wrong_revision, review)
+
+    def test_d0_review_must_approve_every_governance_dimension(self):
+        revision = "d" * 40
+        pin = DatasetSourcePin(
+            "org/foundations", "social_sciences",
+            "https://huggingface.co/datasets/org/foundations",
+            "Dataset author", revision, "CC-BY-4.0",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "Reviewed source", "e" * 64,
+        )
+        card = ProviderDatasetCard("org/foundations", revision, "CC-BY-4.0")
+        review = ProviderReview(
+            "org/foundations", revision, "CC-BY-4.0",
+            "device-owner", "review-002", True, True, False, True, True,
+        )
+        with self.assertRaisesRegex(GaifiaError, "all required"):
+            validate_provider_review_pin(pin, card, review)
+
+    def test_full_stage_registry_requires_six_real_callbacks_and_d0_commit(self):
+        binding = D0CampaignBinding(
+            lambda context: None,
+            lambda candidate, parent: candidate,
+        )
+        runners, commit = assemble_provider_stage_registry(
+            binding,
+            d1_runner=lambda context: None,
+            d2_runner=lambda context: None,
+            d3_runner=lambda context: None,
+            d4_runner=lambda context: None,
+            d5_runner=lambda context: None,
+        )
+        self.assertEqual(set(runners), set(STAGE_ORDER))
+        self.assertIs(runners[STAGE_ORDER[0]], binding.runner)
+        self.assertEqual(commit("a" * 64, "b" * 64), "a" * 64)
+        with self.assertRaisesRegex(GaifiaError, "missing callbacks"):
+            assemble_provider_stage_registry(
+                binding,
+                d1_runner=lambda context: None,
+                d2_runner=None,
+                d3_runner=lambda context: None,
+                d4_runner=lambda context: None,
+                d5_runner=lambda context: None,
+            )
