@@ -6,8 +6,12 @@ from pathlib import Path
 from typing import Iterable, Mapping
 
 from .core import GaifiaError, ResourceBudget, stable_digest
-from .g55_training_contract import GateEvidence, GateStatus, gate_by_id
+from .g55_training_contract import GateEvidence, GateStatus, evaluate_gate, gate_by_id
 from .g56_data_governance import SplitManifest
+from .g85_compositional_transfer import (
+    CompositionalTransferChallenge, CompositionalTransferResult,
+    evaluate_compositional_transfer,
+)
 from .g58_foundational_acquisition import (
     FoundationalEvidence, FoundationalTask, FoundationalAcquisitionResult,
     run_foundational_acquisition,
@@ -28,6 +32,7 @@ class D0FoundationalReport:
     evaluations: tuple[FoundationalEvaluationResult, ...]
     calibration_evaluations: tuple[FoundationalCalibrationResult, ...]
     held_out_acquisition: HeldOutAcquisitionResult | None
+    compositional_transfer: CompositionalTransferResult | None
     gate_evidence: GateEvidence
     candidate_state_digest: str
     promotion_ready: bool
@@ -305,6 +310,7 @@ def run_d0_foundational_stage(
     *,
     calibration_evidence: Mapping[str, Iterable[FoundationalEvidence]] | None = None,
     held_out_acquisition: HeldOutAcquisitionChallenge | None = None,
+    compositional_transfer: CompositionalTransferChallenge | None = None,
     thresholds: EvaluationThresholds | None = None,
     budget: ResourceBudget | None = None,
     candidate_state_path: str | Path | None = None,
@@ -356,7 +362,8 @@ def run_d0_foundational_stage(
             candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
             return _run_d0_candidate(
                 candidate_store, split_manifest, task_rows, test_rows, calibration_rows,
-                held_out_acquisition, thresholds=thresholds, budget=budget,
+                held_out_acquisition, compositional_transfer,
+                thresholds=thresholds, budget=budget,
             )
 
     # Optional durable quarantine for the G67 coordinator. The path must be
@@ -369,7 +376,8 @@ def run_d0_foundational_stage(
     candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
     return _run_d0_candidate(
         candidate_store, split_manifest, task_rows, test_rows, calibration_rows,
-        held_out_acquisition, thresholds=thresholds, budget=budget,
+        held_out_acquisition, compositional_transfer,
+        thresholds=thresholds, budget=budget,
         candidate_state_path=str(durable_path),
     )
 
@@ -381,6 +389,7 @@ def _run_d0_candidate(
     test_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
     calibration_rows: Mapping[str, tuple[FoundationalEvidence, ...]],
     held_out_acquisition: HeldOutAcquisitionChallenge | None,
+    compositional_transfer: CompositionalTransferChallenge | None,
     *,
     thresholds: EvaluationThresholds | None,
     budget: ResourceBudget | None,
@@ -456,17 +465,41 @@ def _run_d0_candidate(
         except GaifiaError as exc:
             held_out_score = 0.0
             blockers.append("D0 held-out acquisition failed: " + str(exc))
+    transfer_result = None
+    if compositional_transfer is None:
+        blockers.append("D0 compositional transfer challenge is missing")
+        transfer_score = 0.0
+    else:
+        try:
+            excluded = set()
+            if held_out_acquisition is not None:
+                for challenge_task in held_out_acquisition.tasks:
+                    for row in challenge_task.training + challenge_task.validation:
+                        excluded.update(term.name for atom in row.facts + row.positive + row.negative
+                                        for term in atom.arguments)
+                for rows in held_out_acquisition.test_evidence.values():
+                    for row in rows:
+                        excluded.update(term.name for atom in row.facts + row.positive + row.negative
+                                        for term in atom.arguments)
+            transfer_result = evaluate_compositional_transfer(
+                candidate_store, split_manifest, task_rows, test_rows,
+                calibration_rows, compositional_transfer,
+                excluded_entities=excluded, budget=budget,
+            )
+            transfer_score = transfer_result.score
+            if not transfer_result.passed:
+                blockers.extend("compositional transfer: " + reason
+                                for reason in transfer_result.reasons)
+        except GaifiaError as exc:
+            transfer_score = 0.0
+            blockers.append("D0 compositional transfer failed: " + str(exc))
     metrics = {
         "acquisition_task_success": acquisition_rate,
         "sealed_test_accuracy": sealed_accuracy,
         "calibration": calibration_score,
         "held_out_acquisition": held_out_score,
+        "compositional_transfer": transfer_score,
     }
-    # Compositional transfer remains independently gated until its dedicated
-    # cross-domain challenge and sealed evidence are supplied.
-    blockers.append(
-        "D0 compositional transfer has not been measured on a dedicated transfer split"
-    )
     report_payload = {
         "dataset_id": split_manifest.dataset_pin.dataset_id,
         "dataset_version": split_manifest.dataset_pin.version,
@@ -481,12 +514,27 @@ def _run_d0_candidate(
         "held_out_acquisition": (
             held_out_result.report_digest if held_out_result is not None else None
         ),
+        "compositional_transfer": (
+            transfer_result.report_digest if transfer_result is not None else None
+        ),
         "metrics": metrics, "blockers": blockers,
     }
+    retained = all(
+        (candidate_store.get("foundation-source:" + task.procedure_id) is not None
+         and candidate_store.get(task.procedure_id) is not None)
+        for task in task_rows
+    )
+    if not retained:
+        blockers.append("D0 candidate did not retain every learned source manifest and procedure")
+    hard_constraints_passed = not blockers
     evidence = GateEvidence(
-        gate.gate_id, GateStatus.BLOCKED, metrics,
-        sum(row.examples_evaluated for row in evaluations),
-        split_manifest.digest, False, stable_digest(report_payload),
+        gate.gate_id, GateStatus.PASSED if hard_constraints_passed else GateStatus.BLOCKED,
+        metrics,
+        sum(row.examples_evaluated for row in evaluations)
+        + sum(row.examples_evaluated for row in calibration_evaluations)
+        + (held_out_result.tasks_attempted if held_out_result is not None else 0)
+        + (transfer_result.cases_examined if transfer_result is not None else 0),
+        split_manifest.digest, hard_constraints_passed, stable_digest(report_payload),
     )
     candidate_snapshot = candidate_store.snapshot()
     candidate_digest = stable_digest(candidate_snapshot)
@@ -494,17 +542,19 @@ def _run_d0_candidate(
         persisted = Path(candidate_state_path).read_text(encoding="utf-8")
         if stable_digest(persisted) != candidate_digest:
             raise GaifiaError("durable D0 candidate snapshot differs from the evaluated candidate")
+    promotion_ready = not blockers and evaluate_gate(gate, evidence)
     return D0FoundationalReport(
         split_manifest.dataset_pin.dataset_id,
         split_manifest.dataset_pin.version,
         split_manifest.digest,
         acquisition, tuple(evaluations), tuple(calibration_evaluations),
-        held_out_result, evidence,
-        candidate_digest, False, tuple(blockers), candidate_state_path,
+        held_out_result, transfer_result, evidence,
+        candidate_digest, promotion_ready, tuple(blockers), candidate_state_path,
     )
 
 
 __all__ = [
+    "CompositionalTransferChallenge", "CompositionalTransferResult",
     "D0FoundationalReport", "HeldOutAcquisitionChallenge",
     "HeldOutAcquisitionResult", "run_d0_foundational_stage",
 ]
