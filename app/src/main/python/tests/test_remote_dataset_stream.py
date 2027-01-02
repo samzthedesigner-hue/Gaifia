@@ -210,3 +210,10 @@ if __name__ == "__main__":
         self.assertTrue(all("search=" in url for url in calls))
         with self.assertRaises(GaifiaError):
             search_huggingface_domain("unsupported-domain")
+
+
+    def test_expanded_domain_search_reaches_nontraditional_domains(self):
+        from gaifia.remote_dataset_stream import _HF_DOMAIN_TERMS
+        for domain in ("law", "finance", "agriculture", "cybersecurity",
+                       "multilingual", "philosophy", "robotics"):
+            self.assertIn(domain, _HF_DOMAIN_TERMS)
