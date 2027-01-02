@@ -637,6 +637,17 @@ def inspect_dacs_catalogue(state_dir):
         "qualification":"Metadata only; payload availability and competence require separate activation and evaluation."},sort_keys=True)
 
 
+def initialize_identity_self_model(state_dir, seed_path):
+    """Install the immutable founder identity seed into shared local cognitive memory."""
+    from gaifia.identity_seed import install_identity_self_model
+    state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
+    store=PersistentCognitiveStore(state/"cognitive-state.json")
+    return json.dumps(
+        install_identity_self_model(store,seed_path),
+        sort_keys=True,
+    )
+
+
 def inspect_runtime():
     from gaifia import core, reasoning, incremental, induction, arithmetic_induction
     from gaifia import cognitive_controller, language_frontend, memory_consolidation
