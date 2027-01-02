@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from typing import Callable
 
 from .core import GaifiaError, stable_digest
 from .g55_training_contract import TrainingStage
@@ -148,6 +149,7 @@ def run_staged_campaign(
     stage_runners,
     vault: StagedCandidateVault,
     *,
+    d0_commit: Callable[[str, str], str] | None = None,
     max_stages: int = 6,
     resume: bool = False,
 ) -> StagedTrainingReport:
@@ -160,6 +162,12 @@ def run_staged_campaign(
         raise GaifiaError("staged campaign and candidate vault run IDs must match")
 
     def commit(stage, candidate_digest, parent_digest):
+        if stage is TrainingStage.FOUNDATIONAL_ACQUISITION:
+            if not callable(d0_commit):
+                raise GaifiaError(
+                    "D0 promotion must use commit_d0_candidate_snapshot with its typed G85 report"
+                )
+            return d0_commit(candidate_digest, parent_digest)
         return vault.commit(
             stage, candidate_digest, expected_parent_digest=parent_digest,
         )
