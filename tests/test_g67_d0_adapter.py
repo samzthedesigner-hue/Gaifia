@@ -119,7 +119,13 @@ class G67D0AdapterTests(unittest.TestCase):
         gate = gate_by_id("D0_FOUNDATION")
         evidence = GateEvidence(
             "D0_FOUNDATION", GateStatus.PASSED,
-            {name: 1.0 for name in gate.required_metrics},
+            {
+                "acquisition_task_success": 1.0,
+                "sealed_test_accuracy": 1.0,
+                "calibration": 1.0,
+                "held_out_acquisition": 1.0,
+                "compositional_transfer": 1.0,
+            },
             gate.minimum_examples, "b" * 64, True, stable_digest({"passed": True}),
         )
         original = report()
