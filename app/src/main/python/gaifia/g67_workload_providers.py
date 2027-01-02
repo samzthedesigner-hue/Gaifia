@@ -523,105 +523,50 @@ def build_d4_continual_workload_provider(
     previous_ranker: PreferenceRanker,
     new_data: PreferenceDataset,
     replay_data: PreferenceDataset,
-    resource_usage: Mapping[str, float],
-    resource_limits: Mapping[str, float],
+    resource_usage: Mapping[str, int | float],
+    resource_limits: Mapping[str, int | float],
     rollback_verifier: Callable[[StageContext, PreferenceRanker, PreferenceRanker], bool],
     provenance_verifier: Callable[[StageContext, PreferenceDataset, PreferenceDataset], bool],
-    epochs: int = 300,
-) -> Callable[[StageContext], tuple]:
-    """Create D4's candidate ranker from reviewed new-skill data and replay data.
-
-    Rollback and provenance are explicit executable checks; this helper never
-    substitutes truthy constants for either qualification.
-    """
-    if not isinstance(previous_ranker, PreferenceRanker):
-        raise GaifiaError("D4 requires a previously promoted preference ranker")
-    if not isinstance(new_data, PreferenceDataset) or not isinstance(replay_data, PreferenceDataset):
-        raise GaifiaError("D4 requires typed new-skill and replay preference datasets")
-    if not callable(rollback_verifier) or not callable(provenance_verifier):
-        raise GaifiaError("D4 requires executable rollback and provenance verifiers")
-    if isinstance(epochs, bool) or not isinstance(epochs, int) or not 1 <= epochs <= 5000:
-        raise GaifiaError("D4 preference training epochs must be in [1,5000]")
-    if not isinstance(resource_usage, Mapping) or not isinstance(resource_limits, Mapping):
-        raise GaifiaError("D4 resource usage and limits must be mappings")
-    usage = dict(resource_usage)
-    limits = dict(resource_limits)
-    if not usage or not limits:
-        raise GaifiaError("D4 resource usage and limits must be explicit")
-    for values in (usage, limits):
-        if any(not isinstance(key, str) or not key.strip()
-               or isinstance(value, bool) or not isinstance(value, (int, float))
-               or not math.isfinite(float(value)) or value < 0
-               for key, value in values.items()):
-            raise GaifiaError("D4 resource metrics must be finite non-negative numbers")
-
-    def provide(context: StageContext):
-        if context.stage is not TrainingStage.CONTINUAL_LEARNING:
-            raise GaifiaError("D4 workload provider received a non-D4 stage")
-        candidate_ranker = train_preference_ranker(
-            new_data, context.prior_gate_evidence, epochs=epochs,
-        )
-        rollback_ok = rollback_verifier(context, previous_ranker, candidate_ranker)
-        provenance_ok = provenance_verifier(context, new_data, replay_data)
-        if not isinstance(rollback_ok, bool) or not isinstance(provenance_ok, bool):
-            raise GaifiaError("D4 rollback/provenance verifiers must return booleans")
-        return (
-            previous_ranker, candidate_ranker, new_data, replay_data,
-            dict(usage), dict(limits), rollback_ok, provenance_ok,
-        )
-
-    return provide
-
-
-def build_d4_continual_workload_provider(
-    *,
-    previous_ranker: PreferenceRanker,
-    new_skill_dataset: PreferenceDataset,
-    replay_dataset: PreferenceDataset,
-    resource_profile: Callable[[StageContext], tuple[dict[str, float], dict[str, float]]],
-    rollback_verifier: Callable[[StageContext], bool],
-    provenance_verifier: Callable[[StageContext], bool],
     epochs: int = 250,
 ) -> Callable[[StageContext], tuple]:
     """Create a real D4 workload from reviewed new-skill and replay preference data.
 
-    The candidate ranker is trained at stage execution using the frozen D0-D3
-    gate evidence. Resource, rollback and provenance checks are invoked at
-    execution time rather than accepted as pre-filled booleans.
+    Candidate training runs inside the stage using the frozen D0-D3 evidence.
+    Rollback and provenance checks are invoked after candidate creation and
+    receive the exact old/new models and datasets they must verify.
     """
     if not isinstance(previous_ranker, PreferenceRanker):
         raise GaifiaError("D4 workload requires the currently active previous ranker")
-    if not isinstance(new_skill_dataset, PreferenceDataset) or not isinstance(replay_dataset, PreferenceDataset):
+    if not isinstance(new_data, PreferenceDataset) or not isinstance(replay_data, PreferenceDataset):
         raise GaifiaError("D4 workload requires typed new-skill and replay preference datasets")
-    if new_skill_dataset.rubric.digest != replay_dataset.rubric.digest:
+    if new_data.rubric.digest != replay_data.rubric.digest:
         raise GaifiaError("D4 new-skill and replay datasets must share one immutable rubric")
-    if (not callable(resource_profile) or not callable(rollback_verifier)
-            or not callable(provenance_verifier)):
-        raise GaifiaError("D4 requires live resource, rollback and provenance verification callbacks")
+    if not isinstance(resource_usage, Mapping) or not isinstance(resource_limits, Mapping):
+        raise GaifiaError("D4 requires measured resource usage and explicit resource limits")
+    if not callable(rollback_verifier) or not callable(provenance_verifier):
+        raise GaifiaError("D4 requires live rollback and provenance verification callbacks")
     if isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1:
         raise GaifiaError("D4 training epochs must be a positive integer")
 
-    def workload(context: StageContext):
-        if not isinstance(context, StageContext) or context.stage is not TrainingStage.CONTINUAL_LEARNING:
+    def workload(context):
+        if getattr(context, "stage", None) is not TrainingStage.CONTINUAL_LEARNING:
             raise GaifiaError("D4 workload received a non-D4 stage context")
-        if new_skill_dataset.split_manifest.digest != context.manifest.split_manifest_digest:
+        prior_gates = getattr(context, "prior_gate_evidence", None)
+        if not isinstance(prior_gates, Mapping):
+            raise GaifiaError("D4 workload requires frozen prior-stage gate evidence")
+        manifest = getattr(context, "manifest", None)
+        if (manifest is not None
+                and getattr(manifest, "split_manifest_digest", None)
+                != new_data.split_manifest.digest):
             raise GaifiaError("D4 new-skill dataset differs from the frozen campaign split")
-        profile = resource_profile(context)
-        if not isinstance(profile, tuple) or len(profile) != 2:
-            raise GaifiaError("D4 resource profiler must return usage and limit mappings")
-        usage, limits = profile
-        if not isinstance(usage, Mapping) or not isinstance(limits, Mapping):
-            raise GaifiaError("D4 resource usage and limits must be mappings")
-        rollback_ok = rollback_verifier(context)
-        provenance_ok = provenance_verifier(context)
+        candidate = train_preference_ranker(new_data, prior_gates, epochs=epochs)
+        rollback_ok = rollback_verifier(context, previous_ranker, candidate)
+        provenance_ok = provenance_verifier(context, new_data, replay_data)
         if type(rollback_ok) is not bool or type(provenance_ok) is not bool:
             raise GaifiaError("D4 rollback and provenance verifiers must return booleans")
-        candidate = train_preference_ranker(
-            new_skill_dataset, context.prior_gate_evidence, epochs=epochs,
-        )
         return (
-            previous_ranker, candidate, new_skill_dataset, replay_dataset,
-            dict(usage), dict(limits), rollback_ok, provenance_ok,
+            previous_ranker, candidate, new_data, replay_data,
+            dict(resource_usage), dict(resource_limits), rollback_ok, provenance_ok,
         )
 
     return workload
