@@ -18,8 +18,6 @@ from gaifia.g56_data_governance import DatasetSourcePin
 from gaifia.provider_curriculum import ProviderDatasetCard, ProviderReview
 from gaifia.g55_training_contract import STAGE_ORDER
 from gaifia.g67_d0_adapter import D0CampaignBinding
-from gaifia.g55_training_contract import GateStatus
-from gaifia.g67_staged_training import StageRunResult
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
