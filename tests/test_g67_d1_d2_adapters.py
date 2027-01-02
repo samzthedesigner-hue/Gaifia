@@ -54,7 +54,10 @@ class G67StageAdapterTests(unittest.TestCase):
             candidate_snapshot=lambda ctx, ev: "b" * 64,
         )
         with self.assertRaisesRegex(GaifiaError, "typed D5"):
-            runner(SimpleNamespace(stage=TrainingStage.QUALIFICATION))
+            runner(SimpleNamespace(
+                stage=TrainingStage.QUALIFICATION,
+                prior_gate_evidence={"D4_CONTINUAL": prior_evidence("D4_CONTINUAL")},
+            ))
 
 
     def test_d1_does_not_run_guided_training_when_d0_is_blocked(self):
