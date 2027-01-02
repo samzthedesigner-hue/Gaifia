@@ -45,6 +45,12 @@ class StagedCandidateVaultTests(unittest.TestCase):
             expected_parent_digest=self.parent,
         )
         self.assertEqual(committed, digest)
+        # A retry after a crash between promotion and journal persistence is idempotent.
+        retried = self.vault.commit(
+            TrainingStage.FOUNDATIONAL_ACQUISITION, digest,
+            expected_parent_digest=self.parent,
+        )
+        self.assertEqual(retried, digest)
         self.assertIsNotNone(self.live.get("learned"))
 
     def test_rejects_candidate_when_parent_changes_after_quarantine(self):
