@@ -604,3 +604,9 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Android lifecycle JVM tests: passed.
 - Android arm64 APK: built successfully; package, ABI and checksum verification passed.
 - This remains CI/build qualification only. Physical-device operation/endurance, the D0 independent calibration/transfer/held-out acquisition gates, actual D1-D5 workload provisioning and full campaign launch remain open.
+
+
+### Requalification after final D0 provenance checks (2027-01-02)
+- Latest workflow `53276070600` includes the source-manifest/procedure provenance checks and atomic D0 promotion tests.
+- Python regression: **784 passed**; mirror integrity: **343 files matched byte-for-byte**.
+- The Android arm64 job is currently running its SDK/build/lifecycle qualification on this same revision; no result is claimed until that job completes.
