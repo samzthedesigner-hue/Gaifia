@@ -52,9 +52,12 @@ class AndroidDeviceResourceSampler(
         val checkpointDigest = report.optString("checkpoint_sha256", "")
         val valid = Regex("[0-9a-f]{64}")
         val sessionId = report.optString("session_id", "")
-        val sessionFile = if (report.has("dataset_id") &&
-            sessionId.matches(Regex("[A-Za-z0-9._-]{1,128}"))) {
-            File(File(stateDirectory, "external-sessions"), "$sessionId.json")
+        val sessionFile = if (report.has("dataset_id")) {
+            if (sessionId.matches(Regex("[A-Za-z0-9._-]{1,128}"))) {
+                File(File(stateDirectory, "external-sessions"), "$sessionId.json")
+            } else {
+                File(stateDirectory, "__invalid_external_session__.json")
+            }
         } else {
             File(stateDirectory, "training-session.json")
         }
