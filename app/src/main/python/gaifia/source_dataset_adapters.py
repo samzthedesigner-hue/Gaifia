@@ -196,7 +196,7 @@ def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[st
                 "source", "sha256")
     if any(not isinstance(row.get(key), str) or not row[key].strip() for key in required):
         raise GaifiaError("code source row requires provider, revision, licence, path, language, source and SHA-256")
-    if row["provider"] not in {"github", "gitlab", "codeberg", "software_heritage"}:
+    if row["provider"] not in {"github", "gitlab", "codeberg", "software_heritage", "sourceforge"}:
         raise GaifiaError("unsupported code source provider")
     if not re.fullmatch(r"[0-9a-f]{64}", row["sha256"]):
         raise GaifiaError("code source row requires a SHA-256 content digest")
@@ -206,6 +206,8 @@ def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[st
     else:
         from .code_source_providers import _safe_path
         _safe_path(row["path"])
+        if row["provider"] == "sourceforge" and not re.fullmatch(r"[0-9a-f]{40,64}", row["revision"]):
+            raise GaifiaError("SourceForge imported code requires an immutable full commit SHA")
     source = row["source"]
     source_bytes = source.encode("utf-8")
     if len(source_bytes) > 250_000 or "\x00" in source:
