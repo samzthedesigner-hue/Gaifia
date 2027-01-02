@@ -5,7 +5,7 @@ next episode. This orchestrates the registered arithmetic, n-ary expression, rel
 """
 from __future__ import annotations
 from dataclasses import asdict, dataclass
-import json, os, tempfile, time, fcntl
+import json, os, tempfile, time, fcntl, math
 from pathlib import Path
 from typing import Iterable
 from .core import BudgetExceeded, GaifiaError, ResourceBudget, stable_digest
@@ -175,7 +175,7 @@ def _run_training_session_unlocked(store: PersistentCognitiveStore,
         for key in ("steps", "candidates", "records", "wall_seconds"):
             value = usage_state.get(key)
             if (isinstance(value, bool) or not isinstance(value, (int, float))
-                    or not __import__("math").isfinite(value) or value < 0):
+                    or not math.isfinite(value) or value < 0):
                 raise GaifiaError(f"training-session budget usage is invalid: {key}")
     else:
         state = {"session_id": session_id, "manifest_digest": manifest_digest,
