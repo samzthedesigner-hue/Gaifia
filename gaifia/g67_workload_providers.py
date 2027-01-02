@@ -236,7 +236,9 @@ def _validate_d0_workload(context: StageContext, workload: D0FoundationalWorkloa
     if (not isinstance(workload.test_evidence, Mapping)
             or not isinstance(workload.calibration_evidence, Mapping)):
         raise GaifiaError("D0 sealed test and calibration evidence must be typed mappings")
-    if context.manifest.split_manifest_digest != workload.source_split.digest:
+    if expected_stage_split_digest(
+        context.manifest, TrainingStage.FOUNDATIONAL_ACQUISITION,
+    ) != workload.source_split.digest:
         raise GaifiaError("D0 source split differs from the frozen staged manifest")
     validate_provider_review_pin(
         workload.source_split.dataset_pin, workload.source_card, workload.source_review,
@@ -363,7 +365,9 @@ def build_d1_guided_stage_runner(
     state: dict[str, Any] = {}
 
     def guided_training(context: StageContext) -> str:
-        if context.manifest.split_manifest_digest != split_manifest.digest:
+        if expected_stage_split_digest(
+            context.manifest, TrainingStage.GUIDED_COMPETENCE,
+        ) != split_manifest.digest:
             raise GaifiaError("D1 guided data differs from the frozen G67 split")
         previous = state.pop("temporary", None)
         if previous is not None:
