@@ -1213,11 +1213,12 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
         except Exception as exc:
             rejected.append({"source_file_id":metadata.source_file_id,"reason":str(exc)[:200]})
     next_offset=page.next_offset
-    _write_json(cursor_path,{"schema":1,"database":database,
-        "query_digest":query_digest,
+    cursor_payload={"schema":1,"database":database,"query_digest":query_digest,
         "next_offset":next_offset if next_offset is not None else offset,
-        "last_imported_offset":offset,"completed":next_offset is None})
+        "last_imported_offset":offset,"completed":next_offset is None,
+        "last_rejected":rejected}
     if not candidates:
+        _write_json(cursor_path,cursor_payload)
         return json.dumps({"status":"no_complete_source_files" if page.records else "empty",
             "database":database,"offset":offset,"next_offset":next_offset,
             "rejected":rejected,"training_eligible":False},ensure_ascii=False)
@@ -1237,6 +1238,7 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
         "rejected_rows":rejected,
     }
     _write_json(target.with_name(target.name+".metadata.json"),metadata)
+    _write_json(cursor_path,cursor_payload)
     return json.dumps({"status":"imported_to_review_inbox","database":database,
         "records":len(candidates),"file":str(target),"metadata":metadata,
         "training_eligible":False},ensure_ascii=False)
