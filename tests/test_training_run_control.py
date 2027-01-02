@@ -1,4 +1,4 @@
-import json, os
+import json, os, subprocess, sys
 import pytest
 from gaifia.training_run_control import RunControlError, TrainingProcessLock, RunCheckpoint
 
@@ -21,6 +21,25 @@ def test_process_lock_recovers_after_dead_owner_metadata(tmp_path):
         assert current["token"]!="stale"
     # Kernel flock ownership is released at process exit even if metadata remains.
     assert path.exists()
+
+def test_process_lock_is_released_by_kernel_after_owner_crash(tmp_path):
+    path=tmp_path/"training.lock"
+    script=(
+        "import sys,time; from gaifia.training_run_control import TrainingProcessLock; "
+        "lock=TrainingProcessLock(sys.argv[1]); lock.acquire(); "
+        "print('locked',flush=True); time.sleep(30)"
+    )
+    child=subprocess.Popen([sys.executable,"-c",script,str(path)],
+                           stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    try:
+        assert child.stdout.readline().strip()=="locked"
+        child.kill()
+        child.wait(timeout=10)
+        with TrainingProcessLock(path):
+            assert json.loads(path.read_text())["pid"]==os.getpid()
+    finally:
+        if child.poll() is None:
+            child.kill(); child.wait(timeout=10)
 
 def test_checkpoint_is_manifest_bound_and_monotonic(tmp_path):
     checkpoint=RunCheckpoint(tmp_path/"checkpoint.json",{"revision":"abc","seed":7})
