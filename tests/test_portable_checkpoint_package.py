@@ -46,9 +46,12 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
         assert "cognitive-state/cognitive-state.json" in names
         assert not any(name.startswith("datasets/") for name in names)
         assert not any(name.startswith("external-sessions/") for name in names)
+        assert not any(name.startswith("curriculum/") for name in names)
         manifest = json.loads(archive.read("package-manifest.json"))
         assert manifest["schema"] == 4
         assert manifest["dataset_files_included"] == 0
+        assert manifest["training_examples_included"] is False
+        assert manifest["training_source_pin"]["source_id"] == "synthetic"
         assert manifest["artifact_kind"] == "trained_cognitive_model"
         assert manifest["parameter_count"] is None
         assert manifest["cognitive_capacity_units"] == 350000000
