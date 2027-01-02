@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable, Mapping
 
 from .core import GaifiaError, ResourceBudget, stable_digest
@@ -29,6 +30,7 @@ class D0FoundationalReport:
     candidate_state_digest: str
     promotion_ready: bool
     blockers: tuple[str, ...]
+    candidate_state_path: str | None = None
 
 
 def _preflight_sealed_inputs(
@@ -104,6 +106,7 @@ def run_d0_foundational_stage(
     *,
     thresholds: EvaluationThresholds | None = None,
     budget: ResourceBudget | None = None,
+    candidate_state_path: str | Path | None = None,
 ) -> D0FoundationalReport:
     """Execute real G58 learning and G59 sealed tests, without synthetic passes.
 
@@ -126,16 +129,30 @@ def run_d0_foundational_stage(
         raise GaifiaError("D0 test evidence keys must exactly match unique task procedure IDs")
     _preflight_sealed_inputs(split_manifest, task_rows, test_rows)
 
-    from pathlib import Path
     from tempfile import TemporaryDirectory
 
-    with TemporaryDirectory(prefix="gaifia-d0-candidate-") as candidate_dir:
-        candidate_store = PersistentCognitiveStore(Path(candidate_dir) / "candidate.json")
-        candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
-        return _run_d0_candidate(
-            candidate_store, split_manifest, task_rows, test_rows,
-            thresholds=thresholds, budget=budget,
-        )
+    if candidate_state_path is None:
+        with TemporaryDirectory(prefix="gaifia-d0-candidate-") as candidate_dir:
+            candidate_store = PersistentCognitiveStore(Path(candidate_dir) / "candidate.json")
+            candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
+            return _run_d0_candidate(
+                candidate_store, split_manifest, task_rows, test_rows,
+                thresholds=thresholds, budget=budget,
+            )
+
+    # Optional durable quarantine for the G67 coordinator. The path must be
+    # new: a previous run's candidate is never silently overwritten or reused.
+    durable_path = Path(candidate_state_path).expanduser().resolve()
+    if durable_path.exists():
+        raise GaifiaError("D0 candidate-state path already exists; use a fresh quarantine path")
+    durable_path.parent.mkdir(parents=True, exist_ok=True)
+    candidate_store = PersistentCognitiveStore(durable_path)
+    candidate_store.restore_snapshot(store.snapshot(), allow_replace=True)
+    return _run_d0_candidate(
+        candidate_store, split_manifest, task_rows, test_rows,
+        thresholds=thresholds, budget=budget,
+        candidate_state_path=str(durable_path),
+    )
 
 
 def _run_d0_candidate(
@@ -146,6 +163,7 @@ def _run_d0_candidate(
     *,
     thresholds: EvaluationThresholds | None,
     budget: ResourceBudget | None,
+    candidate_state_path: str | None = None,
 ) -> D0FoundationalReport:
     acquisition = run_foundational_acquisition(
         candidate_store, split_manifest, task_rows, budget=budget,
@@ -210,12 +228,18 @@ def _run_d0_candidate(
         sum(row.examples_evaluated for row in evaluations),
         split_manifest.digest, False, stable_digest(report_payload),
     )
+    candidate_snapshot = candidate_store.snapshot()
+    candidate_digest = stable_digest(candidate_snapshot)
+    if candidate_state_path is not None:
+        persisted = Path(candidate_state_path).read_text(encoding="utf-8")
+        if stable_digest(persisted) != candidate_digest:
+            raise GaifiaError("durable D0 candidate snapshot differs from the evaluated candidate")
     return D0FoundationalReport(
         split_manifest.dataset_pin.dataset_id,
         split_manifest.dataset_pin.version,
         split_manifest.digest,
         acquisition, tuple(evaluations), evidence,
-        stable_digest(candidate_store.snapshot()), False, tuple(blockers),
+        candidate_digest, False, tuple(blockers), candidate_state_path,
     )
 
 
