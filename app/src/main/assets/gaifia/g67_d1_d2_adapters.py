@@ -10,10 +10,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Callable
 
-from .core import GaifiaError, stable_digest
+from .core import CognitiveRecord, GaifiaError, Provenance, stable_digest
 from .g56_data_governance import SplitManifest
 from .g60_guided_competence import GuidedCompetenceTask, run_guided_competence
 from .persistent_store import PersistentCognitiveStore
+from .g67_candidate_vault import StagedCandidateVault
 from .g67_candidate_vault import StagedCandidateVault
 from .g55_training_contract import GateEvidence, TrainingStage, evaluate_gate, gate_by_id
 from .g61_task_dialogue_evaluation import (
@@ -135,10 +136,92 @@ def _require_passed_prior_gate(context: StageContext, gate_id: str) -> GateEvide
     return evidence
 
 
+def build_g63_preference_snapshot_callback(
+    *,
+    live_store: PersistentCognitiveStore,
+    candidate_vault: StagedCandidateVault,
+) -> Callable[[StageContext, PreferenceRanker, PreferenceDataset], str]:
+    """Persist a trained G63 ranker as a provenance-bound D2 candidate record."""
+    if (not isinstance(live_store, PersistentCognitiveStore)
+            or not isinstance(candidate_vault, StagedCandidateVault)
+            or candidate_vault.live_store is not live_store):
+        raise GaifiaError("G63 snapshot integration requires the authoritative store and its candidate vault")
+
+    def persist(context: StageContext, ranker: PreferenceRanker,
+                dataset: PreferenceDataset) -> str:
+        if not isinstance(context, StageContext) or context.stage is not TrainingStage.PREFERENCE_JUDGEMENT:
+            raise GaifiaError("G63 snapshot requires a typed D2 stage context")
+        _require_passed_prior_gate(context, "D0_FOUNDATION")
+        _require_passed_prior_gate(context, "D1_GUIDED")
+        if not isinstance(ranker, PreferenceRanker) or not isinstance(dataset, PreferenceDataset):
+            raise GaifiaError("G63 snapshot requires typed ranker and preference dataset")
+        if dataset.split_manifest.digest != context.manifest.split_manifest_digest:
+            raise GaifiaError("G63 dataset split differs from frozen G67 manifest")
+        if (ranker.rubric_id != dataset.rubric.rubric_id
+                or ranker.training_split_manifest_digest != dataset.split_manifest.digest):
+            raise GaifiaError("G63 ranker is not bound to the supplied rubric and split")
+        training_ids = set(dataset.split_manifest.training_ids)
+        if (not ranker.training_experience_ids
+                or not set(ranker.training_experience_ids).issubset(training_ids)):
+            raise GaifiaError("G63 ranker includes non-training or unpinned experience IDs")
+        if stable_digest(live_store.snapshot()) != context.parent_state_digest:
+            raise GaifiaError("G63 candidate context is bound to stale parent memory")
+        pin = dataset.split_manifest.dataset_pin
+        source_rows = sorted({
+            (row.provenance.source_id, row.provenance.source_kind,
+             row.provenance.revision, row.provenance.locator)
+            for row in dataset.judgements
+        })
+        payload = {
+            "schema": 1, "model_id": ranker.model_id, "version": ranker.version,
+            "rubric_id": ranker.rubric_id, "rubric_digest": dataset.rubric.digest,
+            "feature_names": list(ranker.feature_names), "weights": dict(ranker.weights),
+            "training_digest": ranker.training_digest,
+            "training_split_manifest_digest": ranker.training_split_manifest_digest,
+            "training_experience_ids": list(ranker.training_experience_ids),
+            "preference_dataset_digest": dataset.digest,
+            "source_dataset_id": pin.dataset_id, "source_dataset_version": pin.version,
+            "source_domain": pin.domain,
+            "judgement_sources": [
+                {"source_id": sid, "source_kind": kind, "revision": revision, "locator": locator}
+                for sid, kind, revision, locator in source_rows
+            ],
+            "prior_gate_digests": {
+                gate_id: context.prior_gate_evidence[gate_id].report_digest
+                for gate_id in ("D0_FOUNDATION", "D1_GUIDED")
+            },
+        }
+        provenance = Provenance(
+            "preference-dataset:" + dataset.digest, "human_preference_dataset",
+            revision=dataset.rubric.version, locator=pin.source_url,
+        )
+        record_id = "preference-ranker:" + ranker.training_digest[:20]
+        with TemporaryDirectory(prefix="gaifia-d2-candidate-") as folder:
+            candidate_store = PersistentCognitiveStore(Path(folder) / "candidate.json")
+            candidate_store.restore_snapshot(live_store.snapshot(), allow_replace=True)
+            existing = candidate_store.get(record_id)
+            candidate = CognitiveRecord(record_id, "preference_ranker", payload, provenance)
+            if existing is None:
+                candidate_store.add(candidate)
+            elif (existing.kind != candidate.kind or existing.payload != candidate.payload
+                  or existing.provenance != candidate.provenance):
+                raise GaifiaError("existing G63 ranker record differs from the current reviewed dataset")
+            digest = candidate_vault.persist_context(context, candidate_store.snapshot())
+        snapshot_path = candidate_vault.root / (context.stage.value + ".snapshot.json")
+        if (not snapshot_path.is_file()
+                or stable_digest(snapshot_path.read_text(encoding="utf-8")) != digest):
+            raise GaifiaError("G67 vault did not persist the exact G63 candidate snapshot")
+        if stable_digest(PersistentCognitiveStore(snapshot_path).snapshot()) != digest:
+            raise GaifiaError("G67 D2 candidate snapshot failed store validation")
+        return digest
+
+    return persist
+
+
 def build_d2_preference_runner(
     *,
     preference_workload: Callable[[StageContext], PreferenceDataset],
-    candidate_snapshot: Callable[[StageContext, PreferenceRanker], str],
+    candidate_snapshot: Callable[[StageContext, PreferenceRanker, PreferenceDataset], str],
     epochs: int = 250,
 ) -> Callable[[StageContext], StageRunResult]:
     """Run G63 human-preference learning and its held-out ranker evaluation."""
@@ -159,7 +242,7 @@ def build_d2_preference_runner(
             dataset, context.prior_gate_evidence, epochs=epochs,
         )
         evaluation = evaluate_preference_ranker(ranker, dataset)
-        digest = candidate_snapshot(context, ranker)
+        digest = candidate_snapshot(context, ranker, dataset)
         if not isinstance(digest, str) or len(digest) != 64:
             raise GaifiaError("D2 candidate snapshot callback must return a SHA-256 digest")
         return StageRunResult(digest, evaluation.gate_evidence)
@@ -299,7 +382,8 @@ def assemble_d0_d5_runner_registry(
 
 
 __all__ = [
-    "build_g60_guided_training_callback", "build_d1_guided_runner", "build_d2_preference_runner",
+    "build_g60_guided_training_callback", "build_d1_guided_runner",
+    "build_g63_preference_snapshot_callback", "build_d2_preference_runner",
     "build_d3_post_training_runner", "build_d4_continual_runner",
     "build_d5_qualification_runner", "assemble_d0_d5_runner_registry",
 ]
