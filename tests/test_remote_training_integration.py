@@ -156,3 +156,37 @@ def test_remote_python_structure_adapter_uses_static_ast_without_execution(tmp_p
     assert not (tmp_path / "datasets").exists()
 
 
+
+
+def test_remote_source_adapter_rejects_raw_stream_over_16_mib_before_conversion(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import gaifia.remote_dataset_stream as remote
+
+    revision = "d" * 40
+    monkeypatch.setattr(remote,"inspect_huggingface_dataset",lambda *_args,**_kwargs:{
+        "revision":revision,"license_id":"cc0-1.0","gated":False,"private":False,
+    })
+    def stream(_pin, **_kwargs):
+        oversized_source = "x" * 900_000
+        for index in range(19):
+            yield {"row":{
+                "task_id":f"large-{index}","text":"Oversized source task",
+                "code":oversized_source,
+                "test_list":["assert f(1) == 1"],
+            }},SimpleNamespace(next_offset=index+1)
+    monkeypatch.setattr(remote,"stream_huggingface_rows",stream)
+
+    try:
+        train_remote_dataset(
+            str(tmp_path),"owner/large-programming",revision,"default","train",
+            "programming","Dataset owner","CC0-1.0",
+            "https://creativecommons.org/publicdomain/zero/1.0/",
+            0.9,"Reviewed bounded test.",True,max_records=20,page_size=1,
+            max_episodes=1,source_format="mbpp_programming_task",
+        )
+    except ValueError as exc:
+        assert "16 MiB intake budget" in str(exc)
+    else:
+        raise AssertionError("raw provider intake above 16 MiB must be rejected")
+    checkpoint_dir = tmp_path/"remote-stream-checkpoints"
+    assert not checkpoint_dir.exists() or not list(checkpoint_dir.glob("*.json"))
