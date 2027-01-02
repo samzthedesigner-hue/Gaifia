@@ -855,6 +855,10 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     source_files=[runtime_root/"phone_training.py"]
     source_files.extend(sorted((runtime_root/"gaifia").glob("*.py")))
     source_files.extend(sorted((runtime_root/"tests").glob("*.py")))
+    source_files.extend(
+        runtime_root/name for name in ("identity_bootstrap.json", "identity_bootstrap.tokens.json")
+        if (runtime_root/name).is_file()
+    )
     hashes={}
     architecture_descriptor={
         "schema":1,
@@ -876,6 +880,9 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
         "qualification_tests":[source.relative_to(runtime_root).as_posix()
                                for source in source_files if source.is_file()
                                and source.parent == runtime_root/"tests"],
+        "runtime_assets":[source.relative_to(runtime_root).as_posix()
+                          for source in source_files if source.is_file()
+                          and source.suffix == ".json"],
         "authoritative_learned_state":"cognitive-state/cognitive-state.json",
         "resident_resource_cache":"optional_regenerable_dacs_cache",
     }
@@ -1047,6 +1054,9 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                     or any(not isinstance(name,str) or name not in hashes for name in runtime_modules)
                     or not isinstance(qualification_tests,list)
                     or any(not isinstance(name,str) or name not in hashes for name in qualification_tests)
+                    or not isinstance(descriptor.get("runtime_assets"),list)
+                    or any(name not in {"identity_bootstrap.json", "identity_bootstrap.tokens.json"}
+                           or name not in hashes for name in descriptor.get("runtime_assets", []))
                     or manifest.get("parameter_count") is not None
                     or isinstance(manifest.get("cognitive_capacity_units"),bool)
                     or not isinstance(manifest.get("cognitive_capacity_units"),int)
@@ -1055,7 +1065,9 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
         else:
             raise ValueError("unsupported Gaifia model artifact schema")
         for relative,digest in hashes.items():
-            if (not isinstance(relative,str) or not relative.endswith(".py")
+            if (not isinstance(relative,str) or Path(relative).suffix not in {".py", ".json"}
+                    or (Path(relative).suffix == ".json"
+                        and relative not in {"identity_bootstrap.json", "identity_bootstrap.tokens.json"})
                     or relative.startswith("/") or ".." in Path(relative).parts
                     or not isinstance(digest,str) or not re.fullmatch(r"[0-9a-f]{64}",digest)):
                 raise ValueError("portable checkpoint runtime hash manifest is invalid")
