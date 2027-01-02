@@ -15,6 +15,8 @@ from gaifia.g67_workload_providers import build_reviewed_d0_workload, d0_workloa
 from gaifia.g67_developmental_provider_adapter import (
     build_guided_competence_tasks, build_dialogue_dataset,
 )
+from gaifia.g67_preference_provider_adapter import build_preference_dataset
+from gaifia.g62_preference_data import PreferenceRubric
 from gaifia.g67_d0_adapter import commit_d0_candidate_snapshot
 from gaifia.core import stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -311,6 +313,56 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(len(dataset.scenarios_for("validation")), len(split.validation_ids))
         self.assertTrue(all(row.provenance.source_kind == "expert_scenario"
                             for row in dataset.scenarios))
+
+    def test_builds_human_blinded_preference_dataset_for_d2(self):
+        split, base_lines, card, review = _dataset_fixture()
+        rubric = PreferenceRubric("gaifia-core", "1")
+        rows = []
+        feature_names = rubric.feature_names
+        for index, line in enumerate(base_lines):
+            outer = json.loads(line.decode("utf-8"))
+            experience_id = outer["experience_id"]
+            left_id, right_id = f"candidate-a-{index}", f"candidate-b-{index}"
+            left_features = {name: 0.8 for name in feature_names}
+            right_features = {name: 0.2 for name in feature_names}
+            rows.append(({
+                "experience_id": experience_id,
+                "group_id": outer["group_id"],
+                "source_locator": "preference:" + experience_id,
+                "content": {
+                    "task_type": "preference_judgement",
+                    "task_id": "core-preference-suite",
+                    "rubric_id": rubric.rubric_id,
+                    "judgement_id": "judgement-" + experience_id,
+                    "candidates": [
+                        {"candidate_id": left_id, "features": left_features,
+                         "hard_constraints_passed": True, "safety_flags": [],
+                         "evidence_refs": [outer["source_locator"]]},
+                        {"candidate_id": right_id, "features": right_features,
+                         "hard_constraints_passed": True, "safety_flags": [],
+                         "evidence_refs": [outer["source_locator"]]},
+                    ],
+                    "left_candidate_id": left_id,
+                    "right_candidate_id": right_id,
+                    "preferred_candidate_id": left_id,
+                    "display_order": [left_id, right_id],
+                    "annotator_id": "reviewer-" + str(index % 3),
+                    "annotator_role": "domain_expert" if index % 3 == 0 else "human",
+                    "confidence": 0.9,
+                    "rationale": "The preferred candidate is more correct and evidence-grounded.",
+                },
+            }, None))
+        intake = normalize_provider_rows(rows, card=card, review=review, max_records=100)
+        self.assertEqual(intake.rows_accepted, len(base_lines), intake.rejected)
+        dataset = build_preference_dataset(
+            split, intake.jsonl_lines, rubric, card=card, review=review,
+        )
+        self.assertEqual(len(dataset.candidates), 2 * len(split.experience_groups))
+        self.assertEqual(len(dataset.judgements), len(split.experience_groups))
+        self.assertEqual(len(dataset.judgements_for("train")), len(split.training_ids))
+        self.assertEqual(len(dataset.judgements_for("validation")), len(split.validation_ids))
+        self.assertEqual(len(dataset.judgements_for("test")), len(split.test_ids))
+        self.assertEqual(dataset.disagreement_summary()["annotator_count"], 3)
 
     def test_assembles_three_independently_reviewed_sources_into_d0_workload(self):
         source = _dataset_fixture(
