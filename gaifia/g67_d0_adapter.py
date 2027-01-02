@@ -40,6 +40,8 @@ def commit_d0_candidate_snapshot(
     if not isinstance(report, D0FoundationalReport):
         raise GaifiaError("D0 promotion requires its typed foundational report")
     gate = gate_by_id("D0_FOUNDATION")
+    if (report.parent_state_digest != expected_parent_state_digest):
+        raise GaifiaError("D0 report parent state does not match the staged parent digest")
     if (not report.promotion_ready or report.blockers
             or report.gate_evidence.held_out_split_digest != report.split_manifest_digest
             or not evaluate_gate(gate, report.gate_evidence)):
@@ -154,6 +156,8 @@ def bind_d0_foundational_runner(
             raise GaifiaError("G85 callback did not return a D0FoundationalReport")
         if report.split_manifest_digest != context.manifest.split_manifest_digest:
             raise GaifiaError("G85 report split differs from the frozen G67 manifest")
+        if report.parent_state_digest != context.parent_state_digest:
+            raise GaifiaError("G85 report parent state differs from the frozen G67 parent")
         if report.gate_evidence.gate_id != "D0_FOUNDATION":
             raise GaifiaError("G85 report returned the wrong D0 gate")
         if report.candidate_state_path is not None:
