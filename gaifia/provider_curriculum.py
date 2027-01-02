@@ -176,6 +176,8 @@ def _validate_task(payload: Any) -> str | None:
                     "target_context", "target_rule", "expected", "facts")
         if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
                 for k in required[:3])
+                or not isinstance(payload.get("target_context"), str)
+                or not payload["target_context"].strip()
                 or payload["source_domain_id"] == payload["target_domain_id"]
                 or not isinstance(payload.get("target_rule"), dict)
                 or not isinstance(payload.get("expected"), bool)
