@@ -1,10 +1,35 @@
 import unittest
+from unittest.mock import patch
 
 from gaifia.core import GaifiaError
 from gaifia.dataset_workspace import (
     CodeVaultImportPage, CodeVaultReadOnlyClient, prepare_codevault_page,
     prepare_pasted_dataset,
 )
+from gaifia.codevault_read_api import (
+    CodeVaultPage, CodeVaultSourceMetadata, CodeVaultSourceContent,
+)
+
+
+def cv_metadata(platform="github"):
+    return CodeVaultSourceMetadata(
+        "cv-file-1", platform, "owner/repo", "src/main.py", "main.py",
+        "Python", 13, "a" * 40,
+        "https://github.com/owner/repo/blob/main/src/main.py",
+        "https://raw.githubusercontent.com/owner/repo/main/src/main.py",
+    )
+
+
+def cv_content(database="neon_postgresql", truncated=False):
+    source = "print('hello')"
+    return CodeVaultSourceContent(
+        "cv-file-1", "github", "owner/repo", "src/main.py", "main.py",
+        "Python", len(source.encode()), "a" * 40,
+        "https://github.com/owner/repo/blob/main/src/main.py",
+        "https://raw.githubusercontent.com/owner/repo/main/src/main.py",
+        source, "utf-8", 9000 if truncated else len(source.encode()),
+        len(source.encode()), truncated, database,
+    )
 
 
 class DatasetWorkspaceTests(unittest.TestCase):
@@ -48,106 +73,65 @@ class DatasetWorkspaceTests(unittest.TestCase):
                 dataset_name="bad", domain="audio", source_family_id="bad", format="json",
             )
 
-    def test_codevault_page_maps_to_review_only_candidates_without_inventing_license(self):
-        source = "print('hello')\\n"
+    def test_codevault_page_maps_to_pending_candidates_with_platform_provenance(self):
+        source = "print('hello')"
         page = CodeVaultImportPage(({
             "provider": "github", "repository": "owner/repo", "path": "main.py",
-            "language": "python", "source": source,
-            "source_file_id": "12345678-1234-1234-1234-123456789abc",
-            "source_reference": "https://codevault-edge.samzthedesigner.workers.dev/api/public/v1/source-files/12345678-1234-1234-1234-123456789abc/content",
+            "language": "python", "source": source, "source_file_id": "cv-file-1",
+            "source_reference": "https://codevault-edge.samzthedesigner.workers.dev/api/public/v1/source-files/cv-file-1/content",
+            "source_database": "neon", "content_truncated": False,
         },), None, "codevault-public-api:1.1.0")
         batch = prepare_codevault_page(page, dataset_name="CodeVault export", domain="programming")
-        self.assertEqual(batch.rows[0]["task_type"], "code_artifact_candidate")
-        self.assertEqual(batch.rows[0]["provider"], "github")
-        self.assertEqual(batch.rows[0]["review_status"], "pending")
-        self.assertEqual(len(batch.rows[0]["sha256"]), 64)
-        self.assertNotIn("license_id", batch.rows[0])
+        row = batch.rows[0]
+        self.assertEqual(row["task_type"], "code_artifact_candidate")
+        self.assertEqual(row["provider"], "codevault")
+        self.assertEqual(row["platform"], "github")
+        self.assertEqual(row["review_status"], "pending")
+        self.assertEqual(len(row["sha256"]), 64)
+        self.assertNotIn("license_id", row)
 
-    def test_codevault_bridge_requires_the_verified_public_api_host(self):
+    def test_codevault_bridge_requires_verified_public_api_host(self):
         with self.assertRaises(GaifiaError):
             CodeVaultReadOnlyClient("http://localhost:8000/api/public/v1")
         with self.assertRaises(GaifiaError):
             CodeVaultReadOnlyClient("https://example.com/api/public/v1")
 
-    def test_codevault_client_reads_public_api_metadata_then_content(self):
-        import json
-        from unittest.mock import patch
-
-        source = "print('hello')\\n"
-        file_id = "12345678-1234-1234-1234-123456789abc"
-        responses = [
-            {"data": [{
-                "id": file_id, "platform": "github", "repository_name": "owner/repo",
-                "path": "main.py", "filename": "main.py", "language": "Python",
-                "extension": ".py", "size_bytes": len(source), "sha": "a" * 40,
-            }], "pagination": {"limit": 1, "offset": 0, "has_more": False, "next_offset": None}},
-            {"data": {"content": source, "content_truncated": False},
-             "meta": {"read_only": True, "api_version": "1.1.0"}},
-        ]
-
-        class Response:
-            status = 200
-            def __init__(self, payload): self.raw = json.dumps(payload).encode()
-            def __enter__(self): return self
-            def __exit__(self, *args): return False
-            def read(self, size=-1): return self.raw[:size]
-
-        calls = []
-        def fake_open(request, timeout):
-            calls.append(request.full_url)
-            return Response(responses.pop(0))
-
+    def test_codevault_client_uses_primary_neon_content_adapter(self):
         client = CodeVaultReadOnlyClient()
-        with patch("gaifia.dataset_workspace.urllib.request.urlopen", side_effect=fake_open):
-            page = client.fetch_page(limit=1)
+        metadata = cv_metadata()
+        content = cv_content()
+        with patch("gaifia.codevault_read_api.CodeVaultAPI.list_source_files",
+                   return_value=CodeVaultPage((metadata,), 0, None)) as listing, \
+             patch("gaifia.codevault_read_api.CodeVaultAPI.fetch_source_file",
+                   return_value=content) as fetch:
+            page = client.fetch_page(limit=1, query="python")
         self.assertEqual(len(page.records), 1)
-        self.assertIn("/api/public/v1/source-files?", calls[0])
-        self.assertIn("/source-files/" + file_id + "/content", calls[1])
-        self.assertEqual(page.records[0]["source"], source)
+        self.assertEqual(page.records[0]["source"], content.content)
         self.assertEqual(page.records[0]["provider"], "github")
+        self.assertEqual(page.records[0]["source_database"], "neon")
+        listing.assert_called_once()
+        fetch.assert_called_once_with("cv-file-1")
 
-    def test_codevault_page_limit_is_bounded(self):
+    def test_codevault_client_reads_d1_mirror_separately_and_marks_truncation(self):
+        client = CodeVaultReadOnlyClient()
+        metadata = cv_metadata("codeberg")
+        content = cv_content(database="cloudflare_d1", truncated=True)
+        with patch("gaifia.codevault_read_api.CodeVaultAPI.list_source_files",
+                   return_value=CodeVaultPage((metadata,), 0, None)), \
+             patch("gaifia.codevault_read_api.CodeVaultAPI.fetch_mirror_content",
+                   return_value=content) as fetch:
+            page = client.fetch_page(limit=1, database="d1")
+        self.assertTrue(page.records[0]["content_truncated"])
+        self.assertEqual(page.records[0]["source_database"], "d1")
+        fetch.assert_called_once_with("cv-file-1")
+
+    def test_codevault_page_limit_and_database_are_bounded(self):
         client = CodeVaultReadOnlyClient()
         with self.assertRaises(GaifiaError):
             client.fetch_page(limit=11)
+        with self.assertRaises(GaifiaError):
+            client.fetch_page(database="other")
 
 
 if __name__ == "__main__":
     unittest.main()
-
-
-    def test_codevault_client_can_read_the_d1_mirror_separately(self):
-        import json
-        from unittest.mock import patch
-
-        file_id = "12345678-1234-1234-1234-123456789abc"
-        responses = [
-            {"data": [{
-                "id": file_id, "platform": "codeberg", "repository_name": "owner/repo",
-                "path": "src/main.py", "filename": "main.py", "language": "Python",
-                "extension": ".py", "size_bytes": 20, "sha": "b" * 40,
-            }], "pagination": {"limit": 1, "offset": 0, "has_more": False, "next_offset": None}},
-            {"data": {"content": "print('d1')", "content_truncated": False},
-             "meta": {"read_only": True, "api_version": "1.1.0", "database": "cloudflare_d1"}},
-        ]
-
-        class Response:
-            status = 200
-            def __init__(self, payload): self.raw = json.dumps(payload).encode()
-            def __enter__(self): return self
-            def __exit__(self, *args): return False
-            def read(self, size=-1): return self.raw[:size]
-
-        calls = []
-        def fake_open(request, timeout):
-            calls.append(request.full_url)
-            return Response(responses.pop(0))
-
-        with patch("gaifia.dataset_workspace.urllib.request.urlopen", side_effect=fake_open):
-            page = CodeVaultReadOnlyClient().fetch_page(limit=1, database="d1")
-        self.assertIn("/mirror/source-files/" + file_id + "/content", calls[1])
-        self.assertEqual(page.records[0]["source_database"], "d1")
-
-    def test_codevault_client_rejects_unknown_database(self):
-        with self.assertRaises(GaifiaError):
-            CodeVaultReadOnlyClient().fetch_page(database="other")
