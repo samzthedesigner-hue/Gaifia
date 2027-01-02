@@ -31,6 +31,16 @@ _VIEW_KINDS = {
         "lexical_entry", "language_construction", "lexical_construction",
         "language_observation",
     }),
+    "evidence_history": frozenset({
+        "foundation_source_manifest", "learning_experience", "evidence_record",
+        "evaluation_report", "transfer_evidence", "inquiry_evidence",
+        "hypothesis_evidence", "validation_evidence", "experiment_evidence",
+    }),
+    "evidence_history": frozenset({
+        "foundation_source_manifest", "learning_experience", "evidence_record",
+        "evaluation_report", "transfer_evidence", "inquiry_evidence",
+        "hypothesis_evidence", "validation_evidence", "experiment_evidence",
+    }),
 }
 
 
@@ -65,7 +75,7 @@ class InvalidationResult:
 
 
 class SharedCognitiveMemory:
-    """Six logical views backed by exactly one PersistentCognitiveStore."""
+    """Seven logical views backed by exactly one PersistentCognitiveStore."""
 
     VERSION = "1"
 
@@ -83,6 +93,8 @@ class SharedCognitiveMemory:
         if name not in _VIEW_KINDS:
             raise GaifiaError("unknown logical memory view")
         rows = self.store.records(status=status)
+        if len(rows) > self.max_scan:
+            raise GaifiaError("memory view scan exceeds configured record budget")
         return tuple(row for row in rows if row.kind in _VIEW_KINDS[name])
 
     def memberships(self, record_id: str) -> tuple[str, ...]:
@@ -307,6 +319,8 @@ class SharedCognitiveMemory:
     def consistency_report(self) -> dict:
         """Audit view membership and dependency status over one store snapshot."""
         rows = self.store.records()
+        if len(rows) > self.max_scan:
+            raise GaifiaError("memory consistency scan exceeds configured record budget")
         by_id = {row.record_id: row for row in rows}
         memberships: dict[str, list[str]] = {}
         for row in rows:
