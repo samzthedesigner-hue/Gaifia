@@ -118,17 +118,31 @@ class AndroidDeviceResourceSampler(
             } else {
                 0
             }
-            accumulator.recordSample(
-                DeviceResourceSample(
-                    elapsedRealtimeMs = SystemClock.elapsedRealtime(),
-                    processCpuTimeMs = Process.getElapsedCpuTime(),
-                    processPssBytes = debugInfo.totalPss.toLong() * 1024L,
-                    processPrivateDirtyBytes = debugInfo.totalPrivateDirty.toLong() * 1024L,
-                    availableSystemMemoryBytes = memoryInfo.availMem,
-                    thermalStatus = thermalStatus,
-                    batteryPercent = batteryPercent
-                )
+            val sample = DeviceResourceSample(
+                elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                processCpuTimeMs = Process.getElapsedCpuTime(),
+                processPssBytes = debugInfo.totalPss.toLong() * 1024L,
+                processPrivateDirtyBytes = debugInfo.totalPrivateDirty.toLong() * 1024L,
+                availableSystemMemoryBytes = memoryInfo.availMem,
+                thermalStatus = thermalStatus,
+                batteryPercent = batteryPercent
             )
+            accumulator.recordSample(sample)
+            runCatching {
+                stateDirectory.mkdirs()
+                val sampleJson = JSONObject(mapOf(
+                    "recorded_at_ms" to System.currentTimeMillis(),
+                    "elapsed_realtime_ms" to sample.elapsedRealtimeMs,
+                    "process_cpu_time_ms" to sample.processCpuTimeMs,
+                    "process_pss_bytes" to sample.processPssBytes,
+                    "process_private_dirty_bytes" to sample.processPrivateDirtyBytes,
+                    "available_system_memory_bytes" to sample.availableSystemMemoryBytes,
+                    "thermal_status" to sample.thermalStatus,
+                    "battery_percent" to sample.batteryPercent
+                )).toString()
+                File(stateDirectory, "device-resource-samples.jsonl")
+                    .appendText(sampleJson + "\n", Charsets.UTF_8)
+            }
         } catch (_: RuntimeException) {
             // A failed sample is omitted; a report with no samples cannot pass.
         }
