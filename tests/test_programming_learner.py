@@ -4,8 +4,12 @@ from gaifia.core import GaifiaError, RecordStatus
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.programming_learner import (
     ProgrammingTask, ProgrammingTestCase, RestrictedPythonEvaluator,
-    evaluate_programming_task, learn_programming_task,
+    build_programming_task_partitions, evaluate_programming_task,
+    learn_programming_task,
 )
+from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
+from gaifia.g56_data_governance import build_split_manifest
+from gaifia.provider_curriculum import ProviderDatasetCard, ProviderReview, normalize_provider_rows
 
 
 def task(source="def add(a, b):\n    return a + b\n", expected=5, task_id="add-two"):
@@ -124,3 +128,92 @@ def test_programming_task_requires_typed_nonempty_tests():
             "empty", "No tests.", "python", "def f():\n    return 1\n",
             (), "fixture", "1", "row:1",
         )
+
+def _programming_provider_fixture():
+    rows = tuple(
+        Experience(
+            f"prog-{i}", "fixture/mbpp", "computer_science", f"program-{i}",
+            f"unique programming task description {i}",
+            fingerprint_text(f"unique programming task description {i}"),
+        )
+        for i in range(60)
+    )
+    metadata = DatasetMetadata(
+        dataset_id="fixture/mbpp", title="Reviewed programming fixture",
+        domain="computer_science",
+        source_url="https://huggingface.co/datasets/fixture/mbpp",
+        creator="fixture authors", license_id="CC-BY-4.0",
+        license_url="https://creativecommons.org/licenses/by/4.0/",
+        version="3" * 40, provenance_note="test-only executable task fixture",
+        quality_score=0.95, record_count=len(rows),
+        content_fingerprint="c" * 64, safety_reviewed=True,
+    )
+    split = build_split_manifest(metadata, rows, seed=23)
+    payload_rows = []
+    for i, experience in enumerate(rows):
+        payload_rows.append(({
+            "experience_id": experience.experience_id,
+            "group_id": experience.group_id,
+            "source_locator": f"mbpp:{i}",
+            "content": {
+                "task_type": "programming_task",
+                "task_id": f"add-{i}",
+                "prompt": "Add two integer inputs.",
+                "language": "python",
+                "reference_solution": "def add(a, b):\\n    return a + b\\n",
+                "tests": [{"args": [i, 2], "expected": i + 2}],
+            },
+        }, None))
+    card = ProviderDatasetCard("fixture/mbpp", "3" * 40, "CC-BY-4.0")
+    review = ProviderReview(
+        "fixture/mbpp", "3" * 40, "CC-BY-4.0", "test-owner",
+        "review-mbpp", True, True, True, True, True,
+    )
+    intake = normalize_provider_rows(payload_rows, card=card, review=review, max_records=100)
+    assert intake.rows_accepted == len(rows), intake.rejected
+    return split, intake.jsonl_lines
+
+
+def test_programming_provider_adapter_builds_frozen_disjoint_partitions(tmp_path):
+    split, lines = _programming_provider_fixture()
+    partitions = build_programming_task_partitions(split, lines)
+    assert partitions.split_digest == split.digest
+    assert len(partitions.training) == len(split.training_ids)
+    assert len(partitions.validation) == len(split.validation_ids)
+    assert len(partitions.sealed_test) == len(split.test_ids)
+    training_ids = {task.source_locator for task in partitions.training}
+    validation_ids = {task.source_locator for task in partitions.validation}
+    test_ids = {task.source_locator for task in partitions.sealed_test}
+    assert not training_ids & validation_ids
+    assert not training_ids & test_ids
+    assert not validation_ids & test_ids
+    store = PersistentCognitiveStore(tmp_path / "programming-memory.json")
+    learned = [learn_programming_task(store, task) for task in partitions.training]
+    assert all(result.status == "learned" for result in learned)
+    assert len(store.records()) == len(partitions.training)
+    assert not any(row.payload.get("claim_key", "").endswith(task.task_id)
+                   for row in store.records() for task in partitions.sealed_test)
+
+
+def test_programming_provider_adapter_rejects_group_tampering():
+    split, lines = _programming_provider_fixture()
+    outer = __import__("json").loads(lines[0].decode("utf-8"))
+    outer["group_id"] = "forged-program-group"
+    changed = (__import__("json").dumps(
+        outer, sort_keys=True, separators=(",", ":")
+    ) + "\\n").encode()
+    with pytest.raises(GaifiaError, match="group differs"):
+        build_programming_task_partitions(split, (changed,) + lines[1:])
+
+
+def test_programming_provider_adapter_rejects_untyped_test_cases():
+    split, lines = _programming_provider_fixture()
+    outer = __import__("json").loads(lines[0].decode("utf-8"))
+    payload = __import__("json").loads(outer["content"])
+    payload["tests"] = [{"input": [1, 2], "expected": 3}]
+    outer["content"] = __import__("json").dumps(payload, sort_keys=True, separators=(",", ":"))
+    changed = (__import__("json").dumps(
+        outer, sort_keys=True, separators=(",", ":")
+    ) + "\\n").encode()
+    with pytest.raises(GaifiaError, match="test cases require args"):
+        build_programming_task_partitions(split, (changed,) + lines[1:])
