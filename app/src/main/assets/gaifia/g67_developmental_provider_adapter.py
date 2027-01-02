@@ -104,6 +104,17 @@ def build_guided_competence_tasks(
                 if (any(atom.predicate == target for atom in facts)
                         or any(atom.predicate != target for atom in positive + negative)):
                     raise GaifiaError("guided demonstration leaks or mismatches its task target predicate")
+                source_evidence = {
+                    row.experience_id: row for row in by_task[task_id].training
+                }.get(experience_id)
+                if source_evidence is None or (
+                    facts, positive, negative
+                ) != (
+                    source_evidence.facts, source_evidence.positive, source_evidence.negative
+                ):
+                    raise GaifiaError(
+                        "guided demonstration must be an annotation of the exact frozen training evidence"
+                    )
                 evidence = FoundationalEvidence(
                     experience_id, group_id, facts, positive, negative,
                     outer["source_locator"],
