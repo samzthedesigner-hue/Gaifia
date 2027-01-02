@@ -6,7 +6,7 @@ from pathlib import Path
 from gaifia.core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
 from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
 from gaifia.g67_d0_adapter import bind_d0_foundational_runner, commit_d0_candidate_snapshot
-from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
+from gaifia.g58_foundational_acquisition import FoundationalAcquisitionResult, FoundationalTaskResult\nfrom gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.g85_foundational_stage import D0FoundationalReport
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -81,6 +81,19 @@ class G67D0AdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(GaifiaError, "digest mismatch"):
                 runner(context())
 
+    def _add_d0_provenance(self, candidate):
+        provenance = Provenance("dataset", "reviewed_dataset_annotation", revision="revision")
+        candidate.add(CognitiveRecord(
+            "foundation-source:procedure", "foundation_source_manifest",
+            {"dataset_id": "dataset", "dataset_version": "revision",
+             "split_manifest_digest": "b" * 64},
+            provenance,
+        ))
+        candidate.add(CognitiveRecord(
+            "procedure", "procedure", {"procedure_id": "procedure"},
+            provenance, dependencies=("foundation-source:procedure",),
+        ))
+
     def _qualified_d0_report(self, candidate_path, candidate_digest):
         gate = gate_by_id("D0_FOUNDATION")
         evidence = GateEvidence(
@@ -89,9 +102,16 @@ class G67D0AdapterTests(unittest.TestCase):
             gate.minimum_examples, "b" * 64, True, stable_digest({"passed": True}),
         )
         original = report()
+        acquisition = FoundationalAcquisitionResult(
+            original.dataset_id, original.dataset_version, original.split_manifest_digest,
+            (FoundationalTaskResult(
+                "task", "social_sciences", "chain", "learned",
+                "procedure", 1, ("acquisition",), "learned",
+            ),),
+        )
         return D0FoundationalReport(
             original.dataset_id, original.dataset_version, original.split_manifest_digest,
-            original.acquisition, original.evaluations, evidence,
+            acquisition, original.evaluations, evidence,
             candidate_digest, True, (), str(candidate_path),
         )
 
@@ -103,6 +123,7 @@ class G67D0AdapterTests(unittest.TestCase):
             candidate_path = Path(directory) / "candidate.json"
             candidate = PersistentCognitiveStore(candidate_path)
             candidate.restore_snapshot(live.snapshot(), allow_replace=True)
+            self._add_d0_provenance(candidate)
             candidate.add(CognitiveRecord("learned", "concept", {"value": "new"},
                                           Provenance("dataset", "reviewed_dataset_annotation"),
                                           dependencies=("parent",)))
