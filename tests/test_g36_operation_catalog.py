@@ -115,7 +115,7 @@ class G36OperationCatalogTests(unittest.TestCase):
         result = execute_graph(
             graph, build_core_operation_registry(), budget=ResourceBudget(max_steps=20),
         )
-        self.assertEqual(result.status, ExecutionStatus.FAILED)
+        self.assertEqual(result.status, ExecutionStatus.DEFERRED)
         self.assertIn("budget exhausted", result.reason)
 
     def test_bad_request_payload_fails_closed(self):
