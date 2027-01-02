@@ -97,3 +97,17 @@ The existing revision-pinned file adapters cover GitHub, GitLab, Codeberg and So
 SourceForge now has a bounded metadata adapter for public project and Git-mount metadata. F-Droid has a bounded parser for already obtained signed index-v1 metadata, extracting upstream source URLs and declared licence/version information only; it never treats APK binaries as training examples. These two sources are explicitly marked `metadata_only`: Gaifia does not yet retrieve source files from SourceForge or automatically resolve F-Droid source URLs into verified forge pins. Their presence in the registry is not represented as full source ingestion.
 
 Other CodeVault providers and adjacent domains are retained in the cross-domain registry. No provider's public availability implies a training licence. The CodeVault bridge remains a client contract pending the live read-only CodeVault API endpoint and authentication contract.
+
+
+## Live CodeVault API contract integration — 2027-01-02
+
+The CodeVault repository was inspected and its deployed Worker contract is now reflected in Gaifia's client. The exact public read-only API base is `https://codevault-edge.samzthedesigner.workers.dev/api/public/v1`.
+
+- Gaifia reads `GET /source-files?limit=&offset=&q=&platform=&language=`, then retrieves each indexed file through `GET /source-files/{id}/content` from Neon.
+- It can separately request `GET /mirror/source-files/{id}/content` from the Cloudflare D1 mirror. D1 responses that are explicitly truncated are not accepted as complete source files.
+- The client follows the documented unauthenticated read-only contract and does not forward bearer tokens, device keys, Neon credentials, SQL, or write requests.
+- The CodeVault API deliberately exposes only public indexed source files from GitHub, GitLab, Codeberg and Software Heritage. It does not expose private records, saved snippets, or personal/device data. The client therefore imports only this public source-file scope.
+- The current public API metadata does not provide a verified upstream licence or commit revision. Imported rows are consequently stored as `code_artifact_candidate` with `review_status=pending`, content SHA-256 and original CodeVault source reference. They are not promoted to training-ready `code_artifact` records and cannot bypass rights/revision review.
+- Page size is capped at ten full-content reads per request; individual source files are capped at 250 KB in Gaifia. Cursor pagination is the API's numeric offset. The CodeVault API's own response metadata remains the authority for pagination.
+
+This is now a concrete client for the actual CodeVault Worker API rather than the earlier hypothetical endpoint contract. Live endpoint availability and end-to-end Android execution still require qualification.
