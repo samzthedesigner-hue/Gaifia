@@ -1,8 +1,11 @@
 import hashlib, json
 from concurrent.futures import ThreadPoolExecutor
 import pytest
-from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
-from gaifia.core import GaifiaError
+from gaifia.dacs import (
+    ActivationRequirements, DemandActivatedSubsystems, ResourceDescriptor,
+)
+from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus
+from gaifia.persistent_store import PersistentCognitiveStore
 
 def descriptor(root,rid,name,value,scope="global",deps=()):
     raw=json.dumps(value,sort_keys=True).encode()
@@ -158,3 +161,72 @@ def test_dacs_eviction_and_cold_reload_do_not_remove_durable_learned_memory(tmp_
     reopened_memory = NativeCognitiveMemory(PersistentCognitiveStore(memory_path))
     recalled = reopened_memory.recall("water evaporates condensation precipitation")
     assert [row.record_id for row in recalled] == ["memory:water-cycle"]
+
+def test_dacs_syncs_structured_native_resources_and_keeps_store_authoritative(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "cognitive-state.json")
+    store.add(CognitiveRecord(
+        "knowledge:gravity", "semantic_fact",
+        {"cognitive_value": {"kind": "knowledge_resource",
+                             "data": {"topic": "gravity", "definition": "Attraction."}},
+         "domain_tags": ["physics"]},
+        Provenance("reviewed-physics", "provider", revision="r1"),
+    ))
+    dacs = DemandActivatedSubsystems(tmp_path / "dacs")
+    resource_ids = dacs.sync_cognitive_store(store)
+    assert len(resource_ids) == 1
+    requirements = ActivationRequirements(task_families=("explain",))
+    candidates = dacs.find(requirements)
+    assert tuple(row.resource_id for row in candidates) == resource_ids
+    assert dacs.stats()["warm_entries"] == 0
+    with dacs.task_scope("explain-gravity"):
+        report = dacs.activate("explain-gravity", requirements)
+        assert report.status == "complete"
+        payload = dacs.load(resource_ids[0])
+        assert payload["cognitive_value"]["data"]["topic"] == "gravity"
+        dacs.record_use(resource_ids[0], outcome="used", reason="typed explanation input")
+    assert dacs.stats()["hot_entries"] == 0
+    assert store.get("knowledge:gravity") is not None
+    assert store.get("knowledge:gravity").status is RecordStatus.ACTIVE
+
+
+def test_dacs_syncs_dependency_closure_and_retires_retracted_resources(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "cognitive-state.json")
+    store.add(CognitiveRecord(
+        "base-knowledge", "semantic_fact",
+        {"cognitive_value": {"kind": "knowledge_resource", "data": {"base": True}}},
+        Provenance("reviewed", "provider", revision="r1"),
+    ))
+    store.add(CognitiveRecord(
+        "derived-procedure", "procedure",
+        {"cognitive_value": {"kind": "procedure", "data": {"rule": "base->result"}}},
+        Provenance("reviewed", "provider", revision="r1"),
+        dependencies=("base-knowledge",),
+    ))
+    dacs = DemandActivatedSubsystems(tmp_path / "dacs")
+    resource_ids = dacs.sync_cognitive_store(store)
+    child = next(row for row in dacs.catalogue.values()
+                 if row.resource_id.startswith("cognitive:derived-procedure:"))
+    assert len(child.dependencies) == 1
+    requirements = ActivationRequirements(task_families=("compute",))
+    with dacs.task_scope("derive"):
+        report = dacs.activate("derive", requirements, max_resources=4)
+        assert report.status == "complete"
+        assert set(report.loaded_ids) == set(resource_ids)
+    store.replace_status("base-knowledge", RecordStatus.RETRACTED)
+    dacs.sync_cognitive_store(store)
+    old_base = next(row for row in dacs.catalogue.values()
+                    if row.resource_id.startswith("cognitive:base-knowledge:"))
+    assert old_base.status == "inactive"
+    assert store.get("base-knowledge").status is RecordStatus.RETRACTED
+
+
+def test_dacs_does_not_copy_unstructured_user_memory_into_resource_cache(tmp_path):
+    store = PersistentCognitiveStore(tmp_path / "cognitive-state.json")
+    store.add(CognitiveRecord(
+        "private-memory", "native_memory",
+        {"cognitive_value": {"kind": "memory_text", "data": {"text": "private note"}}},
+        Provenance("user", "user_provided", revision="1"),
+    ))
+    dacs = DemandActivatedSubsystems(tmp_path / "dacs")
+    assert dacs.sync_cognitive_store(store) == ()
+    assert dacs.stats()["catalogue_entries"] == 0
