@@ -92,10 +92,14 @@ def evaluate_compositional_transfer(
         target_context = request.get("target_context")
         target_rule = request.get("target_rule")
         examples = request.get("examples")
-        if (source_domain != task.domain or source_domain != source_split.dataset_pin.domain
-                or not isinstance(target_domain, str) or target_domain == source_domain
-                or target_domain != split.dataset_pin.domain):
+        if source_domain != task.domain or source_domain != source_split.dataset_pin.domain:
+            reasons.append(task.task_id + ":source domain differs from the task or pinned source dataset domain")
+            continue
+        if not isinstance(target_domain, str) or target_domain == source_domain:
             reasons.append(task.task_id + ":source and target domains are invalid")
+            continue
+        if target_domain != split.dataset_pin.domain:
+            reasons.append(task.task_id + ":target domain differs from the pinned target dataset domain")
             continue
         if not isinstance(target_context, str) or not target_context.strip():
             reasons.append(task.task_id + ":target context is missing")
