@@ -219,12 +219,12 @@ def test_programming_provider_adapter_rejects_untyped_test_cases():
         build_programming_task_partitions(split, (changed,) + lines[1:])
 
 def test_restricted_interpreter_preflights_large_string_repetition():
-    source = "def repeat(count):\\n    return 'x' * count\\n"
+    source = "def repeat(count):\n    return 'x' * count\n"
     with pytest.raises(GaifiaError, match="repetition exceeds allocation budget"):
         RestrictedPythonEvaluator().execute(source, (100_001,))
 
 def test_restricted_interpreter_rejects_non_mapping_keyword_arguments():
     with pytest.raises(GaifiaError, match="typed positional and keyword"):
         RestrictedPythonEvaluator().execute(
-            "def add(a, b):\\n    return a + b\\n", (1, 2), [],
+            "def add(a, b):\n    return a + b\n", (1, 2), [],
         )
