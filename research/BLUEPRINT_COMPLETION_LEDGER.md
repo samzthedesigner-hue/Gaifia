@@ -547,3 +547,11 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Added `assemble_d0_d5_runner_registry`, which requires six explicit callbacks and returns the exact G67 stage mapping. D0 is still supplied through the separate G85 adapter.
 - Added root and Android asset tests for D5 evidence handling and complete registry requirements.
 - These are execution adapters, not a ready-made complete training campaign: reviewed workload providers, durable candidate-state snapshots, real modality-specific datasets and actual D5 evaluator still must be supplied. G68 independent human Ed25519 release attestation remains a separate release gate.
+
+
+### D3 metric correctness correction (2027-01-02)
+- Corrected G64's `abstention_calibration`: it now measures whether the runtime correctly chose to act or abstain, independently of whether the selected candidate was the correct candidate.
+- Previously, a wrong candidate selection incorrectly counted as an abstention-calibration failure even though the runtime correctly chose to act. Task success continues to measure exact candidate correctness.
+- Added a regression where the selected candidate is wrong but the act/abstain decision is correct; task success drops while abstention calibration remains 1.0.
+- Mirrored the runtime correction to Android Python and assets; mirrored the regression into the Android asset test bundle.
+- This fixes a measurement defect only. It does not establish D3 qualification or close the D0-D5 learner integration.
