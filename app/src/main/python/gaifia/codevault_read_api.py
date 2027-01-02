@@ -280,8 +280,14 @@ def to_codevault_candidate(
         content.platform, content.repository_name, content.path, content.language
     ):
         raise GaifiaError("CodeVault metadata/content provenance mismatch")
-    if content.database not in ("neon_postgresql", "cloudflare_d1") or content.content_truncated:
-        raise GaifiaError("only complete, non-truncated Neon or D1 source content can enter candidate intake")
+    is_neon = content.database == "neon_postgresql"
+    is_d1 = content.database == "cloudflare_d1"
+    if not is_neon and not is_d1:
+        raise GaifiaError("CodeVault source content must identify Neon or D1")
+    if is_d1 and not allow_d1_preview:
+        raise GaifiaError("D1 content is a review-only mirror; explicit preview permission is required")
+    if content.content_truncated and not (is_d1 and allow_d1_preview):
+        raise GaifiaError("truncated CodeVault content cannot enter complete source intake")
     digest = hashlib.sha256(content.content.encode("utf-8")).hexdigest()
     if _SHA256.fullmatch(content.sha) and digest != content.sha:
         raise GaifiaError("CodeVault source SHA-256 does not match returned content")
@@ -302,6 +308,7 @@ def to_codevault_candidate(
         "codevault_database": content.database,
         "content_truncated": content.content_truncated,
         "training_eligible": is_neon and not content.content_truncated,
+        "review_only": not is_neon or content.content_truncated,
     }
     if metadata.revision:
         payload["revision"] = metadata.revision
