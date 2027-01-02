@@ -77,6 +77,7 @@ def build_guided_competence_tasks(
     corrections: dict[str, list[GuidedCorrection]] = {key: [] for key in by_task}
     demo_owner: dict[str, tuple[str, str]] = {}
     seen_ids: set[str] = set()
+    seen_correction_ids: set[str] = set()
     decoded = tuple(_decode(line) for line in normalized_rows)
     for expected_kind in ("guided_demonstration", "guided_correction"):
         for outer, payload in decoded:
@@ -118,7 +119,13 @@ def build_guided_competence_tasks(
                 owner = demo_owner.get(demonstration_id)
                 if owner is None or owner[1] != group_id:
                     raise GaifiaError("guided correction must reference a demonstration in the same source group")
-                task_id = owner[0]
+                task_id = payload.get("task_id")
+                if task_id != owner[0]:
+                    raise GaifiaError("guided correction task identity differs from its demonstration")
+                correction_id = payload.get("correction_id")
+                if not isinstance(correction_id, str) or correction_id in seen_correction_ids:
+                    raise GaifiaError("guided correction IDs must be unique")
+                seen_correction_ids.add(correction_id)
                 corrected_positive = tuple(
                     _atom(row) for row in payload["corrected_positive"]
                 )
