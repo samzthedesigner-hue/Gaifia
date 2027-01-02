@@ -48,7 +48,7 @@ def test_runtime_uses_same_authoritative_store_for_all_memory_views(tmp_path):
     assert runtime.memory.store is store
     assert runtime.memory.view_names == (
         "working", "episodic", "semantic", "procedural",
-        "meta_procedural", "lexical",
+        "meta_procedural", "lexical", "evidence_history",
     )
 
 
