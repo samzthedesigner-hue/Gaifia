@@ -42,7 +42,7 @@ def report(split_digest="b" * 64, promotion_ready=False):
         0, split_digest, False, stable_digest({"blocked": True}),
     )
     return D0FoundationalReport(
-        "dataset", "revision", split_digest, None, (), (), None, None, evidence,
+        "dataset", "revision", split_digest, None, (), (), (), None, None, evidence,
         stable_digest({"candidate": "isolated"}), promotion_ready,
         ("independent calibration missing",),
     )
