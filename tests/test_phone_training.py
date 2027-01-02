@@ -3,7 +3,7 @@ from pathlib import Path
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from phone_training import train_staged_dataset
 
-def _stage_rows(tmp_path, dataset_id, rows):
+def _stage_rows(tmp_path, dataset_id, rows, metadata=None):
     state=tmp_path/"state"
     staged=state/"datasets"/"staged"
     staged.mkdir(parents=True)
@@ -11,9 +11,12 @@ def _stage_rows(tmp_path, dataset_id, rows):
     path=staged/filename
     raw=b"".join((json.dumps(row,sort_keys=True,separators=(",",":"))+"\n").encode() for row in rows)
     path.write_bytes(raw)
-    (staged/"sample.metadata.json").write_text(json.dumps({
-        "dataset_id":dataset_id,"revision":"test-revision","status":"eligible_staged_not_learned"
-    }))
+    sidecar = {
+        "dataset_id":dataset_id,"revision":"test-revision",
+        "status":"eligible_staged_not_learned",
+    }
+    sidecar.update(metadata or {})
+    (staged/"sample.metadata.json").write_text(json.dumps(sidecar))
     dacs=DemandActivatedSubsystems(state)
     dacs.register(ResourceDescriptor("staged:"+dataset_id+":"+filename,
         "datasets/staged/"+filename,"test-revision",hashlib.sha256(raw).hexdigest(),
@@ -201,3 +204,60 @@ def test_phone_codevault_d1_import_is_explicitly_review_only(tmp_path):
     assert row["content"]["review_only"] is True
     cursor=json.loads((tmp_path/"state"/"datasets"/"codevault_candidates"/"d1.cursor.json").read_text())
     assert cursor["completed"] is True
+
+
+def test_staged_programming_tasks_use_group_disjoint_reference_verification_and_atomic_promotion(tmp_path):
+    from gaifia.g25_curriculum import fingerprint_text
+    from gaifia.persistent_store import PersistentCognitiveStore
+
+    dataset = "owner/programming"
+    rows = []
+    for index in range(6):
+        task = {
+            "task_type":"programming_task", "task_id":f"add-{index}",
+            "prompt":"Write a function that adds two integers.",
+            "language":"python",
+            "reference_solution":"def add(a, b):\n    return a + b",
+            "tests":[{"args":[index, 2], "kwargs":{}, "expected":index + 2}],
+        }
+        content = json.dumps(task, sort_keys=True, separators=(",",":"))
+        rows.append({
+            "experience_id":f"programming-example-{index}",
+            "dataset_id":dataset,"domain":"programming",
+            "group_id":f"source-family-{index}",
+            "content":content,"content_fingerprint":fingerprint_text(content),
+            "source_locator":f"dataset/revision/row/{index}",
+        })
+    raw = b"".join(
+        (json.dumps(row,sort_keys=True,separators=(",",":"))+"\n").encode()
+        for row in rows
+    )
+    metadata = {
+        "title":"Reviewed Python task sample","domain":"programming",
+        "source_url":"https://huggingface.co/datasets/owner/programming",
+        "creator":"Dataset owner","license_id":"MIT",
+        "license_url":"https://opensource.org/license/mit/",
+        "provenance_note":"Pinned and reviewed source examples.",
+        "quality_score":0.95,"content_fingerprint":hashlib.sha256(raw).hexdigest(),
+        "record_count":len(rows),"safety_reviewed":True,
+        "contains_personal_data":False,"known_benchmark_contamination":False,
+        "executable_payloads":False,
+    }
+    state, filename = _stage_rows(tmp_path,dataset,rows,metadata)
+    result = json.loads(train_staged_dataset(str(state),dataset,filename,1))
+    report = result["programming"]
+    assert result["status"] == "programming_reference_procedures_acquired"
+    assert report["status"] == "acquired"
+    assert report["training_tasks"] >= 1
+    assert report["validation_tasks"] >= 1
+    assert report["sealed_test_tasks"] >= 1
+    assert report["promoted_procedures"] == report["training_tasks"]
+    assert report["validation_reference_solutions_verified"] == report["validation_tasks"]
+    assert report["sealed_reference_solutions_verified"] == report["sealed_test_tasks"]
+    records = PersistentCognitiveStore(state/"cognitive-state.json").records()
+    learned = [row for row in records if row.kind == "programming_procedure"]
+    assert len(learned) == report["training_tasks"]
+    learned_ids = {row.payload["claim_key"].split(":")[-1] for row in learned}
+    assert not any(f"add-{index}" in learned_ids for index in range(6)
+                   if f"add-{index}" not in learned_ids)
+    assert report["scope_note"].startswith("Only provider reference procedures")
