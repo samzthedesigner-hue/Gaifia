@@ -1170,6 +1170,56 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
         quality_score,provenance_note,human_review_confirmed,source_url=source_url)
 
 
+
+def import_codevault_source_page(state_dir, database="neon", query="", limit=10):
+    """Import one read-only CodeVault source page into a non-training quarantine inbox."""
+    from gaifia.dataset_workspace import CodeVaultReadOnlyClient, prepare_codevault_page
+    if database not in ("neon", "d1"):
+        raise ValueError("database must be neon or d1")
+    inbox=Path(state_dir)/"datasets"/"codevault_candidates"
+    inbox.mkdir(parents=True,exist_ok=True)
+    cursor_path=inbox/(database+".cursor.json")
+    cursor_data={}
+    if cursor_path.is_file():
+        try:
+            cursor_data=json.loads(cursor_path.read_text(encoding="utf-8"))
+        except (OSError,ValueError,TypeError):
+            raise ValueError("CodeVault import cursor is invalid; refusing to skip source records")
+    offset=cursor_data.get("next_offset",0)
+    if isinstance(offset,bool) or not isinstance(offset,int) or offset<0:
+        raise ValueError("CodeVault import cursor must be a non-negative integer")
+    client=CodeVaultReadOnlyClient()
+    page=client.fetch_page(cursor=str(offset) if offset else None,limit=limit,
+                           query=query,database=database)
+    if not page.records:
+        return json.dumps({"status":"empty","database":database,"offset":offset,
+                           "next_cursor":page.next_cursor,"training_eligible":False})
+    batch=prepare_codevault_page(page,dataset_name="CodeVault public source files",
+                                 domain="programming")
+    filename=f"codevault-{database}-{offset}-{batch.digest[:16]}.jsonl"
+    target=inbox/filename
+    encoded="".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\\n"
+                    for row in batch.rows)
+    target.write_text(encoded,encoding="utf-8")
+    next_offset=int(page.next_cursor) if page.next_cursor is not None else None
+    _write_json(cursor_path,{"schema":1,"database":database,"next_offset":next_offset or 0,
+                             "last_batch_digest":batch.digest})
+    metadata={
+        "origin":"codevault_public_read_api","database":database,
+        "api_revision":page.source_revision,"offset":offset,"next_offset":next_offset,
+        "dataset_name":"CodeVault public source files","domain":"programming",
+        "records":len(batch.rows),"intake_digest":batch.digest,
+        "review_status":"pending","training_eligible":False,
+        "reason":"CodeVault public API does not provide verified upstream licence and commit revision.",
+        "rejected_rows":list(batch.rejected),
+    }
+    _write_json(target.with_name(target.name+".metadata.json"),metadata)
+    return json.dumps({"status":"imported_to_review_inbox","database":database,
+        "records":len(batch.rows),"file":str(target),"metadata":metadata,
+        "training_eligible":False},ensure_ascii=False)
+
+
+
 def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
                         session_scope="default",local_filename=None,
                         auxiliary_rows=None,auxiliary_revision=None):
