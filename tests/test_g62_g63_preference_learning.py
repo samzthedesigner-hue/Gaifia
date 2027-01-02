@@ -1,5 +1,6 @@
 """G62/G63 tests: provenance, blinded preferences, leakage, ranking and safety."""
 from dataclasses import replace
+import json
 from pathlib import Path
 import tempfile
 import unittest
