@@ -196,6 +196,16 @@ def run_d0_foundational_stage(
     if set(calibration_rows) - set(task_by_procedure):
         raise GaifiaError("calibration evidence contains an unknown procedure ID")
     _preflight_calibration_inputs(split_manifest, task_rows, calibration_rows)
+    calibration_entities = {
+        term.name for rows in calibration_rows.values() for row in rows
+        for atom in row.facts + row.positive + row.negative for term in atom.arguments
+    }
+    test_entities = {
+        term.name for rows in test_rows.values() for row in rows
+        for atom in row.facts + row.positive + row.negative for term in atom.arguments
+    }
+    if calibration_entities & test_entities:
+        raise GaifiaError("calibration entities overlap the sealed test entities")
 
     from tempfile import TemporaryDirectory
 
