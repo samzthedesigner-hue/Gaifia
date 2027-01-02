@@ -6,12 +6,14 @@ candidate snapshot. The current G85 evaluator intentionally remains fail-closed.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Callable
 
-from .core import GaifiaError
-from .g55_training_contract import TrainingStage
+from .core import GaifiaError, stable_digest
+from .g55_training_contract import GateStatus, TrainingStage
 from .g67_staged_training import StageContext, StageRunResult
 from .g85_foundational_stage import D0FoundationalReport
+from .persistent_store import PersistentCognitiveStore
 
 
 def bind_d0_foundational_runner(
@@ -39,10 +41,23 @@ def bind_d0_foundational_runner(
             raise GaifiaError("G85 report split differs from the frozen G67 manifest")
         if report.gate_evidence.gate_id != "D0_FOUNDATION":
             raise GaifiaError("G85 report returned the wrong D0 gate")
-        if report.promotion_ready:
+        if report.candidate_state_path is not None:
+            candidate_path = Path(report.candidate_state_path)
+            if not candidate_path.is_file():
+                raise GaifiaError("G85 durable candidate snapshot is missing")
+            raw_snapshot = candidate_path.read_text(encoding="utf-8")
+            if stable_digest(raw_snapshot) != report.candidate_state_digest:
+                raise GaifiaError("G85 durable candidate snapshot digest mismatch")
+            validated = PersistentCognitiveStore(candidate_path)
+            if stable_digest(validated.snapshot()) != report.candidate_state_digest:
+                raise GaifiaError("G85 durable candidate snapshot failed store validation")
+        if report.promotion_ready and (
+            report.candidate_state_path is None
+            or report.gate_evidence.status is not GateStatus.PASSED
+            or report.blockers
+        ):
             raise GaifiaError(
-                "G85 candidate snapshot is isolated and not exportable; "
-                "a durable candidate-state handoff is required before promotion"
+                "G85 cannot offer D0 promotion without a durable snapshot and passed evidence"
             )
         return StageRunResult(
             report.candidate_state_digest,
