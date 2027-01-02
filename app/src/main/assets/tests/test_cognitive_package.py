@@ -29,7 +29,7 @@ def _package(tmp_path):
     (runtime / "phone_training.py").write_text("# bridge\n", encoding="utf-8")
     (runtime / "gaifia" / "core.py").write_text("# runtime\n", encoding="utf-8")
     (runtime / "tests" / "test_core.py").write_text("# tests\n", encoding="utf-8")
-    package = tmp_path / "checkpoint.zip"
+    package = tmp_path / "Gaifia.gaf"
     export_cognitive_package(str(state), str(package), str(plan), str(runtime))
     return package
 
