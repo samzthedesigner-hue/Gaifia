@@ -71,3 +71,15 @@ if __name__ == "__main__":
         for name in ("zenodo", "internet_archive", "open_library", "common_crawl",
                      "europeana", "openaire", "kaggle", "openml"):
             self.assertIn(name, PROVIDERS)
+
+
+    def test_all_codevault_code_sources_are_registered(self):
+        required = {"github", "gitlab", "huggingface", "huggingface_code_datasets",
+                    "codeberg", "software_heritage", "sourceforge", "fdroid", "codevault"}
+        self.assertTrue(required.issubset(PROVIDERS))
+        for provider in required:
+            self.assertIn("programming", PROVIDERS[provider].domains)
+
+    def test_sourceforge_and_fdroid_are_not_misrepresented_as_full_file_adapters(self):
+        self.assertEqual(get_provider("sourceforge").adapter_status, "metadata_only")
+        self.assertEqual(get_provider("fdroid").adapter_status, "metadata_only")
