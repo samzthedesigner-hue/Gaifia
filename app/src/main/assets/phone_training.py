@@ -1787,9 +1787,10 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         adapted_stream, card=card,review=review,max_records=max_records,
         max_row_bytes=1_000_000,max_total_bytes=16*1024*1024,
     )
+    del converted
     if not converted:
         provider_intake = replace(provider_intake, next_offset=provider_offset)
-    normalized_lines=list(provider_intake.jsonl_lines)
+    normalized_lines=provider_intake.jsonl_lines
     if not normalized_lines:
         advanced = raw_rows_seen > 0 and provider_offset > checkpoint.next_offset
         if advanced:
