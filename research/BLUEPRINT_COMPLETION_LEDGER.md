@@ -713,3 +713,14 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Report files are immutable/idempotent: identical re-persistence is accepted, changed evidence is rejected, and load verifies both envelope digest and typed reconstruction. Tests cover process-binding recreation, idempotent persistence, commit retry and tamper rejection.
 - Workflow `53288870226` passed: **832 Python tests**, **353 source/test mirror matches**, Android lifecycle JVM tests passed, arm64 APK build passed, and package/ABI/checksum verification passed. APK SHA-256: `35ee79fb6afbbc8d9d6fb03515f0c8ea866ac6add005df01a2c6fbdb0af0b112`.
 - The D0 binding now has a restart-safe report contract, but the Android foreground service still needs to instantiate it with stable app-private report/candidate paths and connect the complete D0-D5 campaign. No full phone training launch is claimed.
+
+
+### G85 provider-backed D0 workload binding and qualification (2027-01-02)
+
+- Added a strict G85 adapter for normalized G77-G80 provider rows explicitly annotated as foundational relational examples. It requires exact coverage of the frozen G56 split, matching group assignments, non-leaking facts, consistent task/procedure identity, and explicit positive/negative labels.
+- The adapter creates G58 train/validation tasks and keeps calibration examples on separate validation groups, with sealed test evidence drawn only from the frozen test split.
+- Added a D0 workload contract requiring three separately pinned and reviewed provider datasets: foundational source, held-out acquisition and cross-domain transfer. Rights, safety, privacy, benchmark and quality review must all be approved and bound to exact revisions. The G67 manifest freezes all three dataset revisions and review IDs.
+- Added a durable D0 campaign builder that writes the candidate snapshot and typed report to run-specific quarantine paths, plus a full D0-D5 runner-registry assembler. It rejects missing/invalid workloads and does not create placeholder learners or evidence.
+- Added end-to-end tests that execute a provider-reviewed D0 fixture, promote its durable candidate, then recover the same commit after constructing a fresh binding without rerunning the learner. Separate tests cover provider row parsing, split leakage and review-pin mismatch.
+- Workflow `53290416239` passed: **844 Python tests**, **356 root/Android source/test mirror matches**, Android lifecycle JVM tests, arm64 APK build, and package/ABI/checksum verification. APK SHA-256: `7f601a7167e3638c371eb63f4250afcb3d3f569995a9b4481f10894b96dfd633`.
+- The provider-backed D0 path is now assembled and CI-qualified. No actual owner-reviewed production datasets have yet been selected/streamed through the campaign, and D1-D5 still require real guided/dialogue, preference, policy, continual-learning and independent qualification workloads. Therefore no full developmental training launch is claimed.
