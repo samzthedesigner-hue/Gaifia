@@ -108,14 +108,14 @@ def make_held_out_challenge():
 
 def make_transfer_challenge():
     rows = tuple(
-        Experience(f"transfer-row-{i}", "g85-transfer-dataset", "ecology",
+        Experience(f"transfer-row-{i}", "g85-transfer-dataset", "natural_sciences",
                    f"transfer-group-{i}", f"transfer unique source statement {i}",
                    fingerprint_text(f"transfer unique source statement {i}"))
         for i in range(40)
     )
     metadata = DatasetMetadata(
         dataset_id="g85-transfer-dataset", title="Sealed compositional transfer",
-        domain="ecology", source_url="https://example.org/transfer",
+        domain="natural_sciences", source_url="https://example.org/transfer",
         creator="Gaifia test authors", license_id="CC-BY-4.0",
         license_url="https://example.org/license", version="transfer-release-1",
         provenance_note="Independent cross-domain transfer fixture", quality_score=0.95,
@@ -160,8 +160,8 @@ def make_transfer_challenge():
     return CompositionalTransferChallenge(split, {
         "g85:grandparent": {
             "source_domain_id": "social_sciences",
-            "target_domain_id": "ecology",
-            "target_context": "ecology",
+            "target_domain_id": "natural_sciences",
+            "target_context": "natural_sciences",
             "target_rule": target_rule,
             "examples": examples,
         }
@@ -283,7 +283,7 @@ class G85FoundationalStageTests(unittest.TestCase):
         )
         challenge = make_transfer_challenge()
         request = dict(challenge.requests["g85:grandparent"])
-        request["target_domain_id"] = "natural_sciences"
+        request["target_domain_id"] = "programming"
         invalid = replace(challenge, requests={"g85:grandparent": request})
         with tempfile.TemporaryDirectory() as folder:
             report = run_d0_foundational_stage(
@@ -301,13 +301,22 @@ class G85FoundationalStageTests(unittest.TestCase):
     def test_calibration_and_sealed_test_entities_must_be_disjoint(self):
         split, task, sealed = make_fixture()
         groups = dict(split.experience_groups)
-        calibration = (FoundationalEvidence(
-            split.validation_ids[2], groups[split.validation_ids[2]],
-            (atom("parent", "shared-a", "shared-b"),
-             atom("parent", "shared-b", "shared-c")),
-            (atom("grandparent", "shared-a", "shared-c"),),
-            (atom("grandparent", "shared-a", "shared-b"),),
-        ),)
+        calibration = (
+            FoundationalEvidence(
+                split.validation_ids[2], groups[split.validation_ids[2]],
+                (atom("parent", "shared-a", "shared-b"),
+                 atom("parent", "shared-b", "shared-c")),
+                (atom("grandparent", "shared-a", "shared-c"),),
+                (atom("grandparent", "shared-a", "shared-b"),),
+            ),
+            FoundationalEvidence(
+                split.validation_ids[3], groups[split.validation_ids[3]],
+                (atom("parent", "cal-other-a", "cal-other-b"),
+                 atom("parent", "cal-other-b", "cal-other-c")),
+                (atom("grandparent", "cal-other-a", "cal-other-c"),),
+                (atom("grandparent", "cal-other-a", "cal-other-b"),),
+            ),
+        )
         contaminated_test = (replace(
             sealed[0],
             facts=(atom("parent", "shared-a", "sealed-z"),),
