@@ -40,6 +40,8 @@ def test_staged_arithmetic_examples_train_through_registered_local_adapter(tmp_p
     assert result["checkpoint_sha256"] == hashlib.sha256(
         (result["memory_sha256"] + "|" + result["session_sha256"]).encode()
     ).hexdigest()
+    assert hashlib.sha256((state / "cognitive-state.json").read_bytes()).hexdigest() == result["memory_sha256"]
+    assert hashlib.sha256((state / "external-sessions" / f"{result['session_id']}.json").read_bytes()).hexdigest() == result["session_sha256"]
 
 def test_phone_local_training_reports_a_bound_durable_checkpoint_digest(tmp_path):
     from phone_training import advance_training
