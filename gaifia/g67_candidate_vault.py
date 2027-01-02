@@ -12,7 +12,10 @@ import tempfile
 
 from .core import GaifiaError, stable_digest
 from .g55_training_contract import TrainingStage
-from .g67_staged_training import StageContext
+from .g67_staged_training import (
+    StageContext, StagedTrainingManifest, StagedTrainingOrchestrator,
+    StagedTrainingReport, StageRunResult,
+)
 from .persistent_store import PersistentCognitiveStore
 
 
@@ -139,4 +142,34 @@ def candidate_snapshot_callback(vault: StagedCandidateVault):
     return persist
 
 
-__all__ = ["StagedCandidateVault", "candidate_snapshot_callback"]
+def run_staged_campaign(
+    orchestrator: StagedTrainingOrchestrator,
+    manifest: StagedTrainingManifest,
+    stage_runners,
+    vault: StagedCandidateVault,
+    *,
+    max_stages: int = 6,
+    resume: bool = False,
+) -> StagedTrainingReport:
+    """Run G67 with the durable vault as its only candidate-commit boundary."""
+    if not isinstance(orchestrator, StagedTrainingOrchestrator):
+        raise GaifiaError("staged campaign requires a G67 orchestrator")
+    if not isinstance(manifest, StagedTrainingManifest):
+        raise GaifiaError("staged campaign requires a frozen manifest")
+    if not isinstance(vault, StagedCandidateVault) or vault.run_id != manifest.run_id:
+        raise GaifiaError("staged campaign and candidate vault run IDs must match")
+
+    def commit(stage, candidate_digest, parent_digest):
+        return vault.commit(
+            stage, candidate_digest, expected_parent_digest=parent_digest,
+        )
+
+    return orchestrator.run(
+        manifest, stage_runners, commit,
+        max_stages=max_stages, resume=resume,
+    )
+
+
+__all__ = [
+    "StagedCandidateVault", "candidate_snapshot_callback", "run_staged_campaign",
+]
