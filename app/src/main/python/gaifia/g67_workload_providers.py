@@ -40,7 +40,11 @@ from .g67_d1_d2_adapters import (
     build_d2_preference_runner, build_d3_post_training_runner,
     build_d4_continual_runner, build_d5_qualification_runner,
 )
-from .g67_staged_training import StageContext, expected_stage_split_digest
+from .g67_staged_training import (
+    StageContext, StagedTrainingManifest, StagedTrainingOrchestrator,
+    StagedTrainingReport, expected_stage_split_digest,
+)
+from .g67_candidate_vault import StagedCandidateVault, run_staged_campaign
 from .persistent_store import PersistentCognitiveStore
 
 
@@ -381,6 +385,54 @@ def assemble_provider_stage_registry(
     return runners, d0_binding.commit
 
 
+def run_reviewed_d0_d5_campaign(
+    *,
+    live_store: PersistentCognitiveStore,
+    state_dir: str | Path,
+    manifest: StagedTrainingManifest,
+    d0_workload_provider: Callable[[StageContext], D0FoundationalWorkload],
+    d1_runner: Callable[[StageContext], Any],
+    d2_runner: Callable[[StageContext], Any],
+    d3_runner: Callable[[StageContext], Any],
+    d4_runner: Callable[[StageContext], Any],
+    d5_runner: Callable[[StageContext], Any],
+    max_stages: int = 6,
+    resume: bool = False,
+) -> StagedTrainingReport:
+    """Execute the complete reviewed D0-D5 campaign through one durable coordinator.
+
+    All six real stage runners are mandatory. D0 receives its separate G85
+    report/snapshot recovery binding; D1-D5 candidates are committed only by
+    the G67 vault after their typed stage gates pass. State paths are stable
+    under the caller's app-private state directory and frozen run ID.
+    """
+    if not isinstance(live_store, PersistentCognitiveStore):
+        raise GaifiaError("developmental campaign requires the authoritative cognitive store")
+    if not isinstance(manifest, StagedTrainingManifest):
+        raise GaifiaError("developmental campaign requires a frozen G67 manifest")
+    if not callable(d0_workload_provider):
+        raise GaifiaError("developmental campaign requires the reviewed D0 workload provider")
+    stage_runners = (d1_runner, d2_runner, d3_runner, d4_runner, d5_runner)
+    if any(not callable(runner) for runner in stage_runners):
+        raise GaifiaError("developmental campaign requires real D1-D5 stage runners")
+    root = Path(state_dir).expanduser().resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    vault = StagedCandidateVault(root / "candidate-vault", manifest.run_id, live_store)
+    orchestrator = StagedTrainingOrchestrator(root / "orchestrator")
+    d0_binding = build_d0_foundational_stage_binding(
+        live_store=live_store, candidate_root=root / "d0-candidates",
+        run_id=manifest.run_id, workload_provider=d0_workload_provider,
+    )
+    runners, d0_commit = assemble_provider_stage_registry(
+        d0_binding, d1_runner=d1_runner, d2_runner=d2_runner,
+        d3_runner=d3_runner, d4_runner=d4_runner, d5_runner=d5_runner,
+    )
+    return run_staged_campaign(
+        orchestrator, manifest, runners, vault,
+        d0_commit=d0_commit, max_stages=max_stages, resume=resume,
+    )
+
+
 def build_d1_guided_stage_runner(
     *,
     live_store: PersistentCognitiveStore,
@@ -633,5 +685,6 @@ __all__ = [
     "build_d3_post_training_stage_runner", "build_d4_continual_stage_runner",
     "build_d4_continual_workload_provider",
     "build_d5_qualification_stage_runner", "d0_workload_manifest_pins",
+    "run_reviewed_d0_d5_campaign",
     "validate_provider_review_pin",
 ]
