@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable
 
-from .core import CognitiveRecord, GaifiaError, RecordStatus
+from .core import CognitiveRecord, GaifiaError, RecordStatus, stable_digest
 from .persistent_store import PersistentCognitiveStore
 
 
@@ -116,6 +116,7 @@ class SharedCognitiveMemory:
 
     def retract(self, record_id: str) -> InvalidationResult:
         """Retract one source and dispute all active transitive dependents atomically."""
+        expected_store_digest = stable_digest(self.store.snapshot())
         source = self.store.get(record_id)
         if source is None:
             raise GaifiaError("unknown cognitive record")
@@ -132,6 +133,7 @@ class SharedCognitiveMemory:
                 expected_versions[dependent_id] = dependent.version
         updated = self.store.replace_status_many(
             changes, expected_versions=expected_versions,
+            expected_store_digest=expected_store_digest,
         )
         return InvalidationResult(
             record_id, tuple(sorted(key for key in changes if key != record_id)),
@@ -145,6 +147,7 @@ class SharedCognitiveMemory:
         depend on the retracted record; the supersedes link is audit metadata,
         not a logical dependency.
         """
+        expected_store_digest = stable_digest(self.store.snapshot())
         prior = self.store.get(record_id)
         if prior is None:
             raise GaifiaError("unknown cognitive record")
@@ -192,6 +195,7 @@ class SharedCognitiveMemory:
                 expected_versions[dependent_id] = dependent.version
         self.store.add_and_replace_status(
             revised, changes, expected_versions=expected_versions,
+            expected_store_digest=expected_store_digest,
         )
         return RevisionResult(record_id, revised.record_id,
                               tuple(sorted(key for key in changes if key != record_id)),
@@ -280,6 +284,7 @@ class SharedCognitiveMemory:
         return tuple(found)
 
     def mark_contradictions_disputed(self, *, record_id: str | None = None) -> tuple[str, ...]:
+        expected_store_digest = stable_digest(self.store.snapshot())
         conflicts = self.contradictions(record_id=record_id)
         ids = sorted({rid for conflict in conflicts for rid in conflict.record_ids})
         if not ids:
@@ -290,6 +295,7 @@ class SharedCognitiveMemory:
         self.store.replace_status_many(
             {rid: RecordStatus.DISPUTED for rid in ids},
             expected_versions=expected_versions,
+            expected_store_digest=expected_store_digest,
         )
         return tuple(ids)
 
