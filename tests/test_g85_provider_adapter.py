@@ -11,6 +11,8 @@ from gaifia.g85_provider_adapter import (
 )
 from gaifia.g85_foundational_stage import run_d0_foundational_stage
 from gaifia.g67_workload_providers import build_reviewed_d0_workload
+from gaifia.g67_d0_adapter import commit_d0_candidate_snapshot
+from gaifia.core import stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.provider_curriculum import (
     ProviderDatasetCard, ProviderReview, normalize_provider_rows,
@@ -280,16 +282,24 @@ class G85ProviderAdapterTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as directory:
             live = PersistentCognitiveStore(Path(directory) / "live.json")
+            parent_digest = stable_digest(live.snapshot())
+            candidate_path = Path(directory) / "d0-candidate.json"
             report = run_d0_foundational_stage(
                 live, source_split, source_parts.tasks, source_parts.test_evidence,
                 calibration_evidence=source_parts.calibration_evidence,
                 held_out_acquisition=heldout, compositional_transfer=transfer,
+                candidate_state_path=candidate_path,
+            )
+            promoted_digest = commit_d0_candidate_snapshot(
+                live, report, expected_parent_state_digest=parent_digest,
             )
         self.assertIsNotNone(report.held_out_acquisition)
         self.assertTrue(report.held_out_acquisition.passed, report.held_out_acquisition.reasons)
         self.assertIsNotNone(report.compositional_transfer)
         self.assertTrue(report.compositional_transfer.passed, report.compositional_transfer.reasons)
         self.assertTrue(report.promotion_ready, report.blockers)
+        self.assertEqual(promoted_digest, report.candidate_state_digest)
+        self.assertIsNotNone(live.get("kinship:grandparent"))
 
     def test_rejects_incomplete_provider_coverage(self):
         split, lines = _fixture()
