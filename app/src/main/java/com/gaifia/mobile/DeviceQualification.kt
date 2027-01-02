@@ -35,6 +35,7 @@ data class DeviceQualificationReport(
     val initialBatteryPercent: Int,
     val finalBatteryPercent: Int,
     val checkpointCount: Int,
+    val checkpointDigests: List<String>,
     val checkpointDigestsValid: Boolean,
     val ordinaryMemoryPassed: Boolean,
     val peakMemoryPassed: Boolean,
@@ -59,6 +60,7 @@ data class DeviceQualificationReport(
         "initial_battery_percent" to initialBatteryPercent,
         "final_battery_percent" to finalBatteryPercent,
         "checkpoint_count" to checkpointCount,
+        "checkpoint_digests" to checkpointDigests,
         "checkpoint_digests_valid" to checkpointDigestsValid,
         "ordinary_memory_passed" to ordinaryMemoryPassed,
         "peak_memory_passed" to peakMemoryPassed,
@@ -79,6 +81,7 @@ class DeviceQualificationAccumulator(
     private var thermalRecoveryCount = 0
     private var totalRestTimeMs = 0L
     private var checkpointCount = 0
+    private val checkpointDigests = mutableListOf<String>()
     private var checkpointDigestsValid = true
 
     init {
@@ -101,6 +104,9 @@ class DeviceQualificationAccumulator(
         checkpointCount += 1
         if (digest == null || !digest.matches(Regex("[0-9a-f]{64}"))) {
             checkpointDigestsValid = false
+            checkpointDigests.add("")
+        } else {
+            checkpointDigests.add(digest)
         }
     }
 
@@ -145,7 +151,8 @@ class DeviceQualificationAccumulator(
             trainingStatus, count, averagePss, peakPss, peakPrivateDirty,
             minAvailable, wallTime, cpuTime, maxThermal, thermalRecoveryCount,
             totalRestTimeMs, initialBattery, finalBattery, checkpointCount,
-            checkpointDigestsValid, ordinaryPassed, peakPassed, systemPassed,
+            checkpointDigests.toList(), checkpointDigestsValid,
+            ordinaryPassed, peakPassed, systemPassed,
             checkpointPassed, completed, passed
         )
     }
