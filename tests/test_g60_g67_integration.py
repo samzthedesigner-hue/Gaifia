@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gaifia.core import Atom, CognitiveRecord, Provenance, ResourceBudget, Term, TermKind, stable_digest
+from gaifia.core import Atom, CognitiveRecord, GaifiaError, Provenance, ResourceBudget, Term, TermKind, stable_digest
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
 from gaifia.g56_data_governance import build_split_manifest
@@ -156,7 +156,7 @@ class G60ToG67IntegrationTests(unittest.TestCase):
                 guided_workload=lambda _: calls.append("load") or (split, (guided_task,)),
                 candidate_snapshot=lambda *_: "d" * 64,
             )
-            with self.assertRaisesRegex(Exception, "stale parent memory"):
+            with self.assertRaisesRegex(GaifiaError, "stale parent memory"):
                 callback(context)
             self.assertEqual(calls, [])
 
