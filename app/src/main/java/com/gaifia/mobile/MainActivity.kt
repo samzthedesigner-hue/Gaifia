@@ -328,8 +328,8 @@ class MainActivity : Activity() {
                 PythonBridge.memoryInventory(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
-        addView(button("INSPECT SIX LOGICAL MEMORY VIEWS") {
-            runStatus("Inspecting working, episodic, semantic, procedural, meta-procedural and lexical views…") {
+        addView(button("INSPECT SEVEN LOGICAL MEMORY VIEWS") {
+            runStatus("Inspecting working, episodic, semantic, procedural, meta-procedural, lexical and evidence-history views…") {
                 PythonBridge.memoryViews(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
