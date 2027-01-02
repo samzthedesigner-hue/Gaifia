@@ -5,7 +5,7 @@ import unittest
 import pytest
 from pathlib import Path
 
-from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus
+from gaifia.core import CognitiveRecord, GaifiaError, Provenance, RecordStatus, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -148,3 +148,42 @@ def test_compare_and_swap_rejects_stale_memory_revision(tmp_path):
             expected_versions={"claim": 1},
         )
     assert {row.record_id for row in PersistentCognitiveStore(path).records()} == {"claim"}
+
+
+
+def test_snapshot_compare_and_swap_promotes_candidate_only_from_expected_parent(tmp_path):
+    live_path = tmp_path / "live.json"
+    candidate_path = tmp_path / "candidate.json"
+    live = PersistentCognitiveStore(live_path)
+    live.add(record("parent", {"value": "original"}))
+    expected_parent = stable_digest(live.snapshot())
+
+    candidate = PersistentCognitiveStore(candidate_path)
+    candidate.restore_snapshot(live.snapshot(), allow_replace=True)
+    candidate.add(record("learned", {"value": "candidate"}, ("parent",)))
+    candidate_snapshot = candidate.snapshot()
+    candidate_digest = stable_digest(candidate_snapshot)
+
+    promoted_count = live.compare_and_swap_snapshot(
+        candidate_snapshot, expected_current_digest=expected_parent,
+    )
+    assert promoted_count == 2
+    assert stable_digest(live.snapshot()) == candidate_digest
+    assert live.get("learned") is not None
+
+
+def test_snapshot_compare_and_swap_rejects_concurrent_parent_change_without_overwrite(tmp_path):
+    path = tmp_path / "live.json"
+    live = PersistentCognitiveStore(path)
+    live.add(record("parent", {"value": "original"}))
+    stale_parent = stable_digest(live.snapshot())
+    candidate_snapshot = live.snapshot()
+
+    live.add(record("concurrent", {"value": "newer"}))
+    before = live.snapshot()
+    with pytest.raises(GaifiaError, match="parent state changed"):
+        live.compare_and_swap_snapshot(
+            candidate_snapshot, expected_current_digest=stale_parent,
+        )
+    assert live.snapshot() == before
+    assert live.get("concurrent") is not None
