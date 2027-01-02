@@ -132,7 +132,7 @@ def test_programming_task_requires_typed_nonempty_tests():
 def _programming_provider_fixture():
     rows = tuple(
         Experience(
-            f"prog-{i}", "fixture/mbpp", "computer_science", f"program-{i}",
+            f"prog-{i}", "fixture/mbpp", "programming", f"program-{i}",
             f"unique programming task description {i}",
             fingerprint_text(f"unique programming task description {i}"),
         )
@@ -140,7 +140,7 @@ def _programming_provider_fixture():
     )
     metadata = DatasetMetadata(
         dataset_id="fixture/mbpp", title="Reviewed programming fixture",
-        domain="computer_science",
+        domain="programming",
         source_url="https://huggingface.co/datasets/fixture/mbpp",
         creator="fixture authors", license_id="CC-BY-4.0",
         license_url="https://creativecommons.org/licenses/by/4.0/",
