@@ -150,7 +150,7 @@ def _transfer_fixture(source_parts):
             "content": {
                 "task_type": "compositional_transfer_case",
                 "task_id": "kinship-to-ecology",
-                "procedure_id": source_parts.tasks[0].procedure_id,
+                "source_procedure_id": source_parts.tasks[0].procedure_id,
                 "source_domain_id": source_domain,
                 "target_domain_id": "natural_sciences",
                 "target_context": "natural_sciences",
