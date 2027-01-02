@@ -185,6 +185,8 @@ def _preflight_calibration_inputs(
             seen_ids.add(row.experience_id)
             seen_groups.add(row.group_id)
             used_entities.update(entities)
+        if len(seen_groups) < 2:
+            raise GaifiaError("calibration evidence requires at least two independent source groups")
 
 
 def _preflight_held_out_dataset_identity(
@@ -526,6 +528,8 @@ def _run_d0_candidate(
     )
     if not retained:
         blockers.append("D0 candidate did not retain every learned source manifest and procedure")
+    report_payload["blockers"] = list(blockers)
+    report_payload["retention_passed"] = retained
     hard_constraints_passed = not blockers
     evidence = GateEvidence(
         gate.gate_id, GateStatus.PASSED if hard_constraints_passed else GateStatus.BLOCKED,
