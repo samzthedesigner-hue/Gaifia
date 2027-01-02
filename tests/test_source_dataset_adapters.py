@@ -174,7 +174,7 @@ def test_hf_audio_and_video_adapters_require_aligned_media_records():
     assert v[0]["content"]["task_type"] == "video_understanding"
 
 
-def test_mbpp_and_humaneval_adapters_preserve_reference_solutions_and_tests():
+def test_mbpp_and_humaneval_adapters_preserve_and_normalize_safe_reference_tests():
     mbpp = {
         "task_id": 17, "text": "Write a function that adds two values.",
         "code": "def add(a, b): return a + b",
@@ -194,8 +194,20 @@ def test_mbpp_and_humaneval_adapters_preserve_reference_solutions_and_tests():
         payload = converted[0]["content"]
         assert payload["task_type"] == "programming_task"
         assert payload["language"] == "python"
-        assert payload["reference_solution"]
-        assert payload["tests"]
+        assert "def add" in payload["reference_solution"]
+        assert payload["tests"][0]["args"] in ([2, 3], [1, 2])
+        assert payload["tests"][0]["expected"] in (5, 3)
+
+
+def test_programming_adapter_rejects_executable_or_non_literal_test_payloads():
+    row = {
+        "task_id": "unsafe-1", "text": "Compute a value.",
+        "code": "def compute(value): return value",
+        "test_list": ["assert __import__('os').system('true') == 0"],
+    }
+    converted, rejected = adapt_source_rows("owner/code-data", "mbpp_programming_task", [row])
+    assert not converted
+    assert rejected and "direct function call" in rejected[0]
 
 
 def test_algorithmic_task_adapter_requires_source_annotated_algorithm_and_complexity():
