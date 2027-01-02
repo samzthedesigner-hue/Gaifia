@@ -93,9 +93,9 @@ class SharedCognitiveMemory:
                      if record.kind in kinds)
 
     def dependent_records(self, record_id: str, *, recursive: bool = True) -> tuple[str, ...]:
-        if self.store.get(record_id) is None:
-            raise GaifiaError("unknown cognitive record")
         rows = self.store.records()
+        if not any(row.record_id == record_id for row in rows):
+            raise GaifiaError("unknown cognitive record")
         if len(rows) > self.max_scan:
             raise GaifiaError("dependency scan exceeds configured record budget")
         found: set[str] = set()
@@ -260,9 +260,10 @@ class SharedCognitiveMemory:
 
     def contradictions(self, *, record_id: str | None = None) -> tuple[Contradiction, ...]:
         """Find explicit opposite-polarity claims sharing a caller-defined key."""
-        if record_id is not None and self.store.get(record_id) is None:
+        all_rows = self.store.records()
+        if record_id is not None and not any(row.record_id == record_id for row in all_rows):
             raise GaifiaError("unknown cognitive record")
-        rows = self.store.records(status=RecordStatus.ACTIVE)
+        rows = tuple(row for row in all_rows if row.status is RecordStatus.ACTIVE)
         if len(rows) > self.max_scan:
             raise GaifiaError("contradiction scan exceeds configured record budget")
         grouped: dict[str, list[tuple[str, bool]]] = {}
@@ -324,7 +325,13 @@ class SharedCognitiveMemory:
         unclassified = sorted(
             record_id for record_id, names in memberships.items() if not names
         )
-        conflicts = self.contradictions()
+        grouped: dict[str, set[bool]] = {}
+        for row in rows:
+            key, polarity = row.payload.get("claim_key"), row.payload.get("polarity")
+            if (row.status is RecordStatus.ACTIVE and isinstance(key, str)
+                    and key.strip() and isinstance(polarity, bool)):
+                grouped.setdefault(key, set()).add(polarity)
+        conflict_count = sum(polarities == {False, True} for polarities in grouped.values())
         valid = not dangling and not inactive_dependencies and not multiply_indexed
         return {
             "schema": 2,
@@ -337,7 +344,7 @@ class SharedCognitiveMemory:
             "multiply_indexed_record_ids": multiply_indexed,
             "dangling_dependencies": dangling,
             "active_records_with_inactive_dependencies": inactive_dependencies,
-            "unresolved_active_contradictions": len(conflicts),
+            "unresolved_active_contradictions": conflict_count,
             "integrity": "valid" if valid else "invalid",
         }
 
