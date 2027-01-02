@@ -35,14 +35,14 @@ def context(parent_digest="c" * 64):
     )
 
 
-def report(split_digest="b" * 64, promotion_ready=False):
+def report(split_digest="b" * 64, promotion_ready=False, parent_digest="c" * 64):
     evidence = GateEvidence(
         "D0_FOUNDATION", GateStatus.BLOCKED,
         {"acquisition_task_success": 0.0, "sealed_test_accuracy": 0.0},
         0, split_digest, False, stable_digest({"blocked": True}),
     )
     return D0FoundationalReport(
-        "dataset", "revision", split_digest, None, (), (), (), None, None, evidence,
+        "dataset", "revision", split_digest, parent_digest, (), (), (), None, None, evidence,
         stable_digest({"candidate": "isolated"}), promotion_ready,
         ("independent calibration missing",),
     )
@@ -62,7 +62,7 @@ class G67D0AdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             live = PersistentCognitiveStore(Path(directory) / "live.json")
             parent = stable_digest(live.snapshot())
-            binding = bind_d0_foundational_campaign(lambda: report(), live)
+            binding = bind_d0_foundational_campaign(lambda: report(parent_digest=parent), live)
             result = binding.runner(context(parent))
             self.assertEqual(result.gate_evidence.status, GateStatus.BLOCKED)
             with self.assertRaisesRegex(GaifiaError, "not qualified"):
@@ -90,8 +90,8 @@ class G67D0AdapterTests(unittest.TestCase):
             original = report()
             durable = D0FoundationalReport(
                 original.dataset_id, original.dataset_version,
-                original.split_manifest_digest, original.acquisition,
-                original.evaluations, original.calibration_evaluations,
+                original.split_manifest_digest, original.parent_state_digest,
+                original.acquisition, original.evaluations, original.calibration_evaluations,
                 original.held_out_acquisition, original.compositional_transfer,
                 original.gate_evidence, digest, False, original.blockers, str(path),
             )
@@ -115,7 +115,7 @@ class G67D0AdapterTests(unittest.TestCase):
             provenance, dependencies=("foundation-source:procedure",),
         ))
 
-    def _qualified_d0_report(self, candidate_path, candidate_digest):
+    def _qualified_d0_report(self, candidate_path, candidate_digest, parent_digest):
         gate = gate_by_id("D0_FOUNDATION")
         evidence = GateEvidence(
             "D0_FOUNDATION", GateStatus.PASSED,
@@ -156,7 +156,7 @@ class G67D0AdapterTests(unittest.TestCase):
         )
         return D0FoundationalReport(
             original.dataset_id, original.dataset_version, original.split_manifest_digest,
-            acquisition, (evaluation,), (calibration,), held_out, transfer,
+            parent_digest, acquisition, (evaluation,), (calibration,), held_out, transfer,
             evidence, candidate_digest, True, (), str(candidate_path),
         )
 
@@ -173,7 +173,7 @@ class G67D0AdapterTests(unittest.TestCase):
                                           Provenance("dataset", "reviewed_dataset_annotation"),
                                           dependencies=("parent",)))
             digest = stable_digest(candidate.snapshot())
-            report_value = self._qualified_d0_report(candidate_path, digest)
+            report_value = self._qualified_d0_report(candidate_path, digest, expected_parent)
             promoted = commit_d0_candidate_snapshot(
                 live, report_value, expected_parent_state_digest=expected_parent,
             )
@@ -193,7 +193,7 @@ class G67D0AdapterTests(unittest.TestCase):
                                           Provenance("dataset", "reviewed_dataset_annotation"),
                                           dependencies=("parent",)))
             digest = stable_digest(candidate.snapshot())
-            report_value = self._qualified_d0_report(candidate_path, digest)
+            report_value = self._qualified_d0_report(candidate_path, digest, stale_parent)
             live.add(CognitiveRecord("concurrent", "concept", {"value": "newer"},
                                      Provenance("other", "test")))
             before = live.snapshot()
