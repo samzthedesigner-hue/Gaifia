@@ -14,7 +14,9 @@ from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.g59_foundational_evaluation import (
     FoundationalCalibrationResult, FoundationalEvaluationResult,
 )
-from gaifia.g85_foundational_stage import D0FoundationalReport, HeldOutAcquisitionResult
+from gaifia.g85_foundational_stage import (
+    D0FoundationalReport, HeldOutAcquisitionResult, load_d0_report, persist_d0_report,
+)
 from gaifia.g85_compositional_transfer import CompositionalTransferResult
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -184,6 +186,50 @@ class G67D0AdapterTests(unittest.TestCase):
             )
             self.assertEqual(retried, digest)
             self.assertIsNotNone(live.get("learned"))
+
+    def test_d0_campaign_report_survives_binding_recreation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            live.add(CognitiveRecord(
+                "parent", "semantic_fact", {"value": "base"},
+                Provenance("base", "test"),
+            ))
+            parent = stable_digest(live.snapshot())
+            candidate_path = Path(directory) / "candidate.json"
+            candidate = PersistentCognitiveStore(candidate_path)
+            candidate.restore_snapshot(live.snapshot(), allow_replace=True)
+            self._add_d0_provenance(candidate)
+            candidate.add(CognitiveRecord(
+                "learned", "concept", {"value": "new"},
+                Provenance("dataset", "reviewed_dataset_annotation", revision="revision"),
+                dependencies=("parent",),
+            ))
+            digest = stable_digest(candidate.snapshot())
+            report_value = self._qualified_d0_report(candidate_path, digest, parent)
+            report_path = Path(directory) / "d0-report.json"
+
+            first_binding = bind_d0_foundational_campaign(
+                lambda: report_value, live, report_path=report_path,
+            )
+            result = first_binding.runner(context(parent))
+            self.assertTrue(report_path.is_file())
+            self.assertEqual(load_d0_report(report_path), report_value)
+            self.assertEqual(persist_d0_report(report_value, report_path),
+                             stable_digest(__import__("gaifia.g85_foundational_stage",
+                                                      fromlist=["_d0_jsonable"])._d0_jsonable(report_value)))
+            self.assertEqual(first_binding.commit(result.candidate_state_digest, parent), digest)
+
+            restarted_binding = bind_d0_foundational_campaign(
+                lambda: (_ for _ in ()).throw(AssertionError("G85 must not rerun after restart")),
+                live, report_path=report_path,
+            )
+            self.assertEqual(restarted_binding.commit(digest, parent), digest)
+
+            tampered = Path(directory) / "tampered-report.json"
+            tampered.write_text(report_path.read_text().replace('"promotion_ready":true',
+                                                                '"promotion_ready":false'))
+            with self.assertRaisesRegex(GaifiaError, "integrity check"):
+                load_d0_report(tampered)
 
     def test_rejects_candidate_report_bound_to_a_different_parent(self):
         with tempfile.TemporaryDirectory() as directory:
