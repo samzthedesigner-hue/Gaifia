@@ -65,6 +65,13 @@ def build_d1_guided_runner(
     return run
 
 
+def _require_passed_prior_gate(context: StageContext, gate_id: str) -> GateEvidence:
+    evidence = context.prior_gate_evidence.get(gate_id)
+    if not isinstance(evidence, GateEvidence) or not evaluate_gate(gate_by_id(gate_id), evidence):
+        raise GaifiaError(f"{context.stage.value} cannot run until {gate_id} evidence has passed")
+    return evidence
+
+
 def build_d2_preference_runner(
     *,
     preference_workload: Callable[[StageContext], PreferenceDataset],
@@ -78,6 +85,8 @@ def build_d2_preference_runner(
     def run(context: StageContext) -> StageRunResult:
         if context.stage is not TrainingStage.PREFERENCE_JUDGEMENT:
             raise GaifiaError("D2 runner received a non-D2 context")
+        _require_passed_prior_gate(context, "D0_FOUNDATION")
+        _require_passed_prior_gate(context, "D1_GUIDED")
         dataset = preference_workload(context)
         if not isinstance(dataset, PreferenceDataset):
             raise GaifiaError("D2 workload must return a validated PreferenceDataset")
@@ -145,6 +154,7 @@ def build_d4_continual_runner(
     def run(context: StageContext) -> StageRunResult:
         if context.stage is not TrainingStage.CONTINUAL_LEARNING:
             raise GaifiaError("D4 runner received a non-D4 context")
+        _require_passed_prior_gate(context, "D3_POST")
         (previous, candidate, new_data, replay_data, usage, limits,
          rollback_verified, provenance_preserved) = continual_workload(context)
         if not isinstance(previous, PreferenceRanker) or not isinstance(candidate, PreferenceRanker):
