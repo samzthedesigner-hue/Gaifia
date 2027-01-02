@@ -46,10 +46,10 @@ class D0FoundationalReport:
 
 
 def _d0_jsonable(value):
-    if value is None or isinstance(value, (str, bool, int, float)):
-        return value
     if isinstance(value, Enum):
         return value.value
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
     if is_dataclass(value) and not isinstance(value, type):
         return {field.name: _d0_jsonable(getattr(value, field.name))
                 for field in fields(value)}
