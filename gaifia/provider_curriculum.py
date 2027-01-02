@@ -257,6 +257,7 @@ def _validate_task(payload: Any) -> str | None:
                 for k in required)
                 or not re.fullmatch(r"[0-9a-f]{64}", payload["sha256"])
                 or payload["provider"] not in ("github", "gitlab", "codeberg", "software_heritage", "sourceforge")
+                or payload["provider"] not in ("github", "gitlab", "codeberg", "software_heritage", "sourceforge", "codevault")
                 or payload["review_status"] != "pending"):
             return "code_artifact_candidate_requires_content_provenance_and_pending_review"
         if len(payload["source"].encode("utf-8")) > 250_000:
