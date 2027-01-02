@@ -161,6 +161,7 @@ def create_staged_training_manifest(
     )
 
 
+@dataclass(frozen=True, slots=True)
 class StageContext:
     stage: TrainingStage
     manifest: TrainingRunManifest
