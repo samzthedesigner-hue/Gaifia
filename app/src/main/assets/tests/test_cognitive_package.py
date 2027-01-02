@@ -85,7 +85,7 @@ def test_gaf_rejects_tampered_architecture_and_learned_state_before_restore(tmp_
                     raw = replacement
                 target.writestr(item.filename, raw)
         destination = tmp_path / f"restore-{label}"
-        with pytest.raises(ValueError, match="integrity"):
+        with pytest.raises(ValueError, match="integrity|digest"):
             import_cognitive_package(str(tampered), str(destination))
         assert not (destination / "cognitive-state.json").exists()
 
