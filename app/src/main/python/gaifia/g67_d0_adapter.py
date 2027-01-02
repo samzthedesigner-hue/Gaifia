@@ -11,10 +11,47 @@ from pathlib import Path
 from typing import Callable
 
 from .core import GaifiaError, stable_digest
-from .g55_training_contract import GateStatus, TrainingStage
+from .g55_training_contract import (
+    TrainingStage, evaluate_gate, gate_by_id,
+)
 from .g67_staged_training import StageContext, StageRunResult
 from .g85_foundational_stage import D0FoundationalReport
 from .persistent_store import PersistentCognitiveStore
+
+
+def commit_d0_candidate_snapshot(
+    live_store: PersistentCognitiveStore,
+    report: D0FoundationalReport,
+    *,
+    expected_parent_state_digest: str,
+) -> str:
+    """Promote a passed, durable D0 candidate with an atomic parent-state CAS."""
+    if not isinstance(live_store, PersistentCognitiveStore):
+        raise GaifiaError("D0 promotion requires the authoritative persistent cognitive store")
+    if not isinstance(report, D0FoundationalReport):
+        raise GaifiaError("D0 promotion requires its typed foundational report")
+    gate = gate_by_id("D0_FOUNDATION")
+    if (not report.promotion_ready or report.blockers
+            or not evaluate_gate(gate, report.gate_evidence)):
+        raise GaifiaError("D0 candidate is not qualified for promotion")
+    if report.candidate_state_path is None:
+        raise GaifiaError("D0 candidate has no durable snapshot locator")
+    candidate_path = Path(report.candidate_state_path)
+    if not candidate_path.is_file():
+        raise GaifiaError("D0 durable candidate snapshot is missing")
+    snapshot = candidate_path.read_text(encoding="utf-8")
+    if stable_digest(snapshot) != report.candidate_state_digest:
+        raise GaifiaError("D0 durable candidate snapshot digest mismatch")
+    validated = PersistentCognitiveStore(candidate_path)
+    if stable_digest(validated.snapshot()) != report.candidate_state_digest:
+        raise GaifiaError("D0 durable candidate snapshot failed store validation")
+    live_store.compare_and_swap_snapshot(
+        snapshot, expected_current_digest=expected_parent_state_digest,
+    )
+    promoted_digest = stable_digest(live_store.snapshot())
+    if promoted_digest != report.candidate_state_digest:
+        raise GaifiaError("D0 promotion did not preserve the qualified candidate digest")
+    return promoted_digest
 
 
 def bind_d0_foundational_runner(
@@ -69,4 +106,4 @@ def bind_d0_foundational_runner(
     return run
 
 
-__all__ = ["bind_d0_foundational_runner"]
+__all__ = ["bind_d0_foundational_runner", "commit_d0_candidate_snapshot"]
