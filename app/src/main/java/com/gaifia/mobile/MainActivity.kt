@@ -481,7 +481,7 @@ class MainActivity : Activity() {
         addView(trainingScheduleEnabled, matchWrap())
         addView(TextView(this@MainActivity).apply { text="Start time";setTextColor(Color.LTGRAY) })
         trainingStartPicker = TimePicker(this@MainActivity).apply {
-            setIs24HourView(false)
+            setIs24HourView(true)
             val prefs=getSharedPreferences("gaifia_training",MODE_PRIVATE)
             hour=prefs.getInt("start_hour",8); minute=prefs.getInt("start_minute",0)
         }
