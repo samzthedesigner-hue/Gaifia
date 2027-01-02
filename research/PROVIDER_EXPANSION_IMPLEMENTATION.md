@@ -53,3 +53,13 @@ integrity, full Python regression, Android lifecycle unit tests, arm64 APK
 build, package/ABI verification and checksum. The sealed-HumanEval intake
 guard and its tests were added immediately afterward; they are awaiting the
 next complete workflow run.
+
+
+## Expansion pass — 2027-01-02
+
+- Hugging Face domain discovery now covers additional fields beyond the initial catalogue: linguistics, multilingual corpora, translation, education, psychology, sociology, law, politics, finance, business, agriculture, environment, engineering, robotics, cybersecurity, statistics, materials science, energy, arts, music theory, accessibility, cooking, games, sports, transportation, architecture, philosophy, mythology/folklore, design and geospatial learning. Discovery fans out over bounded search terms and deduplicates dataset IDs. Search results remain candidates only; each exact dataset still needs revision, licence, privacy, provenance, schema and split review.
+- The provider catalogue now additionally recognises Zenodo, Internet Archive, Open Library, Common Crawl, Europeana, OpenAIRE, Kaggle and OpenML. Their entries are intentionally marked manual-review or catalogue-only until their provider-specific access, rights and normalization adapters are implemented. This is not a claim that every catalogue provider can already stream training rows.
+- The provider registry continues to distinguish a provider's domain coverage from implemented row access and from a real learner. The existing implemented code-source paths are GitHub, GitLab, Codeberg and Software Heritage; Bitbucket and SourceHut remain catalogue-only. The new pass did not touch the Chromium Android app or its repository, package, manifest, source or workflow.
+- `language_frontend.py` now exposes bounded English surface-construction evidence for determiners, pronouns, quantifiers, modal auxiliaries, tense candidates, progressive/perfect aspect candidates, passive-voice candidates, coordination, subordination, prepositions, negation, number words and common contractions. This supplements rather than replaces the conservative intent parser; surface markers are not treated as a complete parse. It is not yet full English competence. Remaining language work includes clause/argument structure, agreement, tense/aspect composition, modality scope, quantification, reference/coreference, relative and complement clauses, discourse/pragmatics, idioms, ambiguity, dialect/register variation and broad held-out coverage.
+- New root tests and byte-identical Android Python/assets mirrors cover the expanded HF domain map, added provider catalogue entries and English construction-feature extraction. CI qualification is pending for this expansion pass.
+
