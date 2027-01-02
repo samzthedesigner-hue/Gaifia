@@ -1222,7 +1222,7 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
         return json.dumps({"status":"no_complete_source_files" if page.records else "empty",
             "database":database,"offset":offset,"next_offset":next_offset,
             "rejected":rejected,"training_eligible":False},ensure_ascii=False)
-    encoded="".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\\n"
+    encoded="".join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n"
                     for row in candidates)
     digest=hashlib.sha256(encoded.encode("utf-8")).hexdigest()
     filename=f"codevault-{database}-{offset}-{digest[:16]}.jsonl"
