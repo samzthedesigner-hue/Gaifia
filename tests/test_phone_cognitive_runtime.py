@@ -58,7 +58,7 @@ def test_phone_runtime_executes_learned_programming_procedure_safely(tmp_path):
     store = PersistentCognitiveStore(state / "cognitive-state.json")
     task = ProgrammingTask(
         "add-two", "Add two integers.", "python",
-        "def add(a, b):\\n    return a + b\\n",
+        "def add(a, b):\n    return a + b\n",
         (ProgrammingTestCase((2, 3), 5),),
         "fixture/mbpp", "1" * 40, "mbpp:add-two",
     )
