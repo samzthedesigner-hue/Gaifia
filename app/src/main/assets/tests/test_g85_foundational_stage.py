@@ -8,7 +8,10 @@ from gaifia.core import Atom, Term, TermKind
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
-from gaifia.g85_foundational_stage import HeldOutAcquisitionChallenge, run_d0_foundational_stage
+from gaifia.g85_foundational_stage import (
+    CompositionalTransferChallenge, HeldOutAcquisitionChallenge,
+    run_d0_foundational_stage,
+)
 from gaifia.g55_training_contract import GateStatus
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -103,6 +106,68 @@ def make_held_out_challenge():
     )
 
 
+def make_transfer_challenge():
+    rows = tuple(
+        Experience(f"transfer-row-{i}", "g85-transfer-dataset", "ecology",
+                   f"transfer-group-{i}", f"transfer unique source statement {i}",
+                   fingerprint_text(f"transfer unique source statement {i}"))
+        for i in range(40)
+    )
+    metadata = DatasetMetadata(
+        dataset_id="g85-transfer-dataset", title="Sealed compositional transfer",
+        domain="ecology", source_url="https://example.org/transfer",
+        creator="Gaifia test authors", license_id="CC-BY-4.0",
+        license_url="https://example.org/license", version="transfer-release-1",
+        provenance_note="Independent cross-domain transfer fixture", quality_score=0.95,
+        record_count=40, content_fingerprint="c" * 64, safety_reviewed=True,
+    )
+    split = build_split_manifest(metadata, rows, seed=31)
+    groups = dict(split.experience_groups)
+    target_rule = {
+        "rule_id": "ecology:upstream",
+        "head": {"predicate": "upstream", "arguments": [
+            {"name": "X", "type_name": "person"},
+            {"name": "Z", "type_name": "person"},
+        ]},
+        "body": [
+            {"predicate": "flows_to", "arguments": [
+                {"name": "X", "type_name": "person"},
+                {"name": "Y", "type_name": "person"},
+            ]},
+            {"predicate": "flows_to", "arguments": [
+                {"name": "Y", "type_name": "person"},
+                {"name": "Z", "type_name": "person"},
+            ]},
+        ],
+    }
+    examples = [
+        {"case_id": split.test_ids[0], "group_id": groups[split.test_ids[0]],
+         "expected": True, "facts": [
+             {"predicate": "flows_to", "arguments": [
+                 {"name": "transfer-a", "type_name": "person"},
+                 {"name": "transfer-b", "type_name": "person"}]},
+             {"predicate": "flows_to", "arguments": [
+                 {"name": "transfer-b", "type_name": "person"},
+                 {"name": "transfer-c", "type_name": "person"}]},
+         ]},
+        {"case_id": split.test_ids[1], "group_id": groups[split.test_ids[1]],
+         "expected": False, "facts": [
+             {"predicate": "flows_to", "arguments": [
+                 {"name": "transfer-d", "type_name": "person"},
+                 {"name": "transfer-e", "type_name": "person"}]},
+         ]},
+    ]
+    return CompositionalTransferChallenge(split, {
+        "g85:grandparent": {
+            "source_domain_id": "social_sciences",
+            "target_domain_id": "ecology",
+            "target_context": "ecology",
+            "target_rule": target_rule,
+            "examples": examples,
+        }
+    })
+
+
 class G85FoundationalStageTests(unittest.TestCase):
     def test_executes_native_learning_and_sealed_evaluation_but_blocks_uncalibrated_gate(self):
         split, task, sealed = make_fixture()
@@ -171,22 +236,36 @@ class G85FoundationalStageTests(unittest.TestCase):
         challenge = make_held_out_challenge()
         with tempfile.TemporaryDirectory() as directory:
             store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            parent_digest = __import__("gaifia.core", fromlist=["stable_digest"]).stable_digest(
+                store.snapshot()
+            )
+            candidate_path = Path(directory) / "quarantine" / "d0-candidate.json"
             report = run_d0_foundational_stage(
                 store, split, (task,), {task.procedure_id: sealed},
                 calibration_evidence={task.procedure_id: calibration},
                 held_out_acquisition=challenge,
+                compositional_transfer=make_transfer_challenge(),
+                candidate_state_path=candidate_path,
             )
             self.assertIsNotNone(report.held_out_acquisition)
             self.assertTrue(report.held_out_acquisition.passed,
                             report.held_out_acquisition.reasons)
             self.assertEqual(report.gate_evidence.metrics["held_out_acquisition"], 1.0)
-            self.assertFalse(any("held-out acquisition" in reason
-                                 for reason in report.blockers))
-            self.assertTrue(any("compositional transfer" in reason
-                                for reason in report.blockers))
-            self.assertEqual(report.gate_evidence.status, GateStatus.BLOCKED)
-            # The challenge is measured in quarantine and is not merged into live memory.
+            self.assertIsNotNone(report.compositional_transfer)
+            self.assertTrue(report.compositional_transfer.passed,
+                            report.compositional_transfer.reasons)
+            self.assertEqual(report.gate_evidence.metrics["compositional_transfer"], 1.0)
+            self.assertEqual(report.gate_evidence.status, GateStatus.PASSED)
+            self.assertTrue(report.promotion_ready)
+            self.assertEqual(report.blockers, ())
+            # Independent challenges run in quarantine; only the base D0 candidate is exportable.
             self.assertIsNone(store.get("g85-heldout:grandparent"))
+            from gaifia.g67_d0_adapter import commit_d0_candidate_snapshot
+            committed = commit_d0_candidate_snapshot(
+                store, report, expected_parent_state_digest=parent_digest,
+            )
+            self.assertEqual(committed, report.candidate_state_digest)
+            self.assertIsNotNone(store.get("g85:grandparent"))
 
     def test_calibration_and_sealed_test_entities_must_be_disjoint(self):
         split, task, sealed = make_fixture()
