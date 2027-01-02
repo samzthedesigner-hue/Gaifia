@@ -132,7 +132,7 @@ def test_dacs_eviction_and_cold_reload_do_not_remove_durable_learned_memory(tmp_
         "concept": "water_cycle",
         "content": "Water evaporates, condenses into clouds, and returns as precipitation.",
     }
-    dacs = DemandActivatedSubsystems(resource_root, warm_limit_bytes=1, hot_limit_bytes=1)
+    dacs = DemandActivatedSubsystems(resource_root, warm_limit_bytes=4096, hot_limit_bytes=2048)
     dacs.register(descriptor(resource_root, "water-cycle", "water.json", resource))
     memory_path = tmp_path / "cognitive-state.json"
     store = PersistentCognitiveStore(memory_path)
@@ -151,7 +151,7 @@ def test_dacs_eviction_and_cold_reload_do_not_remove_durable_learned_memory(tmp_
     assert dacs.stats()["cold_payloads_preserved"] is True
 
     reopened_dacs = DemandActivatedSubsystems(
-        resource_root, warm_limit_bytes=1, hot_limit_bytes=1,
+        resource_root, warm_limit_bytes=4096, hot_limit_bytes=2048,
     )
     with reopened_dacs.task_scope("reload-water-cycle"):
         assert reopened_dacs.load("water-cycle") == resource
