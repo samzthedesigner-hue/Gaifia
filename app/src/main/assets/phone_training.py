@@ -1,6 +1,7 @@
 """On-device Gaifia training bridge. All cognition executes inside Android."""
 from __future__ import annotations
 import json, os, time, hashlib, zipfile, platform, tracemalloc, tempfile, re, uuid
+from dataclasses import replace
 from pathlib import Path
 from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -1631,7 +1632,7 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
 def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creator,
                          license_id,license_url,quality_score,provenance_note,
                          human_review_confirmed,max_records=200,page_size=25,
-                         max_episodes=1,token=None):
+                         max_episodes=1,token=None,source_format="gaifia_typed_v1"):
     """Stream a bounded pinned provider slice directly into registered learners.
 
     Only a small in-memory slice is held. The corpus is never written to disk.
@@ -1651,7 +1652,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     if not isinstance(page_size,int) or isinstance(page_size,bool) or not 1<=page_size<=100:
         raise ValueError("page_size must be within 1..100")
     state=Path(state_dir); state.mkdir(parents=True,exist_ok=True)
-    pin_key=hashlib.sha256((dataset_id+"|"+revision+"|"+config+"|"+split).encode()).hexdigest()[:24]
+    pin_key=hashlib.sha256((dataset_id+"|"+revision+"|"+config+"|"+split+"|"+source_format).encode()).hexdigest()[:24]
     checkpoint_path=state/"remote-stream-checkpoints"/(pin_key+".json")
     checkpoint=RemoteStreamCheckpoint.load(checkpoint_path,pin)
     start_offset=checkpoint.next_offset
@@ -1674,20 +1675,40 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
         rights_approved=True, safety_approved=True, privacy_approved=True,
         benchmark_approved=True, quality_approved=True,
     )
+    from gaifia.source_dataset_adapters import adapt_source_rows
+    streamed = list(stream_huggingface_rows(
+        pin,max_records=max_records,page_size=page_size,
+        max_page_bytes=1_000_000,start_offset=checkpoint.next_offset,token=token,
+    ))
+    raw_rows = [row for row, _report in streamed]
+    provider_offset = streamed[-1][1].next_offset if streamed else checkpoint.next_offset
+    converted, adapter_rejected = adapt_source_rows(
+        dataset_id, source_format, raw_rows, revision=revision,
+        config=config, split=split, max_records=max_records,
+    )
+    class _ProviderOffset:
+        def __init__(self, next_offset):
+            self.next_offset = next_offset
+    adapted_stream = ((row, _ProviderOffset(provider_offset)) for row in converted)
     provider_intake=normalize_provider_rows(
-        stream_huggingface_rows(
-            pin,max_records=max_records,page_size=page_size,
-            max_page_bytes=1_000_000,start_offset=checkpoint.next_offset,token=token,
-        ),
-        card=card,review=review,max_records=max_records,
+        adapted_stream, card=card,review=review,max_records=max_records,
         max_row_bytes=1_000_000,max_total_bytes=16*1024*1024,
     )
+    if not converted:
+        provider_intake = replace(provider_intake, next_offset=provider_offset)
     normalized_lines=list(provider_intake.jsonl_lines)
     if not normalized_lines:
+        advanced = bool(raw_rows) and provider_offset > checkpoint.next_offset
+        if advanced:
+            RemoteStreamCheckpoint(pin,provider_offset,
+                checkpoint.rows_acknowledged+len(raw_rows)).save(checkpoint_path)
         return json.dumps({
             "status":"no_eligible_remote_rows","dataset_id":dataset_id,
-            "checkpoint_offset":checkpoint.next_offset,
-            "rows_seen":provider_intake.rows_seen,
+            "source_format":source_format,
+            "checkpoint_offset":provider_offset if advanced else checkpoint.next_offset,
+            "checkpoint_advanced":advanced,
+            "rows_seen":len(raw_rows),
+            "source_adapter_rejected":list(adapter_rejected[:500]),
             "rows_rejected":provider_intake.rows_rejected,
             "rejected":list(provider_intake.rejected),
             "persisted_corpus":False,
@@ -1714,7 +1735,7 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
             "content_fingerprint":experience.content_fingerprint,
             "source_locator":experience.source_locator,
         },ensure_ascii=False,sort_keys=True,separators=(",",":"))+"\n").encode("utf-8"))
-    session_scope="remote:"+config+":"+split+":"+str(start_offset)
+    session_scope="remote:"+source_format+":"+config+":"+split+":"+str(start_offset)
     raw_result=_train_dataset_rows(
         state_dir,dataset_id,revision,iter(training_rows),max_episodes,
         session_scope=session_scope,auxiliary_rows=training_rows,
@@ -1725,12 +1746,15 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     if result.get("status") in ("complete","auxiliary_adapters_complete",
                                 "programming_reference_procedures_acquired"):
         RemoteStreamCheckpoint(pin,provider_intake.next_offset,
-            checkpoint.rows_acknowledged+len(normalized_lines)).save(checkpoint_path)
+            checkpoint.rows_acknowledged+len(raw_rows)).save(checkpoint_path)
         advanced=True
     result["remote_stream"]={
         "provider":"huggingface_dataset_server","dataset_id":dataset_id,
         "revision":revision,"config":config,"split":split,
-        "rows_received":provider_intake.rows_seen,
+        "source_format":source_format,
+        "rows_received":len(raw_rows),
+        "source_adapter_accepted":len(converted),
+        "source_adapter_rejected":list(adapter_rejected[:500]),
         "rows_normalized":provider_intake.rows_accepted,
         "provider_intake_rejected":list(provider_intake.rejected),
         "rows_accepted":len(intake.experiences),
