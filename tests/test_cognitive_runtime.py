@@ -214,6 +214,26 @@ def test_runtime_text_entrypoint_auto_activates_structured_native_dacs_resources
     assert store.get("knowledge:dacs-photosynthesis") is not None
 
 
+def test_runtime_text_entrypoint_falls_back_to_authoritative_memory_on_dacs_budget_miss(tmp_path):
+    runtime, store, dacs, _ = _runtime(tmp_path)
+    dacs.warm_limit_bytes = 1
+    store.add(CognitiveRecord(
+        "knowledge:budget-fallback", "semantic_fact",
+        {"cognitive_value": {
+            "kind": "knowledge_resource",
+            "data": {"topic": "photosynthesis",
+                     "definition": "light-driven food production"},
+        }},
+        Provenance("reviewed-lesson", "human_teaching", revision="r1"),
+    ))
+    result = runtime.run_text("task-dacs-budget-fallback", "Explain photosynthesis")
+    assert result.status == "executed"
+    assert result.resource_ids == ()
+    assert result.control.execution.outputs["n1"].data["topic"] == "photosynthesis"
+    assert result.activation.status == "incomplete"
+    assert dacs.stats()["active_task"] is None
+
+
 def test_runtime_text_entrypoint_abstains_on_unsupported_language(tmp_path):
     runtime, store, _, _ = _runtime(tmp_path)
     result = runtime.run_text("task-unsupported-text", "Please do the impossible thing")
