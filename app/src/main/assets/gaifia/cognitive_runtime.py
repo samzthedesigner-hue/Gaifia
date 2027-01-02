@@ -152,17 +152,18 @@ class UnifiedCognitiveRuntime:
         from .language_frontend import parse_controlled_utterance
         parsed = parse_controlled_utterance(utterance)
         inferred_resource_requirements = False
-        if resource_requirements is None and parsed.meaning is not None:
+        if parsed.meaning is not None:
             # Synchronize only structured, provenance-bound cognitive resources.
             # Raw memory text remains in the native memory path and is not copied
             # into DACS. Metadata lookup is performed before any payload activation.
             self.dacs.sync_cognitive_store(self.store)
-            inferred_requirements = ActivationRequirements(
-                task_families=(parsed.meaning.task_family.value,),
-            )
-            if self.dacs.find(inferred_requirements):
-                resource_requirements = inferred_requirements
-                inferred_resource_requirements = True
+            if resource_requirements is None:
+                inferred_requirements = ActivationRequirements(
+                    task_families=(parsed.meaning.task_family.value,),
+                )
+                if self.dacs.find(inferred_requirements):
+                    resource_requirements = inferred_requirements
+                    inferred_resource_requirements = True
         native_bindings = dict(bindings or {})
         # Recall relevant knowledge directly from Gaifia's own persistent memory.
         # This local path does not call an external database, vector store or RAG service.
