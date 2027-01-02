@@ -610,7 +610,7 @@ def build_d4_continual_workload_provider(
         if not isinstance(profile, tuple) or len(profile) != 2:
             raise GaifiaError("D4 resource profiler must return usage and limit mappings")
         usage, limits = profile
-        if not isinstance(usage, dict) or not isinstance(limits, dict):
+        if not isinstance(usage, Mapping) or not isinstance(limits, Mapping):
             raise GaifiaError("D4 resource usage and limits must be mappings")
         rollback_ok = rollback_verifier(context)
         provenance_ok = provenance_verifier(context)
