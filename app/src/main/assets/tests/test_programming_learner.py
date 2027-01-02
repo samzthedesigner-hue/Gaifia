@@ -160,7 +160,7 @@ def _programming_provider_fixture():
                 "task_id": f"add-{i}",
                 "prompt": "Add two integer inputs.",
                 "language": "python",
-                "reference_solution": "def add(a, b):\\n    return a + b\\n",
+                "reference_solution": "def add(a, b):\n    return a + b\n",
                 "tests": [{"args": [i, 2], "expected": i + 2}],
             },
         }, None))
@@ -201,7 +201,7 @@ def test_programming_provider_adapter_rejects_group_tampering():
     outer["group_id"] = "forged-program-group"
     changed = (__import__("json").dumps(
         outer, sort_keys=True, separators=(",", ":")
-    ) + "\\n").encode()
+    ) + "\n").encode()
     with pytest.raises(GaifiaError, match="group differs"):
         build_programming_task_partitions(split, (changed,) + lines[1:])
 
@@ -214,6 +214,6 @@ def test_programming_provider_adapter_rejects_untyped_test_cases():
     outer["content"] = __import__("json").dumps(payload, sort_keys=True, separators=(",", ":"))
     changed = (__import__("json").dumps(
         outer, sort_keys=True, separators=(",", ":")
-    ) + "\\n").encode()
+    ) + "\n").encode()
     with pytest.raises(GaifiaError, match="test cases require args"):
         build_programming_task_partitions(split, (changed,) + lines[1:])
