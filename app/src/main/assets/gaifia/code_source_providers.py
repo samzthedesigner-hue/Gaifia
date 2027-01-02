@@ -201,6 +201,43 @@ def parse_fdroid_index_packages(index: dict[str, Any], *, max_packages: int = 50
     return tuple(rows)
 
 
+
+def resolve_fdroid_source_reference(package_record: dict[str, Any]) -> dict[str, str]:
+    """Map an F-Droid source URL to a supported forge identity without fetching it."""
+    if not isinstance(package_record, dict) or package_record.get("provider") != "fdroid":
+        raise GaifiaError("a validated F-Droid package record is required")
+    source_url = package_record.get("source_url")
+    parsed = urlsplit(source_url) if isinstance(source_url, str) else None
+    if parsed is None or parsed.scheme != "https" or not parsed.hostname:
+        raise GaifiaError("F-Droid source URL must be absolute HTTPS")
+    host = parsed.hostname.casefold()
+    parts = [part for part in parsed.path.split("/") if part]
+    if host in {"github.com", "www.github.com"} and len(parts) >= 2:
+        provider, project = "github", "/".join(parts[:2])
+    elif host in {"gitlab.com", "www.gitlab.com"} and len(parts) >= 2:
+        # GitLab namespaces may be nested; strip known repository suffixes.
+        project_parts = parts
+        for marker in ("-/tree/", "-/blob/", "-/commits/", "-/"):
+            if marker in parsed.path:
+                project_parts = [p for p in parsed.path.split(marker, 1)[0].split("/") if p]
+                break
+        if len(project_parts) < 2:
+            raise GaifiaError("F-Droid GitLab source URL has no project path")
+        provider, project = "gitlab", "/".join(project_parts)
+    elif host == "codeberg.org" and len(parts) >= 2:
+        provider, project = "codeberg", "/".join(parts[:2])
+    elif host == "sourceforge.net" and len(parts) >= 2 and parts[0] == "p":
+        provider, project = "sourceforge", parts[1]
+    else:
+        raise GaifiaError("F-Droid source host has no supported source adapter")
+    return {
+        "provider": provider, "project": project,
+        "source_url": source_url, "package_id": str(package_record.get("package_id", "")),
+        "license_id": str(package_record.get("license_id") or ""),
+        "revision": str(package_record.get("source_revision") or ""),
+        "revision_verified": "false",
+    }
+
 def code_file_to_curriculum_row(file: CodeSourceFile, *, language: str,
                                 group_id: str | None = None) -> dict[str, Any]:
     """Convert one fetched file to the exact row accepted by G81/G82."""
@@ -623,5 +660,5 @@ __all__ = [
     "discover_codeberg_repositories", "pin_codeberg_repository", "fetch_codeberg_file", "list_codeberg_source_files",
     "discover_gitlab_projects", "list_github_source_files", "list_gitlab_source_files", "fetch_github_file", "fetch_gitlab_file",
     "discover_software_heritage_origins", "resolve_software_heritage_origin", "list_software_heritage_directory", "fetch_software_heritage_content", "pin_github_repository",
-    "pin_gitlab_project", "discover_sourceforge_project", "parse_fdroid_index_packages",
+    "pin_gitlab_project", "discover_sourceforge_project", "parse_fdroid_index_packages", "resolve_fdroid_source_reference",
 ]
