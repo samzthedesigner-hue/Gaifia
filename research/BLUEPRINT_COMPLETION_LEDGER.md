@@ -588,3 +588,10 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Tightened the D0 promotion helper: the typed acquisition report must match the report's dataset ID, immutable version and split digest; the D0 gate evidence must bind to that same split; every learned task must have its active G58 source manifest and active procedure in the candidate snapshot, with matching source ID and revision.
 - This prevents a valid-but-unrelated cognitive snapshot from being promoted merely because its file digest is correct. The candidate must contain the actual acquired procedure records tied to the reviewed source and frozen split.
 - Added source-manifest/procedure-backed promotion fixtures and mirrored the updated adapter/tests. The next full regression is required before treating this promotion path as qualified.
+
+
+### Latest regression evidence after D0/D1-D5 hardening (2027-01-02)
+- Full root Python regression: **784 passed** on the latest qualification run.
+- Root-to-Android source/test mirror integrity: **343 files passed byte-for-byte**.
+- The Android arm64 job has completed SDK installation and is running the Android lifecycle unit tests; APK build and package verification are not yet complete at this checkpoint.
+- This verifies the current Python implementation and mirror consistency only. It does not qualify physical-device behavior, close the G85 D0 evaluation blockers, provide real D1-D5 workload providers, or establish a full training launch.
