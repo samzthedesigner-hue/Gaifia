@@ -118,16 +118,15 @@ def test_software_heritage_origin_resolution_follows_snapshot_to_directory():
 def test_sourceforge_project_metadata_discovery_and_git_mounts():
     from unittest.mock import patch
     from gaifia.code_source_providers import discover_sourceforge_project
-    with patch("gaifia.code_source_providers._json", side_effect=[
-        {"private": False, "trove_licenses": ["MIT"]},
-        {"clone_url_https_anon": "https://sourceforge.net/git/p/demo/code",
-         "api_url": "https://sourceforge.net/rest/p/demo/code",
-         "name": "git", "mount_point": "code", "commit_count": 3},
-    ]):
+    with patch("gaifia.code_source_providers._json", return_value={
+        "private": False, "trove_licenses": ["MIT"],
+        "tools": [{"name": "git", "mount_point": "code"},
+                  {"name": "tickets", "mount_point": "tickets"}],
+    }):
         result = discover_sourceforge_project("demo")
     assert result["provider"] == "sourceforge"
     assert result["license_labels"] == ["MIT"]
-    assert result["code_mounts"][0]["clone_url"].startswith("https://")
+    assert result["code_mounts"][0]["clone_url"] == "https://git.code.sf.net/p/demo/code"
     assert result["source_files_supported"] is False
 
 
