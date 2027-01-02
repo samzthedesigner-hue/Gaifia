@@ -20,6 +20,7 @@ class FoundationalProviderExample:
     group_id: str
     task_id: str
     procedure_id: str
+    domain: str
     target_predicate: str
     family: str
     facts: tuple[Atom, ...]
@@ -29,7 +30,7 @@ class FoundationalProviderExample:
 
     def __post_init__(self) -> None:
         for name in ("experience_id", "group_id", "task_id", "procedure_id",
-                     "target_predicate", "source_locator"):
+                     "domain", "target_predicate", "source_locator"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
                 raise GaifiaError(name + " must be non-empty")
@@ -100,7 +101,7 @@ def parse_foundational_provider_row(normalized_line: bytes) -> FoundationalProvi
         raise GaifiaError("foundational facts and labels must be arrays")
     return FoundationalProviderExample(
         str(outer.get("experience_id", "")), str(outer.get("group_id", "")),
-        payload["task_id"], payload["procedure_id"], payload["target_predicate"],
+        payload["task_id"], payload["procedure_id"], domain, payload["target_predicate"],
         payload["family"], tuple(_atom(row) for row in facts),
         tuple(_atom(row) for row in positive), tuple(_atom(row) for row in negative),
         str(outer.get("source_locator", "")),
@@ -141,9 +142,9 @@ def build_foundational_provider_parts(
     for row in parsed:
         if id_to_group.get(row.experience_id) != row.group_id:
             raise GaifiaError("provider example group differs from the G56 manifest")
-        if row.domain if False else False:
-            raise GaifiaError("unreachable")
-        key = (row.procedure_id, row.target_predicate, row.family, pin.domain)
+        if row.domain != pin.domain:
+            raise GaifiaError("task domain differs from the pinned provider domain")
+        key = (row.procedure_id, row.target_predicate, row.family, row.domain)
         previous = identity.setdefault(row.task_id, key)
         if previous != key:
             raise GaifiaError("one foundational task has inconsistent procedure metadata")
@@ -159,8 +160,6 @@ def build_foundational_provider_parts(
     for task_id in sorted(by_task):
         rows = by_task[task_id]
         procedure_id, target_predicate, family, domain = identity[task_id]
-        if domain != pin.domain:
-            raise GaifiaError("task domain differs from the pinned provider domain")
         def evidence(row: FoundationalProviderExample) -> FoundationalEvidence:
             return FoundationalEvidence(
                 row.experience_id, row.group_id, row.facts, row.positive,
