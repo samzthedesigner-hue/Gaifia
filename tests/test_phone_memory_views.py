@@ -13,12 +13,18 @@ def test_phone_memory_views_expose_seven_indexes_over_one_store(tmp_path):
         {"claim_key": "earth-orbits-sun", "polarity": True},
         Provenance("lesson-1", "human_teaching", revision="1"),
     ))
+    store.add(CognitiveRecord(
+        "foundation-source:procedure-1", "foundation_source_manifest",
+        {"dataset_id": "dataset-1"},
+        Provenance("dataset-1", "reviewed_dataset_annotation", revision="v1"),
+    ))
     before = store.snapshot()
     report = json.loads(inspect_memory_views(state))
     assert report["single_authoritative_store"] is True
     assert report["integrity"] == "valid"
     assert report["view_counts"]["semantic"] == 1
-    assert report["view_counts"]["evidence_history"] == 0
+    assert report["view_counts"]["evidence_history"] == 1
+    assert report["views"]["evidence_history"][0]["record_id"] == "foundation-source:procedure-1"
     assert report["views"]["semantic"][0]["record_id"] == "semantic:1"
     assert set(report["views"]) == {
         "working", "episodic", "semantic", "procedural",
