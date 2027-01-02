@@ -651,3 +651,10 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - The D0 commit helper independently verifies that the report parent digest matches the coordinator's expected parent digest before evaluating or promoting the durable candidate. The existing store compare-and-swap remains the final concurrency guard.
 - Added regression coverage that a candidate built from a different parent is rejected and leaves the live store unchanged. The D0 test fixtures now populate the complete report schema, including the parent digest.
 - The `evidence_history` view now also indexes D5 `qualification_evidence`; a duplicate registry key that masked this membership was found by regression and removed. Qualification remains pending after these latest changes.
+
+
+### Seven-view memory and D0 parent-binding CI qualification (2027-01-02)
+- Workflow `53286725186` completed successfully on the current qualification revision.
+- Full Python regression: **825 passed**. Root-to-Android source/test mirror integrity: **353 files matched byte-for-byte**.
+- Android lifecycle JVM tests passed; the arm64 APK built successfully and package/ABI/checksum verification passed.
+- This qualifies the seven-view memory inspection, bounded memory scans, D0 report-parent binding, and the added regression fixes on that revision. It is CI/build evidence only; no physical-device endurance or complete D0-D5 training launch is claimed.
