@@ -106,3 +106,26 @@ class DeviceQualificationAccumulatorTest {
         assertFalse(report.passed)
     }
 }
+    @Test
+    fun enduranceQualificationRejectsLongSamplingGaps() {
+        val accumulator = DeviceQualificationAccumulator(
+            minimumWallTimeMs = 1L,
+            minimumSampleCount = 2,
+            maximumSampleGapMs = 5_000L
+        )
+        accumulator.recordSample(
+            DeviceResourceSample(1_000L, 10L, 10L, 10L, 1_000_000_000L, 0, 80)
+        )
+        accumulator.recordCheckpointDigest("d".repeat(64))
+        accumulator.recordSample(
+            DeviceResourceSample(7_000L, 20L, 10L, 10L, 1_000_000_000L, 0, 80)
+        )
+        val report = accumulator.finish("completed")
+
+        assertEquals(6_000L, report.largestSampleGapMs)
+        assertEquals(5_000L, report.maximumAllowedSampleGapMs)
+        assertFalse(report.samplingCoveragePassed)
+        assertFalse(report.passed)
+    }
+
+
