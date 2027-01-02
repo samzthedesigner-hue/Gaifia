@@ -100,6 +100,7 @@ class G67DevelopmentalProviderAdapterTests(unittest.TestCase):
                 "source_locator": "human-correction:1",
                 "content": {
                     "task_type": "guided_correction",
+                    "task_id": "kinship-grandparent-rule",
                     "correction_id": "correction-1",
                     "demonstration_id": "demo-1",
                     "corrected_positive": [_atom("grandparent", "A", "C")],
