@@ -941,7 +941,11 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                     or manifest.get("model_version")!="gaf-1"
                     or manifest.get("neural_core") is not False
                     or manifest.get("external_llm_required") is not False
-                    or manifest.get("pretrained_weights_required") is not False):
+                    or manifest.get("pretrained_weights_required") is not False
+                    or manifest.get("file_extension")!=".gaf"
+                    or manifest.get("compression_policy")!="lossless_deflate"
+                    or manifest.get("quantization_applied") is not False
+                    or manifest.get("auxiliary_weight_tensors_included") is not False):
                 raise ValueError("unsupported or incompatible GAF model artifact")
             descriptor_name=manifest.get("architecture_descriptor")
             descriptor_digest=manifest.get("architecture_descriptor_sha256")
