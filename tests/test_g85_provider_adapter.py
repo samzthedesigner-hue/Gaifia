@@ -262,81 +262,21 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(set(workload.calibration_evidence), {"kinship:grandparent"})
 
     def test_full_d0_runs_provider_backed_source_heldout_and_transfer_evaluators(self):
-        source_split, source_lines = _fixture()
+        source = _dataset_fixture(
+            "fixture/kinship-source", "social_sciences", 17, "source", "1" * 40,
+            "kinship:grandparent",
+        )
+        held = _dataset_fixture(
+            "fixture/kinship-heldout", "social_sciences", 23, "held", "3" * 40,
+            "heldout:grandparent",
+        )
+        source_split, source_lines, _, _ = source
+        held_split, held_lines, _, _ = held
         source_parts = build_foundational_provider_parts(source_split, source_lines)
-        held_split, held_lines = _fixture(
-            dataset_id="fixture/kinship-heldout", revision="2" * 40,
-            task_id="heldout-grandparent-rule", procedure_id="kinship-heldout:grandparent",
-            seed=23, prefix="heldfamily",
-        )
         heldout = build_held_out_acquisition_challenge(held_split, held_lines)
-
-        target_rows = tuple(
-            Experience(
-                f"bio-{i}", "fixture/biology", "biology", f"organism-group-{i}",
-                f"unique organism relation observation {i}",
-                fingerprint_text(f"unique organism relation observation {i}"),
-            )
-            for i in range(60)
-        )
-        target_metadata = DatasetMetadata(
-            dataset_id="fixture/biology", title="Reviewed transfer fixture",
-            domain="biology", source_url="https://huggingface.co/datasets/fixture/biology",
-            creator="fixture authors", license_id="CC-BY-4.0",
-            license_url="https://creativecommons.org/licenses/by/4.0/",
-            version="3" * 40, provenance_note="test-only transfer fixture",
-            quality_score=0.95, record_count=len(target_rows),
-            content_fingerprint="b" * 64, safety_reviewed=True,
-        )
-        target_split = build_split_manifest(target_metadata, target_rows, seed=29)
-        target_rule = {
-            "rule_id": "offspring-composition",
-            "head": {"predicate": "offspring", "arguments": [
-                {"name": "X", "type_name": "entity"},
-                {"name": "Z", "type_name": "entity"}]},
-            "body": [
-                {"predicate": "parent", "arguments": [
-                    {"name": "X", "type_name": "entity"},
-                    {"name": "Y", "type_name": "entity"}]},
-                {"predicate": "parent", "arguments": [
-                    {"name": "Y", "type_name": "entity"},
-                    {"name": "Z", "type_name": "entity"}]},
-            ],
-        }
-        payload_rows = []
-        source_task = source_parts.tasks[0]
-        for i, experience in enumerate(target_rows):
-            payload_rows.append(({
-                "experience_id": experience.experience_id,
-                "group_id": experience.group_id,
-                "source_locator": f"biology:{i}",
-                "content": {
-                    "task_type": "compositional_transfer_example",
-                    "task_id": "offspring-transfer",
-                    "source_procedure_id": source_task.procedure_id,
-                    "source_domain_id": source_task.domain,
-                    "target_domain_id": "biology",
-                    "target_context": "organism",
-                    "target_rule": target_rule,
-                    "expected": True,
-                    "facts": [
-                        {"predicate": "parent", "arguments": [f"organism{i}a", f"organism{i}b"]},
-                        {"predicate": "parent", "arguments": [f"organism{i}b", f"organism{i}c"]},
-                    ],
-                },
-            }, None))
-        card = ProviderDatasetCard("fixture/biology", "3" * 40, "CC-BY-4.0")
-        review = ProviderReview("fixture/biology", "3" * 40, "CC-BY-4.0",
-                                "test-owner", "review-biology", True, True, True, True, True)
-        intake = normalize_provider_rows(payload_rows, card=card, review=review)
-        self.assertEqual(intake.rows_accepted, len(target_rows), intake.rejected)
-        target_test_ids = set(target_split.test_ids)
-        transfer_lines = tuple(
-            line for line in intake.jsonl_lines
-            if json.loads(line.decode("utf-8"))["experience_id"] in target_test_ids
-        )
+        transfer_split, transfer_lines, _, _, _ = _transfer_fixture(source_parts)
         transfer = build_compositional_transfer_challenge(
-            target_split, transfer_lines, source_parts.tasks,
+            transfer_split, transfer_lines, source_parts.tasks,
         )
         with tempfile.TemporaryDirectory() as directory:
             live = PersistentCognitiveStore(Path(directory) / "live.json")
