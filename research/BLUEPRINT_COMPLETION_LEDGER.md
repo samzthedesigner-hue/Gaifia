@@ -658,3 +658,12 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Full Python regression: **825 passed**. Root-to-Android source/test mirror integrity: **353 files matched byte-for-byte**.
 - Android lifecycle JVM tests passed; the arm64 APK built successfully and package/ABI/checksum verification passed.
 - This qualifies the seven-view memory inspection, bounded memory scans, D0 report-parent binding, and the added regression fixes on that revision. It is CI/build evidence only; no physical-device endurance or complete D0-D5 training launch is claimed.
+
+
+### G72 autonomous inquiry integrated into the unified cognitive runtime (2027-01-02)
+- Integrated the bounded G72 typed-inquiry loop into `UnifiedCognitiveRuntime` and its controlled-language `run_text` entry point. When a supported native plan lacks required typed inputs, an optional answer provider can answer the minimum missing questions one at a time; the runtime then rebuilds its native plan and executes only after the operation contract is satisfiable.
+- The inquiry loop remains non-executing: it gathers and type-checks evidence, but the shared controller and operation runtime retain execution authority. Unsupported, invalid, declined and budget-exhausted inquiry states remain explicit and fail closed.
+- Each asked question now creates a provenance-bound `inquiry_evidence` record in the shared evidence-history view. Accepted answer content is not duplicated into the history record; it stores a digest and provenance. Unresolved questions remain in the persistent task workspace, and resolved questions are cleared.
+- Added runtime regressions for accepted typed inquiry followed by native execution, wrong-type rejection, and persisted inquiry evidence. Root and Android runtime/assets/tests are byte-identical.
+- Workflow `53287292425` passed: **827 Python tests**, **353 source/test mirror matches**, Android lifecycle JVM tests passed, arm64 APK build passed, and package/ABI/checksum verification passed. APK SHA-256: `3847a564650a3297d35ee4580dc6abca65bf52a8c840a6b968cc262798b12e48`.
+- This qualifies the integrated typed-inquiry path on CI. It does not establish broad natural-language understanding, autonomous scientific discovery, or physical-device qualification.
