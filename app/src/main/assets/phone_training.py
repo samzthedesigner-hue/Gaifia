@@ -533,7 +533,8 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     result=runtime.run_text(
         stable_task_id,runtime_utterance,bindings=typed,
         resource_requirements=programming_requirements,
-        goal=runtime_utterance,target_output_kind="answer",
+        goal=runtime_utterance,
+        target_output_kind=("programming_result" if programming_requirements is not None else "answer"),
         budget=ResourceBudget(max_steps=10000,max_depth=64,max_candidates=256,
                               max_records=10000,max_wall_seconds=5.0),
     )
