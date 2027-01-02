@@ -14,6 +14,7 @@ from .core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, cano
 from .g34_intent_frame import IntentResolution, PermissionScope, ResolutionStatus, SpeechAct, TaskFamily
 from .g35_operation_runtime import ExecutionPolicy, ExecutionResult, ExecutionStatus, OperationEffect, OperationGraph, OperationRegistry, execute_graph
 from .persistent_store import PersistentCognitiveStore
+from .g74_protected_kernel import ProtectedOperationKernel
 
 class ControlStatus(str, Enum):
     EXECUTED = "executed"
@@ -178,6 +179,7 @@ class CognitiveController:
 
         execution = None
         active_budget = budget or ResourceBudget()
+        protected_kernel = ProtectedOperationKernel(self.registry)
         if resolution.status is ResolutionStatus.NEEDS_CLARIFICATION:
             status, reason = ControlStatus.NEEDS_CLARIFICATION, resolution.reason
         elif resolution.status is ResolutionStatus.ABSTAINED or resolution.frame is None:
@@ -198,9 +200,40 @@ class CognitiveController:
                 status, reason = ControlStatus.DEFERRED, "operation graph exceeds the controller node limit"
             else:
                 try:
+                    guarded_payloads: dict[str, dict] = {}
+
+                    def input_payload(values):
+                        return {
+                            name: {
+                                "kind": value.kind,
+                                "data": _json_safe(value.data),
+                                "provenance": list(value.provenance),
+                            }
+                            for name, value in sorted(values.items())
+                        }
+
+                    def guard_operation(node_id, spec, values):
+                        payload_value = input_payload(values)
+                        protected_kernel.validate_execution(
+                            task_id=task_id, operation_id=spec.operation_id,
+                            input_payload=payload_value,
+                        )
+                        guarded_payloads[node_id] = payload_value
+
+                    def observe_operation(node_id, spec, values, outcome):
+                        payload_value = guarded_payloads.pop(node_id, None)
+                        if payload_value is not None:
+                            protected_kernel.record_outcome(
+                                task_id=task_id, operation_id=spec.operation_id,
+                                input_payload=payload_value, outcome=outcome.value,
+                            )
+
                     execution = execute_graph(
                         graph, self.registry, budget=active_budget,
-                        policy=ExecutionPolicy(frozenset({OperationEffect.PURE})))
+                        policy=ExecutionPolicy(frozenset({OperationEffect.PURE})),
+                        execution_guard=guard_operation,
+                        execution_observer=observe_operation,
+                    )
                     if execution.status is ExecutionStatus.COMPLETE and _has_incomplete_payload(execution):
                         status, reason = ControlStatus.DEFERRED, (
                             "operation returned a partial domain result; it is not a completed task")
@@ -234,6 +267,8 @@ class CognitiveController:
                           "wall_seconds": max(0.0, time.monotonic() - active_budget._started)},
             },
             "execution": _execution_data(execution) if execution is not None else None,
+            "protected_operation_audit": [asdict(entry) for entry in protected_kernel.audit_entries],
+            "protected_operation_audit_valid": protected_kernel.verify_audit_chain(),
             "replay_outputs": _replay_outputs(execution),
         }
         self.store.add(CognitiveRecord(
