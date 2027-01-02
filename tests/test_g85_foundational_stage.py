@@ -4,7 +4,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from gaifia.core import Atom, Term, TermKind
+from gaifia.core import Atom, Term, TermKind, ResourceBudget, stable_digest
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
@@ -12,7 +12,9 @@ from gaifia.g85_foundational_stage import (
     CompositionalTransferChallenge, HeldOutAcquisitionChallenge,
     run_d0_foundational_stage,
 )
-from gaifia.g55_training_contract import GateStatus
+from gaifia.g55_training_contract import GateStatus, TrainingStage
+from gaifia.g67_d0_adapter import bind_d0_foundational_campaign
+from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.persistent_store import PersistentCognitiveStore
 
 
@@ -236,9 +238,7 @@ class G85FoundationalStageTests(unittest.TestCase):
         challenge = make_held_out_challenge()
         with tempfile.TemporaryDirectory() as directory:
             store = PersistentCognitiveStore(Path(directory) / "memory.json")
-            parent_digest = __import__("gaifia.core", fromlist=["stable_digest"]).stable_digest(
-                store.snapshot()
-            )
+            parent_digest = stable_digest(store.snapshot())
             candidate_path = Path(directory) / "quarantine" / "d0-candidate.json"
             report = run_d0_foundational_stage(
                 store, split, (task,), {task.procedure_id: sealed},
@@ -260,10 +260,27 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertEqual(report.blockers, ())
             # Independent challenges run in quarantine; only the base D0 candidate is exportable.
             self.assertIsNone(store.get("g85-heldout:grandparent"))
-            from gaifia.g67_d0_adapter import commit_d0_candidate_snapshot
-            committed = commit_d0_candidate_snapshot(
-                store, report, expected_parent_state_digest=parent_digest,
+            staged_manifest = StagedTrainingManifest(
+                "g85-test-run", "a" * 64, "learner-v1", "evaluator-v1",
+                split.digest, {"dataset": split.dataset_pin.dataset_id}, 31,
+                {"max_steps": 100000, "max_candidates": 10000, "max_records": 100000,
+                 "max_wall_seconds": 300, "max_depth": 32},
+                parent_digest,
             )
+            stage_manifest = staged_manifest.stage_manifest(
+                TrainingStage.FOUNDATIONAL_ACQUISITION, parent_digest,
+            )
+            stage_context = StageContext(
+                TrainingStage.FOUNDATIONAL_ACQUISITION, stage_manifest, {},
+                parent_digest, ResourceBudget(
+                    max_steps=100000, max_candidates=10000, max_records=100000,
+                    max_wall_seconds=300, max_depth=32,
+                ),
+            )
+            binding = bind_d0_foundational_campaign(lambda: report, store)
+            staged_result = binding.runner(stage_context)
+            self.assertEqual(staged_result.gate_evidence.status, GateStatus.PASSED)
+            committed = binding.commit(staged_result.candidate_state_digest, parent_digest)
             self.assertEqual(committed, report.candidate_state_digest)
             self.assertIsNotNone(store.get("g85:grandparent"))
 
