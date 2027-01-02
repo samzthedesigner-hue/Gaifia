@@ -235,7 +235,7 @@ class TrainingService : Service() {
                 if (done) {
                     publish("completed", if (externalDatasetId != null)
                         "Registered dataset-learning session completed. Review held-out results and gate qualification."
-                        else "Executable curriculum completed. This does not mean all G0–G6 gates have passed.")
+                        else "Synthetic smoke-test pilot completed. This is not the full D0-D5 developmental campaign.")
                     break
                 }
                 val cadenceLimit = if (thermalMode) RECOVERY_ACTIVE_MS else NORMAL_ACTIVE_MS
