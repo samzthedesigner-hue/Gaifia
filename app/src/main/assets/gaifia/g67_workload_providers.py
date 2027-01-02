@@ -31,7 +31,7 @@ from .provider_curriculum import ProviderDatasetCard, ProviderReview, canonical_
 from .g60_guided_competence import GuidedCompetenceTask, run_guided_competence
 from .g61_task_dialogue_evaluation import DialogueDataset
 from .g62_preference_data import PreferenceDataset
-from .g63_preference_learning import PreferenceRanker
+from .g63_preference_learning import PreferenceRanker, train_preference_ranker
 from .g64_post_training import PostTrainingPolicy
 from .g65_continual_learning import ContinualLearningDecision
 from .g67_candidate_vault import StagedCandidateVault
@@ -518,6 +518,59 @@ def build_d3_post_training_stage_runner(
     )
 
 
+def build_d4_continual_workload_provider(
+    *,
+    previous_ranker: PreferenceRanker,
+    new_data: PreferenceDataset,
+    replay_data: PreferenceDataset,
+    resource_usage: Mapping[str, float],
+    resource_limits: Mapping[str, float],
+    rollback_verifier: Callable[[StageContext, PreferenceRanker, PreferenceRanker], bool],
+    provenance_verifier: Callable[[StageContext, PreferenceDataset, PreferenceDataset], bool],
+    epochs: int = 300,
+) -> Callable[[StageContext], tuple]:
+    """Create D4's candidate ranker from reviewed new-skill data and replay data.
+
+    Rollback and provenance are explicit executable checks; this helper never
+    substitutes truthy constants for either qualification.
+    """
+    if not isinstance(previous_ranker, PreferenceRanker):
+        raise GaifiaError("D4 requires a previously promoted preference ranker")
+    if not isinstance(new_data, PreferenceDataset) or not isinstance(replay_data, PreferenceDataset):
+        raise GaifiaError("D4 requires typed new-skill and replay preference datasets")
+    if not callable(rollback_verifier) or not callable(provenance_verifier):
+        raise GaifiaError("D4 requires executable rollback and provenance verifiers")
+    if isinstance(epochs, bool) or not isinstance(epochs, int) or not 1 <= epochs <= 5000:
+        raise GaifiaError("D4 preference training epochs must be in [1,5000]")
+    usage = dict(resource_usage)
+    limits = dict(resource_limits)
+    if not usage or not limits:
+        raise GaifiaError("D4 resource usage and limits must be explicit")
+    for values in (usage, limits):
+        if any(not isinstance(key, str) or not key.strip()
+               or isinstance(value, bool) or not isinstance(value, (int, float))
+               or not math.isfinite(float(value)) or value < 0
+               for key, value in values.items()):
+            raise GaifiaError("D4 resource metrics must be finite non-negative numbers")
+
+    def provide(context: StageContext):
+        if context.stage is not TrainingStage.CONTINUAL_LEARNING:
+            raise GaifiaError("D4 workload provider received a non-D4 stage")
+        candidate_ranker = train_preference_ranker(
+            new_data, context.prior_gate_evidence, epochs=epochs,
+        )
+        rollback_ok = rollback_verifier(context, previous_ranker, candidate_ranker)
+        provenance_ok = provenance_verifier(context, new_data, replay_data)
+        if not isinstance(rollback_ok, bool) or not isinstance(provenance_ok, bool):
+            raise GaifiaError("D4 rollback/provenance verifiers must return booleans")
+        return (
+            previous_ranker, candidate_ranker, new_data, replay_data,
+            dict(usage), dict(limits), rollback_ok, provenance_ok,
+        )
+
+    return provide
+
+
 def build_d4_continual_stage_runner(
     *,
     live_store: PersistentCognitiveStore,
@@ -574,6 +627,7 @@ def build_d5_qualification_stage_runner(
 __all__ = [
     "CandidateSnapshotWriter", "D0FoundationalWorkload",
     "assemble_provider_stage_registry", "build_d0_foundational_stage_binding",
+    "build_d4_continual_workload_provider",
     "build_d1_guided_stage_runner", "build_d2_preference_stage_runner",
     "build_d3_post_training_stage_runner", "build_d4_continual_stage_runner",
     "build_d5_qualification_stage_runner", "d0_workload_manifest_pins",
