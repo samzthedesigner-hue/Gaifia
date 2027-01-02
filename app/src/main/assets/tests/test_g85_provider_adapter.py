@@ -3,7 +3,9 @@ import unittest
 
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
-from gaifia.g85_provider_adapter import build_foundational_provider_parts
+from gaifia.g85_provider_adapter import (
+    build_foundational_provider_parts, build_held_out_acquisition_challenge,
+)
 from gaifia.g85_foundational_stage import run_d0_foundational_stage
 from gaifia.persistent_store import PersistentCognitiveStore
 from pathlib import Path
@@ -110,6 +112,15 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertFalse(report.promotion_ready)
         self.assertTrue(any("held-out acquisition" in reason for reason in report.blockers))
         self.assertTrue(any("compositional transfer" in reason for reason in report.blockers))
+
+    def test_held_out_challenge_builder_preserves_independent_sealed_test_partition(self):
+        split, lines = _fixture()
+        challenge = build_held_out_acquisition_challenge(split, lines)
+        self.assertIs(challenge.split_manifest, split)
+        self.assertEqual(len(challenge.tasks), 1)
+        self.assertTrue(challenge.test_evidence["kinship:grandparent"])
+        self.assertTrue(all(row.experience_id in split.test_ids
+                            for row in challenge.test_evidence["kinship:grandparent"]))
 
     def test_rejects_incomplete_provider_coverage(self):
         split, lines = _fixture()
