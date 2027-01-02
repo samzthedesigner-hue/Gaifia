@@ -63,3 +63,12 @@ next complete workflow run.
 - `language_frontend.py` now exposes bounded English surface-construction evidence for determiners, pronouns, quantifiers, modal auxiliaries, tense candidates, progressive/perfect aspect candidates, passive-voice candidates, coordination, subordination, prepositions, negation, number words and common contractions. This supplements rather than replaces the conservative intent parser; surface markers are not treated as a complete parse. It is not yet full English competence. Remaining language work includes clause/argument structure, agreement, tense/aspect composition, modality scope, quantification, reference/coreference, relative and complement clauses, discourse/pragmatics, idioms, ambiguity, dialect/register variation and broad held-out coverage.
 - New root tests and byte-identical Android Python/assets mirrors cover the expanded HF domain map, added provider catalogue entries and English construction-feature extraction. CI qualification is pending for this expansion pass.
 
+
+
+## Expansion pass — typed general-domain adapters
+
+- Fixed a critical query-map issue: every Hugging Face domain now has a tuple of full search terms. A regression test verifies no domain value is accidentally iterated character-by-character, and that every registered provider domain has an HF discovery route.
+- Added conservative adapters for paired translation records, lexical entries with source-provided senses, knowledge-graph relations, research abstracts, schema-bound tabular observations, instruction/output pairs, code-review records and software-debugging records with source-provided tests and fixes.
+- Added matching fail-closed G77 task contracts. Adapters preserve stable experience IDs, source-family IDs, immutable HF dataset revision/config/split locators and source-provided targets. They do not invent translations, facts, findings, fixes or annotations.
+- Root, Android Python and Android assets copies are mirrored, with regression tests in root and both Android test trees.
+- CI run 1077 was an older in-flight merge ref and failed mirror integrity because it predated the new adapter files. New runs were triggered for the latest mirrored commits; final qualification remains pending.
