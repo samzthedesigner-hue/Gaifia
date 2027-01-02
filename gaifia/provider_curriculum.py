@@ -155,7 +155,9 @@ def _validate_task(payload: Any) -> str | None:
                     and bool(atom["predicate"].strip())
                     and isinstance(atom.get("arguments"), list)
                     and 1 <= len(atom["arguments"]) <= 4
-                    and all(isinstance(arg, str) and arg.strip()
+                    and all(isinstance(arg, dict)
+                            and isinstance(arg.get("name"), str) and arg["name"].strip()
+                            and isinstance(arg.get("type_name"), str) and arg["type_name"].strip()
                             for arg in atom["arguments"])
                     and isinstance(atom.get("context", "default"), str)
                     and bool(atom.get("context", "default").strip()))
