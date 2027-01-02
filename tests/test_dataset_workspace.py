@@ -48,26 +48,68 @@ class DatasetWorkspaceTests(unittest.TestCase):
                 dataset_name="bad", domain="audio", source_family_id="bad", format="json",
             )
 
-    def test_codevault_page_maps_to_inert_code_artifacts(self):
-        source = "print('hello')\n"
+    def test_codevault_page_maps_to_review_only_candidates_without_inventing_license(self):
+        source = "print('hello')\\n"
         page = CodeVaultImportPage(({
             "provider": "github", "repository": "owner/repo", "path": "main.py",
-            "revision": "a" * 40, "license_id": "MIT", "language": "python",
-            "source": source,
-        },), None, "d" * 40)
+            "language": "python", "source": source,
+            "source_file_id": "12345678-1234-1234-1234-123456789abc",
+            "source_reference": "https://codevault-edge.samzthedesigner.workers.dev/api/public/v1/source-files/12345678-1234-1234-1234-123456789abc/content",
+        },), None, "codevault-public-api:1.1.0")
         batch = prepare_codevault_page(page, dataset_name="CodeVault export", domain="programming")
-        self.assertEqual(batch.rows[0]["task_type"], "code_artifact")
+        self.assertEqual(batch.rows[0]["task_type"], "code_artifact_candidate")
         self.assertEqual(batch.rows[0]["provider"], "github")
+        self.assertEqual(batch.rows[0]["review_status"], "pending")
         self.assertEqual(len(batch.rows[0]["sha256"]), 64)
+        self.assertNotIn("license_id", batch.rows[0])
 
-    def test_codevault_bridge_requires_https(self):
+    def test_codevault_bridge_requires_the_verified_public_api_host(self):
         with self.assertRaises(GaifiaError):
-            CodeVaultReadOnlyClient("http://localhost:8000/datasets")
+            CodeVaultReadOnlyClient("http://localhost:8000/api/public/v1")
+        with self.assertRaises(GaifiaError):
+            CodeVaultReadOnlyClient("https://example.com/api/public/v1")
 
-    def test_oversized_page_limit_rejected(self):
-        client = CodeVaultReadOnlyClient("https://codevault.example/api/gaifia/datasets")
+    def test_codevault_client_reads_public_api_metadata_then_content(self):
+        import json
+        from unittest.mock import patch
+
+        source = "print('hello')\\n"
+        file_id = "12345678-1234-1234-1234-123456789abc"
+        responses = [
+            {"data": [{
+                "id": file_id, "platform": "github", "repository_name": "owner/repo",
+                "path": "main.py", "filename": "main.py", "language": "Python",
+                "extension": ".py", "size_bytes": len(source), "sha": "a" * 40,
+            }], "pagination": {"limit": 1, "offset": 0, "has_more": False, "next_offset": None}},
+            {"data": {"content": source, "content_truncated": False},
+             "meta": {"read_only": True, "api_version": "1.1.0"}},
+        ]
+
+        class Response:
+            status = 200
+            def __init__(self, payload): self.raw = json.dumps(payload).encode()
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, size=-1): return self.raw[:size]
+
+        calls = []
+        def fake_open(request, timeout):
+            calls.append(request.full_url)
+            return Response(responses.pop(0))
+
+        client = CodeVaultReadOnlyClient()
+        with patch("gaifia.dataset_workspace.urllib.request.urlopen", side_effect=fake_open):
+            page = client.fetch_page(limit=1)
+        self.assertEqual(len(page.records), 1)
+        self.assertIn("/api/public/v1/source-files?", calls[0])
+        self.assertIn("/source-files/" + file_id + "/content", calls[1])
+        self.assertEqual(page.records[0]["source"], source)
+        self.assertEqual(page.records[0]["provider"], "github")
+
+    def test_codevault_page_limit_is_bounded(self):
+        client = CodeVaultReadOnlyClient()
         with self.assertRaises(GaifiaError):
-            client.fetch_page(limit=501)
+            client.fetch_page(limit=11)
 
 
 if __name__ == "__main__":
