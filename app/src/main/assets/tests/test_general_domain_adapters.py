@@ -5,7 +5,10 @@ from gaifia.general_domain_adapters import (
     adapt_hf_translation_pair, adapt_hf_lexical_entry, adapt_hf_knowledge_relation,
     adapt_hf_research_abstract, adapt_hf_tabular_observation,
     adapt_hf_instruction_example, adapt_hf_code_review_task,
-    adapt_hf_software_debug_task,
+    adapt_hf_software_debug_task, adapt_hf_document_text,
+    adapt_hf_narrative_text, adapt_hf_poetry_text, adapt_hf_conversation_text,
+    adapt_hf_text_comprehension, adapt_hf_fact_assertion, adapt_hf_scientific_claim,
+    adapt_hf_temporal_event, adapt_hf_mathematical_proof, adapt_hf_algorithmic_task,
 )
 from gaifia.media_dataset_adapters import HFMediaDatasetPin
 from gaifia.provider_curriculum import _validate_task
@@ -79,3 +82,60 @@ class GeneralDomainAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_story_poetry_document_and_conversation_rows_keep_source_content(self):
+        rows = (
+            adapt_hf_document_text({
+                "document_id": "doc-1", "text": "A source document.", "language": "en",
+            }, pin=self.pin),
+            adapt_hf_narrative_text({
+                "story_id": "story-1", "title": "A story", "genre": "folktale",
+                "language": "ig", "story": "A source-provided story.",
+            }, pin=self.pin),
+            adapt_hf_poetry_text({
+                "poem_id": "poem-1", "poet": "Author", "language": "es",
+                "poem": "A source-provided poem.",
+            }, pin=self.pin),
+            adapt_hf_conversation_text({
+                "conversation_id": "chat-1", "turns": [
+                    {"speaker": "user", "text": "Hello"},
+                    {"speaker": "assistant", "text": "Good day"},
+                ],
+            }, pin=self.pin),
+        )
+        for row in rows:
+            self.check_valid(row)
+
+    def test_comprehension_facts_science_events_proofs_and_algorithms_are_typed(self):
+        rows = (
+            adapt_hf_text_comprehension({
+                "question_id": "q1", "context": "Water boils at a given pressure.",
+                "question": "What does pressure affect?", "answer": "Boiling point",
+            }, pin=self.pin),
+            adapt_hf_fact_assertion({
+                "fact_id": "f1", "subject": "Earth", "predicate": "orbits",
+                "object": "Sun", "qualifiers": {"period": "one year"},
+            }, pin=self.pin),
+            adapt_hf_scientific_claim({
+                "study_id": "s1", "claim": "Treatment improved outcome",
+                "evidence": "Observed group difference", "method": "Randomized trial",
+                "uncertainty": "Confidence interval reported",
+            }, pin=self.pin),
+            adapt_hf_temporal_event({
+                "event_id": "e1", "event": "A treaty was signed",
+                "start_time": "1919-06-28", "participants": ["delegates"],
+            }, pin=self.pin),
+            adapt_hf_mathematical_proof({
+                "theorem_id": "m1", "problem": "Prove 1+1=2",
+                "assumptions": ["Peano arithmetic"], "proof": "By successor definition",
+                "conclusion": "1+1=2",
+            }, pin=self.pin),
+            adapt_hf_algorithmic_task({
+                "problem_id": "a1", "problem": "Find a maximum",
+                "algorithm": "Scan and retain the largest value",
+                "complexity": "O(n)", "test_cases": [{"input": [1, 4], "expected": 4}],
+            }, pin=self.pin),
+        )
+        for row in rows:
+            self.check_valid(row)
+
