@@ -116,3 +116,22 @@ def test_pause_is_recorded_only_at_a_durable_subgoal_boundary(tmp_path):
     )
     assert result["status"] == "paused"
     assert result["completed"] == ()
+
+def test_shared_memory_commit_callback_runs_only_after_evidence_gated_success(tmp_path):
+    controller = AutonomousWorkController(_plan(), tmp_path / "commit.json")
+    committed = []
+
+    def execute(subgoal, context, attempt):
+        return {"subgoal": subgoal.subgoal_id}
+
+    def evaluate(subgoal, execution, context):
+        return _assessment("primary-source-1")
+
+    result = controller.advance(
+        execute, evaluate, commit_learning=lambda subgoal, execution, assessment:
+        committed.append((subgoal.subgoal_id, assessment.output_digest)),
+    )
+    assert result["completed"] == ("gather",)
+    assert len(committed) == 1
+    assert committed[0][0] == "gather"
+
