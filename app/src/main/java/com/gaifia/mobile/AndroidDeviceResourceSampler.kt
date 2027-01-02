@@ -46,14 +46,13 @@ class AndroidDeviceResourceSampler(
     }
 
     fun recordCheckpoint(report: JSONObject) {
-        val keys = listOf(
-            "checkpoint_sha256", "memory_sha256", "session_sha256",
-            "state_sha256", "snapshot_sha256"
-        )
-        val digest = keys.asSequence()
-            .map { key -> report.optString(key, "") }
-            .firstOrNull { it.matches(Regex("[0-9a-f]{64}")) }
-        accumulator.recordCheckpointDigest(digest)
+        val memoryDigest = report.optString("memory_sha256", "")
+        val sessionDigest = report.optString("session_sha256", "")
+        val checkpointDigest = report.optString("checkpoint_sha256", "")
+        val valid = Regex("[0-9a-f]{64}")
+        val allValid = memoryDigest.matches(valid) && sessionDigest.matches(valid) &&
+            checkpointDigest.matches(valid)
+        accumulator.recordCheckpointDigest(checkpointDigest.takeIf { allValid })
     }
 
     fun recordThermalRecovery() {
