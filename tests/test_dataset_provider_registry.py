@@ -57,3 +57,17 @@ class DatasetProviderRegistryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_huggingface_domain_catalogue_covers_additional_human_and_technical_domains(self):
+        from gaifia.remote_dataset_stream import _HF_DOMAIN_TERMS
+        required = {"linguistics", "multilingual", "translation", "education", "law",
+                    "finance", "agriculture", "environment", "engineering", "robotics",
+                    "cybersecurity", "statistics", "materials_science", "energy",
+                    "philosophy", "accessibility", "sports", "transportation"}
+        self.assertTrue(required.issubset(_HF_DOMAIN_TERMS))
+
+    def test_additional_research_and_public_data_hosts_are_catalogued(self):
+        for name in ("zenodo", "internet_archive", "open_library", "common_crawl",
+                     "europeana", "openaire", "kaggle", "openml"):
+            self.assertIn(name, PROVIDERS)
