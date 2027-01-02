@@ -327,7 +327,7 @@ def build_compositional_transfer_challenge(
             raise GaifiaError("transfer provider row is not valid normalized JSONL") from exc
         if not isinstance(outer, dict) or not isinstance(payload, dict):
             raise GaifiaError("transfer provider row must contain objects")
-        if payload.get("task_type") != "compositional_transfer_case":
+        if payload.get("task_type") != "compositional_transfer_example":
             raise GaifiaError("provider row is not a compositional transfer case")
         experience_id, group_id, locator = (
             outer.get("experience_id"), outer.get("group_id"), outer.get("source_locator")
