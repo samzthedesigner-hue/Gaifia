@@ -1205,7 +1205,7 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
         try:
             content=(api.fetch_source_file(metadata.source_file_id) if database=="neon"
                      else api.fetch_mirror_content(metadata.source_file_id))
-            candidate=to_codevault_candidate(metadata,content)
+            candidate=to_codevault_candidate(metadata,content,allow_d1_preview=(database=="d1"))
             validation_error=_validate_task(candidate["content"])
             if validation_error:
                 raise ValueError("G77 candidate validation failed: "+validation_error)
