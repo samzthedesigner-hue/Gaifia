@@ -2,7 +2,7 @@
 from __future__ import annotations
 import json, os, time, hashlib, zipfile, platform, tracemalloc, tempfile, re, uuid
 from pathlib import Path
-from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord
+from gaifia.core import Provenance, ResourceBudget, Atom, Term, TermKind, CognitiveRecord, stable_digest
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.g26_learning_cohort import LearningEpisode
 from gaifia.arithmetic_induction import ArithmeticExample
@@ -14,6 +14,7 @@ from gaifia.g27_training_session import run_training_session
 from gaifia.memory_consolidation import MemoryConsolidator
 from gaifia.language_frontend import parse_controlled_utterance, ParseStatus, load_language_lexicon
 from gaifia.g25_curriculum import DatasetMetadata, Experience, assess_dataset, IntakeStatus, split_experiences, fingerprint_text
+from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g33_stream_intake import read_jsonl_experiences
 from gaifia.dacs import DemandActivatedSubsystems, ResourceDescriptor
 from gaifia.programming_analysis import analyze_python_source
@@ -1172,9 +1173,18 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
     dacs.register(ResourceDescriptor(staged_id,str(target.resolve().relative_to(state.resolve())),
         metadata.version,staged_hash,target.stat().st_size,"application/jsonl",domain))
     _write_json(target.with_suffix(".metadata.json"),{
-        "dataset_id":dataset_id,"revision":metadata.version,"license":metadata.license_id,
-        "source_url":metadata.source_url,"source_sha256":fingerprint,
-        "normalized_sha256":normalized_fingerprint,"accepted_records":len(intake.experiences),
+        "dataset_id":dataset_id,"title":metadata.title,"domain":metadata.domain,
+        "revision":metadata.version,"license":metadata.license_id,
+        "license_id":metadata.license_id,"license_url":metadata.license_url,
+        "creator":metadata.creator,"provenance_note":metadata.provenance_note,
+        "quality_score":metadata.quality_score,"source_url":metadata.source_url,
+        "source_sha256":fingerprint,"normalized_sha256":normalized_fingerprint,
+        "content_fingerprint":normalized_fingerprint,
+        "record_count":len(intake.experiences),"accepted_records":len(intake.experiences),
+        "safety_reviewed":metadata.safety_reviewed,
+        "contains_personal_data":metadata.contains_personal_data,
+        "known_benchmark_contamination":metadata.known_benchmark_contamination,
+        "executable_payloads":metadata.executable_payloads,
         "normalization_rejected":normalization_rejected,"g33_rejected":len(intake.rejected),
         "status":"eligible_staged_not_learned"})
     return json.dumps({"status":"eligible_staged_not_learned",
@@ -1289,9 +1299,114 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
         "training_eligible":False},ensure_ascii=False)
 
 
+def _train_programming_rows(state_dir, dataset_id, revision, rows, metadata):
+    """Acquire only source-verified Python procedures under a group-disjoint G56 split.
+
+    This verifies and stores provider-supplied reference procedures. It does
+    not generate code or claim that Gaifia can solve arbitrary programming tasks.
+    """
+    from gaifia.programming_learner import (
+        build_programming_task_partitions, evaluate_programming_task,
+        learn_programming_task,
+    )
+    if not isinstance(metadata, DatasetMetadata):
+        raise ValueError("programming acquisition requires complete reviewed dataset metadata")
+    if metadata.dataset_id != dataset_id or metadata.version != revision:
+        raise ValueError("programming metadata does not match the pinned dataset revision")
+    if metadata.domain != "programming":
+        raise ValueError("programming task rows require the explicitly reviewed programming domain")
+    normalized = tuple(rows)
+    experiences = []
+    for line in normalized:
+        try:
+            outer = json.loads(line.decode("utf-8"))
+            content = outer["content"]
+            experience = Experience(
+                outer["experience_id"], dataset_id, metadata.domain,
+                outer["group_id"], content, outer["content_fingerprint"],
+                outer.get("source_locator"),
+            )
+        except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+            raise ValueError("programming row is missing normalized G33 provenance") from exc
+        experiences.append(experience)
+    seed = int(hashlib.sha256(
+        (dataset_id + "|" + revision + "|programming").encode("utf-8")
+    ).hexdigest()[:8], 16)
+    split = build_split_manifest(metadata, experiences, seed=seed, max_records=5000)
+    partitions = build_programming_task_partitions(split, normalized)
+    partition_rows = (
+        ("training", partitions.training),
+        ("validation", partitions.validation),
+        ("sealed_test", partitions.sealed_test),
+    )
+    evaluations = {}
+    failures = []
+    for label, tasks in partition_rows:
+        evaluations[label] = []
+        for task in tasks:
+            result = evaluate_programming_task(task)
+            evaluations[label].append(result)
+            if not result.passed:
+                failures.append({
+                    "partition": label, "task_id": task.task_id,
+                    "tests_run": result.tests_run, "tests_passed": result.tests_passed,
+                    "report_digest": result.report_digest,
+                })
+    if failures:
+        return {
+            "status": "rejected_invalid_reference_solutions",
+            "split_digest": partitions.split_digest,
+            "training_tasks": len(partitions.training),
+            "validation_tasks": len(partitions.validation),
+            "sealed_test_tasks": len(partitions.sealed_test),
+            "failures": failures,
+            "promoted_procedures": 0,
+            "scope_note": "Provider reference programs failed their own declared tests; no programming procedures were promoted.",
+        }
+
+    live = PersistentCognitiveStore(Path(state_dir) / "cognitive-state.json")
+    parent_snapshot = live.snapshot()
+    parent_digest = stable_digest(parent_snapshot)
+    with tempfile.TemporaryDirectory(prefix="gaifia-programming-candidate-") as folder:
+        candidate = PersistentCognitiveStore(Path(folder) / "candidate-state.json")
+        candidate.restore_snapshot(parent_snapshot, allow_replace=True)
+        learned = [
+            learn_programming_task(candidate, task)
+            for task in partitions.training
+        ]
+        candidate_snapshot = candidate.snapshot()
+        if candidate_snapshot != parent_snapshot:
+            live.compare_and_swap_snapshot(
+                candidate_snapshot, expected_current_digest=parent_digest,
+            )
+        promoted = [
+            {
+                "task_id": result.task_id, "status": result.status,
+                "record_id": result.record_id, "record_version": result.record_version,
+                "tests_run": result.evaluation.tests_run,
+                "tests_passed": result.evaluation.tests_passed,
+                "report_digest": result.evaluation.report_digest,
+            }
+            for result in learned
+        ]
+    return {
+        "status": "acquired",
+        "split_digest": partitions.split_digest,
+        "training_tasks": len(partitions.training),
+        "validation_tasks": len(partitions.validation),
+        "sealed_test_tasks": len(partitions.sealed_test),
+        "training_reference_solutions_verified": len(evaluations["training"]),
+        "validation_reference_solutions_verified": len(evaluations["validation"]),
+        "sealed_reference_solutions_verified": len(evaluations["sealed_test"]),
+        "promoted_procedures": sum(row["status"] == "learned" for row in promoted),
+        "procedures": promoted,
+        "scope_note": "Only provider reference procedures that pass their own tests were acquired. Validation/test results evaluate source solutions, not Gaifia-generated code.",
+    }
+
+
 def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
                         session_scope="default",local_filename=None,
-                        auxiliary_rows=None,auxiliary_revision=None):
+                        auxiliary_rows=None,auxiliary_revision=None,dataset_metadata=None):
     """Train only through registered, typed adapters over bounded verified rows.
 
     Arithmetic/n-ary and relational episodes use their disjoint evidence
@@ -1304,6 +1419,7 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
     nary_groups={}
     relational_episodes=[]
     relational_task_ids=set()
+    programming_rows=[]
     rejected=[]
     for line_no,raw in enumerate(rows,1):
         try:
@@ -1325,6 +1441,8 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
                 if not isinstance(obj.get("inputs"),list) or "output" not in obj:
                     raise ValueError("n-ary row needs inputs[] and output")
                 nary_groups.setdefault(task_id,[]).append((exp,obj))
+            elif task_type=="programming_task":
+                programming_rows.append(raw)
             elif task_type in ("relational_chain","relational_branching"):
                 if task_id in relational_task_ids:
                     raise ValueError("relational task_id must identify exactly one complete episode")
@@ -1394,6 +1512,21 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
             Provenance(dataset_id,"huggingface_dataset",revision,"task:"+task_id),
             max_operators=2))
 
+    programming_report = {"status":"not_present","promoted_procedures":0}
+    if programming_rows:
+        try:
+            programming_report = _train_programming_rows(
+                state_dir, dataset_id, revision, programming_rows, dataset_metadata,
+            )
+            if programming_report.get("status") != "acquired":
+                rejected.append("programming:" + str(programming_report.get("status")))
+        except Exception as exc:
+            programming_report = {
+                "status":"blocked", "promoted_procedures":0,
+                "reason":f"{type(exc).__name__}:{exc}",
+            }
+            rejected.append("programming:" + programming_report["reason"])
+
     from phone_training_adapters import train_auxiliary_dataset_adapters
     auxiliary = (train_auxiliary_dataset_adapters(
         state, dataset_id, local_filename, rows=auxiliary_rows,
@@ -1403,9 +1536,20 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
         "scope_warning":"No auxiliary adapter rows were supplied."
     })
     if not episodes:
+        if programming_report.get("status") == "acquired":
+            result = {
+                "status":"programming_reference_procedures_acquired",
+                "dataset_id":dataset_id,"execution":"on_device_only",
+                "programming":programming_report,"rejected":rejected,
+                "auxiliary_adapters":auxiliary,
+            }
+            _write_json(state/"latest-external-training-report.json",result)
+            _append_jsonl(state/"training-metrics.jsonl",result)
+            return json.dumps(result,sort_keys=True)
         if auxiliary["validated_tasks"]:
             result = {"status":"auxiliary_adapters_complete","dataset_id":dataset_id,
-                "execution":"on_device_only","auxiliary_adapters":auxiliary, **auxiliary}
+                "execution":"on_device_only","auxiliary_adapters":auxiliary,
+                "programming":programming_report, **auxiliary}
             _write_json(state/"latest-external-training-report.json",result)
             _append_jsonl(state/"training-metrics.jsonl",result)
             return json.dumps(result,sort_keys=True)
@@ -1432,6 +1576,7 @@ def _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes=1,
         "invalid":list(progress.invalid),"paused":progress.paused,
         "cognitive_records":len(store.records()),"split_reports":split_reports,
         "rejected":rejected,"execution":"on_device_only","auxiliary_adapters":auxiliary,
+        "programming":programming_report,
         "memory_sha256":memory_digest,"session_sha256":session_digest,
         "checkpoint_sha256":checkpoint_digest,
         "note":"Only registered adapters learn. Unrecognized source rows are rejected or retained as observations; they do not become competence."}
@@ -1455,10 +1600,31 @@ def train_staged_dataset(state_dir,dataset_id,local_filename,max_episodes=1):
     if source_meta is None:
         raise ValueError("staged dataset provenance metadata is missing")
     revision=str(source_meta.get("revision","unknown"))
+    dataset_metadata = None
+    try:
+        required = ("title","domain","source_url","creator","license_id",
+                    "license_url","provenance_note","quality_score","content_fingerprint")
+        if all(key in source_meta for key in required):
+            dataset_metadata = DatasetMetadata(
+                dataset_id=dataset_id,title=source_meta["title"],domain=source_meta["domain"],
+                source_url=source_meta["source_url"],creator=source_meta["creator"],
+                license_id=source_meta["license_id"],license_url=source_meta["license_url"],
+                version=revision,provenance_note=source_meta["provenance_note"],
+                quality_score=float(source_meta["quality_score"]),
+                record_count=int(source_meta.get("record_count",source_meta.get("accepted_records",0))),
+                content_fingerprint=source_meta["content_fingerprint"],
+                safety_reviewed=bool(source_meta.get("safety_reviewed",False)),
+                contains_personal_data=bool(source_meta.get("contains_personal_data",False)),
+                known_benchmark_contamination=bool(source_meta.get("known_benchmark_contamination",False)),
+                executable_payloads=bool(source_meta.get("executable_payloads",False)),
+            )
+    except (TypeError,ValueError,KeyError):
+        dataset_metadata = None
     rows=dacs.stream_lines(resource_id,max_bytes=50*1024*1024,
         max_records=5000,max_line_bytes=1_000_000)
     return _train_dataset_rows(state_dir,dataset_id,revision,rows,max_episodes,
-        session_scope="local:"+local_filename,local_filename=local_filename)
+        session_scope="local:"+local_filename,local_filename=local_filename,
+        dataset_metadata=dataset_metadata)
 
 
 def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creator,
@@ -1551,11 +1717,12 @@ def train_remote_dataset(state_dir,dataset_id,revision,config,split,domain,creat
     raw_result=_train_dataset_rows(
         state_dir,dataset_id,revision,iter(training_rows),max_episodes,
         session_scope=session_scope,auxiliary_rows=training_rows,
-        auxiliary_revision=revision,
+        auxiliary_revision=revision,dataset_metadata=metadata,
     )
     result=json.loads(raw_result)
     advanced=False
-    if result.get("status") in ("complete","auxiliary_adapters_complete"):
+    if result.get("status") in ("complete","auxiliary_adapters_complete",
+                                "programming_reference_procedures_acquired"):
         RemoteStreamCheckpoint(pin,provider_intake.next_offset,
             checkpoint.rows_acknowledged+len(normalized_lines)).save(checkpoint_path)
         advanced=True
