@@ -8,7 +8,7 @@ from gaifia.core import Atom, Term, TermKind
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
-from gaifia.g85_foundational_stage import run_d0_foundational_stage
+from gaifia.g85_foundational_stage import HeldOutAcquisitionChallenge, run_d0_foundational_stage
 from gaifia.g55_training_contract import GateStatus
 from gaifia.persistent_store import PersistentCognitiveStore
 
@@ -62,6 +62,47 @@ def make_fixture():
     return split, task, sealed
 
 
+def make_held_out_challenge():
+    rows = tuple(
+        Experience(f"held-row-{i}", "g85-heldout-dataset", "social_sciences",
+                   f"held-group-{i}", f"heldout unique source statement {i}",
+                   fingerprint_text(f"heldout unique source statement {i}"))
+        for i in range(40)
+    )
+    metadata = DatasetMetadata(
+        dataset_id="g85-heldout-dataset", title="Independent held-out acquisition",
+        domain="social_sciences", source_url="https://example.org/heldout",
+        creator="Gaifia test authors", license_id="CC-BY-4.0",
+        license_url="https://example.org/license", version="release-2",
+        provenance_note="Independent held-out challenge fixture", quality_score=0.95,
+        record_count=40, content_fingerprint="b" * 64, safety_reviewed=True,
+    )
+    split = build_split_manifest(metadata, rows, seed=22)
+    groups = dict(split.experience_groups)
+    def evidence(ids, prefix):
+        return tuple(
+            FoundationalEvidence(
+                experience_id, groups[experience_id],
+                (atom("parent", f"{prefix}{i}a", f"{prefix}{i}b"),
+                 atom("parent", f"{prefix}{i}b", f"{prefix}{i}c")),
+                (atom("grandparent", f"{prefix}{i}a", f"{prefix}{i}c"),),
+                (atom("grandparent", f"{prefix}{i}a", f"{prefix}{i}b"),),
+            )
+            for i, experience_id in enumerate(ids)
+        )
+    task = FoundationalTask(
+        "g85-heldout-kinship", "g85-heldout:grandparent", "social_sciences",
+        "grandparent", "chain",
+        evidence(split.training_ids[:3], "heldtrain"),
+        evidence(split.validation_ids[:2], "heldvalid"),
+        min_body_length=2, max_body_length=2,
+    )
+    sealed = evidence(split.test_ids[:2], "heldsealed")
+    return HeldOutAcquisitionChallenge(
+        split, (task,), {task.procedure_id: sealed},
+    )
+
+
 class G85FoundationalStageTests(unittest.TestCase):
     def test_executes_native_learning_and_sealed_evaluation_but_blocks_uncalibrated_gate(self):
         split, task, sealed = make_fixture()
@@ -80,7 +121,7 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertTrue(any("held-out acquisition" in reason for reason in report.blockers))
             self.assertEqual(report.gate_evidence.metrics["calibration"], 0.0)
             self.assertNotIn("compositional_transfer", report.gate_evidence.metrics)
-            self.assertNotIn("held_out_acquisition", report.gate_evidence.metrics)
+            self.assertEqual(report.gate_evidence.metrics["held_out_acquisition"], 0.0)
             self.assertEqual(report.split_manifest_digest, split.digest)
             self.assertEqual(len(report.candidate_state_digest), 64)
             # Candidate learning is isolated: blocked D0 cannot mutate live memory.
@@ -113,6 +154,39 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertEqual(report.gate_evidence.status, GateStatus.BLOCKED)
             self.assertTrue(any("compositional transfer" in reason for reason in report.blockers))
             self.assertTrue(any("held-out acquisition" in reason for reason in report.blockers))
+
+    def test_measures_acquisition_on_a_separate_pinned_dataset(self):
+        split, task, sealed = make_fixture()
+        groups = dict(split.experience_groups)
+        calibration = tuple(
+            FoundationalEvidence(
+                experience_id, groups[experience_id],
+                (atom("parent", f"cal{index}a", f"cal{index}b"),
+                 atom("parent", f"cal{index}b", f"cal{index}c")),
+                (atom("grandparent", f"cal{index}a", f"cal{index}c"),),
+                (atom("grandparent", f"cal{index}a", f"cal{index}b"),),
+            )
+            for index, experience_id in enumerate(split.validation_ids[2:4])
+        )
+        challenge = make_held_out_challenge()
+        with tempfile.TemporaryDirectory() as directory:
+            store = PersistentCognitiveStore(Path(directory) / "memory.json")
+            report = run_d0_foundational_stage(
+                store, split, (task,), {task.procedure_id: sealed},
+                calibration_evidence={task.procedure_id: calibration},
+                held_out_acquisition=challenge,
+            )
+            self.assertIsNotNone(report.held_out_acquisition)
+            self.assertTrue(report.held_out_acquisition.passed,
+                            report.held_out_acquisition.reasons)
+            self.assertEqual(report.gate_evidence.metrics["held_out_acquisition"], 1.0)
+            self.assertFalse(any("held-out acquisition" in reason
+                                 for reason in report.blockers))
+            self.assertTrue(any("compositional transfer" in reason
+                                for reason in report.blockers))
+            self.assertEqual(report.gate_evidence.status, GateStatus.BLOCKED)
+            # The challenge is measured in quarantine and is not merged into live memory.
+            self.assertIsNone(store.get("g85-heldout:grandparent"))
 
     def test_calibration_and_sealed_test_entities_must_be_disjoint(self):
         split, task, sealed = make_fixture()
