@@ -687,3 +687,12 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Device qualification is deliberately fail-closed: a short CI/test run cannot pass the physical endurance gate. Default qualification requires at least six hours, 100 samples, memory limits, verified checkpoints, completed training and a safe thermal envelope.
 - CI run `53288225148` passed on commit `8515d96f414be06d58c5e7305473abf0066dd143`: **831 Python tests passed**, **353 source/test files matched byte-for-byte** across Android mirrors, Android lifecycle tests passed, and the arm64 APK built with package/ABI/checksum verification.
 - This is implementation and CI evidence only. No representative-phone endurance run, D0-D5 campaign, external evaluator attestation or production-signed release is claimed. The blueprint remains open.
+
+
+### D0 durable-report restart recovery CI qualification (2027-01-02)
+
+- G85 D0 reports now have a canonical, typed, integrity-bound serialization format. The G67 D0 binding persists the complete report atomically before returning candidate evidence and reloads it on campaign resume rather than rerunning acquisition.
+- Enum values are serialized canonically; typed reconstruction rejects malformed, non-canonical or tampered report payloads. The report path is idempotent for identical evidence and refuses to overwrite different evidence.
+- D0 promotion recovery now has a durable report source across process restarts, closing the earlier in-memory-only typed-report recovery gap.
+- Workflow `53288872714` passed on commit `d91053e4ee5f32d0cfae573625a36221b06b1100`: **832 Python tests passed**, **353 source/test files matched byte-for-byte** across Android mirrors, Android lifecycle JVM tests passed, and the arm64 APK built with package/ABI/checksum verification. APK SHA-256: `bf810bb5d5556fe85d849e7c884089feb3efb9b715c078319a97462a65d1625c`.
+- This qualifies the durable-report recovery and current CI/build state only. It does not provide actual reviewed D0-D5 workloads, independent non-fixture D0 calibration/held-out/transfer data, physical-device endurance, human release attestation or a full training launch. The blueprint remains open.
