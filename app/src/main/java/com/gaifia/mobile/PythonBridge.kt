@@ -67,6 +67,16 @@ object PythonBridge {
         start(context)
         return module("phone_training").callAttr("inspect_memory_inventory", statePath).toString()
     }
+    fun teachLanguageConstruction(context: Context, statePath: String, languageCode: String,
+                                   reviewerId: String, utterance: String, subject: String,
+                                   relation: String, objectPhrase: String, actionForm: String,
+                                   actionFamily: String): String {
+        start(context)
+        return module("phone_training").callAttr(
+            "teach_language_construction", statePath, languageCode, reviewerId,
+            utterance, subject, relation, objectPhrase, actionForm, actionFamily,
+        ).toString()
+    }
     fun runCognitiveText(context: Context, statePath: String, utterance: String, bindingsJson: String, taskId: String?, persistBindings: Boolean): String {
         start(context)
         return module("phone_training").callAttr("run_cognitive_text", statePath, utterance, bindingsJson, taskId, persistBindings).toString()
