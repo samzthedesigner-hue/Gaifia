@@ -562,3 +562,11 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - This closes a bypass in which direct invocation of a stage adapter could start loading or processing later-stage workloads with only a present-but-blocked prior gate. G67's coordinator checks remain in place; adapters now defend their own boundary too.
 - Added regression tests proving blocked prior evidence prevents the D1, D2, D3, D4 and D5 workload callbacks from running. Runtime and tests are mirrored to Android Python/assets.
 - The new tests have not yet been confirmed by a completed CI run. No D0-D5 campaign is claimed to be executable end-to-end; real workload providers, durable candidate-state handoff and D0 independent evaluation gaps remain.
+
+
+### Durable D0 candidate-state handoff (2027-01-02)
+- G85 can now write its isolated candidate cognitive snapshot to an explicitly supplied, new quarantine path. Existing files are never overwritten; the candidate remains separate from the live store.
+- The report includes the durable snapshot locator and a digest of the exact persisted snapshot. G85 verifies the on-disk bytes still match the evaluated candidate before returning.
+- The G67 D0 adapter verifies the file exists, checks the outer snapshot digest, opens it through `PersistentCognitiveStore` to validate the snapshot envelope/record digest/dependencies, and rejects promotion-ready reports unless the candidate is durable, the D0 gate passed and no blockers remain.
+- Default G85 operation remains temporary and isolated. No existing live memory is modified by D0 acquisition. The durable handoff is an enabling boundary, not evidence that the D0 calibration/transfer/held-out acquisition blockers have been solved.
+- Added tests for durable quarantine persistence, overwrite refusal, adapter digest validation and tamper rejection; mirrored G85/G67 modules and tests to Android Python/assets. CI qualification remains pending.
