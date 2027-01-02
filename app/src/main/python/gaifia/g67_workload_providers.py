@@ -573,6 +573,60 @@ def build_d4_continual_workload_provider(
     return provide
 
 
+def build_d4_continual_workload_provider(
+    *,
+    previous_ranker: PreferenceRanker,
+    new_skill_dataset: PreferenceDataset,
+    replay_dataset: PreferenceDataset,
+    resource_profile: Callable[[StageContext], tuple[dict[str, float], dict[str, float]]],
+    rollback_verifier: Callable[[StageContext], bool],
+    provenance_verifier: Callable[[StageContext], bool],
+    epochs: int = 250,
+) -> Callable[[StageContext], tuple]:
+    """Create a real D4 workload from reviewed new-skill and replay preference data.
+
+    The candidate ranker is trained at stage execution using the frozen D0-D3
+    gate evidence. Resource, rollback and provenance checks are invoked at
+    execution time rather than accepted as pre-filled booleans.
+    """
+    if not isinstance(previous_ranker, PreferenceRanker):
+        raise GaifiaError("D4 workload requires the currently active previous ranker")
+    if not isinstance(new_skill_dataset, PreferenceDataset) or not isinstance(replay_dataset, PreferenceDataset):
+        raise GaifiaError("D4 workload requires typed new-skill and replay preference datasets")
+    if new_skill_dataset.rubric.digest != replay_dataset.rubric.digest:
+        raise GaifiaError("D4 new-skill and replay datasets must share one immutable rubric")
+    if (not callable(resource_profile) or not callable(rollback_verifier)
+            or not callable(provenance_verifier)):
+        raise GaifiaError("D4 requires live resource, rollback and provenance verification callbacks")
+    if isinstance(epochs, bool) or not isinstance(epochs, int) or epochs < 1:
+        raise GaifiaError("D4 training epochs must be a positive integer")
+
+    def workload(context: StageContext):
+        if not isinstance(context, StageContext) or context.stage is not TrainingStage.CONTINUAL_LEARNING:
+            raise GaifiaError("D4 workload received a non-D4 stage context")
+        if new_skill_dataset.split_manifest.digest != context.manifest.split_manifest_digest:
+            raise GaifiaError("D4 new-skill dataset differs from the frozen campaign split")
+        profile = resource_profile(context)
+        if not isinstance(profile, tuple) or len(profile) != 2:
+            raise GaifiaError("D4 resource profiler must return usage and limit mappings")
+        usage, limits = profile
+        if not isinstance(usage, Mapping) or not isinstance(limits, Mapping):
+            raise GaifiaError("D4 resource usage and limits must be mappings")
+        rollback_ok = rollback_verifier(context)
+        provenance_ok = provenance_verifier(context)
+        if type(rollback_ok) is not bool or type(provenance_ok) is not bool:
+            raise GaifiaError("D4 rollback and provenance verifiers must return booleans")
+        candidate = train_preference_ranker(
+            new_skill_dataset, context.prior_gate_evidence, epochs=epochs,
+        )
+        return (
+            previous_ranker, candidate, new_skill_dataset, replay_dataset,
+            dict(usage), dict(limits), rollback_ok, provenance_ok,
+        )
+
+    return workload
+
+
 def build_d4_continual_stage_runner(
     *,
     live_store: PersistentCognitiveStore,
@@ -632,6 +686,7 @@ __all__ = [
     "build_d4_continual_workload_provider",
     "build_d1_guided_stage_runner", "build_d2_preference_stage_runner",
     "build_d3_post_training_stage_runner", "build_d4_continual_stage_runner",
+    "build_d4_continual_workload_provider",
     "build_d5_qualification_stage_runner", "d0_workload_manifest_pins",
     "validate_provider_review_pin",
 ]
