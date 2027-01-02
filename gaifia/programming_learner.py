@@ -210,7 +210,12 @@ class RestrictedPythonEvaluator:
             if isinstance(result, range):
                 if len(result) > self.max_loop_iterations:
                     raise GaifiaError("programming range exceeds loop budget")
-            elif isinstance(result, (list, tuple, dict)):
+                result = tuple(result)
+            elif isinstance(result, enumerate):
+                result = tuple(result)
+            elif type(result).__name__ == "zip":
+                result = tuple(result)
+            if isinstance(result, (list, tuple, dict)):
                 self._check_value(result)
             return result
         if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
@@ -427,7 +432,8 @@ class RestrictedPythonEvaluator:
             raise GaifiaError("programming source must contain exactly one top-level function")
         function = functions[0]
         if (function.decorator_list or function.returns is not None
-                or function.args.vararg is not None or function.args.kwarg is not None
+                or function.args.posonlyargs or function.args.vararg is not None
+                or function.args.kwarg is not None
                 or function.args.kwonlyargs or function.args.defaults
                 or function.args.kw_defaults):
             raise GaifiaError("programming function decorators, annotations, variadics and defaults are blocked")
@@ -505,11 +511,26 @@ def learn_programming_task(
     if not evaluation.passed:
         return ProgrammingLearningResult(task.task_id, "rejected", evaluation, None, None)
 
-    record_id = "programming-procedure:" + task.task_id
-    existing = store.get(record_id)
-    version = 1 if existing is None else existing.version + 1
+    claim_key = "programming-procedure:" + task.task_id
+    prior = tuple(
+        row for row in store.records()
+        if row.payload.get("claim_key") == claim_key
+    )
+    active = tuple(row for row in prior if row.status is RecordStatus.ACTIVE)
+    expected_source = evaluation.source_sha256
+    if active:
+        latest = max(active, key=lambda row: (row.version, row.record_id))
+        learned = latest.payload.get("cognitive_value", {}).get("data", {})
+        if learned.get("source_sha256") == expected_source:
+            return ProgrammingLearningResult(
+                task.task_id, "already_learned", evaluation,
+                latest.record_id, latest.version,
+            )
+        raise GaifiaError("active programming procedure requires explicit revision before replacement")
+    version = max((row.version for row in prior), default=0) + 1
+    record_id = f"programming-procedure:{task.task_id}:v{version}"
     payload = {
-        "claim_key": "programming-procedure:" + task.task_id,
+        "claim_key": claim_key,
         "polarity": True,
         "task_families": ["compute", "create", "transform"],
         "cognitive_value": {
@@ -530,15 +551,9 @@ def learn_programming_task(
             "report_digest": evaluation.report_digest,
         },
     }
-    if existing is not None:
-        if existing.status is RecordStatus.ACTIVE:
-            if existing.payload == payload:
-                return ProgrammingLearningResult(
-                    task.task_id, "already_learned", evaluation,
-                    record_id, existing.version,
-                )
-            raise GaifiaError("active programming procedure requires explicit revision before replacement")
-        payload["supersedes_record_id"] = record_id
+    superseded = max(prior, key=lambda row: (row.version, row.record_id), default=None)
+    if superseded is not None:
+        payload["supersedes_record_id"] = superseded.record_id
     store.add(CognitiveRecord(
         record_id, "programming_procedure", payload,
         Provenance(task.source_id, "provider_programming_solution",
