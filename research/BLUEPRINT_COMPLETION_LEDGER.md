@@ -667,3 +667,12 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - Added runtime regressions for accepted typed inquiry followed by native execution, wrong-type rejection, and persisted inquiry evidence. Root and Android runtime/assets/tests are byte-identical.
 - Workflow `53287292425` passed: **827 Python tests**, **353 source/test mirror matches**, Android lifecycle JVM tests passed, arm64 APK build passed, and package/ABI/checksum verification passed. APK SHA-256: `3847a564650a3297d35ee4580dc6abca65bf52a8c840a6b968cc262798b12e48`.
 - This qualifies the integrated typed-inquiry path on CI. It does not establish broad natural-language understanding, autonomous scientific discovery, or physical-device qualification.
+
+
+### G67 write-ahead candidate promotion and interrupted-commit recovery (2027-01-02)
+- The staged-training journal now writes a digest-bound `pending_commit` record before calling the stage promotion callback. It includes stage identity, parent/candidate digests, stage-manifest digest and typed passing gate evidence.
+- On explicit resume, the orchestrator validates that pending intent against the frozen manifest and current journal cursor, retries the commit before invoking the stage runner, and advances the journal only after the commit callback confirms the exact candidate digest.
+- G67's candidate vault commit is now idempotent when the authoritative store already contains the exact quarantined candidate. The D0 promotion helper has the same retry behavior, and the D0 binding retains its typed report after commit so a same-process journal retry can reconcile.
+- Added regressions simulating interruption after candidate promotion but before journal commit; the resumed campaign commits the pending candidate without repeating the learner. Added idempotent retry tests for the candidate vault and D0 promotion.
+- Workflow `53288225148` passed: **831 Python tests**, **353 root/Android mirror matches**, Android lifecycle JVM tests passed, and arm64 APK build plus package/ABI/checksum verification passed. APK SHA-256: `e6e0a33776e659995a4096587043099b44163ccc280b138506b69a5a0168e1ee`.
+- Remaining recovery gap: the G85 typed D0 report is still held in the D0 campaign binding's process memory; a process restart between D0 execution and journal completion still needs durable report serialization/reload. No full D0-D5 launch is claimed.
