@@ -246,7 +246,7 @@ def _validate_task(payload: Any) -> str | None:
         if (any(not isinstance(payload.get(k), str) or not payload[k].strip()
                 for k in required)
                 or not re.fullmatch(r"[0-9a-f]{64}", payload["sha256"])
-                or payload["provider"] not in ("github", "gitlab", "codeberg", "software_heritage")):
+                or payload["provider"] not in ("github", "gitlab", "codeberg", "software_heritage", "codevault")):
             return "code_artifact_requires_pinned_provenance_license_path_language_source_and_sha256"
         if len(payload["source"].encode("utf-8")) > 250_000:
             return "code_artifact_exceeds_source_byte_limit"
