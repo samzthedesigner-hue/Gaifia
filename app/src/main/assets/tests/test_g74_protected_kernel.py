@@ -2,7 +2,7 @@ import pytest
 
 from gaifia.core import GaifiaError
 from gaifia.g35_operation_runtime import CognitiveValue, OperationEffect, OperationRegistry, OperationSpec
-from gaifia.g74_protected_kernel import ProtectedOperationKernel
+from gaifia.g74_protected_kernel import ProtectedOperationKernel, verify_audit_entries
 
 
 def make_kernel():
@@ -52,6 +52,26 @@ def test_input_size_is_bounded_before_handler_and_audit_chain_verifies():
                                   input_payload={"large": "x" * 200})
     assert kernel.verify_audit_chain()
     assert kernel.audit_entries[-1].outcome == "blocked:input-limit"
+
+
+def test_serialized_audit_chain_verifies_and_tampering_is_detected():
+    kernel = make_kernel()
+    kernel.validate_execution(task_id="t", operation_id="pure.read",
+                              input_payload={"query": "status"})
+    payload = [
+        {
+            "sequence": row.sequence, "task_id": row.task_id,
+            "operation_id": row.operation_id, "effect": row.effect,
+            "input_digest": row.input_digest, "outcome": row.outcome,
+            "previous_digest": row.previous_digest, "digest": row.digest,
+        }
+        for row in kernel.audit_entries
+    ]
+    assert verify_audit_entries(payload)
+    payload[0]["outcome"] = "forged"
+    assert not verify_audit_entries(payload)
+    payload[0]["sequence"] = True
+    assert not verify_audit_entries(payload)
 
 
 def test_unregistered_operation_is_denied_and_audited():
