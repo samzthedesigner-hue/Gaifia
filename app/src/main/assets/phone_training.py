@@ -1174,6 +1174,7 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
 def import_codevault_source_page(state_dir, database="neon", query="", limit=10):
     """Import one CodeVault Neon/D1 page as canonical, pending-review G77 rows."""
     from gaifia.codevault_read_api import CodeVaultAPI, to_codevault_candidate
+    from gaifia.provider_curriculum import _validate_task
     if database not in ("neon", "d1"):
         raise ValueError("database must be neon or d1")
     if isinstance(limit,bool) or not isinstance(limit,int) or not 1<=limit<=10:
@@ -1198,7 +1199,11 @@ def import_codevault_source_page(state_dir, database="neon", query="", limit=10)
         try:
             content=(api.fetch_source_file(metadata.source_file_id) if database=="neon"
                      else api.fetch_mirror_content(metadata.source_file_id))
-            candidates.append(to_codevault_candidate(metadata,content))
+            candidate=to_codevault_candidate(metadata,content)
+            validation_error=_validate_task(candidate["content"])
+            if validation_error:
+                raise ValueError("G77 candidate validation failed: "+validation_error)
+            candidates.append(candidate)
         except Exception as exc:
             rejected.append({"source_file_id":metadata.source_file_id,"reason":str(exc)[:200]})
     next_offset=page.next_offset
