@@ -201,6 +201,16 @@ class RestrictedPythonEvaluator:
         if isinstance(op, ast.Pow):
             if not isinstance(right, (int, float)) or abs(right) > 32:
                 raise GaifiaError("programming exponent exceeds the safe limit")
+        if isinstance(op, ast.Mult):
+            repeated, count = None, None
+            if isinstance(left, (str, list, tuple)) and isinstance(right, int):
+                repeated, count = left, abs(right)
+            elif isinstance(right, (str, list, tuple)) and isinstance(left, int):
+                repeated, count = right, abs(left)
+            if repeated is not None:
+                size_limit = 100_000 if isinstance(repeated, str) else self.max_collection_items
+                if len(repeated) * count > size_limit:
+                    raise GaifiaError("programming repetition exceeds allocation budget")
         try:
             return self._check_value(function(left, right))
         except (ArithmeticError, TypeError, ValueError, OverflowError) as exc:
@@ -463,6 +473,8 @@ class RestrictedPythonEvaluator:
             raise GaifiaError("programming invocation requires typed positional and keyword arguments")
         if len(args) != len(function.args.args):
             raise GaifiaError("programming invocation argument count does not match function signature")
+        _validate_json_value(args)
+        _validate_json_value(dict(kwargs or {}))
         names = [arg.arg for arg in function.args.args]
         if len(set(names)) != len(names) or set(kwargs or {}) - set(names):
             raise GaifiaError("programming invocation contains invalid or duplicate argument names")
