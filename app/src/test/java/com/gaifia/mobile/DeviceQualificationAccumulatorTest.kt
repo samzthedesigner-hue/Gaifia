@@ -46,6 +46,7 @@ class DeviceQualificationAccumulatorTest {
         assertEquals(91, report.initialBatteryPercent)
         assertEquals(90, report.finalBatteryPercent)
         assertTrue(report.checkpointIntegrityPassed)
+        assertEquals(listOf("a".repeat(64)), report.checkpointDigests)
         assertTrue(report.passed)
     }
 
@@ -79,6 +80,7 @@ class DeviceQualificationAccumulatorTest {
         assertEquals(1, report.checkpointCount)
         assertFalse(report.checkpointDigestsValid)
         assertFalse(report.checkpointIntegrityPassed)
+        assertEquals(listOf("not-a-sha256"), report.checkpointDigests)
         assertFalse(report.passed)
     }
 
