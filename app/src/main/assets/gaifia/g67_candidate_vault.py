@@ -54,9 +54,23 @@ class StagedCandidateVault:
             raise GaifiaError("candidate parent is stale before quarantine")
         candidate_path = self.root / (stage_id + ".snapshot.json")
         metadata_path = self.root / (stage_id + ".metadata.json")
-        if candidate_path.exists() or metadata_path.exists():
-            raise GaifiaError("candidate already exists for this run/stage; use a new run ID")
         candidate_digest = stable_digest(snapshot)
+        if candidate_path.exists() or metadata_path.exists():
+            if not candidate_path.exists() or not metadata_path.exists():
+                raise GaifiaError("incomplete durable candidate exists; refusing overwrite")
+            try:
+                existing_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                existing_snapshot = candidate_path.read_text(encoding="utf-8")
+            except (OSError, ValueError) as exc:
+                raise GaifiaError("existing durable candidate is corrupt; refusing overwrite") from exc
+            if (existing_metadata.get("run_id") == self.run_id
+                    and existing_metadata.get("stage") == stage_id
+                    and existing_metadata.get("parent_digest") == expected_parent_digest
+                    and existing_metadata.get("candidate_digest") == candidate_digest
+                    and stable_digest(existing_snapshot) == candidate_digest):
+                PersistentCognitiveStore(candidate_path)
+                return candidate_digest
+            raise GaifiaError("candidate already exists with different state; use a new run ID")
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", dir=self.root,
             prefix="." + stage_id + ".", suffix=".tmp", delete=False,
