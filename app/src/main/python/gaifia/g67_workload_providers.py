@@ -40,7 +40,7 @@ from .g67_d1_d2_adapters import (
     build_d2_preference_runner, build_d3_post_training_runner,
     build_d4_continual_runner, build_d5_qualification_runner,
 )
-from .g67_staged_training import StageContext
+from .g67_staged_training import StageContext, expected_stage_split_digest
 from .persistent_store import PersistentCognitiveStore
 
 
