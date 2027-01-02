@@ -32,6 +32,8 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
     (runtime / "phone_training.py").write_text("# verified runtime source\n", encoding="utf-8")
     (runtime / "gaifia" / "sample.py").write_text("# runtime module\n", encoding="utf-8")
     (runtime / "tests" / "sample_test.py").write_text("# runtime test\n", encoding="utf-8")
+    (runtime / "identity_bootstrap.json").write_text('{"identity":"Gaifia"}', encoding="utf-8")
+    (runtime / "identity_bootstrap.tokens.json").write_text('{"tokens":[]}', encoding="utf-8")
     plan = Path("app/src/main/assets/phone_full_training.json")
     package = tmp_path / "Gaifia.gaf"
 
@@ -61,6 +63,9 @@ def test_portable_checkpoint_embeds_verified_state_and_excludes_dataset_corpora(
         assert manifest["compression_policy"] == "lossless_deflate"
         assert manifest["quantization_applied"] is False
         assert "architecture/gaifia-architecture.json" in names
+        assert "runtime/identity_bootstrap.json" in names
+        assert "runtime/identity_bootstrap.tokens.json" in names
+        assert "identity_bootstrap.json" in architecture["runtime_assets"]
         architecture = json.loads(archive.read("architecture/gaifia-architecture.json"))
         assert architecture["neural_core"] is False
         assert architecture["authoritative_learned_state"] == "cognitive-state/cognitive-state.json"
