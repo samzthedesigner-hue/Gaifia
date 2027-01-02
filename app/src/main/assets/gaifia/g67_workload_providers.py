@@ -20,6 +20,10 @@ from .g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
 from .g85_foundational_stage import (
     D0FoundationalReport, HeldOutAcquisitionChallenge, run_d0_foundational_stage,
 )
+from .g85_provider_adapter import (
+    build_foundational_provider_parts, build_held_out_acquisition_challenge,
+    build_compositional_transfer_challenge,
+)
 from .g85_compositional_transfer import CompositionalTransferChallenge
 from .g67_d0_adapter import D0CampaignBinding, bind_d0_foundational_campaign
 from .provider_curriculum import ProviderDatasetCard, ProviderReview, canonical_license
@@ -140,6 +144,59 @@ def validate_provider_review_pin(
             or canonical_license(card.license_id) != canonical_license(pin.license_id)):
         raise GaifiaError("D0 provider card does not match its immutable dataset pin")
     review.validate(card)
+
+
+def build_reviewed_d0_workload(
+    *,
+    source_split: SplitManifest,
+    source_rows,
+    source_card: ProviderDatasetCard,
+    source_review: ProviderReview,
+    held_out_split: SplitManifest,
+    held_out_rows,
+    held_out_card: ProviderDatasetCard,
+    held_out_review: ProviderReview,
+    transfer_split: SplitManifest,
+    transfer_rows,
+    transfer_card: ProviderDatasetCard,
+    transfer_review: ProviderReview,
+    calibration_group_count: int = 2,
+) -> D0FoundationalWorkload:
+    """Assemble all three independently reviewed provider sources into D0.
+
+    Source and held-out rows are converted into G58 acquisition tasks and G59
+    test/calibration evidence. Transfer rows are converted into sealed target
+    cases for the exact source procedures. No missing provider data is filled
+    with synthetic examples.
+    """
+    for split, card, review in (
+        (source_split, source_card, source_review),
+        (held_out_split, held_out_card, held_out_review),
+        (transfer_split, transfer_card, transfer_review),
+    ):
+        if not isinstance(split, SplitManifest) or not split.verify():
+            raise GaifiaError("D0 workload assembly requires three verified G56 splits")
+        validate_provider_review_pin(split.dataset_pin, card, review)
+    pins = (source_split.dataset_pin, held_out_split.dataset_pin, transfer_split.dataset_pin)
+    if len({pin.dataset_id for pin in pins}) != 3:
+        raise GaifiaError("D0 requires three independent provider dataset identities")
+    if transfer_split.dataset_pin.domain == source_split.dataset_pin.domain:
+        raise GaifiaError("D0 transfer provider must pin a distinct target domain")
+    source_parts = build_foundational_provider_parts(
+        source_split, source_rows, calibration_group_count=calibration_group_count,
+    )
+    held_out = build_held_out_acquisition_challenge(
+        held_out_split, held_out_rows, calibration_group_count=calibration_group_count,
+    )
+    transfer = build_compositional_transfer_challenge(
+        transfer_split, transfer_rows, source_parts.tasks,
+    )
+    return D0FoundationalWorkload(
+        source_split, source_parts.tasks, source_parts.test_evidence,
+        source_parts.calibration_evidence, held_out, transfer,
+        source_card, source_review, held_out_card, held_out_review,
+        transfer_card, transfer_review,
+    )
 
 
 def d0_workload_manifest_pins(workload: D0FoundationalWorkload) -> dict[str, str]:
