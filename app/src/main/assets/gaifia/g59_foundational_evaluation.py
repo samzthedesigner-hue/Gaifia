@@ -158,8 +158,8 @@ def evaluate_foundational_procedure(
             raise GaifiaError("evidence ID is not assigned to the sealed test split")
         if id_to_group.get(row.experience_id) != row.group_id:
             raise GaifiaError("test evidence ID is not bound to its source group")
-        if group_to_split.get(row.group_id) != "test":
-            raise GaifiaError("test evidence group is not assigned to the sealed test split")
+        if group_to_split.get(row.group_id) != evaluation_split:
+            raise GaifiaError("evidence group is not assigned to the requested evaluation split")
         if any(atom.predicate == target_predicate for atom in row.facts):
             raise GaifiaError("target predicate leakage in sealed test facts")
         for atom in row.facts + row.positive + row.negative:
