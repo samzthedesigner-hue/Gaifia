@@ -239,6 +239,8 @@ class CodeVaultSourceContent:
             raise GaifiaError("CodeVault source content must be UTF-8")
         if row["database"] not in ("neon_postgresql", "cloudflare_d1"):
             raise GaifiaError("CodeVault content response identifies an unexpected database")
+        if row["database"] == "cloudflare_d1" and not allow_truncated:
+            raise GaifiaError("D1 content must be read through the explicit mirror-preview route")
         truncated = row.get("content_truncated")
         if not isinstance(truncated, bool) or (truncated and not allow_truncated):
             raise GaifiaError("truncated CodeVault source content cannot enter the training intake")
@@ -308,7 +310,8 @@ def to_codevault_candidate(
         "codevault_database": content.database,
         "content_truncated": content.content_truncated,
         "training_eligible": False,
-        "review_only": not is_neon or content.content_truncated,
+        "review_only": True,
+        "content_complete": not content.content_truncated,
     }
     if metadata.revision:
         payload["revision"] = metadata.revision
