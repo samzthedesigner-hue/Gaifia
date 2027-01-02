@@ -421,4 +421,106 @@ class UnifiedCognitiveRuntime:
             self.dacs.end_task()
 
 
+    def run_autonomous_work(
+        self, plan, checkpoint_path: str, evaluator: Callable,
+        *, bindings_by_subgoal: Mapping[str, Mapping[str, Any]] | None = None,
+        budget: ResourceBudget | None = None, max_subgoals: int = 1,
+        pause_requested: Callable[[], bool] | None = None,
+        minimum_confidence: float = 0.75,
+    ) -> dict[str, Any]:
+        """Run a durable multi-step task through this same unified cognitive runtime.
+
+        The evaluator is independent of the executor. A subgoal enters shared
+        memory only after its evidence, confidence and uncertainty checks pass.
+        """
+        from .autonomous_work_controller import (
+            AutonomousWorkController, AutonomousWorkPlan, WorkAssessment,
+        )
+        if not isinstance(plan, AutonomousWorkPlan) or not callable(evaluator):
+            raise GaifiaError("long-horizon execution requires a typed plan and independent evaluator")
+        if bindings_by_subgoal is not None and not isinstance(bindings_by_subgoal, Mapping):
+            raise GaifiaError("subgoal bindings must be a mapping")
+        binding_map = dict(bindings_by_subgoal or {})
+        if any(not isinstance(key, str) or not isinstance(value, Mapping)
+               for key, value in binding_map.items()):
+            raise GaifiaError("each subgoal binding set must be a named mapping")
+        active_budget = budget or ResourceBudget()
+        controller = AutonomousWorkController(
+            plan, checkpoint_path, minimum_confidence=minimum_confidence,
+        )
+
+        def execute_subgoal(subgoal, context, attempt):
+            task_id = f"{plan.plan_id}:{subgoal.subgoal_id}:{attempt}"
+            evidence_refs = []
+            for result in context.get("prior_results", {}).values():
+                if isinstance(result, Mapping):
+                    evidence_refs.extend(result.get("evidence_refs", ()))
+            envelope = TaskEnvelope(
+                task_id=task_id, goal=subgoal.description, domain=plan.domain,
+                context_refs=tuple(dict.fromkeys(evidence_refs)),
+                allowed_operations=subgoal.allowed_operations,
+                success_conditions=subgoal.success_conditions,
+                worker_budget={
+                    "steps": max(0, active_budget.max_steps - active_budget.steps_used),
+                    "candidates": max(0, active_budget.max_candidates - active_budget.candidates_used),
+                    "records": max(0, active_budget.max_records - active_budget.records_used),
+                },
+            )
+            runtime_result = self.run_text(
+                task_id, subgoal.description,
+                bindings=binding_map.get(subgoal.subgoal_id, {}),
+                goal=subgoal.description, worker_envelope=envelope,
+                budget=active_budget,
+            )
+            plan_status = getattr(getattr(runtime_result.plan, "status", None), "value", None)
+            control_status = getattr(getattr(runtime_result.control, "status", None), "value", None)
+            inquiry_status = getattr(getattr(runtime_result.inquiry, "status", None), "value", None)
+            return {
+                "task_id": runtime_result.task_id,
+                "runtime_status": runtime_result.status,
+                "reason": runtime_result.reason,
+                "plan_status": plan_status,
+                "control_status": control_status,
+                "inquiry_status": inquiry_status,
+                "resource_ids": list(runtime_result.resource_ids),
+                "worker_proposals": sorted((runtime_result.worker_proposals or {}).keys()),
+                "subgoal_id": subgoal.subgoal_id,
+                "attempt": attempt,
+            }
+
+        def commit_learning(subgoal, execution, assessment: WorkAssessment):
+            payload = {
+                "plan_id": plan.plan_id, "plan_digest": plan.digest,
+                "source_revision": plan.source_revision,
+                "subgoal_id": subgoal.subgoal_id,
+                "task_family": subgoal.task_family,
+                "description": subgoal.description,
+                "success_conditions": list(subgoal.success_conditions),
+                "evidence_refs": list(assessment.evidence_refs),
+                "confidence": float(assessment.confidence),
+                "output_digest": assessment.output_digest,
+                "execution_digest": stable_digest(execution),
+                "validated": True,
+            }
+            record_id = "autonomous-work-outcome:" + stable_digest(payload)
+            record = CognitiveRecord(
+                record_id, "validated_autonomous_work_outcome", payload,
+                Provenance(
+                    plan.plan_id, "validated_autonomous_work",
+                    revision=plan.source_revision,
+                    locator=plan.plan_id + "/" + subgoal.subgoal_id,
+                ),
+            )
+            existing = self.store.get(record_id)
+            if existing is None:
+                self.store.add(record)
+            elif existing != record:
+                raise GaifiaError("autonomous work outcome conflicts with existing shared memory")
+
+        return controller.advance(
+            execute_subgoal, evaluator, max_subgoals=max_subgoals,
+            pause_requested=pause_requested, commit_learning=commit_learning,
+        )
+
+
 __all__ = ["RuntimeResult", "UnifiedCognitiveRuntime"]
