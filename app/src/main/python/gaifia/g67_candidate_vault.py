@@ -147,6 +147,10 @@ class StagedCandidateVault:
         validated = PersistentCognitiveStore(candidate_path)
         if stable_digest(validated.snapshot()) != candidate_digest:
             raise GaifiaError("candidate snapshot failed persistent-store validation")
+        current_digest = stable_digest(self.live_store.snapshot())
+        if current_digest == candidate_digest:
+            # Recovery after a crash between store promotion and journal commit.
+            return candidate_digest
         self.live_store.compare_and_swap_snapshot(
             snapshot, expected_current_digest=expected_parent_digest,
         )
