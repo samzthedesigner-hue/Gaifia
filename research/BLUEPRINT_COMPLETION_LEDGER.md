@@ -593,5 +593,14 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 ### Latest regression evidence after D0/D1-D5 hardening (2027-01-02)
 - Full root Python regression: **784 passed** on the latest qualification run.
 - Root-to-Android source/test mirror integrity: **343 files passed byte-for-byte**.
-- The Android arm64 job has completed SDK installation and is running the Android lifecycle unit tests; APK build and package verification are not yet complete at this checkpoint.
+- Android arm64 lifecycle unit tests passed; the installable arm64 APK build and package/ABI/checksum verification also passed in the same qualification run.
 - This verifies the current Python implementation and mirror consistency only. It does not qualify physical-device behavior, close the G85 D0 evaluation blockers, provide real D1-D5 workload providers, or establish a full training launch.
+
+
+### Completed CI qualification for D0-D5 hardening (2027-01-02)
+- Workflow run `53275825227` completed successfully.
+- Python regression: **784 passed**.
+- Root/Android source and test mirror integrity: **343 files matched byte-for-byte**.
+- Android lifecycle JVM tests: passed.
+- Android arm64 APK: built successfully; package, ABI and checksum verification passed.
+- This remains CI/build qualification only. Physical-device operation/endurance, the D0 independent calibration/transfer/held-out acquisition gates, actual D1-D5 workload provisioning and full campaign launch remain open.
