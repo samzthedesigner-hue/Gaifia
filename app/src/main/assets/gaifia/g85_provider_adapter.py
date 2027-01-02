@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import json
 from typing import Iterable, Mapping
 
-from .core import Atom, GaifiaError, Term, TermKind
+from .core import Atom, GaifiaError, Term, TermKind, stable_digest
 from .g56_data_governance import SplitManifest
 from .g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
 from .g85_compositional_transfer import CompositionalTransferChallenge
