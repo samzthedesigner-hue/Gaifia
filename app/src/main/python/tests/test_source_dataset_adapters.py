@@ -207,3 +207,22 @@ def test_algorithmic_task_adapter_requires_source_annotated_algorithm_and_comple
     converted, rejected = adapt_source_rows("owner/algorithm-data", "algorithmic_task_v1", [row])
     assert not rejected
     assert converted[0]["content"]["task_type"] == "algorithmic_task"
+
+
+def test_sourceforge_codevault_imports_require_immutable_revision_and_valid_digest():
+    import hashlib
+    source = "package main\\nfunc main() {}\\n"
+    row = {
+        "provider": "sourceforge", "repository": "demo/project",
+        "revision": "c" * 40, "license_id": "MIT",
+        "path": "src/main.go", "language": "go", "source": source,
+        "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        "group_id": "demo/project",
+    }
+    converted, rejected = adapt_source_rows("demo/project", "code_source_v1", [row])
+    assert not rejected
+    assert converted[0]["content"]["provider"] == "sourceforge"
+    row["revision"] = "main"
+    converted, rejected = adapt_source_rows("demo/project", "code_source_v1", [row])
+    assert not converted
+    assert "immutable full commit SHA" in rejected[0]
