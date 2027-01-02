@@ -105,7 +105,7 @@ class DeviceQualificationAccumulatorTest {
         assertFalse(report.thermalSafetyPassed)
         assertFalse(report.passed)
     }
-}
+
     @Test
     fun enduranceQualificationRejectsLongSamplingGaps() {
         val accumulator = DeviceQualificationAccumulator(
@@ -127,5 +127,4 @@ class DeviceQualificationAccumulatorTest {
         assertFalse(report.samplingCoveragePassed)
         assertFalse(report.passed)
     }
-
-
+}
