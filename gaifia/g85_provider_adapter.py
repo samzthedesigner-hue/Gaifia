@@ -100,12 +100,18 @@ def parse_foundational_provider_row(normalized_line: bytes) -> FoundationalProvi
     negative = payload.get("negative")
     if not all(isinstance(rows, list) for rows in (facts, positive, negative)):
         raise GaifiaError("foundational facts and labels must be arrays")
+    experience_id = outer.get("experience_id")
+    group_id = outer.get("group_id")
+    source_locator = outer.get("source_locator")
+    if any(not isinstance(value, str) or not value.strip()
+           for value in (experience_id, group_id, source_locator)):
+        raise GaifiaError("provider row requires string experience, group and source locator IDs")
     return FoundationalProviderExample(
-        str(outer.get("experience_id", "")), str(outer.get("group_id", "")),
-        payload["task_id"], payload["procedure_id"], domain, payload["target_predicate"],
-        payload["family"], tuple(_atom(row) for row in facts),
+        experience_id, group_id, payload["task_id"], payload["procedure_id"],
+        domain, payload["target_predicate"], payload["family"],
+        tuple(_atom(row) for row in facts),
         tuple(_atom(row) for row in positive), tuple(_atom(row) for row in negative),
-        str(outer.get("source_locator", "")),
+        source_locator,
     )
 
 
