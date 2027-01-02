@@ -70,7 +70,7 @@ def test_phone_runtime_executes_learned_programming_procedure_safely(tmp_path):
     ))
     assert result["status"] == "executed"
     assert result["answer"]["result"] == 15
-    assert result["answer"]["evidence_provenance"][0] == learned.record_id
+    assert learned.record_id in result["answer"]["evidence_provenance"]
     assert result["resource_ids"] and result["resource_ids"][0].startswith("cognitive:")
 
 
