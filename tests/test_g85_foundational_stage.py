@@ -267,6 +267,37 @@ class G85FoundationalStageTests(unittest.TestCase):
             self.assertEqual(committed, report.candidate_state_digest)
             self.assertIsNotNone(store.get("g85:grandparent"))
 
+    def test_transfer_domain_must_match_target_dataset_pin(self):
+        from dataclasses import replace
+        split, task, sealed = make_fixture()
+        groups = dict(split.experience_groups)
+        calibration = tuple(
+            FoundationalEvidence(
+                experience_id, groups[experience_id],
+                (atom("parent", f"cal{index}a", f"cal{index}b"),
+                 atom("parent", f"cal{index}b", f"cal{index}c")),
+                (atom("grandparent", f"cal{index}a", f"cal{index}c"),),
+                (atom("grandparent", f"cal{index}a", f"cal{index}b"),),
+            )
+            for index, experience_id in enumerate(split.validation_ids[2:4])
+        )
+        challenge = make_transfer_challenge()
+        request = dict(challenge.requests["g85:grandparent"])
+        request["target_domain_id"] = "natural_sciences"
+        invalid = replace(challenge, requests={"g85:grandparent": request})
+        with tempfile.TemporaryDirectory() as folder:
+            report = run_d0_foundational_stage(
+                PersistentCognitiveStore(Path(folder) / "memory.json"),
+                split, (task,), {task.procedure_id: sealed},
+                calibration_evidence={task.procedure_id: calibration},
+                held_out_acquisition=make_held_out_challenge(),
+                compositional_transfer=invalid,
+            )
+        self.assertFalse(report.promotion_ready)
+        self.assertEqual(report.gate_evidence.status, GateStatus.BLOCKED)
+        self.assertTrue(any("target dataset domain" in reason
+                            for reason in report.compositional_transfer.reasons))
+
     def test_calibration_and_sealed_test_entities_must_be_disjoint(self):
         split, task, sealed = make_fixture()
         groups = dict(split.experience_groups)
