@@ -152,7 +152,9 @@ object PythonBridge {
     }
     fun importPackage(context: Context, packagePath: String, statePath: String): String {
         start(context)
-        return module("phone_training").callAttr("import_cognitive_package", packagePath, statePath).toString()
+        return module("phone_training").callAttr(
+            "import_cognitive_package", packagePath, statePath, 268435456, 268435456, 5000, true,
+        ).toString()
     }
     fun export(context: Context, statePath: String, planPath: String, outputPath: String, runtimeSourcePath: String): String {
         start(context)
