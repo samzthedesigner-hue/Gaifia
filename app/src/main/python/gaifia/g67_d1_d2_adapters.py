@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Callable
 
 from .core import GaifiaError
-from .g55_training_contract import GateEvidence, TrainingStage
+from .g55_training_contract import GateEvidence, TrainingStage, evaluate_gate, gate_by_id
 from .g61_task_dialogue_evaluation import (
     DialogueDataset, DialogueEvaluation, DialogueOutcome, DialogueScenario,
     DialogueTurn, evaluate_dialogue_dataset,
@@ -47,8 +47,8 @@ def build_d1_guided_runner(
         if context.stage is not TrainingStage.GUIDED_COMPETENCE:
             raise GaifiaError("D1 runner received a non-D1 context")
         d0 = context.prior_gate_evidence.get("D0_FOUNDATION")
-        if d0 is None:
-            raise GaifiaError("D1 cannot run without committed D0 evidence")
+        if not isinstance(d0, GateEvidence) or not evaluate_gate(gate_by_id("D0_FOUNDATION"), d0):
+            raise GaifiaError("D1 cannot run until D0 foundational evidence has passed")
         candidate_digest = guided_training(context)
         if not isinstance(candidate_digest, str) or len(candidate_digest) != 64:
             raise GaifiaError("G60 snapshot callback must return a SHA-256 digest")
@@ -109,11 +109,16 @@ def build_d3_post_training_runner(
     def run(context: StageContext) -> StageRunResult:
         if context.stage is not TrainingStage.POST_TRAINING:
             raise GaifiaError("D3 runner received a non-D3 context")
+        d2 = context.prior_gate_evidence.get("D2_PREFERENCE")
+        if not isinstance(d2, GateEvidence) or not evaluate_gate(gate_by_id("D2_PREFERENCE"), d2):
+            raise GaifiaError("D3 cannot run until D2 preference evidence has passed")
         policy, split_manifest, scenarios = post_training_workload(context)
         if not isinstance(policy, PostTrainingPolicy):
             raise GaifiaError("D3 workload must provide a passed-D2 PostTrainingPolicy")
         if split_manifest.digest != context.manifest.split_manifest_digest:
             raise GaifiaError("D3 validation split differs from frozen G67 manifest")
+        if policy.d2_gate_evidence.report_digest != d2.report_digest:
+            raise GaifiaError("D3 policy is not bound to the committed D2 gate evidence")
         evaluation = evaluate_post_training(policy, split_manifest, scenarios)
         if not isinstance(evaluation, PostTrainingEvaluation):
             raise GaifiaError("G64 returned an invalid evaluation")
@@ -178,6 +183,9 @@ def build_d5_qualification_runner(
     def run(context: StageContext) -> StageRunResult:
         if context.stage is not TrainingStage.QUALIFICATION:
             raise GaifiaError("D5 runner received a non-D5 context")
+        d4 = context.prior_gate_evidence.get("D4_CONTINUAL")
+        if not isinstance(d4, GateEvidence) or not evaluate_gate(gate_by_id("D4_CONTINUAL"), d4):
+            raise GaifiaError("D5 cannot run until D4 continual-learning evidence has passed")
         evidence = qualification_evaluator(context)
         if not isinstance(evidence, GateEvidence) or evidence.gate_id != "D5_QUALIFICATION":
             raise GaifiaError("D5 evaluator must return typed D5_QUALIFICATION evidence")
