@@ -5,6 +5,7 @@ from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g85_provider_adapter import (
     build_foundational_provider_parts, build_held_out_acquisition_challenge,
+    build_compositional_transfer_challenge,
 )
 from gaifia.g85_foundational_stage import run_d0_foundational_stage
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -211,6 +212,72 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(request["target_domain_id"], "natural_sciences")
         self.assertEqual(len(request["examples"]), len(split.test_ids))
         self.assertEqual(request["target_rule"], rule)
+
+    def test_compositional_transfer_builder_uses_only_sealed_target_rows(self):
+        rows = tuple(
+            Experience(
+                f"bio-{i}", "fixture/biology", "biology", f"organism-{i}",
+                f"unique organism relation observation {i}",
+                fingerprint_text(f"unique organism relation observation {i}"),
+            )
+            for i in range(60)
+        )
+        metadata = DatasetMetadata(
+            dataset_id="fixture/biology", title="Reviewed transfer fixture",
+            domain="biology", source_url="https://huggingface.co/datasets/fixture/biology",
+            creator="fixture authors", license_id="CC-BY-4.0",
+            license_url="https://creativecommons.org/licenses/by/4.0/",
+            version="2" * 40, provenance_note="test-only transfer fixture",
+            quality_score=0.95, record_count=len(rows),
+            content_fingerprint="b" * 64, safety_reviewed=True,
+        )
+        split = build_split_manifest(metadata, rows, seed=19)
+        target_rule = {
+            "rule_id": "offspring-composition",
+            "head": {"predicate": "offspring", "arguments": [
+                {"name": "X", "type_name": "entity"},
+                {"name": "Z", "type_name": "entity"}]},
+            "body": [
+                {"predicate": "parent", "arguments": [
+                    {"name": "X", "type_name": "entity"},
+                    {"name": "Y", "type_name": "entity"}]},
+                {"predicate": "parent", "arguments": [
+                    {"name": "Y", "type_name": "entity"},
+                    {"name": "Z", "type_name": "entity"}]},
+            ],
+        }
+        payload_rows = []
+        for i, experience in enumerate(rows):
+            payload_rows.append(({
+                "experience_id": experience.experience_id,
+                "group_id": experience.group_id,
+                "source_locator": f"biology:{i}",
+                "content": {
+                    "task_type": "compositional_transfer_example",
+                    "task_id": "offspring-transfer",
+                    "source_procedure_id": "kinship:grandparent",
+                    "source_domain_id": "social_sciences",
+                    "target_domain_id": "biology",
+                    "target_context": "organism",
+                    "target_rule": target_rule,
+                    "expected": True,
+                    "facts": [{"predicate": "parent", "arguments": [
+                        f"organism{i}a", f"organism{i}b"]},
+                        {"predicate": "parent", "arguments": [
+                            f"organism{i}b", f"organism{i}c"]}],
+                },
+            }, None))
+        card = ProviderDatasetCard("fixture/biology", "2" * 40, "CC-BY-4.0")
+        review = ProviderReview("fixture/biology", "2" * 40, "CC-BY-4.0",
+                                "test-owner", "review-biology", True, True, True, True, True)
+        intake = normalize_provider_rows(payload_rows, card=card, review=review)
+        self.assertEqual(intake.rows_accepted, len(rows), intake.rejected)
+        challenge = build_compositional_transfer_challenge(split, intake.jsonl_lines)
+        self.assertEqual(challenge.split_manifest.digest, split.digest)
+        request = challenge.requests["kinship:grandparent"]
+        self.assertEqual(len(request["examples"]), len(split.test_ids))
+        self.assertEqual({row["case_id"] for row in request["examples"]}, set(split.test_ids))
+        self.assertGreaterEqual(len({row["group_id"] for row in request["examples"]}), 2)
 
     def test_rejects_incomplete_provider_coverage(self):
         split, lines = _fixture()
