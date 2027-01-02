@@ -753,3 +753,12 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - G85 provider-row parsing is integrated with G77-G80's explicit foundational relational-example task type. The provider adapter preserves exact G56 group/split assignments and separates calibration from learner validation and sealed test evidence.
 - Workflow 53290515830 passed: 845 Python tests, 356 source/test mirror matches, Android lifecycle JVM tests, arm64 APK build and package/ABI/checksum verification. APK SHA-256: 7a044356dc3af1d24502069ad19aac4fe8c91d9d3011525d231caa3012fb0663.
 - This qualifies the protected-kernel/controller and provider-row paths at code/CI level. No real production provider datasets or full D0-D5 training campaign have been executed; physical-device endurance and owner-signed release qualification remain open.
+
+
+### G85 provider-backed D0 completion path — full fixture qualification (2027-01-02)
+
+- Added the governed provider-row adapter for foundational relational examples and transfer cases. Source/held-out tasks are built only from explicitly structured facts and labels; transfer cases retain typed terms and are bound to the exact sealed target test IDs and source procedure IDs.
+- Added a D0 workload assembler that requires three distinct immutable provider pins, exact revision-bound rights/safety/privacy/benchmark/quality approvals, a separate held-out acquisition source, and a different target domain for compositional transfer.
+- The full D0 regression now executes native G58 acquisition, G59 sealed evaluation, independent calibration, held-out acquisition, cross-domain compositional transfer, durable candidate snapshot verification and atomic compare-and-swap promotion. The complete gate passes on isolated test fixtures.
+- Workflow 53291711463 passed on commit 61b9b32bd17120d208d6a022b9e25c2e2c91ec12: 849 Python tests passed, 356 root/Android source and test files matched byte-for-byte, Android lifecycle JVM tests passed, and arm64 APK build/package/ABI/checksum verification passed.
+- This is full D0 pipeline qualification on controlled fixtures, not a claim that a real provider corpus has been selected, rights-reviewed or run on the phone. Full D1-D5 campaign execution, physical-device endurance, and independent G68 human release attestation remain outstanding.
