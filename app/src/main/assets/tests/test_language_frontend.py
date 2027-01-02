@@ -190,3 +190,27 @@ if __name__ == "__main__":
         features = analyse_english_constructions("They won't leave because the work isn't finished.")
         self.assertEqual(features.contractions, ("won't", "isn't"))
         self.assertIn("because", features.subordination_markers)
+
+    def test_unicode_multilingual_relation_and_action_constructions_round_trip(self):
+        from types import SimpleNamespace
+        from gaifia.language_frontend import LanguageLexicon, load_language_lexicon
+        lexicon = LanguageLexicon().with_relation_example(
+            "Ụlọ nwere ụzọ", "Ụlọ", "has", "ụzọ",
+        ).with_action_form("kọwaa", TaskFamily.EXPLAIN)
+        relation = parse_controlled_utterance("Ụlọ nwere ụzọ", lexicon=lexicon)
+        action = parse_controlled_utterance("kọwaa ụda", lexicon=lexicon)
+        self.assertEqual(relation.status, ParseStatus.PARSED)
+        self.assertEqual(relation.meaning.relation, "has")
+        self.assertEqual(action.status, ParseStatus.PARSED)
+        self.assertEqual(action.meaning.task_family, TaskFamily.EXPLAIN)
+        record = SimpleNamespace(kind="learned_language_lexicon", payload=lexicon.to_payload())
+        restored = load_language_lexicon((record,))
+        self.assertEqual(
+            parse_controlled_utterance("Ụlọ nwere ụzọ", lexicon=restored).meaning.relation,
+            "has",
+        )
+        self.assertEqual(
+            parse_controlled_utterance("kọwaa ụda", lexicon=restored).meaning.task_family,
+            TaskFamily.EXPLAIN,
+        )
+
