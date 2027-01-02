@@ -403,7 +403,7 @@ class MainActivity : Activity() {
                 PythonBridge.consolidate(this@MainActivity, java.io.File(filesDir,"gaifia-state").absolutePath)
             }
         })
-        addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+        addView(button("EXPORT TRAINED GAIFIA MODEL (.GAF)") { exportPackage() })
     }
 
 
@@ -552,7 +552,7 @@ class MainActivity : Activity() {
         addView(button("SAVE TRAINING SCHEDULE") { saveTrainingSchedule() })
         addView(button("START SCHEDULED TRAINING NOW") { startScheduledTrainingNow() })
         addView(button("STOP ALL TRAINING AND SCHEDULING") { stopAllTraining() })
-        addView(button("IMPORT PORTABLE COGNITIVE CHECKPOINT") { chooseCognitivePackage() })
+        addView(button("LOAD TRAINED GAIFIA MODEL (.GAF)") { chooseCognitivePackage() })
         addView(button("OPEN TRAINING") { showPage(2) })
     }
 
@@ -674,7 +674,7 @@ class MainActivity : Activity() {
                 runOnUiThread { status.text = result }
             }.start()
         })
-        content.addView(button("EXPORT PORTABLE COGNITIVE CHECKPOINT") { exportPackage() })
+        content.addView(button("EXPORT TRAINED GAIFIA MODEL (.GAF)") { exportPackage() })
         content.addView(section("SETTINGS — ADD YOUR OWN DATASETS"))
         customDatasetNameInput = metadataField("Dataset name")
         content.addView(customDatasetNameInput,matchWrap())
@@ -1321,7 +1321,7 @@ class MainActivity : Activity() {
                 if (result.isFailure) { status.text = "Export failed: ${result.exceptionOrNull()?.message}"; return@runOnUiThread }
                 pendingExport = out
                 val picker = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/octet-stream"
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "application/vnd.gaifia.model"
                     putExtra(Intent.EXTRA_TITLE,"Gaifia.gaf")
                 }
                 startActivityForResult(picker,7303)
