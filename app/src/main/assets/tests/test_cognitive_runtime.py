@@ -331,3 +331,46 @@ def test_runtime_remembers_and_reuses_native_memory_without_external_retrieval(t
     assert "chemical energy" in result.control.execution.outputs["n1"].data["text"]
     assert store.get("memory:photosynthesis") is not None
     assert runtime.native_memory.status()["external_database_required"] is False
+
+def test_unified_runtime_executes_checkpointed_long_horizon_work_and_commits_validated_outcomes(tmp_path):
+    from types import SimpleNamespace
+    from gaifia.autonomous_work_controller import (
+        AutonomousWorkPlan, WorkAssessment, WorkSubgoal,
+    )
+    runtime, store, _, _ = _runtime(tmp_path)
+    calls = []
+
+    def fake_run_text(task_id, utterance, **kwargs):
+        calls.append((task_id, utterance, kwargs["worker_envelope"].allowed_operations))
+        return SimpleNamespace(
+            task_id=task_id, status="executed", reason="native runtime executed",
+            plan=None, control=None, inquiry=None, resource_ids=(),
+            worker_proposals={},
+        )
+
+    runtime.run_text = fake_run_text
+    plan = AutonomousWorkPlan(
+        "long-horizon-1", "Complete a verified research task", "research",
+        (WorkSubgoal(
+            "gather", "Gather and inspect primary evidence", "research",
+            success_conditions=("source checked",),
+            evidence_requirements=("source:primary",),
+            allowed_operations=("read_source",),
+        ),),
+        source_revision="a" * 40,
+    )
+
+    def evaluate(subgoal, execution, context):
+        return WorkAssessment(
+            True, 0.96, ("source:primary",), stable_digest(execution),
+        )
+
+    result = runtime.run_autonomous_work(
+        plan, str(tmp_path / "long-work.json"), evaluate,
+    )
+    assert result["status"] == "completed"
+    assert calls[0][2] == ("read_source",)
+    outcomes = [row for row in store.records() if row.kind == "validated_autonomous_work_outcome"]
+    assert len(outcomes) == 1
+    assert outcomes[0].payload["validated"] is True
+
