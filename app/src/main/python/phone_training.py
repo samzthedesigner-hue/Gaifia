@@ -124,7 +124,7 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     from gaifia.cognitive_runtime import UnifiedCognitiveRuntime
     from gaifia.operation_catalog import build_core_operation_registry
     from gaifia.g35_operation_runtime import CognitiveValue, OperationSpec
-    from gaifia.dacs import DemandActivatedSubsystems
+    from gaifia.dacs import ActivationRequirements, DemandActivatedSubsystems
     from gaifia.core import ResourceBudget
     from gaifia.language_realizer import realize_runtime_result
     from gaifia.language_frontend import parse_controlled_utterance
@@ -524,9 +524,16 @@ def run_cognitive_text(state_dir,utterance,bindings_json="{}",task_id=None,persi
     # A caller-supplied task_id is the opaque continuation ID returned by a
     # previous needs_information response, not the public utterance ID.
     stable_task_id=task_id or (external_task_id+":ctx:"+context_digest)
+    programming_requirements = None
+    if "programming_arguments" in typed:
+        programming_requirements = ActivationRequirements(
+            task_families=("compute",),
+            resource_types=("programming_procedure_json",),
+        )
     result=runtime.run_text(
-        stable_task_id,runtime_utterance,bindings=typed,goal=runtime_utterance,
-        target_output_kind="answer",
+        stable_task_id,runtime_utterance,bindings=typed,
+        resource_requirements=programming_requirements,
+        goal=runtime_utterance,target_output_kind="answer",
         budget=ResourceBudget(max_steps=10000,max_depth=64,max_candidates=256,
                               max_records=10000,max_wall_seconds=5.0),
     )
