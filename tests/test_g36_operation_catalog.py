@@ -1,5 +1,6 @@
 """G36: existing relational inference engines through the common runtime."""
 import unittest
+import hashlib
 
 from gaifia.core import Atom, ResourceBudget, Term, TermKind
 from gaifia.g35_operation_runtime import (
@@ -55,6 +56,67 @@ class G36OperationCatalogTests(unittest.TestCase):
         self.assertEqual(result.status, ExecutionStatus.COMPLETE)
         self.assertFalse(result.outputs["infer"].data.complete)
         self.assertIn("budget exhausted", result.outputs["infer"].data.stop_reason)
+
+    def test_verified_programming_procedure_executes_in_shared_runtime(self):
+        source = "def add(a, b):\\n    return a + b\\n"
+        procedure = {
+            "language": "python", "source": source,
+            "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
+            "function_name": "add", "verified_tests": 2,
+        }
+        graph = OperationGraph("verified-program", (
+            OperationNode("run", "g94.execute_verified_program", {
+                "procedure": CognitiveValue("programming_procedure", procedure,
+                                            ("programming-procedure:add-two:v1",)),
+                "arguments": CognitiveValue("programming_arguments", {
+                    "args": [7, 8], "kwargs": {},
+                }, ("phone-user",)),
+            }),
+        ))
+        budget = ResourceBudget(max_steps=1000)
+        result = execute_graph(graph, build_core_operation_registry(), budget=budget)
+        self.assertEqual(result.status, ExecutionStatus.COMPLETE)
+        self.assertEqual(result.outputs["run"].data["result"], 15)
+        self.assertEqual(result.outputs["run"].provenance,
+                         ("programming-procedure:add-two:v1", "phone-user"))
+        self.assertGreater(budget.steps_used, 1)
+
+    def test_verified_programming_operation_rejects_tampered_source(self):
+        graph = OperationGraph("tampered-program", (
+            OperationNode("run", "g94.execute_verified_program", {
+                "procedure": CognitiveValue("programming_procedure", {
+                    "language": "python", "source": "def add(a, b):\\n    return a - b\\n",
+                    "source_sha256": "0" * 64, "function_name": "add",
+                }),
+                "arguments": CognitiveValue("programming_arguments", {
+                    "args": [7, 8], "kwargs": {},
+                }),
+            }),
+        ))
+        result = execute_graph(graph, build_core_operation_registry())
+        self.assertEqual(result.status, ExecutionStatus.FAILED)
+        self.assertIn("integrity digest", result.reason)
+
+    def test_verified_programming_operation_consumes_shared_step_budget(self):
+        source = "def spin(n):\\n    while True:\\n        n += 1\\n    return n\\n"
+        procedure = {
+            "language": "python", "source": source,
+            "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
+            "function_name": "spin",
+        }
+        graph = OperationGraph("bounded-program", (
+            OperationNode("run", "g94.execute_verified_program", {
+                "procedure": CognitiveValue("programming_procedure", procedure),
+                "arguments": CognitiveValue("programming_arguments", {
+                    "args": [0], "kwargs": {},
+                }),
+            }),
+        ))
+        result = execute_graph(
+            graph, build_core_operation_registry(), budget=ResourceBudget(max_steps=20),
+        )
+        self.assertEqual(result.status, ExecutionStatus.FAILED)
+        self.assertIn("budget exhausted", result.reason)
 
     def test_bad_request_payload_fails_closed(self):
         graph = OperationGraph("bad-request", (
