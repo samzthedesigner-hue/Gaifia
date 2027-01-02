@@ -217,3 +217,18 @@ if __name__ == "__main__":
         for domain in ("law", "finance", "agriculture", "cybersecurity",
                        "multilingual", "philosophy", "robotics"):
             self.assertIn(domain, _HF_DOMAIN_TERMS)
+
+
+    def test_all_hf_domain_terms_are_nonempty_tuples_not_character_iterables(self):
+        from gaifia.remote_dataset_stream import _HF_DOMAIN_TERMS
+        self.assertGreaterEqual(len(_HF_DOMAIN_TERMS), 65)
+        for domain, terms in _HF_DOMAIN_TERMS.items():
+            with self.subTest(domain=domain):
+                self.assertIsInstance(terms, tuple)
+                self.assertTrue(terms)
+                self.assertTrue(all(isinstance(term, str) and term.strip() for term in terms))
+
+    def test_registry_domain_names_have_huggingface_discovery_routes(self):
+        from gaifia.dataset_provider_registry import provider_domains
+        from gaifia.remote_dataset_stream import _HF_DOMAIN_TERMS
+        self.assertTrue(set(provider_domains()).issubset(set(_HF_DOMAIN_TERMS)))
