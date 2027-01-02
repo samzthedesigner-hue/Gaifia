@@ -772,6 +772,9 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
     regression=json.loads(regression_path.read_text(encoding="utf-8")) if regression_path.exists() else {}
     gate_path=state/"gate-qualification.json"
     gates=json.loads(gate_path.read_text(encoding="utf-8")) if gate_path.exists() else {}
+    # The synthetic pilot and local regression are not the independent D0-D5
+    # release qualification. GAF remains loadable, but is not labelled qualified
+    # until a trusted G68 Ed25519 release-verification flow exists.
     runtime_root=Path(runtime_source_dir) if runtime_source_dir else Path(__file__).resolve().parent
     source_files=[runtime_root/"phone_training.py"]
     source_files.extend(sorted((runtime_root/"gaifia").glob("*.py")))
@@ -850,8 +853,9 @@ def export_cognitive_package(state_dir,output_path,plan_path,runtime_source_dir=
             "latest_external_training_report_included":(state/"latest-external-training-report.json").exists(),
             "engine_regression_passed":regression.get("status")=="passed",
             "blueprint_gate_status":gates.get("gates",{}),
-            "fully_qualified_final_ai":bool(session_complete and regression.get("status")=="passed"
-                and gates.get("all_gates_passed") is True),
+            "fully_qualified_final_ai":False,
+            "qualification_status":"not_qualified",
+            "qualification_reason":"No trusted G68 independent-human Ed25519 release verification has been performed for this exact artifact.",
             "runtime_source_included":True,
             "runtime_source_sha256":hashes,
             "curriculum_session_id":plan["session_id"],
@@ -988,7 +992,7 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
         if manifest.get("schema")==4 and hashlib.sha256(snapshot).hexdigest()!=manifest.get("trained_state_digest"):
             raise ValueError("GAF trained cognitive state digest mismatch")
         portable_snapshot=state_entries.get("portable-state.json")
-        if manifest.get("schema")==3 and portable_snapshot is None:
+        if manifest.get("schema") in (3,4) and portable_snapshot is None:
             raise ValueError("portable checkpoint is missing the versioned cognitive-state envelope")
         with tempfile.TemporaryDirectory() as temporary:
             validation_path=Path(temporary)/"cognitive-state.json"
