@@ -945,10 +945,20 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                 descriptor=json.loads(descriptor_raw.decode("utf-8"))
             except (UnicodeDecodeError,json.JSONDecodeError) as exc:
                 raise ValueError("GAF architecture descriptor is invalid") from exc
+            runtime_modules=descriptor.get("runtime_modules") if isinstance(descriptor,dict) else None
+            qualification_tests=descriptor.get("qualification_tests") if isinstance(descriptor,dict) else None
             if (not isinstance(descriptor,dict) or descriptor.get("schema")!=1
                     or descriptor.get("project")!="Gaifia"
                     or descriptor.get("artifact_kind")!="trained_cognitive_model"
-                    or descriptor.get("neural_core") is not False):
+                    or descriptor.get("neural_core") is not False
+                    or not isinstance(runtime_modules,list) or not runtime_modules
+                    or any(not isinstance(name,str) or name not in hashes for name in runtime_modules)
+                    or not isinstance(qualification_tests,list)
+                    or any(not isinstance(name,str) or name not in hashes for name in qualification_tests)
+                    or manifest.get("parameter_count") is not None
+                    or isinstance(manifest.get("cognitive_capacity_units"),bool)
+                    or not isinstance(manifest.get("cognitive_capacity_units"),int)
+                    or manifest.get("cognitive_capacity_units")<1):
                 raise ValueError("GAF architecture descriptor is incompatible")
         else:
             raise ValueError("unsupported Gaifia model artifact schema")
@@ -993,7 +1003,7 @@ def import_cognitive_package(package_path,state_dir,max_package_bytes=268435456,
                 if validated_store.snapshot().encode("utf-8") != snapshot:
                     raise ValueError("portable state envelope disagrees with cognitive snapshot")
                 portable_digest=json.loads(portable_snapshot.decode("utf-8")).get("package_digest")
-                if manifest.get("schema")==3 and (
+                if manifest.get("schema") in (3,4) and (
                         manifest.get("portable_state_included") is not True
                         or manifest.get("portable_state_digest") != portable_digest
                         or manifest.get("dataset_corpora_included") is not False
