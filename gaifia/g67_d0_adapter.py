@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Callable
+import math
 
 from .core import GaifiaError, RecordStatus, stable_digest
 from .g55_training_contract import (
@@ -16,7 +17,13 @@ from .g55_training_contract import (
 )
 from .g67_staged_training import StageContext, StageRunResult
 from .g58_foundational_acquisition import FoundationalAcquisitionResult
-from .g85_foundational_stage import D0FoundationalReport
+from .g59_foundational_evaluation import (
+    FoundationalCalibrationResult, FoundationalEvaluationResult,
+)
+from .g85_foundational_stage import (
+    D0FoundationalReport, HeldOutAcquisitionResult,
+)
+from .g85_compositional_transfer import CompositionalTransferResult
 from .persistent_store import PersistentCognitiveStore
 
 
@@ -52,12 +59,48 @@ def commit_d0_candidate_snapshot(
     validated = PersistentCognitiveStore(candidate_path)
     if stable_digest(validated.snapshot()) != report.candidate_state_digest:
         raise GaifiaError("D0 durable candidate snapshot failed store validation")
+    task_results = tuple(report.acquisition.task_results)
     learned_tasks = tuple(
-        row for row in report.acquisition.task_results
+        row for row in task_results
         if row.status == "learned" and row.procedure_id
     )
-    if not learned_tasks:
-        raise GaifiaError("D0 candidate contains no acquired foundational procedures")
+    if not learned_tasks or len(learned_tasks) != len(task_results):
+        raise GaifiaError("D0 candidate does not contain complete foundational acquisition")
+    if (len(report.evaluations) != len(learned_tasks)
+            or any(not isinstance(row, FoundationalEvaluationResult) or not row.passed
+                   or row.split_manifest_digest != report.split_manifest_digest
+                   for row in report.evaluations)):
+        raise GaifiaError("D0 candidate is missing passed sealed evaluations")
+    if (len(report.calibration_evaluations) != len(learned_tasks)
+            or any(not isinstance(row, FoundationalCalibrationResult) or not row.passed
+                   or row.independent_groups < 2
+                   for row in report.calibration_evaluations)):
+        raise GaifiaError("D0 candidate is missing independent calibration evidence")
+    held_out = report.held_out_acquisition
+    if (not isinstance(held_out, HeldOutAcquisitionResult) or not held_out.passed
+            or held_out.tasks_attempted < 1
+            or held_out.tasks_learned != held_out.tasks_attempted
+            or held_out.dataset_id == report.dataset_id):
+        raise GaifiaError("D0 candidate is missing passed held-out acquisition evidence")
+    transfer = report.compositional_transfer
+    if (not isinstance(transfer, CompositionalTransferResult) or not transfer.passed
+            or transfer.procedures_evaluated != len(learned_tasks)
+            or transfer.cases_examined < 2 or transfer.independent_groups < 2
+            or transfer.dataset_id in {report.dataset_id, held_out.dataset_id}):
+        raise GaifiaError("D0 candidate is missing passed compositional-transfer evidence")
+    expected_metrics = {
+        "acquisition_task_success": len(learned_tasks) / len(task_results),
+        "sealed_test_accuracy": sum(row.accuracy for row in report.evaluations) / len(report.evaluations),
+        "calibration": sum(row.calibration_score for row in report.calibration_evaluations)
+                       / len(report.calibration_evaluations),
+        "held_out_acquisition": held_out.score,
+        "compositional_transfer": transfer.score,
+    }
+    for name, expected in expected_metrics.items():
+        actual = report.gate_evidence.metrics.get(name)
+        if (isinstance(actual, bool) or not isinstance(actual, (int, float))
+                or not math.isclose(float(actual), float(expected), rel_tol=0.0, abs_tol=1e-9)):
+            raise GaifiaError("D0 gate metrics do not match the typed qualification evidence")
     for task in learned_tasks:
         source = validated.get("foundation-source:" + task.procedure_id)
         procedure = validated.get(task.procedure_id)
