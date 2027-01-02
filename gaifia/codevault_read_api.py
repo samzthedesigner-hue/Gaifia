@@ -307,7 +307,7 @@ def to_codevault_candidate(
         "review_status": "pending",
         "codevault_database": content.database,
         "content_truncated": content.content_truncated,
-        "training_eligible": is_neon and not content.content_truncated,
+        "training_eligible": False,
         "review_only": not is_neon or content.content_truncated,
     }
     if metadata.revision:
