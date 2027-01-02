@@ -217,3 +217,8 @@ def test_programming_provider_adapter_rejects_untyped_test_cases():
     ) + "\n").encode()
     with pytest.raises(GaifiaError, match="test cases require args"):
         build_programming_task_partitions(split, (changed,) + lines[1:])
+
+def test_restricted_interpreter_preflights_large_string_repetition():
+    source = "def repeat(count):\\n    return 'x' * count\\n"
+    with pytest.raises(GaifiaError, match="repetition exceeds allocation budget"):
+        RestrictedPythonEvaluator().execute(source, (100_001,))
