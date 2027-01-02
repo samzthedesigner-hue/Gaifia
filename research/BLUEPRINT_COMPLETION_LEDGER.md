@@ -570,3 +570,10 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - The G67 D0 adapter verifies the file exists, checks the outer snapshot digest, opens it through `PersistentCognitiveStore` to validate the snapshot envelope/record digest/dependencies, and rejects promotion-ready reports unless the candidate is durable, the D0 gate passed and no blockers remain.
 - Default G85 operation remains temporary and isolated. No existing live memory is modified by D0 acquisition. The durable handoff is an enabling boundary, not evidence that the D0 calibration/transfer/held-out acquisition blockers have been solved.
 - Added tests for durable quarantine persistence, overwrite refusal, adapter digest validation and tamper rejection; mirrored G85/G67 modules and tests to Android Python/assets. CI qualification remains pending.
+
+
+### Atomic D0 candidate promotion boundary (2027-01-02)
+- Added `PersistentCognitiveStore.compare_and_swap_snapshot`: it validates a candidate snapshot and atomically replaces the authoritative store only when the current store's snapshot digest still matches the frozen parent digest. Concurrent memory updates therefore reject stale candidate promotion without overwriting newer knowledge.
+- Added `commit_d0_candidate_snapshot` as the G67 D0 commit callback primitive. It requires a typed promotion-ready report, a passed D0 gate, no blockers, a durable candidate file, matching content digest and a valid persistent-store snapshot envelope; then it performs the parent-digest compare-and-swap and verifies the promoted digest.
+- Added tests for successful candidate promotion and rejection after a concurrent parent-state change, plus store-level CAS tests. Android runtime/assets and test assets are mirrored.
+- This supplies the atomic D0 candidate handoff primitive. It does not yet create a complete Android D0-D5 workload registry or solve G85's independent calibration, compositional-transfer and held-out-acquisition evidence blockers.
