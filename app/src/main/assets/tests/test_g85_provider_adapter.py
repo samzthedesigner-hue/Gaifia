@@ -1,75 +1,170 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from gaifia.g25_curriculum import DatasetMetadata, Experience, fingerprint_text
 from gaifia.g56_data_governance import build_split_manifest
 from gaifia.g85_provider_adapter import (
     build_foundational_provider_parts, build_held_out_acquisition_challenge,
+    build_compositional_transfer_challenge,
 )
 from gaifia.g85_foundational_stage import run_d0_foundational_stage
+from gaifia.g67_workload_providers import build_reviewed_d0_workload
 from gaifia.persistent_store import PersistentCognitiveStore
-from pathlib import Path
-import tempfile
-from gaifia.provider_curriculum import ProviderDatasetCard, ProviderReview, normalize_provider_rows
+from gaifia.provider_curriculum import (
+    ProviderDatasetCard, ProviderReview, normalize_provider_rows,
+)
 
 
 def _atom(predicate, left, right):
     return {"predicate": predicate, "arguments": [left, right], "context": "kinship"}
 
 
-def _fixture():
+def _dataset_fixture(
+    dataset_id="fixture/kinship",
+    domain="social_sciences",
+    seed=17,
+    prefix="kinship",
+    version="1" * 40,
+    procedure_id="kinship:grandparent",
+):
     rows = tuple(
         Experience(
-            f"kinship-{i}", "fixture/kinship", "social_sciences", f"family-{i}",
-            f"unique kinship family statement {i}",
-            fingerprint_text(f"unique kinship family statement {i}"),
+            f"{prefix}-{i}", dataset_id, domain, f"{prefix}-group-{i}",
+            f"unique {prefix} source statement {i}",
+            fingerprint_text(f"unique {prefix} source statement {i}"),
         )
         for i in range(60)
     )
     metadata = DatasetMetadata(
-        dataset_id="fixture/kinship", title="Reviewed relational fixture",
-        domain="social_sciences", source_url="https://huggingface.co/datasets/fixture/kinship",
+        dataset_id=dataset_id, title="Reviewed relational fixture",
+        domain=domain, source_url=f"https://huggingface.co/datasets/{dataset_id}",
         creator="fixture authors", license_id="CC-BY-4.0",
         license_url="https://creativecommons.org/licenses/by/4.0/",
-        version="1" * 40, provenance_note="test-only structured fixture",
+        version=version, provenance_note="test-only structured fixture",
         quality_score=0.95, record_count=len(rows),
-        content_fingerprint="a" * 64, safety_reviewed=True,
+        content_fingerprint=(version[0] * 64), safety_reviewed=True,
     )
-    split = build_split_manifest(metadata, rows, seed=17)
+    split = build_split_manifest(metadata, rows, seed=seed)
     payload_rows = []
     for i, experience in enumerate(rows):
-        prefix = f"family{i}"
+        entity_prefix = f"{prefix}{i}"
         payload_rows.append(({
             "experience_id": experience.experience_id,
             "group_id": experience.group_id,
-            "source_locator": f"kinship:{i}",
+            "source_locator": f"{prefix}:{i}",
             "content": {
                 "task_type": "foundational_relational_example",
-                "task_id": "grandparent-rule",
-                "procedure_id": "kinship:grandparent",
-                "domain": "social_sciences",
+                "task_id": f"{prefix}-grandparent-rule",
+                "procedure_id": procedure_id,
+                "domain": domain,
                 "target_predicate": "grandparent",
                 "family": "chain",
                 "facts": [
-                    _atom("parent", prefix + "a", prefix + "b"),
-                    _atom("parent", prefix + "b", prefix + "c"),
+                    _atom("parent", entity_prefix + "a", entity_prefix + "b"),
+                    _atom("parent", entity_prefix + "b", entity_prefix + "c"),
                 ],
-                "positive": [_atom("grandparent", prefix + "a", prefix + "c")],
-                "negative": [_atom("grandparent", prefix + "a", prefix + "b")],
+                "positive": [_atom("grandparent", entity_prefix + "a", entity_prefix + "c")],
+                "negative": [_atom("grandparent", entity_prefix + "a", entity_prefix + "b")],
             },
         }, None))
-    card = ProviderDatasetCard(
-        "fixture/kinship", "1" * 40, "CC-BY-4.0",
-    )
+    card = ProviderDatasetCard(dataset_id, version, "CC-BY-4.0")
     review = ProviderReview(
-        "fixture/kinship", "1" * 40, "CC-BY-4.0", "test-owner",
-        "review-kinship", True, True, True, True, True,
+        dataset_id, version, "CC-BY-4.0", "test-owner",
+        "review:" + prefix, True, True, True, True, True,
     )
     intake = normalize_provider_rows(
         payload_rows, card=card, review=review, max_records=100,
     )
     assert intake.rows_accepted == len(rows), intake.rejected
-    return split, intake.jsonl_lines
+    return split, intake.jsonl_lines, card, review
+
+
+def _fixture():
+    split, lines, _, _ = _dataset_fixture()
+    return split, lines
+
+
+def _transfer_fixture(source_parts):
+    dataset_id = "fixture/transfer"
+    version = "2" * 40
+    rows = tuple(
+        Experience(
+            f"transfer-{i}", dataset_id, "natural_sciences", f"target-family-{i}",
+            f"unique transfer family statement {i}",
+            fingerprint_text(f"unique transfer family statement {i}"),
+        )
+        for i in range(60)
+    )
+    metadata = DatasetMetadata(
+        dataset_id=dataset_id, title="Reviewed transfer fixture",
+        domain="natural_sciences", source_url=f"https://huggingface.co/datasets/{dataset_id}",
+        creator="fixture authors", license_id="CC-BY-4.0",
+        license_url="https://creativecommons.org/licenses/by/4.0/",
+        version=version, provenance_note="test-only transfer fixture",
+        quality_score=0.95, record_count=len(rows),
+        content_fingerprint="b" * 64, safety_reviewed=True,
+    )
+    split = build_split_manifest(metadata, rows, seed=29)
+    groups = dict(split.experience_groups)
+    rule = {
+        "rule_id": "ecology:upstream",
+        "head": {"predicate": "upstream", "arguments": [
+            {"name": "X", "type_name": "person"},
+            {"name": "Z", "type_name": "person"},
+        ]},
+        "body": [
+            {"predicate": "flows_to", "arguments": [
+                {"name": "X", "type_name": "person"},
+                {"name": "Y", "type_name": "person"},
+            ]},
+            {"predicate": "flows_to", "arguments": [
+                {"name": "Y", "type_name": "person"},
+                {"name": "Z", "type_name": "person"},
+            ]},
+        ],
+    }
+    provider_rows = []
+    source_domain = source_parts.tasks[0].domain
+    for index, case_id in enumerate(split.test_ids):
+        prefix = f"target{index}"
+        facts = [{
+            "predicate": "flows_to", "arguments": [
+                {"name": prefix + "a", "type_name": "person"},
+                {"name": prefix + "b", "type_name": "person"},
+            ],
+        }]
+        expected = False
+        if index % 2 == 0:
+            facts.append({
+                "predicate": "flows_to", "arguments": [
+                    {"name": prefix + "b", "type_name": "person"},
+                    {"name": prefix + "c", "type_name": "person"},
+                ],
+            })
+            expected = True
+        provider_rows.append(({
+            "experience_id": case_id, "group_id": groups[case_id],
+            "source_locator": f"transfer:{index}",
+            "content": {
+                "task_type": "compositional_transfer_case",
+                "task_id": "kinship-to-ecology",
+                "procedure_id": source_parts.tasks[0].procedure_id,
+                "source_domain_id": source_domain,
+                "target_domain_id": "natural_sciences",
+                "target_context": "natural_sciences",
+                "target_rule": rule, "expected": expected, "facts": facts,
+            },
+        }, None))
+    card = ProviderDatasetCard(dataset_id, version, "CC-BY-4.0")
+    review = ProviderReview(
+        dataset_id, version, "CC-BY-4.0", "test-owner",
+        "review:transfer", True, True, True, True, True,
+    )
+    intake = normalize_provider_rows(provider_rows, card=card, review=review)
+    assert intake.rows_accepted == len(provider_rows), intake.rejected
+    return split, intake.jsonl_lines, card, review, rule
 
 
 class G85ProviderAdapterTests(unittest.TestCase):
@@ -104,7 +199,7 @@ class G85ProviderAdapterTests(unittest.TestCase):
                 split, parts.tasks, parts.test_evidence,
                 calibration_evidence=parts.calibration_evidence,
             )
-        self.assertEqual(report.acquisition.learned, ("grandparent-rule",))
+        self.assertEqual(report.acquisition.learned, ("kinship-grandparent-rule",))
         self.assertEqual(len(report.evaluations), 1)
         self.assertTrue(report.evaluations[0].passed)
         self.assertEqual(len(report.calibration_evaluations), 1)
@@ -113,17 +208,7 @@ class G85ProviderAdapterTests(unittest.TestCase):
         self.assertTrue(any("held-out acquisition" in reason for reason in report.blockers))
         self.assertTrue(any("compositional transfer" in reason for reason in report.blockers))
 
-    def test_held_out_challenge_builder_preserves_independent_sealed_test_partition(self):
-        split, lines = _fixture()
-        challenge = build_held_out_acquisition_challenge(split, lines)
-        self.assertIs(challenge.split_manifest, split)
-        self.assertEqual(len(challenge.tasks), 1)
-        self.assertTrue(challenge.test_evidence["kinship:grandparent"])
-        self.assertTrue(all(row.experience_id in split.test_ids
-                            for row in challenge.test_evidence["kinship:grandparent"]))
-
-
-    def test_builds_separate_held_out_acquisition_challenge(self):
+    def test_builds_held_out_acquisition_challenge(self):
         split, lines = _fixture()
         challenge = build_held_out_acquisition_challenge(split, lines)
         self.assertEqual(challenge.split_manifest.digest, split.digest)
@@ -133,84 +218,46 @@ class G85ProviderAdapterTests(unittest.TestCase):
     def test_builds_transfer_challenge_from_sealed_provider_rows(self):
         source_split, source_lines = _fixture()
         source_parts = build_foundational_provider_parts(source_split, source_lines)
-        rows = tuple(
-            Experience(
-                f"transfer-{i}", "fixture/transfer", "natural_sciences",
-                f"target-family-{i}", f"unique transfer family statement {i}",
-                fingerprint_text(f"unique transfer family statement {i}"),
-            )
-            for i in range(60)
-        )
-        metadata = DatasetMetadata(
-            dataset_id="fixture/transfer", title="Reviewed transfer fixture",
-            domain="natural_sciences", source_url="https://huggingface.co/datasets/fixture/transfer",
-            creator="fixture authors", license_id="CC-BY-4.0",
-            license_url="https://creativecommons.org/licenses/by/4.0/",
-            version="2" * 40, provenance_note="test-only transfer fixture",
-            quality_score=0.95, record_count=len(rows),
-            content_fingerprint="b" * 64, safety_reviewed=True,
-        )
-        split = build_split_manifest(metadata, rows, seed=29)
-        groups = dict(split.experience_groups)
-        rule = {
-            "rule_id": "ecology:upstream",
-            "head": {"predicate": "upstream", "arguments": [
-                {"name": "X", "type_name": "person"},
-                {"name": "Z", "type_name": "person"},
-            ]},
-            "body": [
-                {"predicate": "flows_to", "arguments": [
-                    {"name": "X", "type_name": "person"},
-                    {"name": "Y", "type_name": "person"},
-                ]},
-                {"predicate": "flows_to", "arguments": [
-                    {"name": "Y", "type_name": "person"},
-                    {"name": "Z", "type_name": "person"},
-                ]},
-            ],
-        }
-        provider_rows = []
-        for index, case_id in enumerate(split.test_ids):
-            prefix = f"target{index}"
-            facts = [
-                {"predicate": "flows_to", "arguments": [
-                    {"name": prefix + "a", "type_name": "person"},
-                    {"name": prefix + "b", "type_name": "person"},
-                ]}
-            ]
-            expected = False
-            if index % 2 == 0:
-                facts.append({"predicate": "flows_to", "arguments": [
-                    {"name": prefix + "b", "type_name": "person"},
-                    {"name": prefix + "c", "type_name": "person"},
-                ]})
-                expected = True
-            provider_rows.append(({
-                "experience_id": case_id, "group_id": groups[case_id],
-                "source_locator": f"transfer:{index}",
-                "content": {
-                    "task_type": "compositional_transfer_case",
-                    "task_id": "kinship-to-ecology",
-                    "procedure_id": source_parts.tasks[0].procedure_id,
-                    "source_domain_id": "social_sciences",
-                    "target_domain_id": "natural_sciences",
-                    "target_context": "natural_sciences",
-                    "target_rule": rule, "expected": expected, "facts": facts,
-                },
-            }, None))
-        card = ProviderDatasetCard("fixture/transfer", "2" * 40, "CC-BY-4.0")
-        review = ProviderReview("fixture/transfer", "2" * 40, "CC-BY-4.0",
-                                "test-owner", "transfer-review", True, True, True, True, True)
-        intake = normalize_provider_rows(provider_rows, card=card, review=review)
-        self.assertEqual(intake.rows_accepted, len(provider_rows), intake.rejected)
+        split, lines, _, _, rule = _transfer_fixture(source_parts)
         challenge = build_compositional_transfer_challenge(
-            split, intake.jsonl_lines, source_parts.tasks,
+            split, lines, source_parts.tasks,
         )
         request = challenge.requests[source_parts.tasks[0].procedure_id]
         self.assertEqual(request["source_domain_id"], "social_sciences")
         self.assertEqual(request["target_domain_id"], "natural_sciences")
         self.assertEqual(len(request["examples"]), len(split.test_ids))
         self.assertEqual(request["target_rule"], rule)
+
+    def test_assembles_three_independently_reviewed_sources_into_d0_workload(self):
+        source = _dataset_fixture(
+            "fixture/kinship-source", "social_sciences", 17, "source", "1" * 40,
+            "kinship:grandparent",
+        )
+        held = _dataset_fixture(
+            "fixture/kinship-heldout", "social_sciences", 23, "held", "3" * 40,
+            "heldout:grandparent",
+        )
+        source_split, source_lines, source_card, source_review = source
+        held_split, held_lines, held_card, held_review = held
+        source_parts = build_foundational_provider_parts(source_split, source_lines)
+        transfer = _transfer_fixture(source_parts)
+        transfer_split, transfer_lines, transfer_card, transfer_review, _ = transfer
+        workload = build_reviewed_d0_workload(
+            source_split=source_split, source_rows=source_lines,
+            source_card=source_card, source_review=source_review,
+            held_out_split=held_split, held_out_rows=held_lines,
+            held_out_card=held_card, held_out_review=held_review,
+            transfer_split=transfer_split, transfer_rows=transfer_lines,
+            transfer_card=transfer_card, transfer_review=transfer_review,
+        )
+        self.assertEqual(workload.source_split.dataset_pin.dataset_id, "fixture/kinship-source")
+        self.assertEqual(workload.held_out.split_manifest.dataset_pin.dataset_id,
+                         "fixture/kinship-heldout")
+        self.assertEqual(workload.transfer.split_manifest.dataset_pin.dataset_id,
+                         "fixture/transfer")
+        self.assertEqual(len(workload.tasks), 1)
+        self.assertEqual(set(workload.test_evidence), {"kinship:grandparent"})
+        self.assertEqual(set(workload.calibration_evidence), {"kinship:grandparent"})
 
     def test_rejects_incomplete_provider_coverage(self):
         split, lines = _fixture()
@@ -231,7 +278,6 @@ class G85ProviderAdapterTests(unittest.TestCase):
             build_foundational_provider_parts(split, lines, calibration_group_count=100)
 
     def test_rejects_target_predicate_leakage_and_contradictory_labels_at_intake(self):
-        split, _ = _fixture()
         bad = ({
             "experience_id": "bad-1", "group_id": "bad-family",
             "content": {
