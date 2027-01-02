@@ -233,6 +233,33 @@ def _code_source_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[st
     }
 
 
+def _codevault_v1(row: dict[str, Any], dataset_id: str, index: int) -> dict[str, Any]:
+    """Accept only the canonical pending-review row emitted by codevault_read_api."""
+    experience_id = row.get("experience_id")
+    group_id = row.get("group_id")
+    source_locator = row.get("source_locator")
+    content = row.get("content")
+    if not isinstance(experience_id, str) or not experience_id.startswith("codevault:"):
+        raise GaifiaError("CodeVault row requires a stable CodeVault experience ID")
+    if not isinstance(group_id, str) or not group_id.strip():
+        raise GaifiaError("CodeVault row requires a repository-family group ID")
+    if not isinstance(source_locator, str) or not source_locator.startswith("codevault:"):
+        raise GaifiaError("CodeVault row requires its source-file locator")
+    if not isinstance(content, dict) or content.get("task_type") != "code_artifact_candidate":
+        raise GaifiaError("CodeVault row must remain a pending code-artifact candidate")
+    if content.get("provider") != "codevault" or content.get("review_status") != "pending":
+        raise GaifiaError("CodeVault source candidates cannot bypass provenance review")
+    required = ("repository", "path", "language", "source", "sha256", "source_reference")
+    if any(not isinstance(content.get(key), str) or not content[key].strip() for key in required):
+        raise GaifiaError("CodeVault candidate is missing source content or provenance")
+    if not re.fullmatch(r"[0-9a-f]{64}", content["sha256"]):
+        raise GaifiaError("CodeVault candidate digest must be SHA-256")
+    if hashlib.sha256(content["source"].encode("utf-8")).hexdigest() != content["sha256"]:
+        raise GaifiaError("CodeVault candidate source digest does not match")
+    return {"experience_id": experience_id, "group_id": group_id,
+            "source_locator": source_locator, "content": content}
+
+
 def adapt_source_rows(dataset_id: str, source_format: str,
                       rows: Iterable[dict[str, Any]], *, max_records: int = 500,
                       max_row_bytes: int = 1_000_000, revision: str | None = None,
@@ -246,7 +273,7 @@ def adapt_source_rows(dataset_id: str, source_format: str,
     if not valid_identity:
         raise GaifiaError("dataset identity must be a valid provider/project path")
     supported_formats = {
-        "gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1",
+        "gsm8k", "mbpp", "gaifia_typed_v1", "code_source_v1", "codevault_v1",
         "hf_document_text", "hf_narrative_text", "hf_poetry_text",
         "hf_conversation_text", "hf_audio_aligned", "hf_video_aligned",
         "mbpp_programming_task", "human_eval_programming_task",
@@ -259,7 +286,7 @@ def adapt_source_rows(dataset_id: str, source_format: str,
     if isinstance(max_row_bytes, bool) or not 1 <= max_row_bytes <= 1_000_000:
         raise GaifiaError("max_row_bytes must be in 1..1000000")
     decoder = {"gsm8k": _gsm8k, "mbpp": _mbpp,
-               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1,
+               "gaifia_typed_v1": _typed_v1, "code_source_v1": _code_source_v1, "codevault_v1": _codevault_v1,
                "mbpp_programming_task": lambda row, did, i: _programming_task(row, did, i, default_language="python"),
                "human_eval_programming_task": lambda row, did, i: _programming_task(row, did, i, default_language="python"),
                "programming_task_v1": _programming_task,
