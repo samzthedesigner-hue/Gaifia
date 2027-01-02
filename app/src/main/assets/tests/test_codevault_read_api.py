@@ -63,7 +63,7 @@ class CodeVaultReadAPITests(unittest.TestCase):
         with self.assertRaises(GaifiaError):
             CodeVaultSourceContent.from_api(content_row(content_truncated=True))
         with self.assertRaises(GaifiaError):
-            CodeVaultSourceContent.from_api(content_row(database="cloudflare_d1"))
+            CodeVaultSourceContent.from_api(content_row(database="cloudflare_d1"), allow_truncated=True)
 
     def test_candidate_preserves_provenance_and_stays_pending_review(self):
         metadata = CodeVaultSourceMetadata.from_api(metadata_row())
