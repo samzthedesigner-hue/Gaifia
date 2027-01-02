@@ -92,7 +92,7 @@ def build_g60_guided_training_callback(
 def build_d1_guided_runner(
     *,
     guided_training: Callable[[StageContext], str],
-    dialogue_workload: Callable[[StageContext], tuple[
+    dialogue_workload: Callable[[StageContext, str], tuple[
         DialogueDataset,
         Callable[[DialogueScenario, DialogueTurn, tuple[DialogueOutcome, ...]], DialogueOutcome],
     ]],
@@ -100,7 +100,8 @@ def build_d1_guided_runner(
     """Run G60 guided acquisition, then G61 held-out dialogue evaluation.
 
     guided_training must run G60 against a candidate-isolated cognitive store,
-    persist its snapshot, and return that snapshot's SHA-256 digest.
+    persist its snapshot, and return that snapshot's SHA-256 digest. The G61
+    workload receives that exact digest so evaluation can load the same candidate.
     """
     if not callable(guided_training) or not callable(dialogue_workload):
         raise GaifiaError("D1 requires real guided-training and dialogue workload callbacks")
@@ -114,7 +115,7 @@ def build_d1_guided_runner(
         candidate_digest = guided_training(context)
         if not isinstance(candidate_digest, str) or len(candidate_digest) != 64:
             raise GaifiaError("G60 snapshot callback must return a SHA-256 digest")
-        dataset, runtime = dialogue_workload(context)
+        dataset, runtime = dialogue_workload(context, candidate_digest)
         if not isinstance(dataset, DialogueDataset) or not callable(runtime):
             raise GaifiaError("D1 workload must provide a typed DialogueDataset and runtime")
         if dataset.split_manifest.digest != context.manifest.split_manifest_digest:
