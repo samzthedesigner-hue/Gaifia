@@ -120,3 +120,40 @@ def test_dacs_only_one_concurrent_task_can_own_residency(tmp_path):
         outcomes = list(pool.map(begin, ("task-a", "task-b")))
     assert sorted(outcomes) == ["rejected", "started"]
     d.end_task()
+\n
+def test_dacs_eviction_and_cold_reload_do_not_remove_durable_learned_memory(tmp_path):
+    from gaifia.native_memory import NativeCognitiveMemory
+    from gaifia.persistent_store import PersistentCognitiveStore
+
+    resource_root = tmp_path / "resources"
+    resource_root.mkdir()
+    resource = {
+        "concept": "water_cycle",
+        "content": "Water evaporates, condenses into clouds, and returns as precipitation.",
+    }
+    dacs = DemandActivatedSubsystems(resource_root, warm_limit_bytes=1, hot_limit_bytes=1)
+    dacs.register(descriptor(resource_root, "water-cycle", "water.json", resource))
+    memory_path = tmp_path / "cognitive-state.json"
+    store = PersistentCognitiveStore(memory_path)
+    memory = NativeCognitiveMemory(store)
+
+    with dacs.task_scope("learn-water-cycle"):
+        loaded = dacs.load("water-cycle")
+        memory.learn(
+            loaded["content"], source_id="water-cycle", source_kind="reviewed_resource",
+            record_id="memory:water-cycle",
+            tags=("science", "water_cycle"),
+        )
+        assert dacs.stats()["hot_entries"] == 1
+
+    assert dacs.stats()["hot_entries"] == 0
+    assert dacs.stats()["cold_payloads_preserved"] is True
+
+    reopened_dacs = DemandActivatedSubsystems(
+        resource_root, warm_limit_bytes=1, hot_limit_bytes=1,
+    )
+    with reopened_dacs.task_scope("reload-water-cycle"):
+        assert reopened_dacs.load("water-cycle") == resource
+    reopened_memory = NativeCognitiveMemory(PersistentCognitiveStore(memory_path))
+    recalled = reopened_memory.recall("water evaporates condensation precipitation")
+    assert [row.record_id for row in recalled] == ["memory:water-cycle"]
