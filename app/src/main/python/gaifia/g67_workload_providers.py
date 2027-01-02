@@ -7,6 +7,7 @@ callbacks remain explicit inputs; the core never substitutes an external LLM.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields, is_dataclass
+import hashlib
 from enum import Enum
 import math
 from pathlib import Path
@@ -130,6 +131,17 @@ class D0FoundationalWorkload:
     held_out_review: ProviderReview
     transfer_card: ProviderDatasetCard
     transfer_review: ProviderReview
+    source_stream_digest: str
+    held_out_stream_digest: str
+    transfer_stream_digest: str
+
+    def __post_init__(self) -> None:
+        for name in ("source_stream_digest", "held_out_stream_digest",
+                     "transfer_stream_digest"):
+            value = getattr(self, name)
+            if (not isinstance(value, str) or len(value) != 64
+                    or any(char not in "0123456789abcdef" for char in value)):
+                raise GaifiaError(name + " must be a SHA-256 digest")
 
 
 def validate_provider_review_pin(
@@ -182,6 +194,25 @@ def build_reviewed_d0_workload(
         raise GaifiaError("D0 requires three independent provider dataset identities")
     if transfer_split.dataset_pin.domain == source_split.dataset_pin.domain:
         raise GaifiaError("D0 transfer provider must pin a distinct target domain")
+    def freeze_stream(rows, label):
+        digest = hashlib.sha256()
+        frozen = []
+        total_bytes = 0
+        for row in rows:
+            if not isinstance(row, bytes):
+                raise GaifiaError(label + " provider stream must contain normalized JSONL bytes")
+            total_bytes += len(row)
+            if total_bytes > 32 * 1024 * 1024:
+                raise GaifiaError(label + " provider stream exceeds the 32 MiB D0 intake bound")
+            digest.update(row)
+            frozen.append(row)
+        if not frozen:
+            raise GaifiaError(label + " provider stream is empty")
+        return tuple(frozen), digest.hexdigest()
+
+    source_rows, source_stream_digest = freeze_stream(source_rows, "source")
+    held_out_rows, held_out_stream_digest = freeze_stream(held_out_rows, "held-out")
+    transfer_rows, transfer_stream_digest = freeze_stream(transfer_rows, "transfer")
     source_parts = build_foundational_provider_parts(
         source_split, source_rows, calibration_group_count=calibration_group_count,
     )
@@ -195,7 +226,8 @@ def build_reviewed_d0_workload(
         source_split, source_parts.tasks, source_parts.test_evidence,
         source_parts.calibration_evidence, held_out, transfer,
         source_card, source_review, held_out_card, held_out_review,
-        transfer_card, transfer_review,
+        transfer_card, transfer_review, source_stream_digest,
+        held_out_stream_digest, transfer_stream_digest,
     )
 
 
@@ -211,16 +243,19 @@ def d0_workload_manifest_pins(workload: D0FoundationalWorkload) -> dict[str, str
         "d0_dataset_revision": source.version,
         "d0_source_license_id": source.license_id,
         "d0_source_split_digest": workload.source_split.digest,
+        "d0_source_stream_digest": workload.source_stream_digest,
         "d0_review_id": workload.source_review.review_id,
         "d0_held_out_dataset_id": held.dataset_id,
         "d0_held_out_dataset_revision": held.version,
         "d0_held_out_license_id": held.license_id,
         "d0_held_out_split_digest": workload.held_out.split_manifest.digest,
+        "d0_held_out_stream_digest": workload.held_out_stream_digest,
         "d0_held_out_review_id": workload.held_out_review.review_id,
         "d0_transfer_dataset_id": transfer.dataset_id,
         "d0_transfer_dataset_revision": transfer.version,
         "d0_transfer_license_id": transfer.license_id,
         "d0_transfer_split_digest": workload.transfer.split_manifest.digest,
+        "d0_transfer_stream_digest": workload.transfer_stream_digest,
         "d0_transfer_review_id": workload.transfer_review.review_id,
     }
 
@@ -236,7 +271,9 @@ def _validate_d0_workload(context: StageContext, workload: D0FoundationalWorkloa
     if (not isinstance(workload.test_evidence, Mapping)
             or not isinstance(workload.calibration_evidence, Mapping)):
         raise GaifiaError("D0 sealed test and calibration evidence must be typed mappings")
-    if context.manifest.split_manifest_digest != workload.source_split.digest:
+    if expected_stage_split_digest(
+        context.manifest, TrainingStage.FOUNDATIONAL_ACQUISITION,
+    ) != workload.source_split.digest:
         raise GaifiaError("D0 source split differs from the frozen staged manifest")
     validate_provider_review_pin(
         workload.source_split.dataset_pin, workload.source_card, workload.source_review,
@@ -363,7 +400,9 @@ def build_d1_guided_stage_runner(
     state: dict[str, Any] = {}
 
     def guided_training(context: StageContext) -> str:
-        if context.manifest.split_manifest_digest != split_manifest.digest:
+        if expected_stage_split_digest(
+            context.manifest, TrainingStage.GUIDED_COMPETENCE,
+        ) != split_manifest.digest:
             raise GaifiaError("D1 guided data differs from the frozen G67 split")
         previous = state.pop("temporary", None)
         if previous is not None:
