@@ -76,6 +76,21 @@ class G67StageAdapterTests(unittest.TestCase):
             runner(context)
         self.assertEqual(calls, [])
 
+    def test_d1_passes_exact_candidate_digest_to_held_out_dialogue_runtime(self):
+        calls = []
+        runner = build_d1_guided_runner(
+            guided_training=lambda ctx: "b" * 64,
+            dialogue_workload=lambda ctx, digest: calls.append(digest)
+                or (_ for _ in ()).throw(RuntimeError("dialogue workload invoked")),
+        )
+        context = SimpleNamespace(
+            stage=TrainingStage.GUIDED_COMPETENCE,
+            prior_gate_evidence={"D0_FOUNDATION": prior_evidence("D0_FOUNDATION")},
+        )
+        with self.assertRaisesRegex(RuntimeError, "dialogue workload invoked"):
+            runner(context)
+        self.assertEqual(calls, ["b" * 64])
+
     def test_d2_does_not_load_preference_data_when_d0_is_blocked(self):
         calls = []
         runner = build_d2_preference_runner(
