@@ -1141,7 +1141,8 @@ def review_and_stage_dataset(file_path,state_dir,dataset_id,domain,creator,licen
 
 def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,license_url,
                      quality_score,provenance_note,human_review_confirmed,source_format='text'):
-    """Admit a user-selected local text/JSONL file without network access."""
+    """Normalize pasted/imported JSON, JSONL, CSV, TSV, Markdown or text into the governed staging library."""
+    from gaifia.dataset_workspace import prepare_pasted_dataset
     source=Path(file_path)
     if not source.is_file(): raise ValueError('selected dataset file does not exist')
     if source.stat().st_size>50*1024*1024: raise ValueError('user dataset exceeds 50 MiB limit')
@@ -1149,30 +1150,23 @@ def add_user_dataset(file_path,state_dir,dataset_name,domain,creator,license_id,
     if not raw.strip(): raise ValueError('dataset is empty')
     safe=''.join(c.lower() if c.isalnum() else '-' for c in dataset_name.strip())[:48].strip('-')
     if not safe: raise ValueError('dataset name must contain letters or numbers')
-    dataset_id='user/'+safe
+    family='user:'+safe
+    batch=prepare_pasted_dataset(raw,dataset_name=dataset_name,domain=domain,
+        source_family_id=family,format=source_format,language='en')
     target_dir=Path(state_dir)/'datasets'/'downloaded'
     target_dir.mkdir(parents=True,exist_ok=True)
     target=target_dir/(safe+'.jsonl')
-    rows=[]
-    for index,line in enumerate(raw.splitlines(),1):
-        if not line.strip(): continue
-        if source_format=='jsonl':
-            try:
-                json.loads(line)
-                rows.append(line)
-                continue
-            except json.JSONDecodeError:
-                raise ValueError('selected JSONL contains an invalid JSON line '+str(index))
-        rows.append(json.dumps({'text':line},ensure_ascii=False,sort_keys=True))
-    if not rows: raise ValueError('dataset has no non-empty records')
-    encoded='\n'.join(rows)+'\n'
+    encoded=''.join(json.dumps(row,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\\n'
+                    for row in batch.rows)
     if len(encoded.encode('utf-8'))>50*1024*1024: raise ValueError('normalized user dataset exceeds 50 MiB')
     target.write_text(encoded,encoding='utf-8')
     _write_json(target.with_name(target.name+'.metadata.json'),{
-        'revision':'user-import-1','license':license_id.strip(),
-        'filename':source.name,'origin':'user_supplied_local','source_format':source_format})
+        'revision':'user-import-'+batch.digest[:16],'license':license_id.strip(),
+        'filename':source.name,'origin':'user_paste_or_local_import','source_format':batch.format,
+        'source_family_id':family,'intake_digest':batch.digest,
+        'rejected_rows':list(batch.rejected)})
     source_url='https://local.invalid/user-provided/'+safe
-    return review_and_stage_dataset(str(target),state_dir,dataset_id,domain,creator,license_url,
+    return review_and_stage_dataset(str(target),state_dir,'user/'+safe,domain,creator,license_url,
         quality_score,provenance_note,human_review_confirmed,source_url=source_url)
 
 
