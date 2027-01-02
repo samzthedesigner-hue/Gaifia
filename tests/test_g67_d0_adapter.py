@@ -184,7 +184,8 @@ class G67D0AdapterTests(unittest.TestCase):
     def test_rejects_candidate_report_bound_to_a_different_parent(self):
         with tempfile.TemporaryDirectory() as directory:
             live = PersistentCognitiveStore(Path(directory) / "live.json")
-            expected_parent = stable_digest(live.snapshot())
+            before = live.snapshot()
+            expected_parent = stable_digest(before)
             candidate_path = Path(directory) / "candidate.json"
             candidate = PersistentCognitiveStore(candidate_path)
             candidate.restore_snapshot(live.snapshot(), allow_replace=True)
