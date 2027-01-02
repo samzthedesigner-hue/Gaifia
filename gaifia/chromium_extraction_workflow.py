@@ -213,7 +213,11 @@ def learn_extraction_workflow(
         "modality": workflow.modality, "requested_outputs": list(workflow.requested_outputs),
         "steps": [{
             "step_id": step.step_id, "tool_id": step.tool_id,
-            "parameters": dict(step.parameters), "depends_on": list(step.depends_on),
+            "parameters": {
+                key: ({"$input": "asset_uri"} if value == workflow.asset_uri else value)
+                for key, value in step.parameters.items()
+            },
+            "depends_on": list(step.depends_on),
         } for step in workflow.steps],
         "workflow_digest": workflow.digest, "review_id": review_id,
         "reviewer_id": reviewer_id,
@@ -233,6 +237,38 @@ def learn_extraction_workflow(
     elif existing != record:
         raise GaifiaError("learned extraction workflow ID conflicts with stored memory")
     return record_id
+
+
+def bind_learned_extraction_workflow(
+    payload: Mapping[str, Any], asset_uri: str,
+) -> ExtractionWorkflow:
+    """Bind a reviewed learned workflow template to the current user's asset."""
+    if not isinstance(payload, Mapping) or payload.get("schema") != 1:
+        raise GaifiaError("learned extraction workflow payload is unsupported")
+    steps_raw = payload.get("steps")
+    if not isinstance(steps_raw, list) or not 1 <= len(steps_raw) <= 32:
+        raise GaifiaError("learned extraction workflow has invalid steps")
+    steps = []
+    for row in steps_raw:
+        if not isinstance(row, dict):
+            raise GaifiaError("learned extraction workflow step is malformed")
+        parameters = row.get("parameters")
+        if not isinstance(parameters, dict):
+            raise GaifiaError("learned extraction workflow parameters are malformed")
+        steps.append(WorkflowStep(
+            row.get("step_id"), row.get("tool_id"), parameters,
+            tuple(row.get("depends_on", ())),
+        ))
+    provenance = Provenance(
+        "learned:" + str(payload.get("workflow_id", "unknown")),
+        "learned_chromium_extraction_workflow", revision="1",
+        locator=str(payload.get("workflow_digest", "")),
+    )
+    return ExtractionWorkflow(
+        str(payload.get("workflow_id", "learned-workflow")),
+        str(payload.get("modality", "")), asset_uri,
+        tuple(payload.get("requested_outputs", ())), tuple(steps), provenance,
+    )
 
 
 def select_learned_extraction_workflow(
@@ -258,10 +294,13 @@ def select_learned_extraction_workflow(
     return min(candidates, key=lambda item: (item[0], item[1]))[2]
 
 
-def _resolve_parameters(parameters: Mapping[str, Any], results: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+def _resolve_parameters(parameters: Mapping[str, Any], results: Mapping[str, Mapping[str, Any]],
+                        asset_uri: str) -> dict[str, Any]:
     resolved = {}
     for key, value in parameters.items():
-        if isinstance(value, dict) and isinstance(value.get("$result"), str):
+        if isinstance(value, dict) and value.get("$input") == "asset_uri":
+            resolved[key] = asset_uri
+        elif isinstance(value, dict) and isinstance(value.get("$result"), str):
             step = value["$result"]
             field = value.get("field")
             if step not in results or not isinstance(field, str) or field not in results[step]:
@@ -318,18 +357,20 @@ def _validate_result(tool_id: str, result: Any) -> dict[str, Any]:
 
 def execute_extraction_workflow(
     workflow: ExtractionWorkflow, executor: Callable[[str, Mapping[str, Any], Mapping[str, Any]], Any],
-    *, max_steps: int = 32,
+    *, max_steps: int = 32, consent_granted: bool = False,
 ) -> dict[str, Any]:
     """Execute through the injected Android/Chromium executor; never emulate tools."""
     if not isinstance(workflow, ExtractionWorkflow) or not callable(executor):
         raise GaifiaError("an explicit Chromium extraction executor is required")
     if isinstance(max_steps, bool) or not isinstance(max_steps, int) or not 1 <= max_steps <= 32:
         raise GaifiaError("extraction execution step budget must be in 1..32")
+    if type(consent_granted) is not bool or not consent_granted:
+        raise GaifiaError("user consent is required before invoking media extraction tools")
     if len(workflow.steps) > max_steps:
         raise GaifiaError("extraction workflow exceeds its execution step budget")
     results: dict[str, dict[str, Any]] = {}
     for step in workflow.steps:
-        parameters = _resolve_parameters(step.parameters, results)
+        parameters = _resolve_parameters(step.parameters, results, workflow.asset_uri)
         for key in TOOL_SPECS[step.tool_id].required_parameters:
             if key not in parameters:
                 raise GaifiaError("resolved extraction parameters are incomplete")
@@ -353,6 +394,6 @@ def execute_extraction_workflow(
 
 __all__ = [
     "ExtractionToolSpec", "ExtractionWorkflow", "TOOL_SPECS", "WorkflowStep",
-    "execute_extraction_workflow", "learn_extraction_workflow",
+    "bind_learned_extraction_workflow", "execute_extraction_workflow", "learn_extraction_workflow",
     "plan_extraction_workflow", "select_learned_extraction_workflow",
 ]
