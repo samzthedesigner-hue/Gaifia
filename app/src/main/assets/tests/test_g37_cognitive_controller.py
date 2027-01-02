@@ -13,6 +13,7 @@ from gaifia.g35_operation_runtime import (
 )
 from gaifia.operation_catalog import InferenceRequest, build_core_operation_registry
 from gaifia.cognitive_controller import CognitiveController, ControlStatus
+from gaifia.g74_protected_kernel import verify_audit_entries
 from gaifia.memory_consolidation import ConsolidationStatus, MemoryConsolidator
 from gaifia.persistent_store import PersistentCognitiveStore
 from gaifia.reasoning import Rule
@@ -52,6 +53,11 @@ class CognitiveControllerTests(unittest.TestCase):
         self.assertEqual(stored.kind, "cognitive_episode")
         self.assertEqual(stored.payload["status"], "executed")
         self.assertEqual(stored.payload["execution"]["trace_digest"], result.execution.trace_digest)
+        audit = stored.payload["protected_operation_audit"]
+        self.assertTrue(stored.payload["protected_operation_audit_valid"])
+        self.assertTrue(verify_audit_entries(audit))
+        self.assertEqual([row["outcome"] for row in audit], ["authorized", "complete"])
+        self.assertEqual(audit[0]["operation_id"], "g1.forward_chain")
 
     def test_ambiguous_intent_never_executes(self):
         resolution = IntentResolution(ResolutionStatus.NEEDS_CLARIFICATION, None, "two readings")
@@ -79,6 +85,26 @@ class CognitiveControllerTests(unittest.TestCase):
     def test_statement_does_not_trigger_execution(self):
         result = self.controller.run("statement", resolved(speech=SpeechAct.STATEMENT), inference_graph())
         self.assertEqual(result.status, ControlStatus.BLOCKED)
+
+    def test_protected_kernel_input_limit_blocks_before_handler(self):
+        registry, called = OperationRegistry(), []
+        registry.register(
+            OperationSpec("pure.large-input", "1", "read", {"value": "text"}, "text"),
+            lambda values, budget: called.append(True) or CognitiveValue("text", "done"),
+        )
+        controller = CognitiveController(self.store, registry)
+        graph = OperationGraph("large-input", (
+            OperationNode("read", "pure.large-input", {
+                "value": CognitiveValue("text", "x" * 70_000),
+            }),
+        ))
+        result = controller.run("large-input", resolved(), graph)
+        self.assertEqual(result.status, ControlStatus.BLOCKED)
+        self.assertEqual(called, [])
+        audit = self.store.get("episode:large-input").payload["protected_operation_audit"]
+        self.assertEqual(len(audit), 1)
+        self.assertEqual(audit[0]["outcome"], "blocked:input-limit")
+        self.assertTrue(verify_audit_entries(audit))
 
     def test_external_effect_blocked_by_controller(self):
         registry, called = OperationRegistry(), []
