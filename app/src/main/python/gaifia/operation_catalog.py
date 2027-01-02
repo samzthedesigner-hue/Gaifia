@@ -5,7 +5,8 @@ small: it connects the existing G1 and G2 relational inference engines.
 """
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Iterable
+import hashlib
+from typing import Iterable, Mapping
 
 from .core import Atom, ResourceBudget, stable_digest
 from .reasoning import InferenceResult, Proof, Rule, infer
@@ -13,6 +14,7 @@ from .incremental import infer_semi_naive
 from .g35_operation_runtime import (
     CognitiveValue, OperationRegistry, OperationSpec,
 )
+from .programming_learner import RestrictedPythonEvaluator
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +72,36 @@ def build_core_operation_registry() -> OperationRegistry:
         {"request": "inference_request"}, "inference_summary",
         estimated_steps=1,
     ), semi_naive)
+
+    def execute_programming_procedure(inputs, budget: ResourceBudget):
+        procedure = inputs["procedure"].data
+        arguments = inputs["arguments"].data
+        if not isinstance(procedure, Mapping) or not isinstance(arguments, Mapping):
+            raise TypeError("programming procedure and arguments must be typed mappings")
+        source = procedure.get("source")
+        source_digest = procedure.get("source_sha256")
+        if (procedure.get("language") != "python" or not isinstance(source, str)
+                or not isinstance(source_digest, str)
+                or hashlib.sha256(source.encode("utf-8")).hexdigest() != source_digest):
+            raise ValueError("programming procedure source or integrity digest is invalid")
+        args = arguments.get("args")
+        kwargs = arguments.get("kwargs", {})
+        if not isinstance(args, list) or not isinstance(kwargs, dict):
+            raise TypeError("programming arguments require an args array and kwargs object")
+        engine = RestrictedPythonEvaluator(step_callback=budget.consume_steps)
+        result = engine.execute(source, tuple(args), kwargs)
+        return CognitiveValue("programming_result", {
+            "result": result, "source_sha256": source_digest,
+            "function_name": procedure.get("function_name"),
+            "verified_tests": procedure.get("verified_tests", 0),
+        })
+
+    registry.register(OperationSpec(
+        "g94.execute_verified_program", "1", "compute",
+        {"procedure": "programming_procedure",
+         "arguments": "programming_arguments"},
+        "programming_result", estimated_steps=1,
+    ), execute_programming_procedure)
     return registry
 
 
