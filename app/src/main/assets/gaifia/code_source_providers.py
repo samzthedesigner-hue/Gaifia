@@ -125,6 +125,80 @@ def _make_file(pin: CodeSourcePin, path: str, raw: bytes, max_file_bytes: int) -
     return CodeSourceFile(pin, path, text, hashlib.sha256(raw).hexdigest(), len(raw))
 
 
+
+_SOURCEFORGE_PROJECT = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9-]{1,62}$")
+_FDROID_PACKAGE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+$")
+
+
+def discover_sourceforge_project(project: str, *, timeout: float = 15.0) -> dict[str, Any]:
+    """Read SourceForge project and code-tool metadata; does not fetch source files."""
+    if not isinstance(project, str) or not _SOURCEFORGE_PROJECT.fullmatch(project):
+        raise GaifiaError("SourceForge project must be a valid project short name")
+    metadata = _json("https://sourceforge.net/rest/p/" + quote(project, safe=""),
+                     token=None, timeout=timeout)
+    if not isinstance(metadata, dict) or metadata.get("private") is True:
+        raise GaifiaError("SourceForge project metadata is unavailable or private")
+    code = _json("https://sourceforge.net/rest/p/" + quote(project, safe="") + "/code",
+                 token=None, timeout=timeout)
+    mounts = []
+    candidates = code.get("tools", []) if isinstance(code, dict) else []
+    if isinstance(candidates, list):
+        for item in candidates:
+            if not isinstance(item, dict):
+                continue
+            clone = item.get("clone_url_https_anon")
+            if isinstance(clone, str) and clone.startswith("https://"):
+                mounts.append({
+                    "name": item.get("name"), "mount_point": item.get("mount_point"),
+                    "clone_url": clone, "api_url": item.get("api_url"),
+                    "commit_count": item.get("commit_count"),
+                })
+    return {
+        "provider": "sourceforge", "project": project,
+        "canonical_url": "https://sourceforge.net/projects/" + project + "/",
+        "license_labels": metadata.get("trove_licenses", []),
+        "code_mounts": mounts,
+        "source_files_supported": False,
+        "review_required": True,
+    }
+
+
+def parse_fdroid_index_packages(index: dict[str, Any], *, max_packages: int = 5000) -> tuple[dict[str, Any], ...]:
+    """Extract source-repository metadata from an already obtained F-Droid index-v1 object.
+
+    The index can be large and release-specific; callers control acquisition and
+    verify repository signatures before passing it here. No APKs are read.
+    """
+    if not isinstance(index, dict) or not isinstance(index.get("packages"), dict):
+        raise GaifiaError("F-Droid index must contain a packages object")
+    if isinstance(max_packages, bool) or not 1 <= max_packages <= 20000:
+        raise GaifiaError("F-Droid package cap must be in 1..20000")
+    rows = []
+    for package_id, versions in index["packages"].items():
+        if len(rows) >= max_packages:
+            break
+        if not isinstance(package_id, str) or not _FDROID_PACKAGE.fullmatch(package_id):
+            continue
+        if not isinstance(versions, list) or not versions:
+            continue
+        version = next((v for v in reversed(versions) if isinstance(v, dict)), None)
+        if not version:
+            continue
+        source_url = version.get("source")
+        license_id = version.get("license")
+        if not isinstance(source_url, str) or not source_url.startswith("https://"):
+            continue
+        rows.append({
+            "provider": "fdroid", "package_id": package_id,
+            "source_url": source_url, "license_id": license_id,
+            "version_code": version.get("versionCode"),
+            "version_name": version.get("versionName"),
+            "source_revision": version.get("commit"),
+            "review_required": True,
+        })
+    return tuple(rows)
+
+
 def code_file_to_curriculum_row(file: CodeSourceFile, *, language: str,
                                 group_id: str | None = None) -> dict[str, Any]:
     """Convert one fetched file to the exact row accepted by G81/G82."""
@@ -547,5 +621,5 @@ __all__ = [
     "discover_codeberg_repositories", "pin_codeberg_repository", "fetch_codeberg_file", "list_codeberg_source_files",
     "discover_gitlab_projects", "list_github_source_files", "list_gitlab_source_files", "fetch_github_file", "fetch_gitlab_file",
     "discover_software_heritage_origins", "resolve_software_heritage_origin", "list_software_heritage_directory", "fetch_software_heritage_content", "pin_github_repository",
-    "pin_gitlab_project",
+    "pin_gitlab_project", "discover_sourceforge_project", "parse_fdroid_index_packages",
 ]
