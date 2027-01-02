@@ -103,13 +103,13 @@ class CodeVaultAPI:
             rows = data
         if not isinstance(rows, list):
             raise GaifiaError("CodeVault source-files response has no data array")
-        if not isinstance(pagination, dict) or "next_offset" not in pagination:
-            raise GaifiaError("CodeVault source-files response is missing documented pagination.next_offset")
-        records = tuple(CodeVaultSourceMetadata.from_api(row) for row in rows)
         pagination = payload.get("pagination")
         if not isinstance(pagination, dict):
             meta = payload.get("meta")
             pagination = meta.get("pagination") if isinstance(meta, dict) else None
+        if not isinstance(pagination, dict) or "next_offset" not in pagination:
+            raise GaifiaError("CodeVault source-files response is missing documented pagination.next_offset")
+        records = tuple(CodeVaultSourceMetadata.from_api(row) for row in rows)
         next_offset = pagination.get("next_offset") if isinstance(pagination, dict) else None
         if next_offset is not None and (
             isinstance(next_offset, bool) or not isinstance(next_offset, int) or next_offset <= offset
