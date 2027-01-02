@@ -65,6 +65,29 @@ class StagedCandidateVaultTests(unittest.TestCase):
         self.assertEqual(self.live.snapshot(), before)
         self.assertIsNone(self.live.get("learned"))
 
+    def test_identical_candidate_persistence_is_idempotent_but_changed_state_is_not(self):
+        snapshot = self.candidate_snapshot()
+        first = self.vault.persist(
+            TrainingStage.FOUNDATIONAL_ACQUISITION, snapshot,
+            expected_parent_digest=self.parent,
+        )
+        second = self.vault.persist(
+            TrainingStage.FOUNDATIONAL_ACQUISITION, snapshot,
+            expected_parent_digest=self.parent,
+        )
+        self.assertEqual(first, second)
+        changed = PersistentCognitiveStore(self.root / "changed.json")
+        changed.restore_snapshot(snapshot, allow_replace=True)
+        changed.add(CognitiveRecord(
+            "different", "semantic_fact", {"value": 4},
+            Provenance("dataset", "reviewed", revision="r2"),
+        ))
+        with self.assertRaisesRegex(GaifiaError, "different state"):
+            self.vault.persist(
+                TrainingStage.FOUNDATIONAL_ACQUISITION, changed.snapshot(),
+                expected_parent_digest=self.parent,
+            )
+
     def test_rejects_duplicate_stage_candidate_without_overwrite(self):
         snapshot = self.candidate_snapshot()
         self.vault.persist(
