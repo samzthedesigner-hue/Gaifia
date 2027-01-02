@@ -59,3 +59,34 @@ class MediaDatasetAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_video_preserves_aligned_subtitles_captions_and_visible_text(self):
+        from gaifia.provider_curriculum import _validate_task
+        row = {
+            "video": {"path": "videos/clip.mp4"},
+            "frames": [{"timestamp_ms": 1000, "image": {"path": "frames/1.jpg"}}],
+            "speech_segments": [{"start_ms": 1000, "end_ms": 1400, "text": "hello"}],
+            "subtitle_segments": [{"start_ms": 1000, "end_ms": 1400, "text": "Hello."}],
+            "caption_segments": [{"start_ms": 900, "end_ms": 1500, "text": "A person enters."}],
+            "visible_text_segments": [{"start_ms": 1100, "end_ms": 1200, "text": "EXIT"}],
+        }
+        result = adapt_hf_video_record(
+            row, pin=self.pin, experience_id="v3", group_id="video-family-3",
+        )
+        self.assertIsNone(_validate_task(result["content"]))
+        self.assertEqual(result["content"]["subtitle_segments"][0]["text"], "Hello.")
+        self.assertEqual(result["content"]["caption_segments"][0]["text"], "A person enters.")
+        self.assertEqual(result["content"]["visible_text_segments"][0]["text"], "EXIT")
+
+    def test_video_rejects_unordered_or_untimed_text_annotations(self):
+        with self.assertRaises(GaifiaError):
+            adapt_hf_video_record(
+                {"video":"videos/clip.mp4",
+                 "frames":[{"timestamp_ms":0,"image":"frames/0.jpg"}],
+                 "subtitle_segments":[
+                    {"start_ms":500,"end_ms":700,"text":"second"},
+                    {"start_ms":100,"end_ms":300,"text":"first"},
+                 ]},
+                pin=self.pin, experience_id="v4", group_id="video-family-4",
+            )
+
