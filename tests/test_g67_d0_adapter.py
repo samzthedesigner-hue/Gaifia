@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from gaifia.core import GaifiaError, ResourceBudget, stable_digest
-from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage
-from gaifia.g67_d0_adapter import bind_d0_foundational_runner
+from gaifia.core import CognitiveRecord, GaifiaError, Provenance, ResourceBudget, stable_digest
+from gaifia.g55_training_contract import GateEvidence, GateStatus, TrainingStage, gate_by_id
+from gaifia.g67_d0_adapter import bind_d0_foundational_runner, commit_d0_candidate_snapshot
 from gaifia.g67_staged_training import StageContext, StagedTrainingManifest
 from gaifia.g85_foundational_stage import D0FoundationalReport
 from gaifia.persistent_store import PersistentCognitiveStore
@@ -80,6 +80,62 @@ class G67D0AdapterTests(unittest.TestCase):
             path.write_text("{}")
             with self.assertRaisesRegex(GaifiaError, "digest mismatch"):
                 runner(context())
+
+    def _qualified_d0_report(self, candidate_path, candidate_digest):
+        gate = gate_by_id("D0_FOUNDATION")
+        evidence = GateEvidence(
+            "D0_FOUNDATION", GateStatus.PASSED,
+            {name: 1.0 for name in gate.required_metrics},
+            gate.minimum_examples, "b" * 64, True, stable_digest({"passed": True}),
+        )
+        original = report()
+        return D0FoundationalReport(
+            original.dataset_id, original.dataset_version, original.split_manifest_digest,
+            original.acquisition, original.evaluations, evidence,
+            candidate_digest, True, (), str(candidate_path),
+        )
+
+    def test_promotes_qualified_d0_candidate_with_parent_digest_cas(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            live.add(CognitiveRecord("parent", "concept", {"value": "base"}, Provenance("base", "test")))
+            expected_parent = stable_digest(live.snapshot())
+            candidate_path = Path(directory) / "candidate.json"
+            candidate = PersistentCognitiveStore(candidate_path)
+            candidate.restore_snapshot(live.snapshot(), allow_replace=True)
+            candidate.add(CognitiveRecord("learned", "concept", {"value": "new"},
+                                          Provenance("dataset", "reviewed_dataset_annotation"),
+                                          dependencies=("parent",)))
+            digest = stable_digest(candidate.snapshot())
+            report_value = self._qualified_d0_report(candidate_path, digest)
+            promoted = commit_d0_candidate_snapshot(
+                live, report_value, expected_parent_state_digest=expected_parent,
+            )
+            self.assertEqual(promoted, digest)
+            self.assertIsNotNone(live.get("learned"))
+
+    def test_d0_candidate_promotion_rejects_concurrent_parent_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            live = PersistentCognitiveStore(Path(directory) / "live.json")
+            live.add(CognitiveRecord("parent", "concept", {"value": "base"}, Provenance("base", "test")))
+            stale_parent = stable_digest(live.snapshot())
+            candidate_path = Path(directory) / "candidate.json"
+            candidate = PersistentCognitiveStore(candidate_path)
+            candidate.restore_snapshot(live.snapshot(), allow_replace=True)
+            candidate.add(CognitiveRecord("learned", "concept", {"value": "new"},
+                                          Provenance("dataset", "reviewed_dataset_annotation"),
+                                          dependencies=("parent",)))
+            digest = stable_digest(candidate.snapshot())
+            report_value = self._qualified_d0_report(candidate_path, digest)
+            live.add(CognitiveRecord("concurrent", "concept", {"value": "newer"},
+                                     Provenance("other", "test")))
+            before = live.snapshot()
+            with self.assertRaisesRegex(GaifiaError, "parent state changed"):
+                commit_d0_candidate_snapshot(
+                    live, report_value, expected_parent_state_digest=stale_parent,
+                )
+            self.assertEqual(live.snapshot(), before)
+            self.assertIsNone(live.get("learned"))
 
     def test_rejects_non_d0_context(self):
         runner = bind_d0_foundational_runner(lambda: report())
