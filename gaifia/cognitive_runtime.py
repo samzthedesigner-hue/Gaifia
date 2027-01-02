@@ -313,7 +313,8 @@ class UnifiedCognitiveRuntime:
                         self.registry, task_family, native_bindings,
                         inquiry_answer_provider, max_questions=8,
                     )
-                    questions = tuple(question.text for question in inquiry.questions_asked)
+                    questions = (() if inquiry.status == "ready" else
+                                 tuple(question.text for question in inquiry.questions_asked))
                     workspace = self.workspace.current(task_id)
                     if workspace is not None and workspace.open_questions != questions:
                         self.workspace.update(task_id, expected_revision=workspace.revision,
