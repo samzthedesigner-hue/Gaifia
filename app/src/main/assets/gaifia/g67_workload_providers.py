@@ -23,8 +23,6 @@ from .g85_foundational_stage import (
 from .g85_compositional_transfer import CompositionalTransferChallenge
 from .g67_d0_adapter import D0CampaignBinding, bind_d0_foundational_campaign
 from .provider_curriculum import ProviderDatasetCard, ProviderReview, canonical_license
-from .g56_data_governance import SplitManifest
-from .g58_foundational_acquisition import FoundationalTask
 from .g60_guided_competence import GuidedCompetenceTask, run_guided_competence
 from .g61_task_dialogue_evaluation import DialogueDataset
 from .g62_preference_data import PreferenceDataset
@@ -167,6 +165,9 @@ def d0_workload_manifest_pins(workload: D0FoundationalWorkload) -> dict[str, str
 def _validate_d0_workload(context: StageContext, workload: D0FoundationalWorkload) -> None:
     if not isinstance(workload, D0FoundationalWorkload):
         raise GaifiaError("D0 workload provider must return a typed reviewed workload")
+    if (not isinstance(workload.held_out, HeldOutAcquisitionChallenge)
+            or not isinstance(workload.transfer, CompositionalTransferChallenge)):
+        raise GaifiaError("D0 requires typed held-out acquisition and transfer challenges")
     if not isinstance(workload.source_split, SplitManifest) or not workload.source_split.verify():
         raise GaifiaError("D0 source split must be a verified immutable manifest")
     if context.manifest.split_manifest_digest != workload.source_split.digest:
