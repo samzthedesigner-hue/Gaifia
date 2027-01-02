@@ -696,3 +696,12 @@ This closes the generic G67 in-stage cursor contract. It does **not** claim that
 - D0 promotion recovery now has a durable report source across process restarts, closing the earlier in-memory-only typed-report recovery gap.
 - Workflow `53288872714` passed on commit `d91053e4ee5f32d0cfae573625a36221b06b1100`: **832 Python tests passed**, **353 source/test files matched byte-for-byte** across Android mirrors, Android lifecycle JVM tests passed, and the arm64 APK built with package/ABI/checksum verification. APK SHA-256: `bf810bb5d5556fe85d849e7c884089feb3efb9b715c078319a97462a65d1625c`.
 - This qualifies the durable-report recovery and current CI/build state only. It does not provide actual reviewed D0-D5 workloads, independent non-fixture D0 calibration/held-out/transfer data, physical-device endurance, human release attestation or a full training launch. The blueprint remains open.
+
+
+### G85 durable D0 report recovery — CI qualified (2027-01-02)
+
+- G85 now serializes the complete typed D0 acquisition/evaluation/calibration/held-out/transfer/gate report into a canonical JSON envelope with a SHA-256 digest, atomic no-overwrite persistence, strict typed reconstruction and tamper detection.
+- G67's D0 campaign binding can reload that report after process restart, so pending write-ahead promotion recovery no longer depends on the original in-memory closure. The report and candidate snapshot use separate explicit paths; a missing report cannot silently promote an orphan candidate.
+- Added tests for typed report round-trip, idempotent persistence, restart recovery without rerunning G85, and tampered-report rejection. Root and Android mirrors are synchronized.
+- Workflow `53288872714` passed on commit `d91053e4ee5f32d0cfae573625a36221b06b1100`: **832 Python tests passed**, **353 source/test files matched byte-for-byte**, Android lifecycle JVM tests passed, and arm64 APK build/package/ABI/checksum verification passed. APK SHA-256: `bf810bb5d5556fe85d849e7c884089feb3efb9b715c078319a97462a65d1625c`.
+- This closes the D0 report-persistence/restart-recovery gap at code/CI level. It does not supply the real reviewed baseline, held-out and transfer workload data, so D0 is not yet qualified on real provider data and no full D0-D5 campaign launch is claimed.
