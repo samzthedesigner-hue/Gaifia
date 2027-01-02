@@ -1,0 +1,131 @@
+package com.gaifia.mobile
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Debug
+import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/** Low-overhead Android sampler for a real phone training/endurance run. */
+class AndroidDeviceResourceSampler(
+    context: Context,
+    private val stateDirectory: File,
+    private val intervalMs: Long = 5_000L
+) {
+    private val appContext = context.applicationContext
+    private val accumulator = DeviceQualificationAccumulator()
+    private val running = AtomicBoolean(false)
+    private val started = AtomicBoolean(false)
+    private var samplerThread: Thread? = null
+
+    init {
+        require(intervalMs >= 1_000L)
+    }
+
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        running.set(true)
+        sampleSafely()
+        samplerThread = thread(name = "GaifiaDeviceQualification", isDaemon = true) {
+            while (running.get()) {
+                try {
+                    Thread.sleep(intervalMs)
+                } catch (_: InterruptedException) {
+                    break
+                }
+                if (running.get()) sampleSafely()
+            }
+        }
+    }
+
+    fun recordCheckpoint(report: JSONObject) {
+        val keys = listOf(
+            "checkpoint_sha256", "memory_sha256", "session_sha256",
+            "state_sha256", "snapshot_sha256"
+        )
+        val digest = keys.asSequence()
+            .map { key -> report.optString(key, "") }
+            .firstOrNull { it.matches(Regex("[0-9a-f]{64}")) }
+        accumulator.recordCheckpointDigest(digest)
+    }
+
+    fun recordThermalRecovery() {
+        accumulator.recordThermalRecovery()
+    }
+
+    fun recordRestDuration(durationMs: Long) {
+        accumulator.recordRestDuration(durationMs.coerceAtLeast(0L))
+    }
+
+    fun finish(trainingStatus: String): DeviceQualificationReport {
+        running.set(false)
+        samplerThread?.interrupt()
+        try {
+            samplerThread?.join(2_000L)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        if (started.get()) sampleSafely()
+        val report = accumulator.finish(trainingStatus)
+        writeReport(report)
+        return report
+    }
+
+    private fun sampleSafely() {
+        try {
+            val debugInfo = Debug.MemoryInfo()
+            Debug.getMemoryInfo(debugInfo)
+            val activityManager =
+                appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val memoryInfo = ActivityManager.MemoryInfo()
+            activityManager.getMemoryInfo(memoryInfo)
+            val batteryManager =
+                appContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+            val batteryPercent = batteryManager.getIntProperty(
+                BatteryManager.BATTERY_PROPERTY_CAPACITY
+            ).takeIf { it in 0..100 } ?: -1
+            val powerManager =
+                appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                powerManager.currentThermalStatus
+            } else {
+                0
+            }
+            accumulator.recordSample(
+                DeviceResourceSample(
+                    elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                    processCpuTimeMs = Process.getElapsedCpuTime(),
+                    processPssBytes = debugInfo.totalPss.toLong() * 1024L,
+                    processPrivateDirtyBytes = debugInfo.totalPrivateDirty.toLong() * 1024L,
+                    availableSystemMemoryBytes = memoryInfo.availMem,
+                    thermalStatus = thermalStatus,
+                    batteryPercent = batteryPercent
+                )
+            )
+        } catch (_: RuntimeException) {
+            // A failed sample is omitted; a report with no samples cannot pass.
+        }
+    }
+
+    private fun writeReport(report: DeviceQualificationReport) {
+        stateDirectory.mkdirs()
+        val destination = File(stateDirectory, "device-qualification.json")
+        val temporary = File(stateDirectory, "device-qualification.json.tmp")
+        temporary.writeText(JSONObject(report.toMap()).toString(), Charsets.UTF_8)
+        if (destination.exists() && !destination.delete()) {
+            temporary.delete()
+            throw IllegalStateException("Could not replace the previous device qualification report")
+        }
+        if (!temporary.renameTo(destination)) {
+            temporary.delete()
+            throw IllegalStateException("Could not atomically save the device qualification report")
+        }
+    }
+}
