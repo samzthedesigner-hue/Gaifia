@@ -14,6 +14,15 @@ import tempfile
 from typing import Any, Callable, Mapping
 
 from .core import CognitiveRecord, GaifiaError, Provenance, stable_digest
+from .g55_training_contract import TrainingStage
+from .g56_data_governance import DatasetSourcePin, SplitManifest
+from .g58_foundational_acquisition import FoundationalEvidence, FoundationalTask
+from .g85_foundational_stage import (
+    D0FoundationalReport, HeldOutAcquisitionChallenge, run_d0_foundational_stage,
+)
+from .g85_compositional_transfer import CompositionalTransferChallenge
+from .g67_d0_adapter import D0CampaignBinding, bind_d0_foundational_campaign
+from .provider_curriculum import ProviderDatasetCard, ProviderReview, canonical_license
 from .g56_data_governance import SplitManifest
 from .g58_foundational_acquisition import FoundationalTask
 from .g60_guided_competence import GuidedCompetenceTask, run_guided_competence
@@ -101,6 +110,165 @@ class CandidateSnapshotWriter:
             else:
                 candidate.add(record)
             return self.vault.persist_context(context, candidate.snapshot())
+
+
+@dataclass(frozen=True, slots=True)
+class D0FoundationalWorkload:
+    """Three independently reviewed provider pins plus real typed D0 evidence."""
+
+    source_split: SplitManifest
+    tasks: tuple[FoundationalTask, ...]
+    test_evidence: Mapping[str, tuple[FoundationalEvidence, ...]]
+    calibration_evidence: Mapping[str, tuple[FoundationalEvidence, ...]]
+    held_out: HeldOutAcquisitionChallenge
+    transfer: CompositionalTransferChallenge
+    source_card: ProviderDatasetCard
+    source_review: ProviderReview
+    held_out_card: ProviderDatasetCard
+    held_out_review: ProviderReview
+    transfer_card: ProviderDatasetCard
+    transfer_review: ProviderReview
+
+
+def validate_provider_review_pin(
+    pin: DatasetSourcePin, card: ProviderDatasetCard, review: ProviderReview,
+) -> None:
+    """Bind human rights/safety/privacy/benchmark/quality review to one exact pin."""
+    if not isinstance(pin, DatasetSourcePin):
+        raise GaifiaError("D0 requires a pinned dataset source")
+    if not isinstance(card, ProviderDatasetCard) or not isinstance(review, ProviderReview):
+        raise GaifiaError("D0 requires a provider card and explicit human review")
+    if (card.dataset_id != pin.dataset_id or card.revision != pin.version
+            or canonical_license(card.license_id) != canonical_license(pin.license_id)):
+        raise GaifiaError("D0 provider card does not match its immutable dataset pin")
+    review.validate(card)
+
+
+def d0_workload_manifest_pins(workload: D0FoundationalWorkload) -> dict[str, str]:
+    """Return the exact immutable identities that must be frozen in G67's manifest."""
+    if not isinstance(workload, D0FoundationalWorkload):
+        raise GaifiaError("D0 manifest pins require a typed foundational workload")
+    source = workload.source_split.dataset_pin
+    held = workload.held_out.split_manifest.dataset_pin
+    transfer = workload.transfer.split_manifest.dataset_pin
+    return {
+        "d0_dataset_id": source.dataset_id,
+        "d0_dataset_revision": source.version,
+        "d0_review_id": workload.source_review.review_id,
+        "d0_held_out_dataset_id": held.dataset_id,
+        "d0_held_out_dataset_revision": held.version,
+        "d0_held_out_review_id": workload.held_out_review.review_id,
+        "d0_transfer_dataset_id": transfer.dataset_id,
+        "d0_transfer_dataset_revision": transfer.version,
+        "d0_transfer_review_id": workload.transfer_review.review_id,
+    }
+
+
+def _validate_d0_workload(context: StageContext, workload: D0FoundationalWorkload) -> None:
+    if not isinstance(workload, D0FoundationalWorkload):
+        raise GaifiaError("D0 workload provider must return a typed reviewed workload")
+    if not isinstance(workload.source_split, SplitManifest) or not workload.source_split.verify():
+        raise GaifiaError("D0 source split must be a verified immutable manifest")
+    if context.manifest.split_manifest_digest != workload.source_split.digest:
+        raise GaifiaError("D0 source split differs from the frozen staged manifest")
+    validate_provider_review_pin(
+        workload.source_split.dataset_pin, workload.source_card, workload.source_review,
+    )
+    held_split = workload.held_out.split_manifest
+    transfer_split = workload.transfer.split_manifest
+    if not isinstance(held_split, SplitManifest) or not held_split.verify():
+        raise GaifiaError("D0 held-out acquisition split must be independently verified")
+    if not isinstance(transfer_split, SplitManifest) or not transfer_split.verify():
+        raise GaifiaError("D0 compositional-transfer split must be independently verified")
+    validate_provider_review_pin(held_split.dataset_pin, workload.held_out_card,
+                                 workload.held_out_review)
+    validate_provider_review_pin(transfer_split.dataset_pin, workload.transfer_card,
+                                 workload.transfer_review)
+    pins = (workload.source_split.dataset_pin, held_split.dataset_pin, transfer_split.dataset_pin)
+    if len({pin.dataset_id for pin in pins}) != 3:
+        raise GaifiaError("D0 source, held-out and transfer datasets must be three independent providers/pins")
+    expected = d0_workload_manifest_pins(workload)
+    configuration = dict(context.manifest.configuration)
+    for key, value in expected.items():
+        if configuration.get(key) != value:
+            raise GaifiaError("G67 manifest is not frozen to the reviewed D0 pin: " + key)
+    tasks = tuple(workload.tasks)
+    if not tasks or any(not isinstance(task, FoundationalTask) for task in tasks):
+        raise GaifiaError("D0 requires non-empty typed foundational tasks")
+    if any(task.domain != workload.source_split.dataset_pin.domain for task in tasks):
+        raise GaifiaError("D0 task domain differs from the reviewed source pin")
+    procedure_ids = {task.procedure_id for task in tasks}
+    if set(workload.test_evidence) != procedure_ids:
+        raise GaifiaError("D0 sealed test evidence must match every foundational task")
+    if set(workload.calibration_evidence) - procedure_ids:
+        raise GaifiaError("D0 calibration evidence references an unknown foundational task")
+
+
+def build_d0_foundational_stage_binding(
+    *,
+    live_store: PersistentCognitiveStore,
+    candidate_root: str | Path,
+    run_id: str,
+    workload_provider: Callable[[StageContext], D0FoundationalWorkload],
+) -> D0CampaignBinding:
+    """Build a durable, reviewed D0 runner/commit pair for the G67 campaign."""
+    if not isinstance(live_store, PersistentCognitiveStore) or not callable(workload_provider):
+        raise GaifiaError("D0 stage binding requires the live store and workload provider")
+    if (not isinstance(run_id, str) or not run_id
+            or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for ch in run_id)):
+        raise GaifiaError("D0 stage binding requires a safe frozen run ID")
+    run_directory = Path(candidate_root).expanduser().resolve() / run_id
+    candidate_path = run_directory / "D0.snapshot.json"
+    report_path = run_directory / "D0.report.json"
+    active: dict[str, StageContext] = {}
+
+    def execute() -> D0FoundationalReport:
+        context = active.get("context")
+        if context is None or context.manifest.run_id != run_id:
+            raise GaifiaError("D0 workload execution is not bound to its frozen run context")
+        workload = workload_provider(context)
+        _validate_d0_workload(context, workload)
+        return run_d0_foundational_stage(
+            live_store, workload.source_split, workload.tasks, workload.test_evidence,
+            calibration_evidence=workload.calibration_evidence,
+            held_out_acquisition=workload.held_out,
+            compositional_transfer=workload.transfer,
+            budget=context.budget,
+            candidate_state_path=candidate_path,
+        )
+
+    binding = bind_d0_foundational_campaign(
+        execute, live_store, report_path=report_path,
+        candidate_state_path=candidate_path,
+    )
+
+    def runner(context: StageContext):
+        if not isinstance(context, StageContext) or context.stage is not TrainingStage.FOUNDATIONAL_ACQUISITION:
+            raise GaifiaError("D0 provider runner requires the typed D0 stage context")
+        if context.manifest.run_id != run_id:
+            raise GaifiaError("D0 provider runner received a different staged run ID")
+        active["context"] = context
+        try:
+            return binding.runner(context)
+        finally:
+            active.pop("context", None)
+
+    return D0CampaignBinding(runner, binding.commit)
+
+
+def assemble_provider_stage_registry(
+    d0_binding: D0CampaignBinding, *,
+    d1_runner: Callable, d2_runner: Callable, d3_runner: Callable,
+    d4_runner: Callable, d5_runner: Callable,
+) -> tuple[dict, Callable[[str, str], str]]:
+    """Assemble all six real stage callbacks and the D0-specific commit boundary."""
+    if not isinstance(d0_binding, D0CampaignBinding):
+        raise GaifiaError("provider campaign requires a durable D0 campaign binding")
+    runners = assemble_d0_d5_runner_registry(
+        d0_runner=d0_binding.runner, d1_runner=d1_runner, d2_runner=d2_runner,
+        d3_runner=d3_runner, d4_runner=d4_runner, d5_runner=d5_runner,
+    )
+    return runners, d0_binding.commit
 
 
 def build_d1_guided_stage_runner(
