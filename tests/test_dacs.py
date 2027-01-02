@@ -216,7 +216,10 @@ def test_dacs_syncs_dependency_closure_and_retires_retracted_resources(tmp_path)
     dacs.sync_cognitive_store(store)
     old_base = next(row for row in dacs.catalogue.values()
                     if row.resource_id.startswith("cognitive:base-knowledge:"))
+    old_child = next(row for row in dacs.catalogue.values()
+                     if row.resource_id.startswith("cognitive:derived-procedure:"))
     assert old_base.status == "inactive"
+    assert old_child.status == "inactive"
     assert store.get("base-knowledge").status is RecordStatus.RETRACTED
 
 
